@@ -398,7 +398,7 @@ class TheLocalRoots(unittest.TestCase):
     def roots(self, text):
         # Anchored per line, so a commented-out root no longer counts as run.
         return re.findall(
-            r"(?m)^[ \t]*(?:run_py|python) -m unittest discover -s (?!\.claude/scripts)(\S+) -p '(\S+)'[ \t]*$",
+            r"(?m)^[ \t]*(?:run_py|python)(?: -P)? -m unittest discover -s (?!\.claude/scripts)(\S+) -p '(\S+)'[ \t]*$",
             text)
 
     def test_the_check_and_the_ci_job_run_the_same_roots(self):
