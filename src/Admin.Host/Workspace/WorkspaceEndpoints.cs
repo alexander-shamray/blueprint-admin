@@ -10,7 +10,7 @@ namespace Admin.Host.Workspace;
 /// </summary>
 public static class WorkspaceEndpoints
 {
-    /// <summary>On a <c>GET</c> that moved an unusable file aside: where it went, URI-escaped, for the SPA's notice.</summary>
+    /// <summary>On a <c>GET</c> that moved an unusable file aside: where it went, URI-escaped.</summary>
     public const string KeptAsideHeader = "Workspace-Kept-Aside";
 
     public static IEndpointRouteBuilder MapWorkspace(this IEndpointRouteBuilder app)
@@ -54,10 +54,13 @@ public static class WorkspaceEndpoints
         {
             WorkspaceSnapshot snapshot = store.Read();
 
-            // A newer console's file is still saved and is not this default, so the default is not offered as its download.
+            // A newer console's file is still the saved one, so the default is not offered as its download.
             return snapshot.Newer is not null
                 ? WrittenByNewer(snapshot.Newer)
-                : Results.File(System.Text.Encoding.UTF8.GetBytes(snapshot.Json), "application/json", "blueprint-admin-workspace.json");
+                : Results.File(
+                    System.Text.Encoding.UTF8.GetBytes(snapshot.Json),
+                    "application/json",
+                    "blueprint-admin-workspace.json");
         }));
 
         app.MapPost("/api/workspace/import", async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>

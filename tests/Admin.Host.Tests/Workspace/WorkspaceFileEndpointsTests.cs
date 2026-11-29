@@ -10,8 +10,8 @@ using Shouldly;
 namespace Admin.Host.Tests.Workspace;
 
 /// <summary>
-/// What <c>/api/workspace</c> answers for a file already on disk, which each test writes into a directory of its own, so
-/// the shared host's workspace in <see cref="WorkspaceEndpointsTests"/> is never one of them.
+/// What <c>/api/workspace</c> answers for a file already on disk, each test's in a directory of its own, so the shared
+/// host's workspace in <see cref="WorkspaceEndpointsTests"/> is never one of them.
 /// </summary>
 public sealed class WorkspaceFileEndpointsTests(AdminHostFactory factory) : IClassFixture<AdminHostFactory>, IDisposable
 {
@@ -25,7 +25,8 @@ public sealed class WorkspaceFileEndpointsTests(AdminHostFactory factory) : ICla
     public void Dispose() => Directory.Delete(directory, recursive: true);
 
     private WebApplicationFactory<Program> Host() =>
-        factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(new WorkspaceStore(directory, TimeProvider.System))));
+        factory.WithWebHostBuilder(b =>
+            b.ConfigureServices(s => s.AddSingleton(new WorkspaceStore(directory, TimeProvider.System))));
 
     private string WriteNewer()
     {
