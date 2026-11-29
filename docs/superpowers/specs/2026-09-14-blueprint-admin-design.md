@@ -261,14 +261,16 @@ Object (kill-on-close), and Stop terminates the job, reaching orphaned
 descendants that a parent-link walk would miss; elsewhere, and as the Windows
 fallback when assignment fails, it is `Process.Kill(entireProcessTree: true)`.
 Stop waits at most 10 s after the kill, then marks the job exited -1 and logs,
-so a stop never hangs. A command a job waits for ends even when nobody stops
-it: Up, Down, a service's stop and start, the projection rebuild's tool, the
+so a stop never hangs. These commands end even when nobody stops them: Up,
+Down, a service's stop and start, the projection rebuild's tool, the
 dead-letter tool and a game-day half each carry a cap, owned beside the
 command (`ComposeService.UpCap`, `ComposeService.CommandCap`,
 `ProjectionRebuildService.ReplayCap`, `DeadLetterService.ToolCap`,
 `GameDayService.Cap`), past which `JobCap` writes that it did not finish and
 stops it, so a hung child cannot hold its job, or the `ComposeGate` claim
-(§5.3) that job keeps, until the host restarts. Bare command names resolve through PATH/PATHEXT on
+(§5.3) that job keeps, until the host restarts. The load run's and the stress
+run's steps carry no cap: each run has a Stop that ends its current step.
+Bare command names resolve through PATH/PATHEXT on
 Windows (`npm` is `npm.cmd`). The operating system is known only inside
 `src/Admin.Host/Jobs/` (`ProcessRunner.cs`, `WindowsJobObject.cs`,
 `ExecutableResolver.cs`), which is the reason `ng serve` can be stopped at all
