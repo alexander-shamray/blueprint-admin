@@ -80,7 +80,7 @@ public sealed class ProcessRunnerTests
         ProcessRunner runner = Runner;
 
         Job job = runner.Start(spec);
-        await Task.Delay(300, TestContext.Current.CancellationToken);
+        await WaitForLineAsync(job, "tick");
         job.State.ShouldBe(JobState.Running);
 
         await runner.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
@@ -225,15 +225,22 @@ public sealed class ProcessRunnerTests
     {
         string grandchild = "console.log('pid=' + process.pid); setInterval(() => console.log('tick'), 50)";
         string intermediate = "require('child_process').spawn(process.execPath, ['-e', " + JsonSerializer.Serialize(grandchild) + "], { stdio: 'inherit', detached: true }); setTimeout(() => process.exit(0), 500)";
-        string root = "require('child_process').spawn(process.execPath, ['-e', " + JsonSerializer.Serialize(intermediate) + "], { stdio: 'inherit' }).on('exit', () => { console.log('root-exiting'); process.exit(0); })";
+        string root = "console.log('root=' + process.pid); "
+            + "require('child_process').spawn(process.execPath, ['-e', " + JsonSerializer.Serialize(intermediate) + "], { stdio: 'inherit' })"
+            + ".on('exit', () => { console.log('root-exiting'); process.exit(0); })";
         Job job = runner.Start(new ProcessSpec("node", ["-e", root], Environment.CurrentDirectory));
 
         int pid = await WaitForPidAsync(job);
 
         try
         {
+            string rootLine = await WaitForLineAsync(job, "root=");
+            int rootPid = int.Parse(rootLine["root=".Length..], CultureInfo.InvariantCulture);
             await WaitForLineAsync(job, "root-exiting");
-            await Task.Delay(500, TestContext.Current.CancellationToken);
+
+            // The root is gone and the grandchild still writes on the job's output: the job outlives its root process.
+            (await IsRunningAfterAsync(rootPid, TimeSpan.FromSeconds(20))).ShouldBeFalse();
+            await WaitForLineAsync(job, "tick", after: job.Since(-1).Count);
             job.State.ShouldBe(JobState.Running);
         }
         catch
@@ -262,13 +269,15 @@ public sealed class ProcessRunnerTests
         return int.Parse(line["pid=".Length..], CultureInfo.InvariantCulture);
     }
 
-    private static async Task<string> WaitForLineAsync(Job job, string prefix)
+    /// <summary>The first line starting <paramref name="prefix"/>, skipping the first <paramref name="after"/> lines.</summary>
+    internal static async Task<string> WaitForLineAsync(Job job, string prefix, int after = 0)
     {
         DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(20);
 
         while (DateTimeOffset.UtcNow < deadline)
         {
-            OutputLine? line = job.Since(-1).FirstOrDefault(l => l.Text.StartsWith(prefix, StringComparison.Ordinal));
+            OutputLine? line = job.Since(-1).Skip(after)
+                .FirstOrDefault(l => l.Text.StartsWith(prefix, StringComparison.Ordinal));
 
             if (line is not null)
             {
