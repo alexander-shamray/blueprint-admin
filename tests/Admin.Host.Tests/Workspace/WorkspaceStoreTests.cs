@@ -226,7 +226,7 @@ public sealed partial class WorkspaceStoreTests : IDisposable
 
     private string WriteNewer()
     {
-        // Not a document this console could validate at all: a newer schema may have any shape, so only `version` is read.
+        // Not a document this console could validate: a newer schema may have any shape, so only `version` is read.
         string content = $"{{\"version\":{WorkspaceSchema.Current + 1},\"layout\":{{\"pages\":\"elsewhere\"}}}}";
         File.WriteAllText(Path.Combine(directory, "workspace.json"), content);
 
@@ -286,7 +286,8 @@ public sealed partial class WorkspaceStoreTests : IDisposable
         newer["version"] = WorkspaceSchema.Current + 1;
         File.WriteAllText(Path.Combine(directory, "workspace.json"), newer.ToJsonString());
         Store().Read().Newer.ShouldNotBeNull();
-        WorkspaceStore next = new(directory, time, version: WorkspaceSchema.Current + 1, migrations: [.. WorkspaceMigrations.All, doc => doc]);
+        List<Func<JsonObject, JsonObject>> steps = [.. WorkspaceMigrations.All, doc => doc];
+        WorkspaceStore next = new(directory, time, version: WorkspaceSchema.Current + 1, migrations: steps);
 
         WorkspaceSnapshot snapshot = next.Read();
 

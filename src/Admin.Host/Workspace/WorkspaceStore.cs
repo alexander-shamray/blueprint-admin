@@ -9,10 +9,7 @@ namespace Admin.Host.Workspace;
 /// <param name="Json">The document, compact.</param>
 /// <param name="Etag">Quoted, as the <c>ETag</c> and <c>If-Match</c> headers carry it.</param>
 /// <param name="KeptAside">Set when the file on disk could not be used and was moved here; <paramref name="Json"/> is then the default.</param>
-/// <param name="Newer">
-/// Set when the file on disk was written by a newer console: it is left where it is, <paramref name="Json"/> is the default,
-/// and this sentence, naming the file and both versions, is what every refused read and write says.
-/// </param>
+/// <param name="Newer">Set for a newer console's file, left in place: why each read and write is refused.</param>
 public sealed record WorkspaceSnapshot(string Json, string Etag, string? KeptAside = null, string? Newer = null);
 
 public enum SaveOutcome
@@ -25,7 +22,7 @@ public enum SaveOutcome
     /// <summary>The document fails the schema; <see cref="SaveResult.Problem"/> says how.</summary>
     Invalid,
 
-    /// <summary>The saved file was written by a newer console, so nothing is written over it; <see cref="SaveResult.Problem"/> says so.</summary>
+    /// <summary>A newer console wrote the saved file, so nothing is written over it; the problem says so.</summary>
     Newer,
 }
 
@@ -122,13 +119,13 @@ public sealed partial class WorkspaceStore(
         {
             JsonNode? parsed = JsonNode.Parse(text);
 
-            // The operator's current layout, not a corrupt file: moving it aside would lose it to the first older build run.
+            // The operator's current layout, not a corrupt file: moved aside, the first older build run would lose it.
             if (NewerVersion(parsed) is int found)
             {
-                return Snapshot(WorkspaceDefaults.Document(version).ToJsonString()) with
-                {
-                    Newer = $"{FilePath} was written by a newer console (workspace version {found}; this one reads up to {version}). It is left as it is, and nothing is saved over it.",
-                };
+                string why = $"{FilePath} was written by a newer console (workspace version {found}; "
+                    + $"this one reads up to {version}). It is left as it is, and nothing is saved over it.";
+
+                return Snapshot(WorkspaceDefaults.Document(version).ToJsonString()) with { Newer = why };
             }
 
             JsonNode? node = Migrate(parsed);
@@ -148,9 +145,10 @@ public sealed partial class WorkspaceStore(
     }
 
     private int? NewerVersion(JsonNode? node) =>
-        node is JsonObject workspace && workspace["version"] is JsonValue v && v.TryGetValue(out int found) && found > version ? found : null;
+        node is JsonObject workspace && workspace["version"] is JsonValue v && v.TryGetValue(out int found)
+            && found > version ? found : null;
 
-    // A document older than this console is stepped up; a newer one is caught before this, and one that is not a workspace is left to KeepAside.
+    // An older document is stepped up; a newer one never gets here, and one that is no workspace goes to KeepAside.
     private JsonNode? Migrate(JsonNode? node)
     {
         if (node is not JsonObject workspace || workspace["version"] is not JsonValue v || !v.TryGetValue(out int found))
