@@ -320,6 +320,14 @@ The SPA saves on change, debounced (about 1 s after the last drag or edit),
 and says when a save failed. Nothing is saved while a drag is in progress, and
 a drag whose widget or grid goes away has ended.
 
+A page being hidden or left waits for neither: a pending save goes at once, as
+the workspace the last finished drag or edit left. Every save small enough for
+a browser to carry on after its page is gone (`KEEPALIVE_MAX_BYTES` in
+`workspace-service.ts`) is sent that way. The browser asks before leaving while
+the host does not hold a change: one pending, saving, failed or in conflict.
+That question is what covers a larger document, and an edit made behind a save
+still on its way, which cannot go until that save has named the next etag.
+
 ### 6.3 Schema and migration
 
 `version` is the schema. The registry is TypeScript (`WIDGETS`, §5.1), so

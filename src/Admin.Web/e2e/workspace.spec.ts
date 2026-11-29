@@ -245,6 +245,37 @@ test('a page made, filled, resized and rearranged is found as it was left after 
   await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
 });
 
+// #891: no wait for the debounce here. The browser asks first, since the save is not made yet, and leaving anyway
+// sends it as the page goes.
+test('an edit followed at once by a reload is asked about, and is there afterwards', async ({ page }) => {
+  const title = `Hasty ${Date.now()}`;
+  await page.goto('/stack');
+  await page.getByRole('button', { name: 'New page' }).click();
+  await expect(page).toHaveURL(/\/page\/page-/);
+  // The new page is saved first, so what the reload risks below is the rename alone.
+  await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
+  const asked: string[] = [];
+  page.on('dialog', (dialog) => {
+    asked.push(dialog.type());
+    void dialog.accept();
+  });
+
+  const name = page.getByRole('textbox', { name: 'Page title' });
+  await name.fill(title);
+  await name.press('Enter');
+  await page.reload();
+
+  await expect(page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: title })).toHaveClass(
+    /active/,
+  );
+  expect(asked).toEqual(['beforeunload']);
+
+  await page.getByRole('button', { name: 'Page actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: title })).toHaveCount(0);
+  await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
+});
+
 /** Drags a widget's south-east corner up and left by half its size, and answers its new box. */
 async function halve(page: Page, item: Locator) {
   const box = (await item.boundingBox())!;

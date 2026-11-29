@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { SCREENS } from '../screens';
 import { builtInWidgets, defaultWorkspace } from './built-in-pages';
 import { WidgetSessionStore } from './widget-session-store';
-import { SAVE_DELAY_MS, WorkspaceService } from './workspace-service';
+import { KEEPALIVE_MAX_BYTES, SAVE_DELAY_MS, WorkspaceService } from './workspace-service';
 import { PAGE_ROWS, Workspace } from './workspace-types';
 
 describe('WorkspaceService', () => {
@@ -210,6 +210,138 @@ describe('WorkspaceService', () => {
     service.renamePage('stack', 'One');
     vi.advanceTimersByTime(SAVE_DELAY_MS * 3);
     http.expectNone((r) => r.method === 'PUT');
+  });
+
+  describe('when the page goes away (#891)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    function hide(state: DocumentVisibilityState): void {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    /** True when the browser would ask before leaving. */
+    function leaveIsQuestioned(): boolean {
+      TestBed.tick();
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    }
+
+    it('sends a pending save at once on pagehide, as a request that outlives the page', () => {
+      load();
+      service.renamePage('stack', 'One');
+
+      window.dispatchEvent(new Event('pagehide'));
+
+      const req = expectSave('"e1"');
+      expect(req.request.keepalive).toBe(true);
+      expect((req.request.body as Workspace).pages[0].title).toBe('One');
+      req.flush(null, { headers: { ETag: '"e2"' } });
+      vi.advanceTimersByTime(SAVE_DELAY_MS * 2);
+      http.expectNone((r) => r.method === 'PUT');
+    });
+
+    it('sends a pending save at once when the tab is hidden, and not while it is visible', () => {
+      load();
+      service.renamePage('stack', 'One');
+
+      hide('visible');
+      http.expectNone((r) => r.method === 'PUT');
+      hide('hidden');
+
+      expectSave('"e1"').flush(null, { headers: { ETag: '"e2"' } });
+    });
+
+    it('lets every save outlive the page, since one already on its way is not sent again', () => {
+      load();
+      service.renamePage('stack', 'One');
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      const req = expectSave('"e1"');
+      expect(req.request.keepalive).toBe(true);
+
+      window.dispatchEvent(new Event('pagehide'));
+
+      http.expectNone((r) => r.method === 'PUT');
+      req.flush(null, { headers: { ETag: '"e2"' } });
+    });
+
+    it('sends a document past the keepalive limit as a plain request, counted in bytes', () => {
+      load();
+      // Two bytes a letter in UTF-8: under the limit by characters, over it by bytes.
+      service.renamePage('stack', 'я'.repeat(KEEPALIVE_MAX_BYTES / 2));
+
+      window.dispatchEvent(new Event('pagehide'));
+
+      const req = expectSave('"e1"');
+      expect(req.request.keepalive).toBe(false);
+      req.flush(null, { headers: { ETag: '"e2"' } });
+    });
+
+    it('sends what is committed even while a drag is said to be in progress', () => {
+      load();
+      service.renamePage('stack', 'One');
+      service.setDragging(true);
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+
+      window.dispatchEvent(new Event('pagehide'));
+
+      expectSave('"e1"').flush(null, { headers: { ETag: '"e2"' } });
+    });
+
+    it('sends at once an edit that waited behind a save the hidden tab had on its way', () => {
+      load();
+      service.renamePage('stack', 'One');
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      const first = expectSave('"e1"');
+      service.renamePage('stack', 'Two');
+      hide('hidden');
+      http.expectNone((r) => r.method === 'PUT');
+
+      first.flush(null, { headers: { ETag: '"e2"' } });
+      vi.advanceTimersByTime(0);
+
+      expectSave('"e2"').flush(null, { headers: { ETag: '"e3"' } });
+    });
+
+    it('sends nothing when there is nothing pending', () => {
+      load();
+      window.dispatchEvent(new Event('pagehide'));
+      hide('hidden');
+      http.expectNone((r) => r.method === 'PUT');
+    });
+
+    it('asks before leaving while the host does not hold a change, and not once it does', () => {
+      load();
+      expect(leaveIsQuestioned()).toBe(false);
+
+      service.renamePage('stack', 'One');
+      expect(leaveIsQuestioned()).toBe(true);
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      expect(leaveIsQuestioned()).toBe(true);
+      expectSave('"e1"').flush({ detail: 'disk full' }, { status: 500, statusText: 'Server Error' });
+      expect(leaveIsQuestioned()).toBe(true);
+
+      service.retry();
+      vi.advanceTimersByTime(0);
+      expectSave('"e1"').flush(null, { headers: { ETag: '"e2"' } });
+      expect(leaveIsQuestioned()).toBe(false);
+    });
+
+    it('asks before leaving a conflict, whose change is only this tab’s, and not when nothing can be saved', () => {
+      load();
+      service.renamePage('stack', 'Mine');
+      vi.advanceTimersByTime(SAVE_DELAY_MS);
+      expectSave('"e1"').flush(defaultWorkspace(), {
+        status: 412,
+        statusText: 'Precondition Failed',
+        headers: { ETag: '"e9"' },
+      });
+      expect(leaveIsQuestioned()).toBe(true);
+
+      service.saveState.set({ kind: 'unavailable', message: 'locked' });
+      expect(leaveIsQuestioned()).toBe(false);
+    });
   });
 
   it('opening a page is not an edit', () => {
