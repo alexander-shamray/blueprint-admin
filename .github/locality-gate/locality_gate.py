@@ -393,13 +393,10 @@ def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
 
     allowed = [matcher(token) for member in members for token in class_map[member]]
     own = [matcher(token) for token in declared]
-    # Class E's set is a fence as well as a reach (#885): A and B reach the
-    # Host and SPA trees and C reaches `src/**`, which hold the project files,
-    # the SPA manifest, its lockfile and its registry config, so without this a
-    # dependency change passes under a class that never asks for E's scrutiny.
-    # Case-folded as OWNER_ONLY is, for the fence and for E's own reach alike,
-    # since NuGet and npm on a Windows checkout read `NuGet.Config` or `.NPMRC`
-    # as the file the map names.
+    # Class E's set is a fence as well as a reach: A, B and C reach the trees
+    # that hold the project files and the SPA's manifest, lockfile and .npmrc.
+    # Case-folded as OWNER_ONLY is, since NuGet and npm on a Windows checkout
+    # read `NuGet.Config` or `.NPMRC` as the file the map names.
     dependency = [matcher(token.lower()) for token in class_map["E"]]
     label = "+".join(members)
     problems = []
