@@ -226,7 +226,8 @@ public sealed class ProcessRunnerTests
         string grandchild = "console.log('pid=' + process.pid); setInterval(() => console.log('tick'), 50)";
         string intermediate = "require('child_process').spawn(process.execPath, ['-e', " + JsonSerializer.Serialize(grandchild) + "], { stdio: 'inherit', detached: true }); setTimeout(() => process.exit(0), 500)";
         string root = "console.log('root=' + process.pid); "
-            + "require('child_process').spawn(process.execPath, ['-e', " + JsonSerializer.Serialize(intermediate) + "], { stdio: 'inherit' })"
+            + "require('child_process').spawn(process.execPath, ['-e', " + JsonSerializer.Serialize(intermediate) + "],"
+            + " { stdio: 'inherit' })"
             + ".on('exit', () => { console.log('root-exiting'); process.exit(0); })";
         Job job = runner.Start(new ProcessSpec("node", ["-e", root], Environment.CurrentDirectory));
 
@@ -269,7 +270,7 @@ public sealed class ProcessRunnerTests
         return int.Parse(line["pid=".Length..], CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The first line starting <paramref name="prefix"/>, skipping the first <paramref name="after"/> lines.</summary>
+    /// <summary>The first line starting <paramref name="prefix"/> after the first <paramref name="after"/>.</summary>
     internal static async Task<string> WaitForLineAsync(Job job, string prefix, int after = 0)
     {
         DateTimeOffset deadline = DateTimeOffset.UtcNow.AddSeconds(20);
