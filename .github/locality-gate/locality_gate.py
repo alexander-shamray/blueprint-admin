@@ -393,6 +393,13 @@ def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
 
     allowed = [matcher(token) for member in members for token in class_map[member]]
     own = [matcher(token) for token in declared]
+    # Class E's set is a fence as well as a reach (#885): A, B and C reach
+    # `src/**`, which holds the project files, the SPA manifest, its lockfile
+    # and its registry config, so without this a dependency change passes
+    # under a class that never asks for E's scrutiny. Case-folded as OWNER_ONLY
+    # is, since NuGet and npm on a Windows checkout read `NuGet.Config` or
+    # `.NPMRC` as the file the map names.
+    dependency = [] if "E" in members else [matcher(token.lower()) for token in class_map["E"]]
     label = "+".join(members)
     problems = []
     for path in paths:
@@ -400,7 +407,13 @@ def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
             problems.append(f"`{path}` is the owner's, and no class admits it: {OWNER_ONLY[path.lower()]}. "
                             f"Leave it out")
             continue
-        if not any(match(path) for match in allowed):
+        if any(match(path.lower()) for match in dependency):
+            problems.append(
+                f"`{path}` is a dependency or registry file in class E's tree set in "
+                f".github/locality-gate/classes.yml, and class {label} does not include E; "
+                f"docs/change-locality.md section 3: declare E, joined with the other class where both are needed"
+            )
+        elif not any(match(path) for match in allowed):
             problems.append(
                 f"`{path}` is outside class {label}'s tree set in .github/locality-gate/classes.yml; "
                 f"docs/change-locality.md section 3: the class is wrong, so change the class, not the set"

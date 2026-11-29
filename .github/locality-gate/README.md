@@ -18,6 +18,12 @@ say "one Host area" or "one Web feature": a Host change that also edits the SPA
 is inside Class A's map, which is why the declared touch set is the second
 check. A `+`-joined class is the union of its members' maps.
 
+Class E's map is a fence as well as a reach (#885). A, B and C reach `src/**`,
+which holds the project files and the SPA's manifest, lockfile and `.npmrc`, so
+a path E's map names is refused under any class that does not include E,
+whatever the other class's map admits, and compared case-folded, as the
+toolchains on a Windows checkout read it.
+
 The body carries exactly one row of each, or the run is refused with exit 2
 rather than judged. Half the metadata makes half the gate impossible, so a
 missing row, a repeated one, a class letter outside A-E, a repeated member or
