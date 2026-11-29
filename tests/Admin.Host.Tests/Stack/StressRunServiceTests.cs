@@ -257,7 +257,8 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         Job block = runner.LastStarted!;
         Task<Job?> stop = service.StopAsync();
 
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+        // StopAsync decides before its first await, and the fake's kill is synchronous: a Stop that killed the block
+        // would have done so by now, and only the fake clock, never advanced here, ends the grace it waits out.
         block.Status.State.ShouldBe(JobState.Running);
         stop.IsCompleted.ShouldBeFalse();
 
@@ -280,8 +281,10 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         await WaitUntilAsync(() => Texts(run).Contains("k6 exit: 99"));
         Job block = runner.LastStarted!;
         Task<Job?> stop = service.StopAsync();
-        await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        // As above: decided before the first await, so the block runs on until the fake clock reaches the grace.
         block.Status.State.ShouldBe(JobState.Running);
+        stop.IsCompleted.ShouldBeFalse();
 
         time.Advance(StressRunService.SummaryGrace);
         (await stop.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBeSameAs(run);
