@@ -90,9 +90,10 @@ E:
   - 'src/Admin.Web/package-lock.json'
   - '.nvmrc'
   - '.npmrc'
-  # The same names below the root, since NuGet, MSBuild, the SDK resolver,
-  # npm and nvm each read the nearest one up from the project, and `**/` does
-  # not match at the root in this grammar.
+  # The same names below the root, since each toolchain reads one there as
+  # well as at the root: NuGet merges every config up the tree, and MSBuild,
+  # the SDK resolver, npm and nvm read the nearest one up from the project.
+  # `**/` does not match at the root in this grammar.
   - '**/Directory.{Packages,Build,Solution}.props'
   - '**/Directory.{Build,Solution}.targets'
   - '**/Directory.Build.rsp'
