@@ -114,5 +114,8 @@ describe('App', () => {
     expect(app.canSwitchLanguage()).toBe(false);
     app.workspace.saveState.set({ kind: 'unavailable', message: 'offline' });
     expect(app.canSwitchLanguage()).toBe(true);
+    // Nothing is sent over a newer console's file, so a reload loses no edit.
+    app.workspace.saveState.set({ kind: 'newer', message: 'version 3' });
+    expect(app.canSwitchLanguage()).toBe(true);
   });
 });

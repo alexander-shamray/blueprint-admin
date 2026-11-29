@@ -365,6 +365,8 @@ describe('WorkspaceService', () => {
 
       service.saveState.set({ kind: 'unavailable', message: 'locked' });
       expect(leaveIsQuestioned()).toBe(false);
+      service.saveState.set({ kind: 'newer', message: 'version 3' });
+      expect(leaveIsQuestioned()).toBe(false);
     });
   });
 
@@ -374,7 +376,7 @@ describe('WorkspaceService', () => {
       'C:\\data\\workspace.json was written by a newer console (workspace version 3; this one reads up to 2).';
     service.load();
     http.expectOne('/api/workspace').flush({ detail }, { status: 409, statusText: 'Conflict' });
-    expect(service.saveState()).toEqual({ kind: 'unavailable', message: detail });
+    expect(service.saveState()).toEqual({ kind: 'newer', message: detail });
     expect(service.pages().length).toBe(SCREENS.length);
 
     service.renamePage('stack', 'One');
