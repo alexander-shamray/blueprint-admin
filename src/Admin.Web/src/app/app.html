@@ -189,6 +189,12 @@
       and nothing will be saved until the console is reloaded.
     </div>
   }
+  @case ('newer') {
+    <div class="notice error" role="alert" i18n>
+      The saved workspace was written by a newer console ({{ $any(workspace.saveState()).message }}), so these are the
+      default pages and nothing will be saved; run that console again to see your pages.
+    </div>
+  }
 }
 @if (workspace.keptAside(); as aside) {
   <div class="notice warn" role="status">
