@@ -493,8 +493,7 @@ public sealed partial class StressRunService(
 
         await foreach (OutputLine line in job.FollowToEnd(CancellationToken.None))
         {
-            run.Append(line.Stream, line.Text);
-
+            // Read before the run shows the line: a Stop that sees k6's exit line must also see that k6 has ended.
             if (line.Stream == OutputStream.Stdout)
             {
                 stdout.Add(line.Text.Trim());
@@ -505,6 +504,8 @@ public sealed partial class StressRunService(
                     ended();
                 }
             }
+
+            run.Append(line.Stream, line.Text);
         }
 
         return (await job.Completion, stdout);
