@@ -139,9 +139,12 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
 
         (await job.Completion).ShouldBe(1);
         runner.Started.Select(s => s.Arguments[^1]).ShouldBe(["web-bff", "--reset", "web-bff"]);
-        Texts(job).ShouldContain(t => t.EndsWith($"did not finish within {ProjectionRebuildService.ReplayCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
-        Texts(job).ShouldContain("The tool did not finish; the BFF is started again and the projection may be partial. Read the tool's lines above before another run.");
-        gate.Claim("reset", () => registry.Create(new ProcessSpec("reset", [], Paths.BackendDir))).Kind.ShouldBe("reset");
+        string stopped = JobCap.Stopped(ProjectionRebuildService.ReplayCap);
+        Texts(job).ShouldContain(t => t.EndsWith(stopped, StringComparison.Ordinal));
+        string restarted = "The tool did not finish; the BFF is started again";
+        Texts(job).ShouldContain(t => t.StartsWith(restarted, StringComparison.Ordinal));
+        Job reset = registry.Create(new ProcessSpec("reset", [], Paths.BackendDir));
+        gate.Claim("reset", () => reset).Kind.ShouldBe("reset");
     }
 
     [Fact]

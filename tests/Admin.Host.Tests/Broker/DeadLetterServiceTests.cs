@@ -245,9 +245,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         int exitCode = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         exitCode.ShouldBe(-1);
-        job.Since(-1).ShouldContain(l => l.Text.EndsWith($"did not finish within {DeadLetterService.ToolCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        string stopped = JobCap.Stopped(DeadLetterService.ToolCap);
+        job.Since(-1).ShouldContain(l => l.Text.EndsWith(stopped, StringComparison.Ordinal));
         runner.Started[^1].Arguments.ShouldContain("clear_password");
-        await WaitForAsync(() => service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false) is not null);
+        await WaitForAsync(() =>
+            service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false) is not null);
     }
 
     [Theory]

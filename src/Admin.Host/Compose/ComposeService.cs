@@ -19,8 +19,8 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
     internal static readonly ImmutableArray<string> Progress = ["--progress", "json"];
 
     /// <summary>
-    /// How long an <c>up -d --wait</c> may run before it is stopped (<see cref="JobCap"/>): a first up pulls every image and
-    /// waits for every health check, which legitimately takes minutes.
+    /// How long an <c>up -d --wait</c> may run before it is stopped (<see cref="JobCap"/>): a first up pulls every
+    /// image and waits for every health check, which legitimately takes minutes.
     /// </summary>
     public static readonly TimeSpan UpCap = TimeSpan.FromMinutes(30);
 
@@ -107,8 +107,8 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
     private Job Run(params string[] args) => runner.Start(Spec(args));
 
     /// <summary>
-    /// A command a ComposeGate claim or a step runner waits for, stopped at <paramref name="cap"/>: one that never exits
-    /// would otherwise hold the gate until the host restarts.
+    /// A command a ComposeGate claim or a step runner waits for, stopped at <paramref name="cap"/>: one that never
+    /// exits would otherwise hold the gate until the host restarts.
     /// </summary>
     private Job Capped(Job job, TimeSpan cap) => runner.StopAfter(job, cap, time);
 

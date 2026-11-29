@@ -46,7 +46,8 @@ public sealed class ComposeServiceTests : IAsyncDisposable
 
         time.Advance(TimeSpan.FromTicks(1));
         (await up.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(-1);
-        up.Since(-1).ShouldContain(l => l.Text.EndsWith($"up -d --wait did not finish within {ComposeService.UpCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        string stopped = "up -d --wait " + JobCap.Stopped(ComposeService.UpCap);
+        up.Since(-1).ShouldContain(l => l.Text.EndsWith(stopped, StringComparison.Ordinal));
     }
 
     [Theory]
