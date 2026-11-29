@@ -30,8 +30,8 @@ public sealed class FakeProcessRunnerTests
             .OnLongRunning("docker", "compose -f x logs", "gateway | started");
 
         Job job = runner.Start(new ProcessSpec("docker", ["compose", "-f", "x", "logs", "-f"], "/b"));
-        await Task.Delay(50, TestContext.Current.CancellationToken);
 
+        // An unpaced script writes its lines inside Start and holds no timer, so only a Stop or a dispose ends it.
         job.State.ShouldBe(JobState.Running);
         job.Since(-1).Single().Text.ShouldBe("gateway | started");
 
