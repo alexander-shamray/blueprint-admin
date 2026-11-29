@@ -148,7 +148,8 @@ public sealed partial class WorkspaceStore(
         node is JsonObject workspace && workspace["version"] is JsonValue v && v.TryGetValue(out int found)
             && found > version ? found : null;
 
-    // An older document is stepped up; a newer one never gets here, and one that is no workspace goes to KeepAside.
+    // An older document is stepped up. On read a newer one is caught before this and one that is no workspace is kept
+    // aside; on import both pass through unchanged for Validate to refuse.
     private JsonNode? Migrate(JsonNode? node)
     {
         if (node is not JsonObject workspace || workspace["version"] is not JsonValue v || !v.TryGetValue(out int found))
