@@ -283,12 +283,12 @@ public sealed partial class WorkspaceStoreTests : IDisposable
     public void A_newer_consoles_document_is_read_again_once_the_newer_console_is_back()
     {
         JsonObject newer = Valid();
-        newer["version"] = 3;
+        newer["version"] = WorkspaceSchema.Current + 1;
         File.WriteAllText(Path.Combine(directory, "workspace.json"), newer.ToJsonString());
-        Store().Read();
-        WorkspaceStore v3 = new(directory, time, version: 3, migrations: [.. WorkspaceMigrations.All, doc => doc]);
+        Store().Read().Newer.ShouldNotBeNull();
+        WorkspaceStore next = new(directory, time, version: WorkspaceSchema.Current + 1, migrations: [.. WorkspaceMigrations.All, doc => doc]);
 
-        WorkspaceSnapshot snapshot = v3.Read();
+        WorkspaceSnapshot snapshot = next.Read();
 
         snapshot.Newer.ShouldBeNull();
         JsonNode.DeepEquals(JsonNode.Parse(snapshot.Json), newer).ShouldBeTrue();
