@@ -156,14 +156,16 @@ public sealed class ResetServiceTests : IAsyncDisposable
         runner.OnLongRunning("docker", Prefix + "down -v");
         Job reset = Service(Ready("gateway")).Start().Job;
 
-        // The step's marker is written once the down has started with its cap armed, so the advance cannot run ahead of it.
+        // The step's marker is written once the down has started with its cap armed, so the advance cannot run first.
         await WaitUntilAsync(() => Texts(reset).Any(t => t.EndsWith("down -v", StringComparison.Ordinal)));
         time.Advance(ComposeService.CommandCap);
-        int exitCode = await reset.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        int exitCode = await reset.Completion.WaitAsync(TimeSpan.FromSeconds(10), token);
 
         exitCode.ShouldBe(1);
-        Texts(reset).ShouldContain(t => t.EndsWith($"down -v did not finish within {ComposeService.CommandCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
-        runner.Started.ShouldNotContain(s => s.Arguments.Contains("up"), "a down that did not finish ends the reset before its up");
+        string stopped = "down -v " + JobCap.Stopped(ComposeService.CommandCap);
+        Texts(reset).ShouldContain(t => t.EndsWith(stopped, StringComparison.Ordinal));
+        runner.Started.ShouldNotContain(s => s.Arguments.Contains("up"), "the down that did not finish ends the reset");
         gate.Claim("up", () => registry.Create(new ProcessSpec("up", [], Paths.BackendDir))).Kind.ShouldBe("up");
     }
 

@@ -142,7 +142,8 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         time.Advance(TimeSpan.FromTicks(1));
         (await cause.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token)).ShouldBe(-1);
 
-        cause.Job.Since(-1).ShouldContain(l => l.Text.EndsWith($"did not finish within {GameDayService.Cap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        string stopped = JobCap.Stopped(GameDayService.Cap);
+        cause.Job.Since(-1).ShouldContain(l => l.Text.EndsWith(stopped, StringComparison.Ordinal));
         gate.Claim("up", () => new Job("up", new ProcessSpec("up", [], Paths.BackendDir), time)).Kind.ShouldBe("up");
     }
 

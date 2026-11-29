@@ -29,8 +29,8 @@ public sealed class ProjectionRebuildService(
     public static readonly TimeSpan DrainCap = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    /// How long the tool may run before it is stopped (<see cref="JobCap"/>): a hung tool would otherwise keep the rebuild's
-    /// claim, and the BFF it stopped, until the host restarted. Stopped, it is the tool not finishing, and the BFF is started.
+    /// How long the tool may run before it is stopped (<see cref="JobCap"/>): a hung tool would otherwise keep the
+    /// rebuild's claim, and the BFF it stopped, until a restart. Stopped, it is the tool not finishing: the BFF starts.
     /// </summary>
     public static readonly TimeSpan ReplayCap = TimeSpan.FromMinutes(10);
 

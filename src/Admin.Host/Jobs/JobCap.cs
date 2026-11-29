@@ -1,20 +1,25 @@
+using System.Globalization;
+
 namespace Admin.Host.Jobs;
 
 /// <summary>
-/// A bound on a command the console starts and then waits for (spec §5.2). A step runner follows its child to the end, and a
-/// <see cref="Compose.ComposeGate"/> claim is held while its job runs, so a child that never exits would hold both for the
-/// life of the host, with no stop to reach it. This stops the child at its cap, with a line saying so, and the stop's own
-/// bound (<see cref="IProcessRunner.StopAsync"/>) ends the job, so every wait on it ends too.
+/// A bound on a command the console waits for (spec §5.2): a child that never exits would hold its step runner, and
+/// the <see cref="Compose.ComposeGate"/> claim its job keeps, until the host restarts. Past the cap it is stopped, with
+/// a line saying so, and <see cref="IProcessRunner.StopAsync"/>'s own bound ends the job and every wait on it.
 /// </summary>
 public static class JobCap
 {
-    /// <summary>Arms the cap on <paramref name="job"/> and returns it, for a start that hands the job straight on.</summary>
+    /// <summary>Arms the cap on <paramref name="job"/> and returns it, for a start that hands the job on.</summary>
     public static Job StopAfter(this IProcessRunner runner, Job job, TimeSpan cap, TimeProvider time)
     {
         _ = StopWhenLateAsync(runner, job, cap, time);
 
         return job;
     }
+
+    /// <summary>How the line a command stopped at its cap ends, after the command line.</summary>
+    public static string Stopped(TimeSpan cap) =>
+        $"did not finish within {cap.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s, so it is stopped.";
 
     private static async Task StopWhenLateAsync(IProcessRunner runner, Job job, TimeSpan cap, TimeProvider time)
     {
@@ -24,7 +29,7 @@ public static class JobCap
         }
         catch (TimeoutException)
         {
-            job.Append(OutputStream.Stderr, $"{job.Spec.CommandLine} did not finish within {cap.TotalSeconds:0} s, so it is stopped.");
+            job.Append(OutputStream.Stderr, $"{job.Spec.CommandLine} {Stopped(cap)}");
             await runner.StopAsync(job, CancellationToken.None);
         }
     }
