@@ -68,7 +68,7 @@ routes are `Gateway.Api/appsettings.json`; health endpoints are mapped by
 | Stop and start the BFF | `... stop web-bff` and `... start web-bff`, backend; only around a projection rebuild |
 | Repair the BFF projection | `dotnet run --project tools/bff-replay`, backend, with the six connections `run-locally.md` sets as `$env:` lines |
 | Rebuild the BFF projection | `dotnet run --project tools/bff-replay -- --reset`, backend, between the stop and the start above. Deletes the projection |
-| Give the dead-letter operator a password, and take it away | `... exec rabbitmq rabbitmqctl change_password dead-letter-operator <password>` and `... clear_password dead-letter-operator`, backend; around every dead-letter run, with a password minted for that run |
+| Give the dead-letter operator a password, and take it away | `... exec rabbitmq rabbitmqctl change_password dead-letter-operator <password>` and `... clear_password dead-letter-operator`, backend; around every dead-letter run, with a password minted for that run, and the clear once more at each host start |
 | Read a parked queue | `py -3.12 tools/dead-letters/dead_letters.py inspect <queue> --limit 20 --json`, backend, with the password in `DEAD_LETTERS_PASSWORD` |
 | Replay or discard a dead letter | `py -3.12 tools/dead-letters/dead_letters.py replay\|discard <queue> --message-id <id>`, backend; a dry run, and with `--execute --record <file> --audit-log <file>` the real run, which takes each message off the queue |
 | Start frontend | `npm start` (`ng serve`, port 5173), frontend |
@@ -699,7 +699,11 @@ change_password`, hands it to the tool as `DEAD_LETTERS_PASSWORD`
 (`ProcessSpec.Environment`, never argv), and clears it when the run ends,
 whether the tool succeeded or not, and whenever the set was attempted, since a
 set that timed out may still have landed; so between runs the account has none, and
-runs are one at a time, since one run's clear would end another's login. A
+runs are one at a time, since one run's clear would end another's login. A host
+that dies between a set and its clear cannot clear, so each start clears the
+password once, in the background, holding the operator as a run does; the clear
+is idempotent and the account ships with none, so no journal is kept, a broker
+that refuses it is logged, and FakePlatform, with no broker to clear, skips it. A
 read is `inspect --json`, the contract the tool's README fixes for this
 console (schema 1), and puts every message back, flagged redelivered, so it
 takes no confirmation. A replay or discard names its messages by id and is a
@@ -1318,7 +1322,8 @@ apart.
 Beside the realm passwords it knows the local stack's development defaults
 (`SqlPassword`, `BffBrokerConnection`) and one broker credential it never
 stores: the dead-letter operator's password, minted for one run, set before it
-and cleared after it (§5.5), so the account has none between runs, as it ships.
+and cleared after it, and again at each start in case a host died mid-run
+(§5.5), so the account has none between runs, as it ships.
 That credential reaches the Management API only through the backend's tool;
 the console never calls that API itself. The proxy accepts only URLs on the configured surfaces, so it
 cannot be used as an open relay from a tab the developer left open.
