@@ -101,14 +101,14 @@
                   (ngModelChange)="confirmText.set($event)"
                 />
               }
-              <button class="cause" [class.armed]="armed()" [disabled]="!canCause()" (click)="cause()">
-                @if (armed()) {
-                  <ng-container i18n>Confirm: cause {{ p.alert }} ({{ p.impact }})</ng-container>
-                } @else {
-                  <ng-container i18n>Cause {{ p.alert }}</ng-container>
-                }
+              <!-- Cause keeps its label and size once armed, so nothing that confirms moves under the pointer. -->
+              <button class="cause" [disabled]="!canCause()" (click)="cause()">
+                <ng-container i18n>Cause {{ p.alert }}</ng-container>
               </button>
               @if (armed()) {
+                <button class="confirm" [disabled]="!canCause()" (click)="confirm()">
+                  <ng-container i18n>Confirm: cause {{ p.alert }} ({{ p.impact }})</ng-container>
+                </button>
                 <button (click)="armed.set(false)" i18n>Cancel</button>
               }
             }
@@ -136,7 +136,7 @@
               <p class="note">
                 <ng-container i18n>This cause costs the stack ({{ p.impact }}):</ng-container>&ngsp;
                 @if (p.confirmation === 'confirm') {
-                  <ng-container i18n>press Cause twice.</ng-container>
+                  <ng-container i18n>press Cause, then Confirm.</ng-container>
                 } @else {
                   <ng-container i18n>type {{ p.confirmWith }} to run it.</ng-container>
                 }

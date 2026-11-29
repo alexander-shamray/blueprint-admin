@@ -79,7 +79,7 @@ export class RunbooksWidget {
     return entry ? (entry.phases.find((p) => p.alert === this.phaseAlert()) ?? entry.phases[0] ?? null) : null;
   });
 
-  /** A cause the tool lists as `confirm` is pressed twice: the first press arms the button, the second sends. Never kept. */
+  /** A `confirm` cause takes two presses: Cause arms it, and the Confirm button then shown sends. Never kept. */
   readonly armed = signal(false);
   /** Never kept: a typed confirmation that outlived its widget would defeat what it is for. */
   readonly confirmText = signal('');
@@ -233,15 +233,26 @@ export class RunbooksWidget {
     this.disarm();
   }
 
-  /** The tool's `--cause`. A `confirm` phase arms on the first press and sends on the second; a typed one sends once the word matches. */
+  /**
+   * A press of Cause. It only arms a `confirm` phase, however often it comes, so a double-click or a held key sends
+   * nothing; any other phase is sent, a typed one once the word matches.
+   */
   cause(): void {
+    if (!this.canCause()) return;
+    if (this.phase()?.confirmation === 'confirm') this.armed.set(true);
+    else this.send();
+  }
+
+  /** The second press of a `confirm` cause, on a button of its own. */
+  confirm(): void {
+    if (this.armed() && this.canCause()) this.send();
+  }
+
+  /** The tool's `--cause`. */
+  private send(): void {
     const entry = this.entry();
     const phase = this.phase();
-    if (!entry || !phase || !this.canCause()) return;
-    if (phase.confirmation === 'confirm' && !this.armed()) {
-      this.armed.set(true);
-      return;
-    }
+    if (!entry || !phase) return;
     this.start(
       this.host.runbookCause(
         entry.runbook,
