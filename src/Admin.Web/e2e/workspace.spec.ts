@@ -106,8 +106,9 @@ test('a correlation-id link re-points a Trace widget that follows on the same pa
 });
 
 /**
- * The reads of one endpoint the page has sent, and how many of them have ended. A widget sends its first read from its
- * constructor, so once every widget that reads the endpoint has rendered, `settled` counts every first read.
+ * The reads of one endpoint the page has sent, and how many of them have ended. A widget asks for its first read from its
+ * constructor, and one already out answers for it; so once every widget that reads the endpoint has rendered, every
+ * first read that will be sent has been, and `settled` counts them.
  */
 interface Reads {
   sent: () => number;
@@ -183,7 +184,7 @@ test('the built-in Broker page renders its six widgets, none polling until switc
     'Permissions',
     'Bindings',
   ]);
-  // Both widgets that read the queues have rendered, so each has sent its first read; the BFF projection's is lazy.
+  // Both widgets that read the queues have rendered, so each has asked for its first read; the BFF projection's is lazy.
   await expect(page.locator('table.queues tbody tr').first()).toBeVisible();
   await expect(page.locator('app-bff-projection-widget section.projection')).toBeAttached();
   // Read when the widgets appeared, and not again: each widget's auto-refresh is off by default.
