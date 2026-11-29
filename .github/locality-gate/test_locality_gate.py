@@ -847,7 +847,7 @@ class TheShippedMap(unittest.TestCase):
 
     def test_a_new_dependency_or_registry_file_at_any_depth_needs_e(self) -> None:
         # Untracked names, so the walk above cannot see them: each toolchain reads
-        # the nearest one up from the project, so one below the root counts too.
+        # one below the root as well as at it, so a nested one counts too.
         new = ("src/Admin.Web/.npmrc", "src/Admin.Web/projects/x/.npmrc", ".npmrc",
                "src/Admin.Host/nuget.config", "src/Admin.Host/Directory.Packages.props",
                "src/Admin.Host/Directory.Build.props", "src/Admin.Host/Directory.Build.targets",
