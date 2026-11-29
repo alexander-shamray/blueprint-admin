@@ -455,7 +455,7 @@ class Verdicts(unittest.TestCase):
         self.assertTrue(any("Common.Web.csproj" in p and "class E" in p for p in problems))
 
     def test_a_dependency_file_inside_another_class_s_set_needs_e(self) -> None:
-        # #885: A reaches src/Services/**, which holds the project file, so the
+        # A reaches src/Services/**, which holds the project file, so the
         # class map alone passes a PackageReference added under Class A.
         files = ["src/Services/Catalog/Catalog.csproj", "src/Services/Catalog/X.cs"]
         problems = check(payload(files), self.map)
@@ -826,7 +826,7 @@ class TheShippedMap(unittest.TestCase):
     def tracked_manifests(self) -> list[str]:
         listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
         paths = [p for p in listed.stdout.decode("utf-8").split("\0") if p and self.MANIFEST.search(p)]
-        # The walk must find the files #885 names, or every assertion below is over an empty subject.
+        # The walk must find the files the fence exists for, or every assertion below is over an empty subject.
         for expected in ("src/Admin.Web/package.json", "src/Admin.Web/package-lock.json", "src/Admin.Web/.npmrc",
                          "src/Admin.Host/Admin.Host.csproj"):
             self.assertIn(expected, paths)
