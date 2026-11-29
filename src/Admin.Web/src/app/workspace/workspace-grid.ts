@@ -81,6 +81,8 @@ export class WorkspaceGrid {
   readonly configureWidget = output<{ id: string; config: Record<string, unknown> }>();
 
   private readonly maximisedId = signal<string | null>(null);
+  /** The widget a drag or a resize is going on, and the page it started on. */
+  private gesture: { pageId: string; widgetId: string } | null = null;
   private readonly grid = viewChild(Gridster);
 
   /** The loaded component of each type, so `*ngComponentOutlet` has a class to render. */
@@ -102,6 +104,16 @@ export class WorkspaceGrid {
       observer.observe(this.host.nativeElement);
       inject(DestroyRef).onDestroy(() => observer.disconnect());
     }
+    // Gridster calls no `stop` for a widget that leaves the grid under the pointer, and a save waits for a gesture to
+    // end (widget-workspace spec §6.2), so the grid ends that one itself.
+    effect(() => {
+      const items = this.items();
+      const pageId = this.pageId();
+      const going = this.gesture;
+      if (going && (going.pageId !== pageId || !items.some((i) => i.widget.id === going.widgetId))) {
+        untracked(() => this.endGesture());
+      }
+    });
     // Leaving the layout editor closes an open settings panel, so the next edit starts without a stale draft.
     effect(() => {
       if (!this.editing()) untracked(() => this.settings.set(null));
@@ -158,13 +170,13 @@ export class WorkspaceGrid {
         enabled: editing,
         dragHandleClass: 'widget-drag',
         ignoreContent: true,
-        start: () => this.dragging.emit(true),
-        stop: () => this.dragging.emit(false),
+        start: (item) => this.startGesture(item as GridItem),
+        stop: () => this.endGesture(),
       },
       resizable: {
         enabled: editing,
-        start: () => this.dragging.emit(true),
-        stop: () => this.dragging.emit(false),
+        start: (item) => this.startGesture(item as GridItem),
+        stop: () => this.endGesture(),
       },
       itemChangeCallback: () => this.reportLayout(),
     };
@@ -287,6 +299,16 @@ export class WorkspaceGrid {
     return this.isMaximised(item)
       ? $localize`Restore ${this.titleOf(item)}:title: to the page`
       : $localize`Maximise ${this.titleOf(item)}:title:`;
+  }
+
+  private startGesture(item: GridItem): void {
+    this.gesture = { pageId: this.pageId(), widgetId: item.widget.id };
+    this.dragging.emit(true);
+  }
+
+  private endGesture(): void {
+    this.gesture = null;
+    this.dragging.emit(false);
   }
 
   private reportLayout(): void {
