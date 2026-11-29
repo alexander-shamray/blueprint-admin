@@ -18,14 +18,23 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
     /// </summary>
     internal static readonly ImmutableArray<string> Progress = ["--progress", "json"];
 
-    public Job Up() => Run([.. Progress, "up", "-d", "--wait"]);
+    /// <summary>
+    /// How long an <c>up -d --wait</c> may run before it is stopped (<see cref="JobCap"/>): a first up pulls every image and
+    /// waits for every health check, which legitimately takes minutes.
+    /// </summary>
+    public static readonly TimeSpan UpCap = TimeSpan.FromMinutes(30);
 
-    public Job Down(bool wipeVolumes) => wipeVolumes ? Run("down", "-v") : Run("down");
+    /// <summary>How long a down, a stop or a start may run before it is stopped (<see cref="JobCap"/>).</summary>
+    public static readonly TimeSpan CommandCap = TimeSpan.FromMinutes(5);
+
+    public Job Up() => Capped(Run([.. Progress, "up", "-d", "--wait"]), UpCap);
+
+    public Job Down(bool wipeVolumes) => Capped(wipeVolumes ? Run("down", "-v") : Run("down"), CommandCap);
 
     /// <summary>One service stopped, as the projection rebuild needs the BFF's consumption stopped (run-locally.md).</summary>
-    public Job Stop(string service) => Run("stop", service);
+    public Job Stop(string service) => Capped(Run("stop", service), CommandCap);
 
-    public Job Start(string service) => Run("start", service);
+    public Job Start(string service) => Capped(Run("start", service), CommandCap);
 
     /// <summary>
     /// The backend's override that cuts the saga's waits to seconds (ADR-128), a sibling of the Compose file. It belongs to the
@@ -96,6 +105,12 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
         OneShot.CompleteAsync(runner, job, name, time, cancellationToken);
 
     private Job Run(params string[] args) => runner.Start(Spec(args));
+
+    /// <summary>
+    /// A command a ComposeGate claim or a step runner waits for, stopped at <paramref name="cap"/>: one that never exits
+    /// would otherwise hold the gate until the host restarts.
+    /// </summary>
+    private Job Capped(Job job, TimeSpan cap) => runner.StopAfter(job, cap, time);
 
     /// <summary>
     /// A read: its output reaches a screen only as the view the caller parses, never by job id, so the registry

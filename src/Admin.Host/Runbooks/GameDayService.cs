@@ -27,6 +27,13 @@ public sealed partial class GameDayService(
     /// <summary>What a person sends to confirm a cause the tool lists as <c>confirm</c>: the Cause button pressed a second time.</summary>
     public const string CauseConfirm = "cause";
 
+    /// <summary>
+    /// How long a cause or a restore may run before it is stopped (<see cref="JobCap"/>): the half is the claim, so a hung one
+    /// would hold <see cref="ComposeGate"/> until the host restarted. Each half bounds its own waits (the tool's README), so
+    /// this is reached only by one that never returns.
+    /// </summary>
+    public static readonly TimeSpan Cap = TimeSpan.FromMinutes(10);
+
     /// <summary>run-locally.md's <c>--list</c> with the flag that makes the listing one JSON document, which the tool's README gives a console.</summary>
     public static readonly string[] ListArguments = ["--list", "--json"];
 
@@ -85,7 +92,7 @@ public sealed partial class GameDayService(
     /// answered with the running one.
     /// </summary>
     public Claim Start(string runbook, GameDayMode mode, string? phase, string? kindPhase = null) =>
-        gate.Claim(Kind(runbook, mode, kindPhase ?? phase), () => runner.Start(Spec(Arguments(runbook, mode, phase), paths)));
+        gate.Claim(Kind(runbook, mode, kindPhase ?? phase), () => runner.StopAfter(runner.Start(Spec(Arguments(runbook, mode, phase), paths)), Cap, time));
 
     /// <summary>The tool's arguments for one half, as run-locally.md's "Game day" spells them; a phase is a cause's alone.</summary>
     public static string[] Arguments(string runbook, GameDayMode mode, string? phase) =>

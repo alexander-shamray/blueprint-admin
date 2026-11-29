@@ -232,6 +232,24 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         await WaitForAsync(() => service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false) is not null);
     }
 
+    [Fact]
+    public async Task A_tool_that_never_exits_is_stopped_at_its_cap_so_the_password_is_cleared_and_the_operator_freed()
+    {
+        Password().OnLongRunning("py", DeadLetterRecordings.Prefix + "replay ");
+
+        Job job = service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false)!;
+
+        // The tool's marker is written once it has started with its cap armed, so the advance cannot run ahead of it.
+        await WaitForAsync(() => job.Since(-1).Any(l => l.Text.StartsWith("$ py", StringComparison.Ordinal)));
+        time.Advance(DeadLetterService.ToolCap);
+        int exitCode = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        exitCode.ShouldBe(-1);
+        job.Since(-1).ShouldContain(l => l.Text.EndsWith($"did not finish within {DeadLetterService.ToolCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        runner.Started[^1].Arguments.ShouldContain("clear_password");
+        await WaitForAsync(() => service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false) is not null);
+    }
+
     [Theory]
     [InlineData("ordering-catalog-events_error", true)]
     [InlineData("bff-order-events_skipped", true)]

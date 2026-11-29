@@ -28,6 +28,12 @@ public sealed class ProjectionRebuildService(
 
     public static readonly TimeSpan DrainCap = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// How long the tool may run before it is stopped (<see cref="JobCap"/>): a hung tool would otherwise keep the rebuild's
+    /// claim, and the BFF it stopped, until the host restarted. Stopped, it is the tool not finishing, and the BFF is started.
+    /// </summary>
+    public static readonly TimeSpan ReplayCap = TimeSpan.FromMinutes(10);
+
     /// <summary>The Compose service that consumes <see cref="PlatformQueues.BffProjection"/>, owned by deploy/compose/services/web-bff.yml.</summary>
     public const string BffService = "web-bff";
 
@@ -167,7 +173,7 @@ public sealed class ProjectionRebuildService(
 
         try
         {
-            return await FollowAsync(job, runner.Start(replay));
+            return await FollowAsync(job, runner.StopAfter(runner.Start(replay), ReplayCap, time));
         }
         catch (Exception ex)
         {
