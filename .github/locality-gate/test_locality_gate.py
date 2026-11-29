@@ -845,11 +845,26 @@ class TheShippedMap(unittest.TestCase):
                                                     self.map)))
         self.assertEqual(admitted, [])
 
-    def test_a_new_registry_file_in_the_spa_needs_e(self) -> None:
-        for path in ("src/Admin.Web/.npmrc", "src/Admin.Web/projects/x/.npmrc", ".npmrc"):
-            problems = check(payload([path], touch_cell="`src/Admin.Web/**`, `.npmrc`"), self.map)
+    def test_a_new_dependency_or_registry_file_at_any_depth_needs_e(self) -> None:
+        # Untracked names, so the walk above cannot see them: each toolchain reads
+        # the nearest one up from the project, so one below the root counts too.
+        new = ("src/Admin.Web/.npmrc", "src/Admin.Web/projects/x/.npmrc", ".npmrc",
+               "src/Admin.Host/nuget.config", "src/Admin.Host/Directory.Packages.props",
+               "src/Admin.Host/Directory.Build.props", "src/Admin.Host/Directory.Build.targets",
+               "src/Admin.Host/Directory.Build.rsp", "src/Admin.Mcp/global.json",
+               "src/Admin.Web/projects/x/package.json", "src/Admin.Web/projects/x/package-lock.json",
+               "tests/Admin.Host.Tests/Directory.Build.props", "tools/x/package.json")
+        for path in new:
+            klass = "D" if path.startswith("tools/") else "A"
+            problems = check(payload([path], class_cell=klass, touch_cell=f"`{path}`"), self.map)
             self.assertTrue(any("does not include E" in p for p in problems), path)
-            self.assertEqual(check(payload([path], class_cell="E", touch_cell=f"`{path}`"), self.map), [])
+            self.assertEqual(check(payload([path], class_cell="E", touch_cell=f"`{path}`"), self.map), [], path)
+
+    def test_an_upper_cased_registry_file_is_e_s_and_passes_under_e(self) -> None:
+        for path in ("NuGet.Config", ".NPMRC", "src/Admin.Web/.NPMRC", "src/Admin.Host/NuGet.Config"):
+            self.assertEqual(check(payload([path], class_cell="E", touch_cell=f"`{path}`"), self.map), [], path)
+            problems = check(payload([path], class_cell="C", touch_cell=f"`{path}`"), self.map)
+            self.assertTrue(any("does not include E" in p for p in problems), path)
 
     def test_this_gate_is_a_class_d_change(self) -> None:
         files = [".github/locality-gate/classes.yml", ".github/locality-gate/locality_gate.py",
