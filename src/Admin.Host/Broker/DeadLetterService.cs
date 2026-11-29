@@ -144,8 +144,8 @@ public sealed partial class DeadLetterService(
 
     /// <summary>
     /// Clears the operator's password once at host start, so a host that died between a run's set and its clear
-    /// leaves the account as it ships (spec §5.5). Holds the operator for the clear, so it never lands under a run
-    /// just begun; null when a run already holds it, since that run's own clear follows.
+    /// leaves the account as it ships (spec §5.5). Unlisted, as no operator caused it. Holds the operator, so it never
+    /// lands under a run just begun; null when a run already holds it, since that run's own clear follows.
     /// </summary>
     public async Task<CommandOutput?> ClearAtStartAsync()
     {
@@ -156,7 +156,7 @@ public sealed partial class DeadLetterService(
 
         try
         {
-            return await ClearAsync();
+            return await compose.ExecAsync("rabbitmq", ClearPasswordArguments, CancellationToken.None);
         }
         finally
         {

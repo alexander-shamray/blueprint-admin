@@ -262,7 +262,7 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         output.Error.ShouldBeNull();
         ProcessSpec clear = runner.Started.ShouldHaveSingleItem();
         string.Join(' ', clear.Arguments).ShouldEndWith("clear_password dead-letter-operator");
-        clear.Listed.ShouldBeTrue();
+        clear.Listed.ShouldBeFalse();
         service.MintedPassword.ShouldBeNull();
         Password().OnLongRunning("py", DeadLetterRecordings.Prefix + "replay ");
         service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false).ShouldNotBeNull();
