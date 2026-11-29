@@ -332,7 +332,7 @@
     "3832686907334609778": "artifacts/game-day/{$INTERPOLATION}.log",
     "6392750076741693053": "in the backend clone.",
     "2230991014145352475": "This cause costs the stack ({$INTERPOLATION}):",
-    "1088670721354606752": "press Cause twice.",
+    "2526709509620988033": "press Cause, then Confirm.",
     "7185579895870217088": "type {$INTERPOLATION} to run it.",
     "6984744797390279168": "Undo returns when the stack is back, not when the alert has cleared; the table above shows when it does.",
     "7558764669620563535": "Runbook text",

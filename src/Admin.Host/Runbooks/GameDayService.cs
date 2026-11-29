@@ -24,7 +24,6 @@ public sealed partial class GameDayService(
     /// <summary>The tool, from the backend clone, as run-locally.md runs it.</summary>
     public const string Tool = "tools/game-day/game_day.py";
 
-    /// <summary>What a person sends to confirm a cause the tool lists as <c>confirm</c>: the Cause button pressed a second time.</summary>
     public const string CauseConfirm = "cause";
 
     /// <summary>

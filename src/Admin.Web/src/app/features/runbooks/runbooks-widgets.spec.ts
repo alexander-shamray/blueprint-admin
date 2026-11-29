@@ -279,17 +279,19 @@ describe('RunbooksWidgets', () => {
     expect(el(fixture).querySelector('app-output-pane')).not.toBeNull();
   });
 
-  it('arms the Cause button on the first press of a confirm phase and sends the word on the second', () => {
+  it('arms on a press of Cause and sends the word on a press of the Confirm button that appears', () => {
     const fixture = render();
     open(fixture, 'outbox-growth');
 
+    expect(el(fixture).querySelector('button.confirm')).toBeNull();
     button(fixture, 'button.cause').click();
     fixture.detectChanges();
 
     expect(host.runbookCause).not.toHaveBeenCalled();
-    expect(button(fixture, 'button.cause').textContent).toContain('Confirm: cause OutboxGrowth (outage)');
+    expect(button(fixture, 'button.cause').textContent?.trim()).toBe('Cause OutboxGrowth');
+    expect(button(fixture, 'button.confirm').textContent).toContain('Confirm: cause OutboxGrowth (outage)');
 
-    button(fixture, 'button.cause').click();
+    button(fixture, 'button.confirm').click();
     fixture.detectChanges();
 
     expect(host.runbookCause).toHaveBeenCalledWith('outbox-growth', null, 'cause');
@@ -326,7 +328,7 @@ describe('RunbooksWidgets', () => {
 
     button(fixture, 'button.cause').click();
     fixture.detectChanges();
-    button(fixture, 'button.cause').click();
+    button(fixture, 'button.confirm').click();
 
     expect(host.runbookCause).toHaveBeenCalledWith('error-rate', 'ErrorRateService', 'cause');
   });

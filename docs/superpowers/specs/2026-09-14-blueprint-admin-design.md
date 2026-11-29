@@ -1174,12 +1174,13 @@ container, cuts a grant or purges a queue and must not land in the middle of a D
 
 **Which causes take the typed confirmation is the tool's decision, not this console's.** Its catalogue gives each
 phase a `confirmation`, and the host maps it to what the request must carry (`GameDayService.ConfirmationFor`): `none`
-nothing (a cause that plants and removes rows by id), `confirm` the word `cause` (the screen's Cause button pressed a
-second time, for a cause that stops something the rest of the stack uses), and `typed` the runbook's name, as the wipe
-takes `down -v` typed (§8), for a cause that deletes what the game day did not put there. A word the tool adds later is taken
-as the strictest, so a cause is never easier to confirm than its owner meant. The host decides from its own read of the
-catalogue, never from what the request says its phase costs. The restore deletes nothing the cause did not make and is
-safe twice, so it takes none.
+nothing (a cause that plants and removes rows by id), `confirm` the word `cause` (for a cause that stops something the
+rest of the stack uses: the screen's Cause button only arms it, and a Confirm button of its own, shown beside it once
+armed, sends it, so a double-click or a held key on Cause sends nothing), and `typed` the runbook's name, as the wipe
+takes `down -v` typed (§8), for a cause that deletes what the game day did not put there. A word the tool adds later is
+taken as the strictest, so a cause is never easier to confirm than its owner meant. The host decides from its own read
+of the catalogue, never from what the request says its phase costs. The restore deletes nothing the cause did not make
+and is safe twice, so it takes none.
 
 A cause is destructive and stays until the restore, which returns when the stack is back and not when the alert has
 cleared; the screen shows the alert's state and the tool's `clears_within_seconds` for that. A restore does not take
