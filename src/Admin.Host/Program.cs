@@ -156,6 +156,7 @@ builder.Services.AddSingleton(sp =>
         recordDir,
         sp.GetRequiredService<TimeProvider>());
 });
+builder.Services.AddHostedService<DeadLetterPasswordReconciler>();
 
 // The runbooks are read from the sibling clone, never copied; FakePlatform has no clone to read, so it replays three of them.
 builder.Services.AddSingleton(sp => new GameDayService(

@@ -252,6 +252,36 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
             service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false) is not null);
     }
 
+    [Fact]
+    public async Task A_start_clears_the_password_a_host_that_died_mid_run_left_and_frees_the_operator()
+    {
+        runner.On("docker", ClearPassword, 0, "Clearing password");
+
+        CommandOutput output = (await service.ClearAtStartAsync()).ShouldNotBeNull();
+
+        output.Error.ShouldBeNull();
+        ProcessSpec clear = runner.Started.ShouldHaveSingleItem();
+        string.Join(' ', clear.Arguments).ShouldEndWith("clear_password dead-letter-operator");
+        clear.Listed.ShouldBeTrue();
+        service.MintedPassword.ShouldBeNull();
+        Password().OnLongRunning("py", DeadLetterRecordings.Prefix + "replay ");
+        service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task A_start_clear_never_lands_under_a_run_that_holds_the_operator()
+    {
+        Password().OnLongRunning("py", DeadLetterRecordings.Prefix + "replay ");
+        Job run = service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false)!;
+        await WaitForAsync(() => runner.Started.Any(s => s.FileName == "py"));
+
+        (await service.ClearAtStartAsync()).ShouldBeNull();
+
+        runner.Started.ShouldNotContain(s => s.Arguments.Contains("clear_password"));
+        await runner.StopAsync(runner.LastStarted!, TestContext.Current.CancellationToken);
+        await run.Completion;
+    }
+
     [Theory]
     [InlineData("ordering-catalog-events_error", true)]
     [InlineData("bff-order-events_skipped", true)]

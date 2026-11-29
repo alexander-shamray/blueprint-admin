@@ -142,6 +142,28 @@ public sealed partial class DeadLetterService(
     private Task<CommandOutput> SetAsync(string password, CancellationToken cancellationToken) =>
         compose.ExecListedAsync("rabbitmq", SetPasswordArguments(password), Secret(password), cancellationToken);
 
+    /// <summary>
+    /// Clears the operator's password once at host start, so a host that died between a run's set and its clear
+    /// leaves the account as it ships (spec §5.5). Holds the operator for the clear, so it never lands under a run
+    /// just begun; null when a run already holds it, since that run's own clear follows.
+    /// </summary>
+    public async Task<CommandOutput?> ClearAtStartAsync()
+    {
+        if (!TryEnter())
+        {
+            return null;
+        }
+
+        try
+        {
+            return await ClearAsync();
+        }
+        finally
+        {
+            Leave();
+        }
+    }
+
     /// <summary>Never cancelled: a clear abandoned with its caller's request would leave the account with a password.</summary>
     private Task<CommandOutput> ClearAsync() =>
         compose.ExecListedAsync("rabbitmq", ClearPasswordArguments, new HashSet<string>(), CancellationToken.None);
