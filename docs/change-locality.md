@@ -59,7 +59,8 @@ and this repository has no service, so the gate refuses it.
 **CI reads both rows.** The `gates` job in `.github/workflows/gates.yml`
 judges the change, and the workflow posts the verdict as `locality-gate`,
 which fails a PR on a path outside the class map or the declared touch set,
-on a path it leaves in the tree that its own `.gitignore` matches, force-added
+on a path class E's set names under a class that does not include E, on a path
+it leaves in the tree that its own `.gitignore` matches, force-added
 or not, and in any class on a path `OWNER_ONLY` in
 `.github/locality-gate/locality_gate.py` names, with its reason.
 `/review-branch` and `/ship` also run `bash .claude/scripts/pr-locality.sh`.
@@ -70,7 +71,7 @@ or not, and in any class on a path `OWNER_ONLY` in
 | **B — shared mechanism** | `AdminOptions`, SSE client, identity state, `LoopbackOriginGuard` | one shared Host or `src/Admin.Web/src/app/core/**` / `shared/**` area, and the one screen spec that proves the wiring | two core areas in one PR; the frozen plan |
 | **C — a rule moved** | FakePlatform becomes required for a new surface; loopback policy tightens | code and tests; the single spec section the change amends | every historical paragraph; the plan; `CLAUDE.md` |
 | **D — docs or harness** | a new `/command`, this contract, a CI job | only the documents, `tools/**`, `.claude/**`, `.github/**`, `.harness/**`, `CLAUDE.md`, and root config the touch-set row names | `src/**` — that absence is load-bearing |
-| **E — dependency graph** | add a package, raise a pin | `Directory.Packages.props` with the `.csproj`; or `src/Admin.Web/package.json` with the lockfile; `global.json` / `BlueprintAdmin.slnx` when those pins move; `nuget.config` when a package's source does | the sections that use the package |
+| **E — dependency graph** | add a package, raise a pin | `Directory.Packages.props` with the `.csproj`; or `src/Admin.Web/package.json` with the lockfile; `global.json` / `BlueprintAdmin.slnx` when those pins move; `nuget.config` or an `.npmrc` when a package's source does | the sections that use the package |
 
 Notes:
 

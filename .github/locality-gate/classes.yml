@@ -26,6 +26,11 @@
 # `| Touch set |` row is the second, sharper check the gate makes, and a
 # Class A change that edits Host and Web is inside this map and outside its
 # own declared set. Both checks have to pass.
+#
+# Class E's set is also a fence. A path it names is refused under any class
+# that does not include E, whatever the other class's set admits: A, B and C
+# reach `src/**`, which holds the project files and the SPA's manifest,
+# lockfile and registry config, and a dependency change is E's (#885).
 
 # A -- local. One slice of the host or the SPA, and the tests that cover it.
 # The map names both trees; the touch set names which one.
@@ -67,7 +72,8 @@ D:
   - '.codeindexignore'
 
 # E -- dependency graph. Exact pins on both toolchains, the solution, the
-# SDK, the SPA lockfile with its manifest, and where NuGet restores from.
+# SDK, the SPA lockfile with its manifest, and where NuGet and npm restore
+# from.
 E:
   - 'Directory.Packages.props'
   - 'Directory.Build.props'
@@ -82,3 +88,5 @@ E:
   - 'src/Admin.Web/package.json'
   - 'src/Admin.Web/package-lock.json'
   - '.nvmrc'
+  - '.npmrc'
+  - '**/.npmrc'

@@ -448,10 +448,32 @@ class Verdicts(unittest.TestCase):
                  "src/BuildingBlocks/Common.Web/Thing.cs"]
         touch = "`src/BuildingBlocks/Common.Web/**`, `Directory.Packages.props`"
         self.assertEqual(check(payload(files, class_cell="B+E", touch_cell=touch), self.map), [])
-        # And without E, the pin is outside B alone.
+        # And without E, the pin and the project file B's own set reaches are both E's.
         problems = check(payload(files, class_cell="B", touch_cell=touch), self.map)
+        self.assertEqual(len(problems), 2)
+        self.assertTrue(any("Directory.Packages.props" in p and "class E" in p for p in problems))
+        self.assertTrue(any("Common.Web.csproj" in p and "class E" in p for p in problems))
+
+    def test_a_dependency_file_inside_another_class_s_set_needs_e(self) -> None:
+        # #885: A reaches src/Services/**, which holds the project file, so the
+        # class map alone passes a PackageReference added under Class A.
+        files = ["src/Services/Catalog/Catalog.csproj", "src/Services/Catalog/X.cs"]
+        problems = check(payload(files), self.map)
         self.assertEqual(len(problems), 1)
-        self.assertIn("Directory.Packages.props", problems[0])
+        self.assertIn("src/Services/Catalog/Catalog.csproj", problems[0])
+        self.assertIn("does not include E", problems[0])
+        touch = "`src/Services/Catalog/**`, `**/*.csproj`"
+        self.assertEqual(check(payload(files, class_cell="A+E", touch_cell=touch), self.map), [])
+
+    def test_a_dependency_file_is_matched_case_folded_and_at_either_end_of_a_rename(self) -> None:
+        upper = check(payload(["src/Services/Catalog/Catalog.CSPROJ"]), self.map)
+        self.assertEqual(len(upper), 1)
+        self.assertIn("does not include E", upper[0])
+        moved = check(payload([{"filename": "src/Services/Catalog/Old.txt",
+                                "previous_filename": "src/Services/Catalog/Catalog.csproj",
+                                "status": "renamed"}]), self.map)
+        self.assertEqual(len(moved), 1)
+        self.assertIn("Catalog.csproj", moved[0])
 
     def test_class_d_does_not_reach_src(self) -> None:
         problems = check(payload(["docs/testing.md", "src/Services/Catalog/X.cs"],
@@ -796,6 +818,38 @@ class TheShippedMap(unittest.TestCase):
                                  class_cell="E", touch_cell="`Directory.Packages.props`, `**/*.csproj`"),
                          self.map)
         self.assertEqual(problems, [])
+
+    # A file of one of these names is a dependency or registry file wherever it sits.
+    MANIFEST = re.compile(r"(^|/)(package\.json|package-lock\.json|\.npmrc|[^/]*\.csproj|nuget\.config|global\.json"
+                          r"|\.nvmrc|Directory\.[^/]*\.(props|targets|rsp)|[^/]*\.slnx?)$", re.IGNORECASE)
+
+    def tracked_manifests(self) -> list[str]:
+        listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
+        paths = [p for p in listed.stdout.decode("utf-8").split("\0") if p and self.MANIFEST.search(p)]
+        # The walk must find the files #885 names, or every assertion below is over an empty subject.
+        for expected in ("src/Admin.Web/package.json", "src/Admin.Web/package-lock.json", "src/Admin.Web/.npmrc",
+                         "src/Admin.Host/Admin.Host.csproj"):
+            self.assertIn(expected, paths)
+        return paths
+
+    def test_every_tracked_dependency_file_is_in_class_e_s_set(self) -> None:
+        # A manifest the set does not name is one the fence below silently stops covering.
+        matchers = [matcher(token) for token in self.map["E"]]
+        outside = [path for path in self.tracked_manifests() if not any(match(path) for match in matchers)]
+        self.assertEqual(outside, [])
+
+    def test_every_tracked_dependency_file_needs_e_in_every_other_class(self) -> None:
+        admitted = sorted(f"{klass}: {path}" for path in self.tracked_manifests() for klass in "ABCD"
+                          if not any("does not include E" in p
+                                     for p in check(payload([path], class_cell=klass, touch_cell=f"`{path}`"),
+                                                    self.map)))
+        self.assertEqual(admitted, [])
+
+    def test_a_new_registry_file_in_the_spa_needs_e(self) -> None:
+        for path in ("src/Admin.Web/.npmrc", "src/Admin.Web/projects/x/.npmrc", ".npmrc"):
+            problems = check(payload([path], touch_cell="`src/Admin.Web/**`, `.npmrc`"), self.map)
+            self.assertTrue(any("does not include E" in p for p in problems), path)
+            self.assertEqual(check(payload([path], class_cell="E", touch_cell=f"`{path}`"), self.map), [])
 
     def test_this_gate_is_a_class_d_change(self) -> None:
         files = [".github/locality-gate/classes.yml", ".github/locality-gate/locality_gate.py",
