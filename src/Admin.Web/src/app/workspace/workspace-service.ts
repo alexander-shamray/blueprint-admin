@@ -19,7 +19,8 @@ export const KEEPALIVE_MAX_BYTES = 64 * 1024;
 
 /**
  * Where saving stands, for the top bar. `unavailable` is a workspace that could not be read, so there is no etag to
- * save over and nothing is sent; `conflict` is a 412, holding what the other tab saved.
+ * save over and nothing is sent; `newer` is one a newer console wrote (§6.3), which a reload of this one does not
+ * change, and nothing is sent either; `conflict` is a 412, holding what the other tab saved.
  */
 export type SaveState =
   | { kind: 'saved' }
@@ -27,7 +28,8 @@ export type SaveState =
   | { kind: 'saving' }
   | { kind: 'failed'; message: string }
   | { kind: 'conflict'; theirs: Workspace; etag: string }
-  | { kind: 'unavailable'; message: string };
+  | { kind: 'unavailable'; message: string }
+  | { kind: 'newer'; message: string };
 
 /**
  * The operator's pages, held for the whole session and saved to the host (widget-workspace spec §4.1, §6). Every
@@ -45,9 +47,9 @@ export class WorkspaceService {
   readonly saveState = signal<SaveState>({ kind: 'saved' });
   /**
    * True while this tab holds a change the host does not: one pending or saving, or one a failed save or a conflict
-   * left behind. `unavailable` is not one: nothing can be saved this session, so a wait would keep nothing.
+   * left behind. `unavailable` and `newer` are not: nothing can be saved this session, so a wait would keep nothing.
    */
-  readonly unsaved = computed(() => !['saved', 'unavailable'].includes(this.saveState().kind));
+  readonly unsaved = computed(() => !['saved', 'unavailable', 'newer'].includes(this.saveState().kind));
   /** Edit layout: the grid is locked unless this is on (§7.2). */
   readonly editing = signal(false);
   /** The page the router has open; the shell's title and page actions follow it. */
@@ -117,7 +119,8 @@ export class WorkspaceService {
       },
       error: (e: unknown) => {
         this.loaded.set(true);
-        this.saveState.set({ kind: 'unavailable', message: describe(e) });
+        const kind = e instanceof HttpErrorResponse && e.status === 409 ? 'newer' : 'unavailable';
+        this.saveState.set({ kind, message: describe(e) });
       },
     });
   }
@@ -353,7 +356,7 @@ export class WorkspaceService {
   private schedule(delay = SAVE_DELAY_MS): void {
     const kind = this.saveState().kind;
     // Nothing to save over, or a conflict the operator has not settled: a save now would only repeat the refusal.
-    if (this.etag === null || kind === 'unavailable' || kind === 'conflict') return;
+    if (this.etag === null || kind === 'unavailable' || kind === 'newer' || kind === 'conflict') return;
     if (this.timer !== null) clearTimeout(this.timer);
     this.saveState.set({ kind: 'pending' });
     // At once, not when the effect next runs: a reload can follow an edit before change detection does (#909).
