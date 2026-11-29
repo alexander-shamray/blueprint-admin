@@ -13,6 +13,7 @@ using Admin.Host.Tests.TestSupport;
 using Admin.Host.Transcript;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -238,15 +239,18 @@ public sealed class FixtureRecorderTests : IDisposable
         string frontend = Directory.CreateDirectory(Path.Combine(root.FullName, "frontend")).FullName;
         File.WriteAllText(Path.Combine(frontend, "package.json"), "{}");
         using AdminHostFactory factory = new();
-        using WebApplicationFactory<Program> recording = factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration(c =>
-            c.AddInMemoryCollection(new Dictionary<string, string?>
+        using WebApplicationFactory<Program> recording = factory.WithWebHostBuilder(b => b
+            .ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Admin:FakePlatform"] = "false",
                 ["Admin:Record"] = "true",
                 ["Admin:RecordDir"] = Fixtures,
                 ["Admin:BackendDir"] = Path.Combine(root.FullName, "backend"),
                 ["Admin:FrontendDir"] = frontend,
-            })));
+            }))
+            // Its compose file names the live stack's project, so a start clear here would reach a real broker.
+            .ConfigureTestServices(s =>
+                s.Remove(s.Single(d => d.ImplementationType == typeof(DeadLetterPasswordReconciler)))));
 
         recording.Services.GetRequiredService<IProcessRunner>().ShouldBeOfType<TranscribingProcessRunner>().Inner
             .ShouldBeOfType<RecordingProcessRunner>();
