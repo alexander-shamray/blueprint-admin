@@ -45,6 +45,12 @@ public sealed partial class DeadLetterService(
     /// <summary>How many messages one inspection reads and puts back; the tool's own default is 100.</summary>
     public const int InspectLimit = 20;
 
+    /// <summary>
+    /// How long the tool may run before it is stopped (<see cref="JobCap"/>): a hung tool would otherwise keep the operator's
+    /// password set and the run held, so every later inspect or move would be refused until the host restarted.
+    /// </summary>
+    public static readonly TimeSpan ToolCap = TimeSpan.FromMinutes(10);
+
     /// <summary>The prefix the tool gives the stderr line that is the last copy of a message it could not record.</summary>
     public const string UnrecordedPrefix = "unrecorded ";
 
@@ -237,7 +243,7 @@ public sealed partial class DeadLetterService(
             job.Append(OutputStream.Stdout, $"Each message is written to {files.Value.Record} before it leaves {queue}; keep that file.");
         }
 
-        Job step = runner.Start(MoveSpec(verb, queue, messageIds, files, paths, password));
+        Job step = runner.StopAfter(runner.Start(MoveSpec(verb, queue, messageIds, files, paths, password)), ToolCap, time);
         job.Append(OutputStream.Stdout, $"$ {step.Spec.CommandLine}");
 
         await foreach (OutputLine line in step.FollowToEnd(CancellationToken.None))
