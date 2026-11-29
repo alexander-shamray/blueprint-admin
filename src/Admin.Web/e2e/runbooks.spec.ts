@@ -12,11 +12,18 @@ test('a runbook is caused, watched firing beside its text, and undone', async ({
   await expect(text.getByRole('heading', { level: 3 })).toContainText('Runbook');
   await expect(detail.locator('td.state')).toHaveText('[inactive]');
 
-  // An outage takes the Cause button twice: the first press arms it and names what it costs.
+  // An outage takes two buttons: Cause arms it, and the Confirm button that appears names what it costs and sends. A
+  // double-click on Cause only arms: the host is asked to cause nothing.
+  const causes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/cause')) causes.push(request.url());
+  });
   const cause = detail.getByRole('button', { name: /^Cause OutboxGrowth/ });
-  await cause.click();
-  await expect(detail.getByRole('button', { name: 'Confirm: cause OutboxGrowth (outage)' })).toBeVisible();
-  await detail.getByRole('button', { name: 'Confirm: cause OutboxGrowth (outage)' }).click();
+  const confirm = detail.getByRole('button', { name: 'Confirm: cause OutboxGrowth (outage)' });
+  await cause.dblclick();
+  await expect(confirm).toBeVisible();
+  expect(causes).toEqual([]);
+  await confirm.click();
 
   const log = page.getByRole('log', { name: 'Job output' });
   await expect(log).toContainText('game day: cause OK');

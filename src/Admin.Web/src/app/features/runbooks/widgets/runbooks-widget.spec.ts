@@ -245,6 +245,35 @@ describe('RunbooksWidget', () => {
   });
 
   describe('confirmations', () => {
+    const causeButton = (fixture: ReturnType<typeof render>) =>
+      fixture.nativeElement.querySelector('button.cause') as HTMLButtonElement;
+
+    it('arm and send nothing on two presses of Cause in the same tick', () => {
+      const fixture = render();
+      open(fixture, 'outbox-growth');
+      const cause = causeButton(fixture);
+
+      cause.click();
+      cause.click();
+
+      expect(fixture.componentInstance.armed()).toBe(true);
+      expect(host['runbookCause']).not.toHaveBeenCalled();
+    });
+
+    // A double-click, or Enter held on the focused button: the screen redraws between the presses.
+    it('send nothing however often Cause is pressed again once armed', () => {
+      const fixture = render();
+      open(fixture, 'outbox-growth');
+
+      for (let press = 0; press < 3; press++) {
+        causeButton(fixture).click();
+        fixture.detectChanges();
+      }
+
+      expect(fixture.componentInstance.armed()).toBe(true);
+      expect(host['runbookCause']).not.toHaveBeenCalled();
+    });
+
     it('start disarmed on return: the first press of a confirm cause is not kept', () => {
       const first = render();
       open(first, 'outbox-growth');

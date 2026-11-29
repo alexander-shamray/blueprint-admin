@@ -56,7 +56,7 @@ tr.firing td {
   flex-wrap: wrap;
   margin: 0.5rem 0;
 }
-.cause.armed {
+.confirm {
   background: var(--app-error-bg);
   border-color: var(--app-error);
   font-weight: 600;
