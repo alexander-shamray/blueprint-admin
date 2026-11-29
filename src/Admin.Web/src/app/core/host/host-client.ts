@@ -319,11 +319,12 @@ export class HostClient {
 
   /**
    * Saves a whole workspace over the one `etag` names. A 412 is an answer, not a failure: another tab saved first,
-   * and the body is what it saved, with its etag. Anything else (400, 413, 500, no host) is an error.
+   * and the body is what it saved, with its etag. Anything else (400, 413, 500, no host) is an error. With
+   * `keepalive` the request outlives the page that sent it, which a browser allows only a small body.
    */
-  saveWorkspace(workspace: Workspace, etag: string): Observable<WorkspaceSave> {
+  saveWorkspace(workspace: Workspace, etag: string, keepalive = false): Observable<WorkspaceSave> {
     return this.http
-      .put<Workspace>('/api/workspace', workspace, { observe: 'response', headers: { 'If-Match': etag } })
+      .put<Workspace>('/api/workspace', workspace, { observe: 'response', headers: { 'If-Match': etag }, keepalive })
       .pipe(
         map((r): WorkspaceSave => ({ kind: 'saved', etag: r.headers.get('ETag') ?? '' })),
         catchError((e: unknown) =>

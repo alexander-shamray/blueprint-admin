@@ -1,5 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { HostClient } from '../core/host/host-client';
 import { isScreenPath } from '../screens';
@@ -9,6 +10,12 @@ import { PAGE_ROWS, Page, WidgetInstance, Workspace, newId } from './workspace-t
 
 /** How long after the last change a save waits (widget-workspace spec §6.2: "about 1 s"). */
 export const SAVE_DELAY_MS = 1000;
+
+/**
+ * The largest body, in bytes, a browser takes on a request that outlives its page (the Fetch standard's keepalive
+ * quota). A larger save goes as a plain request, which leaving may abort; the leave question is what covers it.
+ */
+export const KEEPALIVE_MAX_BYTES = 64 * 1024;
 
 /**
  * Where saving stands, for the top bar. `unavailable` is a workspace that could not be read, so there is no etag to
@@ -25,7 +32,8 @@ export type SaveState =
 /**
  * The operator's pages, held for the whole session and saved to the host (widget-workspace spec §4.1, §6). Every
  * change goes through `change`, which saves about a second after the last one and never while a widget is being
- * dragged or resized, so a drag is one save rather than one per frame.
+ * dragged or resized, so a drag is one save rather than one per frame. A page being hidden waits for neither: what is
+ * pending goes at once, and leaving is questioned while the host does not hold a change.
  */
 @Injectable({ providedIn: 'root' })
 export class WorkspaceService {
@@ -35,6 +43,11 @@ export class WorkspaceService {
   readonly workspace = signal<Workspace>(defaultWorkspace());
   readonly loaded = signal(false);
   readonly saveState = signal<SaveState>({ kind: 'saved' });
+  /**
+   * True while this tab holds a change the host does not: one pending or saving, or one a failed save or a conflict
+   * left behind. `unavailable` is not one: nothing can be saved this session, so a wait would keep nothing.
+   */
+  readonly unsaved = computed(() => !['saved', 'unavailable'].includes(this.saveState().kind));
   /** Edit layout: the grid is locked unless this is on (§7.2). */
   readonly editing = signal(false);
   /** The page the router has open; the shell's title and page actions follow it. */
@@ -58,6 +71,29 @@ export class WorkspaceService {
   private revision = 0;
   /** Bumped by an import, whose etag a save that was already on its way must not overwrite. */
   private epoch = 0;
+  private readonly document = inject(DOCUMENT);
+
+  constructor() {
+    const view = this.document.defaultView;
+    const leaving = (): void => this.flush();
+    const hidden = (): void => {
+      if (this.document.visibilityState === 'hidden') this.flush();
+    };
+    view?.addEventListener('pagehide', leaving);
+    this.document.addEventListener('visibilitychange', hidden);
+    inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('pagehide', leaving);
+      this.document.removeEventListener('visibilitychange', hidden);
+    });
+    // Listened for only while there is something to lose: a standing `beforeunload` listener can keep a browser from
+    // caching the page for Back.
+    const question = (event: BeforeUnloadEvent): void => event.preventDefault();
+    effect((onCleanup) => {
+      if (!this.unsaved()) return;
+      view?.addEventListener('beforeunload', question);
+      onCleanup(() => view?.removeEventListener('beforeunload', question));
+    });
+  }
 
   load(): void {
     this.host.workspace().subscribe({
@@ -314,13 +350,32 @@ export class WorkspaceService {
     if (this.saveState().kind === 'pending') this.schedule(0);
   }
 
+  /**
+   * The page is being hidden, and may not come back: a pending save goes now, drag or none, since the workspace holds
+   * only what a drag has ended with. One already on its way is left to arrive, and an edit made behind it cannot go
+   * until that save has named the next etag, which is what the leave question is for.
+   */
+  private flush(): void {
+    if (this.saveState().kind !== 'pending' || this.inFlight) return;
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+    this.send();
+  }
+
   private save(): void {
-    if (this.dragging || this.inFlight || this.etag === null) return;
+    if (!this.dragging) this.send();
+  }
+
+  private send(): void {
+    if (this.inFlight || this.etag === null) return;
     const sent = this.revision;
     const epoch = this.epoch;
+    const workspace = this.workspace();
+    // Every save, not only a flushed one: leaving the page must not abort one already on its way either.
+    const keepalive = new TextEncoder().encode(JSON.stringify(workspace)).length <= KEEPALIVE_MAX_BYTES;
     this.inFlight = true;
     this.saveState.set({ kind: 'saving' });
-    this.host.saveWorkspace(this.workspace(), this.etag).subscribe({
+    this.host.saveWorkspace(workspace, this.etag, keepalive).subscribe({
       next: (answer) => {
         this.inFlight = false;
         if (epoch !== this.epoch) return this.resumeAfterImport();
@@ -333,7 +388,8 @@ export class WorkspaceService {
         }
         this.etag = answer.etag;
         this.saveState.set({ kind: 'saved' });
-        if (this.revision !== sent) this.schedule();
+        // A hidden page waits for nothing: it may be gone before a delay has passed.
+        if (this.revision !== sent) this.schedule(this.document.visibilityState === 'hidden' ? 0 : SAVE_DELAY_MS);
       },
       error: (e: unknown) => {
         this.inFlight = false;
