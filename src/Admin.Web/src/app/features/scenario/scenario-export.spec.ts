@@ -142,6 +142,18 @@ describe('buildExport', () => {
     expect(md).toContain('- `scenario-abc-order` — Order');
   });
 
+  it("escapes a backslash before a pipe, so a step's title cannot break out of its table cell", () => {
+    const md = buildExport(input({ steps: [step({ key: 'order', title: String.raw`a\|b\ ` })] }));
+
+    expect(md).toContain(String.raw`| 1 | a\\\|b\\  | ok |`);
+  });
+
+  it('folds every kind of line break in a table cell, a lone carriage return included', () => {
+    const md = buildExport(input({ steps: [step({ key: 'order', title: 'a\r\nb\rc\nd' })] }));
+
+    expect(md).toContain('| 1 | a b c d | ok |');
+  });
+
   it('writes the trace timeline per id, and says so for an id that was not read', () => {
     const md = buildExport(input());
 
