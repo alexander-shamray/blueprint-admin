@@ -351,8 +351,10 @@ file where it is, and every route of §6.2 answers 409 naming the file and
 both versions, so the SPA shows the default pages and saves nothing until a
 console that reads it runs again. Worktrees of this repository share one
 `Admin:DataDir`, so an older build is one checkout away. Only a file that is
-not a workspace at all is moved aside, to `workspace.unreadable-*.json`, and
-the read that moved it names where, which the SPA says until dismissed. Each
+not a workspace at all is moved aside, to `workspace.unreadable-*.json`; when
+the `GET /api/workspace` the SPA opens with is what moved it, that answer
+names where, which the SPA says until dismissed, and a move made by any
+other route is said only in the host's log. Each
 widget type validates its own `config` when it renders, and falls
 back to its defaults for anything it does not accept. A change to the schema bumps `version` and adds
 a migration the host runs on read; a test holds each migration. A

@@ -54,7 +54,7 @@ public static class WorkspaceEndpoints
         {
             WorkspaceSnapshot snapshot = store.Read();
 
-            // The default is not what is saved, so it is not offered as the saved workspace's download.
+            // A newer console's file is still saved and is not this default, so the default is not offered as its download.
             return snapshot.Newer is not null
                 ? WrittenByNewer(snapshot.Newer)
                 : Results.File(System.Text.Encoding.UTF8.GetBytes(snapshot.Json), "application/json", "blueprint-admin-workspace.json");
