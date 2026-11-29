@@ -190,8 +190,9 @@ fault, and two classes, or two pull requests, are the answer.
 the gate here refuses it.** The helper reads each class's map as a reach only;
 `.github/locality-gate/locality_gate.py` also refuses a path class E's map names
 unless the class includes E (#885). A body that changes a project file, the SPA
-manifest, lockfile or an `.npmrc` without E gets a clean verdict from the helper
-and goes red in CI; declaring E is the answer.
+manifest, lockfile or any other file E's map names inside the declared class's
+own map, without E, gets a clean verdict from the helper and goes red in CI; declaring E
+is the answer.
 
 **A session writes the task list as `.harness/agent-rules.md` says, by no route
 of this repository's own.** The file sits outside every checkout;
