@@ -79,17 +79,24 @@ export class AssistantClient {
     // With a deadline: client calls are answered one after another, so one POST that hangs would hold the rest.
     const response = await this.http(`${this.conversation(id)}/tool-results`, {
       ...json('POST', result),
-      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
     });
     if (!response.ok && response.status !== 404) throw await problem(response);
   }
 
   async cancel(id: string): Promise<void> {
-    await this.http(`${this.conversation(id)}/cancel`, { method: 'POST' });
+    // A 404 is a conversation the host no longer holds, so no turn of it is left to stop. With a deadline: a Stop that
+    // hangs would otherwise show nothing.
+    const response = await this.http(`${this.conversation(id)}/cancel`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+    });
+    if (!response.ok && response.status !== 404) throw await problem(response);
   }
 
   async forget(id: string): Promise<void> {
-    await this.http(this.conversation(id), { method: 'DELETE' });
+    const response = await this.http(this.conversation(id), { method: 'DELETE' });
+    if (!response.ok && response.status !== 404) throw await problem(response);
   }
 
   /**
@@ -123,8 +130,8 @@ export class AssistantClient {
   }
 }
 
-/** How long the host is given to take a client tool's answer before the client gives up on that one call. */
-const ANSWER_TIMEOUT_MS = 15_000;
+/** How long the host is given to take a client tool's answer or a Stop before the client gives up on that one POST. */
+const POST_TIMEOUT_MS = 15_000;
 
 function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
@@ -146,7 +153,10 @@ export interface ConversationState {
   running: boolean;
   lastEventId: number;
   /** Why the last action failed, as a code the client words, with the host's detail when it gave one. */
-  problem: { code: 'turn-running' | 'failed' | 'unreadable' | 'provider' | 'gone'; detail: string | null } | null;
+  problem: {
+    code: 'turn-running' | 'failed' | 'stop-failed' | 'unreadable' | 'provider' | 'gone';
+    detail: string | null;
+  } | null;
 }
 
 export const EMPTY_CONVERSATION: ConversationState = {
@@ -274,8 +284,23 @@ export class AssistantConversation {
     }
   }
 
+  /** Asks the host to end the running turn. It stays marked running until the host says it ended. */
   async cancel(): Promise<void> {
-    if (this.state.id && this.state.running) await this.client.cancel(this.state.id);
+    const id = this.state.id;
+    if (!id || !this.state.running) return;
+    const sent = this.sends;
+    // An earlier Stop's failure goes first, so the same failure again is shown anew.
+    if (this.state.problem?.code === 'stop-failed') this.update({ ...this.state, problem: null });
+    try {
+      await this.client.cancel(id);
+    } catch (e) {
+      // A turn that ended, or was left, while the Stop was on its way has nothing left to stop.
+      if (sent !== this.sends || id !== this.state.id || !this.state.running) return;
+      this.update({
+        ...this.state,
+        problem: { code: 'stop-failed', detail: e instanceof Error ? e.message : String(e) },
+      });
+    }
   }
 
   /** Forgets the conversation here and on the host; the next message opens a new one. */
@@ -422,7 +447,8 @@ export class AssistantConversation {
   }
 
   private update(state: ConversationState): void {
-    this.state = state;
-    this.onChange(state);
+    // A failed Stop is news only while its turn runs, however the turn came to end.
+    this.state = !state.running && state.problem?.code === 'stop-failed' ? { ...state, problem: null } : state;
+    this.onChange(this.state);
   }
 }
