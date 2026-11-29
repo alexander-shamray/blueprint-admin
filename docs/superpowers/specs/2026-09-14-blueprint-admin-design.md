@@ -284,7 +284,7 @@ does not keep them (`ProcessSpec.Listed`): their output reaches a screen only
 as the view the caller parses, and kept, the Stack screen's `ps` poll alone
 would push an exited `npm start`, and the output that says why it died, past
 `JobRegistry.KeepExited` within minutes. An `exec` the operator caused rather
-than a screen polled, the dead-letter operator's password set and clear (§5.5),
+than a screen polled, a dead-letter run's password set and clear (§5.5),
 is kept (`ComposeService.ExecListedAsync`).
 
 ### 5.3 Compose
@@ -990,7 +990,7 @@ built, with the identity it went as and the status that came back.
 What the screens poll is left out by the line `/jobs` already draws:
 `TranscribingProcessRunner` keeps a process only when `ProcessSpec.Listed`
 says the registry would (§5.2), so `ps` and the `exec` reads never appear; the
-dead-letter operator's password set and clear are `exec`s the operator caused,
+password set and clear of a dead-letter run are `exec`s the operator caused,
 and are listed (`ComposeService.ExecListedAsync`). A process is
 let go once it exits and only its exit code kept, so the transcript never holds
 an output ring the registry has trimmed. A request takes its place when it is
