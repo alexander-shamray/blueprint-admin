@@ -46,8 +46,8 @@ public sealed partial class DeadLetterService(
     public const int InspectLimit = 20;
 
     /// <summary>
-    /// How long the tool may run before it is stopped (<see cref="JobCap"/>): a hung tool would otherwise keep the operator's
-    /// password set and the run held, so every later inspect or move would be refused until the host restarted.
+    /// How long the tool may run before it is stopped (<see cref="JobCap"/>): a hung tool would otherwise keep the
+    /// operator's password set and the run held, so every later inspect or move would be refused until a restart.
     /// </summary>
     public static readonly TimeSpan ToolCap = TimeSpan.FromMinutes(10);
 
@@ -243,7 +243,8 @@ public sealed partial class DeadLetterService(
             job.Append(OutputStream.Stdout, $"Each message is written to {files.Value.Record} before it leaves {queue}; keep that file.");
         }
 
-        Job step = runner.StopAfter(runner.Start(MoveSpec(verb, queue, messageIds, files, paths, password)), ToolCap, time);
+        ProcessSpec move = MoveSpec(verb, queue, messageIds, files, paths, password);
+        Job step = runner.StopAfter(runner.Start(move), ToolCap, time);
         job.Append(OutputStream.Stdout, $"$ {step.Spec.CommandLine}");
 
         await foreach (OutputLine line in step.FollowToEnd(CancellationToken.None))
