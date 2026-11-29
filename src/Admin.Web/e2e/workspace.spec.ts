@@ -105,16 +105,53 @@ test('a correlation-id link re-points a Trace widget that follows on the same pa
   await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
 });
 
-test('the Platform map polls nothing until its auto-refresh is switched on in its settings', async ({ page }) => {
-  const reads: string[] = [];
+/**
+ * The reads of one endpoint the page has sent, and how many of them have ended. A widget sends its first read from its
+ * constructor, so once every widget that reads the endpoint has rendered, `settled` counts every first read.
+ */
+interface Reads {
+  sent: () => number;
+  settled: () => Promise<number>;
+}
+
+function readsOf(page: Page, matches: (url: string) => boolean): Reads {
+  let sent = 0;
+  let ended = 0;
   page.on('request', (r) => {
-    if (r.url().endsWith('/api/platform/map')) reads.push(r.url());
+    if (matches(r.url())) sent++;
   });
+  const end = (r: Request): void => {
+    if (matches(r.url())) ended++;
+  };
+  page.on('requestfinished', end);
+  page.on('requestfailed', end);
+  return {
+    sent: () => sent,
+    settled: async () => {
+      await expect.poll(() => ended).toBe(sent);
+      return sent;
+    },
+  };
+}
+
+/**
+ * A minute on the page's fake clock (`page.clock.install()` before the page loads), longer than any widget's poll
+ * interval, then a round trip to the host: a read a fired timer sent has been seen once the page's own later request
+ * answers. The feeds' intervals are not imported: their modules load Angular, which this Node process cannot.
+ */
+async function runAMinute(page: Page): Promise<void> {
+  await page.clock.runFor('01:00');
+  await page.evaluate(() => fetch('/api/config').then((r) => r.status));
+}
+
+test('the Platform map polls nothing until its auto-refresh is switched on in its settings', async ({ page }) => {
+  const reads = readsOf(page, (url) => url.endsWith('/api/platform/map'));
+  await page.clock.install();
   await page.goto('/map');
   await expect(page.locator('section.service').first()).toBeVisible();
-  const first = reads.length;
-  await page.waitForTimeout(6000);
-  expect(reads.length).toBe(first);
+  const first = await reads.settled();
+  await runAMinute(page);
+  expect(reads.sent()).toBe(first);
 
   await page.getByRole('button', { name: 'Edit layout' }).click();
   await page.getByRole('button', { name: 'Configure Platform map' }).click();
@@ -123,14 +160,19 @@ test('the Platform map polls nothing until its auto-refresh is switched on in it
   await settings.getByLabel('Refresh every 5 s').check();
   await settings.getByRole('button', { name: 'Apply' }).click();
 
-  await expect.poll(() => reads.length, { timeout: 12_000 }).toBeGreaterThan(first + 1);
+  // The same clock drives the poll once it is on, so the minute above was one a poll would have filled. A tick is
+  // skipped while a read is out, so each pass moves the clock again rather than counting on one jump.
+  await expect
+    .poll(async () => {
+      await runAMinute(page);
+      return reads.sent();
+    })
+    .toBeGreaterThan(first + 1);
 });
 
 test('the built-in Broker page renders its six widgets, none polling until switched on', async ({ page }) => {
-  const polled: string[] = [];
-  page.on('request', (r) => {
-    if (r.url().includes('/api/broker/queues')) polled.push(r.url());
-  });
+  const reads = readsOf(page, (url) => url.includes('/api/broker/queues'));
+  await page.clock.install();
   await page.goto('/broker');
 
   await expect(page.locator('gridster-item .ws-head .ws-title')).toHaveText([
@@ -141,11 +183,13 @@ test('the built-in Broker page renders its six widgets, none polling until switc
     'Permissions',
     'Bindings',
   ]);
+  // Both widgets that read the queues have rendered, so each has sent its first read; the BFF projection's is lazy.
   await expect(page.locator('table.queues tbody tr').first()).toBeVisible();
+  await expect(page.locator('app-bff-projection-widget section.projection')).toBeAttached();
   // Read when the widgets appeared, and not again: each widget's auto-refresh is off by default.
-  const reads = polled.length;
-  await page.waitForTimeout(6000);
-  expect(polled.length).toBe(reads);
+  const first = await reads.settled();
+  await runAMinute(page);
+  expect(reads.sent()).toBe(first);
 });
 
 test('the built-in Scenario page renders the Scenario widget beside the Saga strip', async ({ page }) => {
