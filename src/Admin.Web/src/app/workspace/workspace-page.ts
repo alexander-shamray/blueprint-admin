@@ -91,6 +91,8 @@ export class WorkspacePage implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    // The grid goes with the page, so a gesture it had going never reports its end, and saving waits for that end.
+    this.workspace.setDragging(false);
     if (this.workspace.currentPageId() === this.page()?.id) this.workspace.open(null);
   }
 }
