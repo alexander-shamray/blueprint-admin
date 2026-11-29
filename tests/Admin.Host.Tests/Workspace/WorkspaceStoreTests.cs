@@ -164,7 +164,8 @@ public sealed partial class WorkspaceStoreTests : IDisposable
     [InlineData("not json {")]
     [InlineData("[]")]
     [InlineData("{\"version\":1}")]
-    [InlineData("{\"version\":3,\"activePageId\":null,\"pages\":[]}")]
+    [InlineData("{\"version\":\"3\",\"activePageId\":null,\"pages\":[]}")]
+    [InlineData("{\"version\":0,\"activePageId\":null,\"pages\":[]}")]
     public void A_file_this_console_cannot_use_reads_as_the_default_and_is_kept_aside(string content)
     {
         File.WriteAllText(Path.Combine(directory, "workspace.json"), content);
@@ -223,17 +224,74 @@ public sealed partial class WorkspaceStoreTests : IDisposable
         File.ReadAllText(Path.Combine(directory, "workspace.json")).ShouldNotContain("migratedBy");
     }
 
-    [Fact]
-    public void A_newer_document_than_this_console_knows_is_kept_aside_not_rewritten()
+    private string WriteNewer()
     {
-        JsonObject newer = Valid();
-        newer["version"] = WorkspaceSchema.Current + 1;
-        File.WriteAllText(Path.Combine(directory, "workspace.json"), newer.ToJsonString());
+        // Not a document this console could validate at all: a newer schema may have any shape, so only `version` is read.
+        string content = $"{{\"version\":{WorkspaceSchema.Current + 1},\"layout\":{{\"pages\":\"elsewhere\"}}}}";
+        File.WriteAllText(Path.Combine(directory, "workspace.json"), content);
+
+        return content;
+    }
+
+    private void ShouldBeUntouched(string content)
+    {
+        File.ReadAllText(Path.Combine(directory, "workspace.json")).ShouldBe(content);
+        Directory.GetFiles(directory).Select(Path.GetFileName).ShouldBe(["workspace.json"]);
+    }
+
+    [Fact]
+    public void A_document_a_newer_console_wrote_reads_as_the_default_and_stays_where_it_is()
+    {
+        string content = WriteNewer();
 
         WorkspaceSnapshot snapshot = Store().Read();
 
-        snapshot.KeptAside.ShouldNotBeNull();
-        File.ReadAllText(snapshot.KeptAside).ShouldBe(newer.ToJsonString());
+        JsonNode.Parse(snapshot.Json)!["pages"]!.AsArray().Count.ShouldBe(11);
+        snapshot.KeptAside.ShouldBeNull();
+        snapshot.Newer.ShouldNotBeNull();
+        snapshot.Newer.ShouldContain(Path.Combine(directory, "workspace.json"));
+        snapshot.Newer.ShouldContain($"version {WorkspaceSchema.Current + 1}");
+        ShouldBeUntouched(content);
+    }
+
+    [Fact]
+    public void A_save_over_a_newer_consoles_document_is_refused_even_on_the_etag_it_was_served()
+    {
+        string content = WriteNewer();
+        WorkspaceStore store = Store();
+        WorkspaceSnapshot served = store.Read();
+
+        SaveResult saved = store.Save(Valid(), served.Etag);
+
+        saved.Outcome.ShouldBe(SaveOutcome.Newer);
+        saved.Problem.ShouldBe(served.Newer);
+        ShouldBeUntouched(content);
+    }
+
+    [Fact]
+    public void An_import_over_a_newer_consoles_document_is_refused()
+    {
+        string content = WriteNewer();
+
+        SaveResult imported = Store().Replace(Valid());
+
+        imported.Outcome.ShouldBe(SaveOutcome.Newer);
+        ShouldBeUntouched(content);
+    }
+
+    [Fact]
+    public void A_newer_consoles_document_is_read_again_once_the_newer_console_is_back()
+    {
+        JsonObject newer = Valid();
+        newer["version"] = 3;
+        File.WriteAllText(Path.Combine(directory, "workspace.json"), newer.ToJsonString());
+        Store().Read();
+        WorkspaceStore v3 = new(directory, time, version: 3, migrations: [.. WorkspaceMigrations.All, doc => doc]);
+
+        WorkspaceSnapshot snapshot = v3.Read();
+
+        snapshot.Newer.ShouldBeNull();
+        JsonNode.DeepEquals(JsonNode.Parse(snapshot.Json), newer).ShouldBeTrue();
     }
 
     [Fact]

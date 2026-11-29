@@ -311,10 +311,13 @@ kind of thing.
 
 | Method and path | Does |
 |---|---|
-| `GET /api/workspace` | the saved workspace, or the default (§5.3) when there is none, with an `etag` |
+| `GET /api/workspace` | the saved workspace, or the default (§5.3) when there is none, with an `etag`; when this read moved an unusable file aside, a `Workspace-Kept-Aside` header with its path, URI-escaped; 409 for a file a newer console wrote (§6.3) |
 | `PUT /api/workspace` | body: a whole `Workspace`, with `If-Match` the etag it was based on. 200 with the new etag; 412 when another tab saved first, with the current one, which the SPA offers to load or to save this tab's over, and saves nothing until the operator chooses; 400 for a document that fails the schema; 413 past 1 MiB |
 | `GET /api/workspace/export` | the same document as a download |
 | `POST /api/workspace/import` | body: an exported document, stepped up to the current version as a saved file is on read (§6.3), then validated as `PUT`; replaces the workspace after the SPA asks |
+
+`PUT`, export and import also answer 409 while the saved file is a newer
+console's (§6.3), and write nothing.
 
 The SPA saves on change, debounced (about 1 s after the last drag or edit),
 and says when a save failed. Nothing is saved while a drag is in progress, and
@@ -342,7 +345,15 @@ the SPA**. The host checks:
 It does not know widget types, so a type unknown to this console is kept,
 rendered by the SPA as "unknown widget", and saved back untouched. A
 document written by a newer console is therefore not destroyed by an older
-one. Each widget type validates its own `config` when it renders, and falls
+one. That holds for a newer `version` too, which is the operator's current
+layout and not a corrupt file: a `version` above this console's leaves the
+file where it is, and every route of §6.2 answers 409 naming the file and
+both versions, so the SPA shows the default pages and saves nothing until a
+console that reads it runs again. Worktrees of this repository share one
+`Admin:DataDir`, so an older build is one checkout away. Only a file that is
+not a workspace at all is moved aside, to `workspace.unreadable-*.json`, and
+the read that moved it names where, which the SPA says until dismissed. Each
+widget type validates its own `config` when it renders, and falls
 back to its defaults for anything it does not accept. A change to the schema bumps `version` and adds
 a migration the host runs on read; a test holds each migration. A
 migration that needs widget types is the SPA's half of one: the host's step
@@ -542,7 +553,9 @@ later phase move one screen at a time without a page ever missing.
 ## 11. Testing
 
 - **Host (xunit)**: `WorkspaceStore` — atomic write, a concurrent save, a
-  corrupt file read as the default with the file kept aside, each migration;
+  corrupt file read as the default with the file kept aside, a newer
+  console's file left where it is through a read, a save and an import, each
+  migration;
   the endpoints — the etag and 412, schema refusals, 413, secret-named keys
   refused, an unknown widget type round-tripped untouched, the
   `Sec-Fetch-Site` rule.

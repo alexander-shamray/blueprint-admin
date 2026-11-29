@@ -190,6 +190,14 @@
     </div>
   }
 }
+@if (workspace.keptAside(); as aside) {
+  <div class="notice warn" role="status">
+    <span i18n
+      >The saved workspace could not be used, so these are the default pages. The file was moved to {{ aside }}.</span
+    >
+    <button mat-button type="button" (click)="workspace.dismissKeptAside()" i18n>Dismiss</button>
+  </div>
+}
 @if (workspace.retired().length > 0) {
   <div class="notice warn" role="status">
     <span i18n

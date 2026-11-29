@@ -10,10 +10,28 @@ namespace Admin.Host.Workspace;
 /// </summary>
 public static class WorkspaceEndpoints
 {
+    /// <summary>On a <c>GET</c> that moved an unusable file aside: where it went, URI-escaped, for the SPA's notice.</summary>
+    public const string KeptAsideHeader = "Workspace-Kept-Aside";
+
     public static IEndpointRouteBuilder MapWorkspace(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/workspace", (HttpContext http, WorkspaceStore store) =>
-            Guarded(() => Document(http, StatusCodes.Status200OK, store.Read())));
+        app.MapGet("/api/workspace", (HttpContext http, WorkspaceStore store) => Guarded(() =>
+        {
+            WorkspaceSnapshot snapshot = store.Read();
+
+            if (snapshot.Newer is not null)
+            {
+                return WrittenByNewer(snapshot.Newer);
+            }
+
+            // Escaped, since a header carries ASCII only and the operator's path need not be.
+            if (snapshot.KeptAside is not null)
+            {
+                http.Response.Headers[KeptAsideHeader] = Uri.EscapeDataString(snapshot.KeptAside);
+            }
+
+            return Document(http, StatusCodes.Status200OK, snapshot);
+        }));
 
         app.MapPut("/api/workspace", async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>
         {
@@ -32,11 +50,15 @@ public static class WorkspaceEndpoints
             return refusal ?? Guarded(() => Answer(http, store.Save(body, ifMatch)));
         });
 
-        app.MapGet("/api/workspace/export", (WorkspaceStore store) =>
-            Guarded(() => Results.File(
-                System.Text.Encoding.UTF8.GetBytes(store.Read().Json),
-                "application/json",
-                "blueprint-admin-workspace.json")));
+        app.MapGet("/api/workspace/export", (WorkspaceStore store) => Guarded(() =>
+        {
+            WorkspaceSnapshot snapshot = store.Read();
+
+            // The default is not what is saved, so it is not offered as the saved workspace's download.
+            return snapshot.Newer is not null
+                ? WrittenByNewer(snapshot.Newer)
+                : Results.File(System.Text.Encoding.UTF8.GetBytes(snapshot.Json), "application/json", "blueprint-admin-workspace.json");
+        }));
 
         app.MapPost("/api/workspace/import", async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>
         {
@@ -52,11 +74,18 @@ public static class WorkspaceEndpoints
     {
         SaveOutcome.Saved => Document(http, StatusCodes.Status200OK, result.Snapshot!),
         SaveOutcome.Stale => Document(http, StatusCodes.Status412PreconditionFailed, result.Snapshot!),
+        SaveOutcome.Newer => WrittenByNewer(result.Problem!),
         _ => TypedResults.Problem(
             statusCode: StatusCodes.Status400BadRequest,
             title: "Not a workspace",
             detail: result.Problem),
     };
+
+    // A newer console's file is the operator's layout, which this console can neither show nor write over (spec §6.3).
+    private static ProblemHttpResult WrittenByNewer(string detail) => TypedResults.Problem(
+        statusCode: StatusCodes.Status409Conflict,
+        title: "Workspace written by a newer console",
+        detail: detail);
 
     private static IResult Document(HttpContext http, int status, WorkspaceSnapshot snapshot)
     {

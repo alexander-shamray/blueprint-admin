@@ -300,11 +300,22 @@ export class HostClient {
     return this.http.get<JobView>(`/api/jobs/${encodeURIComponent(id)}`);
   }
 
-  /** The saved workspace, or the default when none is saved, with the etag a save must name (widget-workspace §6.2). */
-  workspace(): Observable<WorkspaceRead> {
-    return this.http
-      .get<Workspace>('/api/workspace', { observe: 'response' })
-      .pipe(map((r) => ({ workspace: r.body as Workspace, etag: r.headers.get('ETag') ?? '' })));
+  /**
+   * The saved workspace, or the default when none is saved, with the etag a save must name (widget-workspace §6.2).
+   * `keptAside` is where the host moved a file it could not use, on the one read that moved it; a file a newer console
+   * wrote is a 409 error instead, and stays where it is (§6.3).
+   */
+  workspace(): Observable<WorkspaceRead & { keptAside: string | null }> {
+    return this.http.get<Workspace>('/api/workspace', { observe: 'response' }).pipe(
+      map((r) => {
+        const aside = r.headers.get('Workspace-Kept-Aside');
+        return {
+          workspace: r.body as Workspace,
+          etag: r.headers.get('ETag') ?? '',
+          keptAside: aside === null ? null : decodeURIComponent(aside),
+        };
+      }),
+    );
   }
 
   /**
