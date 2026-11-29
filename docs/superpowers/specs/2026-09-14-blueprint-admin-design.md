@@ -701,7 +701,8 @@ whether the tool succeeded or not, and whenever the set was attempted, since a
 set that timed out may still have landed; so between runs the account has none, and
 runs are one at a time, since one run's clear would end another's login. A host
 that dies between a set and its clear cannot clear, so each start clears the
-password once, in the background, holding the operator as a run does; the clear
+password once, in the background, holding the operator as a run does, and
+unlisted, as no operator caused it (§5.11); the clear
 is idempotent and the account ships with none, so no journal is kept, a broker
 that refuses it is logged, and FakePlatform, with no broker to clear, skips it. A
 read is `inspect --json`, the contract the tool's README fixes for this
