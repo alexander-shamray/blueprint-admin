@@ -635,7 +635,97 @@ describe('AssistantConversation', () => {
       method: 'POST',
       url: '/api/assistant/conversations/c1/cancel',
       body: undefined,
+      signal: expect.any(AbortSignal),
     });
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('shows a Stop the host refused, the turn still marked running', async () => {
+    const { host, conversation } = setup();
+    host.on('POST', /\/cancel$/, () => json({ title: 'Broken', detail: 'the host broke' }, 500));
+    await conversation.send('logs?', null, 'en-US');
+
+    await conversation.cancel();
+
+    expect(conversation.current.problem).toEqual({ code: 'stop-failed', detail: 'the host broke' });
+    expect(conversation.current.running).toBe(true);
+    expect(host.stream.closed).toBe(false);
+  });
+
+  it('shows a Stop that never reached the host, and rejects nothing', async () => {
+    const { host, conversation } = setup();
+    host.on('POST', /\/cancel$/, () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await conversation.send('logs?', null, 'en-US');
+
+    await expect(conversation.cancel()).resolves.toBeUndefined();
+
+    expect(conversation.current.problem).toEqual({ code: 'stop-failed', detail: 'Failed to fetch' });
+    expect(conversation.current.running).toBe(true);
+  });
+
+  it('takes a Stop answered 404 as done: the host holds no such conversation', async () => {
+    const { host, conversation } = setup();
+    host.on('POST', /\/cancel$/, () => json({ title: 'No such conversation' }, 404));
+    await conversation.send('logs?', null, 'en-US');
+
+    await conversation.cancel();
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('drops the failed Stop once the turn ends', async () => {
+    const { host, conversation } = setup();
+    host.on('POST', /\/cancel$/, () => new Response(null, { status: 500, statusText: 'Server Error' }));
+    await conversation.send('logs?', null, 'en-US');
+    await conversation.cancel();
+
+    host.stream.emit(
+      'turn_ended',
+      {
+        reason: 'done',
+        category: null,
+        usage: { input: 0, output: 0, cached: 0 },
+        total: { input: 0, output: 0, cached: 0 },
+      },
+      1,
+    );
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('drops the failed Stop when another Stop gets through', async () => {
+    const { host, conversation } = setup();
+    host.on('POST', /\/cancel$/, () => new Response(null, { status: 500 }));
+    await conversation.send('logs?', null, 'en-US');
+    await conversation.cancel();
+    host.on('POST', /\/cancel$/, () => new Response(null, { status: 204 }));
+
+    await conversation.cancel();
+
+    expect(conversation.current.problem).toBeNull();
+  });
+
+  it('says nothing of a Stop that fails after its turn ended', async () => {
+    const { host, conversation } = setup();
+    host.on('POST', /\/cancel$/, () => new Response(null, { status: 500 }));
+    await conversation.send('logs?', null, 'en-US');
+
+    const cancelled = conversation.cancel();
+    host.stream.emit(
+      'turn_ended',
+      {
+        reason: 'done',
+        category: null,
+        usage: { input: 0, output: 0, cached: 0 },
+        total: { input: 0, output: 0, cached: 0 },
+      },
+      1,
+    );
+    await cancelled;
+
+    expect(conversation.current.problem).toBeNull();
   });
 
   it('starting over forgets the conversation on the host and in the tab', async () => {
@@ -665,5 +755,13 @@ describe('AssistantClient', () => {
 
     const failing = new AssistantClient('/api/assistant', () => Promise.reject(new Error('offline')));
     expect(await failing.status()).toBeNull();
+  });
+
+  it('throws what the host answered a forget it refused, and takes a 404 as forgotten', async () => {
+    const host = new FakeHost().on('DELETE', /\/c1$/, () => json({ title: 'Broken', detail: 'the host broke' }, 500));
+    const client = new AssistantClient('/api/assistant', host.fetch);
+
+    await expect(client.forget('c1')).rejects.toThrow('the host broke');
+    await expect(client.forget('gone')).resolves.toBeUndefined();
   });
 });

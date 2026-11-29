@@ -86,6 +86,8 @@ export class AssistantPanel {
     switch (problem.code) {
       case 'turn-running':
         return $localize`The assistant is still answering the last question.`;
+      case 'stop-failed':
+        return $localize`The answer was not stopped: ${problem.detail ?? ''}:reason:`;
       case 'gone':
         return $localize`The console no longer holds this conversation; the next message starts a new one.`;
       case 'unreadable':

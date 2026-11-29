@@ -44,6 +44,21 @@ async function render(assistant = stub()) {
 }
 
 describe('AssistantPanel', () => {
+  it('says in an alert that a failed Stop did not stop the answer, and still offers Stop', async () => {
+    const assistant = stub();
+    assistant.state.set({
+      ...EMPTY_CONVERSATION,
+      running: true,
+      problem: { code: 'stop-failed', detail: 'the host broke' },
+    });
+    const { element } = await render(assistant);
+
+    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'The answer was not stopped: the host broke',
+    );
+    expect([...element.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Stop')).toBe(true);
+  });
+
   it('names the provider the questions go to', async () => {
     const { element } = await render();
     expect(element.querySelector('.provider')?.textContent).toContain('fake');
