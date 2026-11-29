@@ -323,7 +323,21 @@ describe('HostClient', () => {
 
     http.expectOne('/api/workspace').flush({ version: 1, pages: [], activePageId: null }, { headers: { ETag: '"a"' } });
 
-    expect(seen).toEqual({ workspace: { version: 1, pages: [], activePageId: null }, etag: '"a"' });
+    expect(seen).toEqual({ workspace: { version: 1, pages: [], activePageId: null }, etag: '"a"', keptAside: null });
+  });
+
+  it('reads where the host moved a workspace it could not use, unescaped', () => {
+    let seen: { keptAside: string | null } | undefined;
+    client.workspace().subscribe((w) => (seen = w));
+
+    http
+      .expectOne('/api/workspace')
+      .flush(
+        { version: 2, pages: [], activePageId: null },
+        { headers: { ETag: '"a"', 'Workspace-Kept-Aside': 'C%3A%5C%D0%B4%5Cworkspace.unreadable-1.json' } },
+      );
+
+    expect(seen?.keptAside).toBe('C:\\д\\workspace.unreadable-1.json');
   });
 
   it('imports a workspace document and reads back what is now saved', () => {

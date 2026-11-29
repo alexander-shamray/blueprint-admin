@@ -9,7 +9,11 @@ namespace Admin.Host.Workspace;
 /// <param name="Json">The document, compact.</param>
 /// <param name="Etag">Quoted, as the <c>ETag</c> and <c>If-Match</c> headers carry it.</param>
 /// <param name="KeptAside">Set when the file on disk could not be used and was moved here; <paramref name="Json"/> is then the default.</param>
-public sealed record WorkspaceSnapshot(string Json, string Etag, string? KeptAside = null);
+/// <param name="Newer">
+/// Set when the file on disk was written by a newer console: it is left where it is, <paramref name="Json"/> is the default,
+/// and this sentence, naming the file and both versions, is what every refused read and write says.
+/// </param>
+public sealed record WorkspaceSnapshot(string Json, string Etag, string? KeptAside = null, string? Newer = null);
 
 public enum SaveOutcome
 {
@@ -20,6 +24,9 @@ public enum SaveOutcome
 
     /// <summary>The document fails the schema; <see cref="SaveResult.Problem"/> says how.</summary>
     Invalid,
+
+    /// <summary>The saved file was written by a newer console, so nothing is written over it; <see cref="SaveResult.Problem"/> says so.</summary>
+    Newer,
 }
 
 public sealed record SaveResult(SaveOutcome Outcome, WorkspaceSnapshot? Snapshot, string? Problem);
@@ -85,6 +92,12 @@ public sealed partial class WorkspaceStore(
 
         WorkspaceSnapshot current = ReadUnlocked();
 
+        // Before the etag: a tab that read the default before a newer console wrote the file would otherwise match it.
+        if (current.Newer is not null)
+        {
+            return new SaveResult(SaveOutcome.Newer, null, current.Newer);
+        }
+
         if (ifMatch is not null && !string.Equals(ifMatch, current.Etag, StringComparison.Ordinal))
         {
             return new SaveResult(SaveOutcome.Stale, current, null);
@@ -107,7 +120,18 @@ public sealed partial class WorkspaceStore(
 
         try
         {
-            JsonNode? node = Migrate(JsonNode.Parse(text));
+            JsonNode? parsed = JsonNode.Parse(text);
+
+            // The operator's current layout, not a corrupt file: moving it aside would lose it to the first older build run.
+            if (NewerVersion(parsed) is int found)
+            {
+                return Snapshot(WorkspaceDefaults.Document(version).ToJsonString()) with
+                {
+                    Newer = $"{FilePath} was written by a newer console (workspace version {found}; this one reads up to {version}). It is left as it is, and nothing is saved over it.",
+                };
+            }
+
+            JsonNode? node = Migrate(parsed);
             string? problem = WorkspaceSchema.Validate(node, version);
 
             if (problem is null)
@@ -123,7 +147,10 @@ public sealed partial class WorkspaceStore(
         }
     }
 
-    // A document older than this console is stepped up; one this console cannot read, newer or not a workspace, is left to KeepAside.
+    private int? NewerVersion(JsonNode? node) =>
+        node is JsonObject workspace && workspace["version"] is JsonValue v && v.TryGetValue(out int found) && found > version ? found : null;
+
+    // A document older than this console is stepped up; a newer one is caught before this, and one that is not a workspace is left to KeepAside.
     private JsonNode? Migrate(JsonNode? node)
     {
         if (node is not JsonObject workspace || workspace["version"] is not JsonValue v || !v.TryGetValue(out int found))

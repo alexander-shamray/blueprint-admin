@@ -368,6 +368,31 @@ describe('WorkspaceService', () => {
     });
   });
 
+  it('sends nothing over a workspace a newer console wrote, and says where that file is', () => {
+    // Widget-workspace §6.3: the host answers 409 and leaves the file; this console shows the defaults and writes nothing.
+    const detail =
+      'C:\\data\\workspace.json was written by a newer console (workspace version 3; this one reads up to 2).';
+    service.load();
+    http.expectOne('/api/workspace').flush({ detail }, { status: 409, statusText: 'Conflict' });
+    expect(service.saveState()).toEqual({ kind: 'unavailable', message: detail });
+    expect(service.pages().length).toBe(SCREENS.length);
+
+    service.renamePage('stack', 'One');
+    vi.advanceTimersByTime(SAVE_DELAY_MS * 3);
+    http.expectNone((r) => r.method === 'PUT');
+  });
+
+  it('says where a workspace the host could not use was moved, until dismissed', () => {
+    service.load();
+    http.expectOne('/api/workspace').flush(defaultWorkspace(), {
+      headers: { ETag: '"e1"', 'Workspace-Kept-Aside': encodeURIComponent('C:\\данные\\workspace.unreadable-1.json') },
+    });
+    expect(service.keptAside()).toBe('C:\\данные\\workspace.unreadable-1.json');
+
+    service.dismissKeptAside();
+    expect(service.keptAside()).toBeNull();
+  });
+
   it('opening a page is not an edit', () => {
     load();
     service.open('logs');

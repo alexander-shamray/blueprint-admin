@@ -57,6 +57,11 @@ export class WorkspaceService {
    * until it is dismissed. The replacement is saved at once, so it is said once.
    */
   readonly retired = signal<string[]>([]);
+  /**
+   * Where the host moved a saved workspace it could not use (§6.3), which the shell says until it is dismissed. Only
+   * the read that moved it says so, so it is said once.
+   */
+  readonly keptAside = signal<string | null>(null);
 
   readonly pages = computed(() => this.workspace().pages);
   readonly visiblePages = computed(() => this.pages().filter((p) => !p.hidden));
@@ -103,9 +108,10 @@ export class WorkspaceService {
 
   load(): void {
     this.host.workspace().subscribe({
-      next: ({ workspace, etag }) => {
+      next: ({ workspace, etag, keptAside }) => {
         const migrated = this.adopt(workspace);
         this.etag = etag;
+        this.keptAside.set(keptAside);
         this.loaded.set(true);
         if (migrated) this.saveMigration();
       },
@@ -310,6 +316,11 @@ export class WorkspaceService {
   /** The retired-widget notice, read. */
   dismissRetired(): void {
     this.retired.set([]);
+  }
+
+  /** The kept-aside notice, read. */
+  dismissKeptAside(): void {
+    this.keptAside.set(null);
   }
 
   /**
