@@ -36,6 +36,39 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task An_up_that_never_exits_is_stopped_at_its_cap_and_says_so()
+    {
+        runner.OnLongRunning("docker", $"compose -f {Paths.ComposeFile} --progress json up");
+        Job up = Service.Up();
+
+        time.Advance(ComposeService.UpCap - TimeSpan.FromTicks(1));
+        up.State.ShouldBe(JobState.Running, "the cap is not reached a tick early");
+
+        time.Advance(TimeSpan.FromTicks(1));
+        (await up.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(-1);
+        up.Since(-1).ShouldContain(l => l.Text.EndsWith($"up -d --wait did not finish within {ComposeService.UpCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("down")]
+    [InlineData("stop")]
+    [InlineData("start")]
+    public async Task A_down_a_stop_or_a_start_that_never_exits_is_stopped_at_the_command_cap(string verb)
+    {
+        runner.OnLongRunning("docker", $"compose -f {Paths.ComposeFile} {verb}");
+        Job job = verb switch
+        {
+            "down" => Service.Down(wipeVolumes: false),
+            "stop" => Service.Stop("web-bff"),
+            _ => Service.Start("web-bff"),
+        };
+
+        time.Advance(ComposeService.CommandCap);
+
+        (await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(-1);
+    }
+
+    [Fact]
     public void Down_wipes_volumes_only_when_asked()
     {
         Service.Down(wipeVolumes: false);

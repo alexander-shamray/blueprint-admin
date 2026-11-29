@@ -130,6 +130,23 @@ public sealed class GameDayServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_cause_that_never_exits_is_stopped_at_its_cap_and_frees_the_gate()
+    {
+        runner.OnLongRunning("py", Prefix + "latency --cause");
+        ComposeGate gate = new();
+        Claim cause = Service(gate: gate).Start("latency", GameDayMode.Cause, null);
+
+        time.Advance(GameDayService.Cap - TimeSpan.FromTicks(1));
+        cause.Job.State.ShouldBe(JobState.Running, "the cap is not reached a tick early");
+
+        time.Advance(TimeSpan.FromTicks(1));
+        (await cause.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token)).ShouldBe(-1);
+
+        cause.Job.Since(-1).ShouldContain(l => l.Text.EndsWith($"did not finish within {GameDayService.Cap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        gate.Claim("up", () => new Job("up", new ProcessSpec("up", [], Paths.BackendDir), time)).Kind.ShouldBe("up");
+    }
+
+    [Fact]
     public async Task A_cause_for_another_phase_is_not_answered_with_the_phase_still_going()
     {
         runner.OnLongRunning("py", Prefix + "error-rate --cause");

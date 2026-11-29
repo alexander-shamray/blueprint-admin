@@ -120,6 +120,31 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_tool_that_never_exits_is_stopped_at_its_cap_so_the_bff_is_started_again_and_the_gate_freed()
+    {
+        runner.On("docker", Prefix + "stop web-bff", 0)
+            .OnLongRunning("dotnet", Tool + " -- --reset")
+            .On("docker", Prefix + "start web-bff", 0, "Started");
+
+        Job job = Service().Start(RebuildMode.Rebuild).Job;
+
+        // The tool starts on the run's own thread, so its cap is armed at a moment the test cannot see: each poll moves
+        // the clock a cap on, and the first one after the arming reaches it. No other timer runs before the run ends.
+        await WaitUntilAsync(() =>
+        {
+            time.Advance(ProjectionRebuildService.ReplayCap);
+
+            return job.Completion.IsCompleted;
+        });
+
+        (await job.Completion).ShouldBe(1);
+        runner.Started.Select(s => s.Arguments[^1]).ShouldBe(["web-bff", "--reset", "web-bff"]);
+        Texts(job).ShouldContain(t => t.EndsWith($"did not finish within {ProjectionRebuildService.ReplayCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        Texts(job).ShouldContain("The tool did not finish; the BFF is started again and the projection may be partial. Read the tool's lines above before another run.");
+        gate.Claim("reset", () => registry.Create(new ProcessSpec("reset", [], Paths.BackendDir))).Kind.ShouldBe("reset");
+    }
+
+    [Fact]
     public async Task A_queue_still_holding_messages_at_the_cap_is_said_so_and_the_run_still_exits_zero()
     {
         runner.On("dotnet", Tool, 0, "Sent 24 event(s) to bff-order-events.").On("docker", ListQueues, 0, Queues(5));

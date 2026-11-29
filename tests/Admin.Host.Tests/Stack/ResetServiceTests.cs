@@ -150,6 +150,23 @@ public sealed class ResetServiceTests : IAsyncDisposable
         runner.Started.ShouldNotContain(s => s.Arguments.Contains("-v"), "the refused reset must not run down -v");
     }
 
+    [Fact]
+    public async Task A_down_v_that_never_exits_is_stopped_at_its_cap_so_the_reset_ends_and_frees_the_gate()
+    {
+        runner.OnLongRunning("docker", Prefix + "down -v");
+        Job reset = Service(Ready("gateway")).Start().Job;
+
+        // The step's marker is written once the down has started with its cap armed, so the advance cannot run ahead of it.
+        await WaitUntilAsync(() => Texts(reset).Any(t => t.EndsWith("down -v", StringComparison.Ordinal)));
+        time.Advance(ComposeService.CommandCap);
+        int exitCode = await reset.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        exitCode.ShouldBe(1);
+        Texts(reset).ShouldContain(t => t.EndsWith($"down -v did not finish within {ComposeService.CommandCap.TotalSeconds:0} s, so it is stopped.", StringComparison.Ordinal));
+        runner.Started.ShouldNotContain(s => s.Arguments.Contains("up"), "a down that did not finish ends the reset before its up");
+        gate.Claim("up", () => registry.Create(new ProcessSpec("up", [], Paths.BackendDir))).Kind.ShouldBe("up");
+    }
+
     private static int Waits(Job reset) => Texts(reset).Count(t => t.StartsWith("waiting for:", StringComparison.Ordinal));
 
     private ResetService Service(Func<CancellationToken, Task<IReadOnlyList<Reachability>>> probe) =>
