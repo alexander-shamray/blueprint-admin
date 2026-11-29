@@ -301,6 +301,38 @@ describe('WorkspaceGrid', () => {
     expect(editing.options().resizable?.enabled).toBe(true);
   });
 
+  // #891: gridster calls no `stop` for a widget removed under the pointer, and saving waits on that end.
+  for (const gesture of ['draggable', 'resizable'] as const) {
+    it(`ends a ${gesture} gesture whose widget leaves the grid, and no other`, () => {
+      const fixture = render([known, unknown], true);
+      const said: boolean[] = [];
+      fixture.componentInstance.dragging.subscribe((d) => said.push(d));
+      const [first] = fixture.componentInstance.items();
+      fixture.componentInstance.options()[gesture]?.start?.(first, undefined as never, undefined as never);
+
+      fixture.componentRef.setInput('widgets', [{ ...known, x: 1 }]);
+      fixture.detectChanges();
+      expect(said).toEqual([true]);
+
+      fixture.componentRef.setInput('widgets', [unknown]);
+      fixture.detectChanges();
+      expect(said).toEqual([true, false]);
+    });
+  }
+
+  it('ends a gesture when the grid turns to another page', () => {
+    const fixture = render([known], true);
+    const said: boolean[] = [];
+    fixture.componentInstance.dragging.subscribe((d) => said.push(d));
+    const [first] = fixture.componentInstance.items();
+    fixture.componentInstance.options().draggable?.start?.(first, undefined as never, undefined as never);
+
+    fixture.componentRef.setInput('pageId', 'p2');
+    fixture.detectChanges();
+
+    expect(said).toEqual([true, false]);
+  });
+
   it('reports a moved widget as the page’s whole layout, the unknown one untouched', () => {
     const fixture = render([known, unknown], true);
     let layout: WidgetInstance[] | undefined;

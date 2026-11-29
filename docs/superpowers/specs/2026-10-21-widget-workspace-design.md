@@ -317,7 +317,8 @@ kind of thing.
 | `POST /api/workspace/import` | body: an exported document, stepped up to the current version as a saved file is on read (§6.3), then validated as `PUT`; replaces the workspace after the SPA asks |
 
 The SPA saves on change, debounced (about 1 s after the last drag or edit),
-and says when a save failed. Nothing is saved while a drag is in progress.
+and says when a save failed. Nothing is saved while a drag is in progress, and
+a drag whose widget or grid goes away has ended.
 
 ### 6.3 Schema and migration
 
