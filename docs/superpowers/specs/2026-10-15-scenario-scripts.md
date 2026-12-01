@@ -128,7 +128,9 @@ keeps a small amount of state in `FakeOrders`, written by hand:
   simulator now books it (blueprint-backend#1117). An order to one of the four codes is confirmed and
   stays so, and the log shows the shapes `run-locally.md` gives: `SIM-REFUSED`
   one booking, 422; `SIM-DOWN` repeated bookings, 503; `SIM-SLOW` repeated
-  bookings of one shipment, 201; `SIM-STRANGE` one booking and then polls. The
+  bookings of one shipment, 201; `SIM-STRANGE` one booking and then polls. An
+  order scripted to end before its confirmation is never booked, so neither this
+  log nor the `not_despatched` flag knows it. The
   cadence is the fake's own. The log carries no order id (blueprint-backend#1074
   would add one), so the step reads from when the order was placed and groups
   retries by the booking's `shipmentId`: an order to the same code at the same time

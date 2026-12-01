@@ -453,6 +453,22 @@ public sealed class FakeOrdersTests
         orders.ReviewFlags(id).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("SIM-STRANGE")]
+    [InlineData("SIM-DOWN")]
+    public void An_order_scripted_to_end_before_it_is_confirmed_is_never_taken_to_the_carrier(string code)
+    {
+        FakeOrders orders = new(time, new FakeStack { ShortWaits = true });
+        string product = orders.Publish(19.99m);
+        orders.Stock(product, 0);
+        string id = orders.Place(product, code);
+
+        time.Advance(FakeOrders.ShortDespatchWait * 4);
+
+        orders.ReviewFlags(id).ShouldBeEmpty();
+        Log(orders, code).ShouldBeEmpty();
+    }
+
     [Fact]
     public void Without_the_override_the_despatch_wait_is_days_and_no_flag_lands_within_an_hour()
     {
