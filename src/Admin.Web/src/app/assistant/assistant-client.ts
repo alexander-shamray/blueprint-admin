@@ -110,7 +110,14 @@ export class AssistantClient {
         // The protocol's `error` shares its name with EventSource's own, which a dropped connection fires with no
         // data; only an event the host sent carries any.
         if (typeof e.data !== 'string') return;
-        onEvent({ name, data: JSON.parse(e.data), id: Number(e.lastEventId) } as AssistantEvent);
+        let data: unknown;
+        try {
+          data = JSON.parse(e.data);
+        } catch {
+          // A frame that is not JSON is skipped: a throw here could end a transport's loop over the frames of a chunk.
+          return;
+        }
+        onEvent({ name, data, id: Number(e.lastEventId) } as AssistantEvent);
       });
     }
     source.addEventListener('error', () => {
