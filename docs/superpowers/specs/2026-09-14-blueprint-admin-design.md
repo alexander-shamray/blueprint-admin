@@ -471,8 +471,8 @@ paragraph first:
   again from the journal when the host starts, so a host that was killed leaves
   nothing changed past its next start. A restore that fails keeps the lease, the
   journal and the gate, and says so; it is never dropped silently, and Restore
-  tries again. A change's or a restore's command that cannot be started at all
-  fails as one that exits non-zero does.
+  tries again. Once the lease is held, a later change's or a restore's command
+  that cannot be started at all fails as one that exits non-zero does.
 - **A deadline.** Every lease has one. The Scenario asks to hold a change for
   1 to 600 seconds, no change may be held longer, and the host restores at the
   deadline by itself, so a page that closed without asking still leaves nothing
