@@ -328,6 +328,30 @@ describe('WorkspaceService', () => {
       expect(leaveIsQuestioned()).toBe(false);
     });
 
+    // #909: a reload can follow an edit before change detection has run, so the question cannot wait for an effect.
+    it('asks before leaving from the moment of an edit, with no change detection in between', () => {
+      load();
+      TestBed.tick();
+
+      service.renamePage('stack', 'One');
+
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('stops asking after an edit that an import replaced with no change detection in between', () => {
+      load();
+      TestBed.tick();
+
+      service.renamePage('stack', 'One');
+      // No timer runs between the edit and the answer, so change detection sees only the state they end in.
+      service.importWorkspace(defaultWorkspace()).subscribe();
+      http.expectOne('/api/workspace/import').flush(defaultWorkspace(), { headers: { ETag: '"i1"' } });
+
+      expect(leaveIsQuestioned()).toBe(false);
+    });
+
     it('asks before leaving a conflict, whose change is only this tab’s, and not when nothing can be saved', () => {
       load();
       service.renamePage('stack', 'Mine');
