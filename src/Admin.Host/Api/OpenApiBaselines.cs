@@ -86,7 +86,18 @@ public sealed class OpenApiBaselines(string directory, TimeProvider time)
         JsonObject envelope = new() { ["savedAt"] = now, ["document"] = JsonNode.Parse(document) };
 
         Directory.CreateDirectory(directory);
-        File.WriteAllText(path, envelope.ToJsonString());
+        // Written beside it and moved over: a write that stops part way leaves the previous baseline whole.
+        string temp = $"{path}.{Guid.NewGuid():N}.tmp";
+
+        try
+        {
+            File.WriteAllText(temp, envelope.ToJsonString());
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
 
         return now;
     }
