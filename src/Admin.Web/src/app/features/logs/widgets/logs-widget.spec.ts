@@ -6,8 +6,13 @@ import { JobEvent, SseClient } from '../../../core/host/sse-client';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
 import { LogFollowService } from '../log-follow';
 import { LogsWidget } from './logs-widget';
+import { BATCH_MS } from '../../../shared/line-batch';
 
 describe('LogsWidget', () => {
+  // A stream's lines are published a batch at a time (LineBatch), so a test moves the clock before it reads them.
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   let events: Subject<JobEvent>;
   let host: { followLogs: ReturnType<typeof vi.fn>; stopFollow: ReturnType<typeof vi.fn> };
 
@@ -45,6 +50,7 @@ describe('LogsWidget', () => {
     (fixture.nativeElement.querySelector('button.follow') as HTMLButtonElement).click();
     events.next(line(0, 'gateway       | started'));
     events.next(line(1, 'catalog-api-1  | listed products'));
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     expect(host.followLogs).toHaveBeenCalledWith(['gateway']);
@@ -62,6 +68,7 @@ describe('LogsWidget', () => {
     events.next(line(0, 'gateway       | proxying'));
     events.next(line(1, 'catalog-api   | listed'));
     events.next(line(2, 'rabbitmq      | accepted'));
+    vi.advanceTimersByTime(BATCH_MS);
     one.detectChanges();
     two.detectChanges();
 
@@ -80,6 +87,7 @@ describe('LogsWidget', () => {
     events.next(line(1, 'catalog-api | failed', 'Stderr'));
     events.next(line(2, 'catalog-api | listed products'));
     fixture.componentInstance.correlationId.set('abc');
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     const rows = () =>
@@ -169,6 +177,7 @@ describe('LogsWidget', () => {
     const first = render(['gateway']);
     (first.nativeElement.querySelector('button.follow') as HTMLButtonElement).click();
     events.next(line(0, 'gateway | started'));
+    vi.advanceTimersByTime(BATCH_MS);
     first.destroy();
 
     const again = render(['gateway']);

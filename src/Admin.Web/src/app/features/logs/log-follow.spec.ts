@@ -5,8 +5,13 @@ import { JobSummary } from '../../core/host/host-types';
 import { JobEvent, SseClient } from '../../core/host/sse-client';
 import { RunningWork } from '../../workspace/running-work';
 import { LogFollowService, MAX_LINES, lineService } from './log-follow';
+import { BATCH_MS } from '../../shared/line-batch';
 
 describe('LogFollowService', () => {
+  // A stream's lines are published a batch at a time (LineBatch), so a test moves the clock before it reads them.
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   let events: Subject<JobEvent>;
   let streams: Record<string, Subject<JobEvent>>;
   let sseFollow: ReturnType<typeof vi.fn>;
@@ -47,6 +52,7 @@ describe('LogFollowService', () => {
     events.next(line(0, 'gateway | started'));
 
     expect(host.followLogs).toHaveBeenCalledWith([]);
+    vi.advanceTimersByTime(BATCH_MS);
     expect(service.lines().map((l) => l.text)).toEqual(['gateway | started']);
     expect(service.following()).toBe(true);
   });
@@ -68,8 +74,36 @@ describe('LogFollowService', () => {
     service.follow();
     for (let i = 0; i < MAX_LINES + 3; i++) events.next(line(i, `gateway | ${i}`));
 
+    vi.advanceTimersByTime(BATCH_MS);
     expect(service.lines().length).toBe(MAX_LINES);
     expect(service.lines()[0].text).toBe('gateway | 3');
+  });
+
+  it('publishes a burst in one update, keeps what is held at Stop, and drops it at Clear', () => {
+    service.follow();
+    events.next(line(0, 'gateway | one'));
+    events.next(line(1, 'gateway | two'));
+    expect(service.lines()).toEqual([]);
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(service.lines().length).toBe(2);
+
+    events.next(line(2, 'gateway | three'));
+    service.clear();
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(service.lines()).toEqual([]);
+
+    events.next(line(3, 'gateway | four'));
+    service.stop();
+    expect(service.lines().map((l) => l.text)).toEqual(['gateway | four']);
+  });
+
+  it('publishes what is held when the job exits', () => {
+    service.follow();
+    events.next(line(0, 'gateway | last words'));
+
+    events.next({ kind: 'exited', exitCode: 0 });
+
+    expect(service.lines().map((l) => l.text)).toEqual(['gateway | last words']);
   });
 
   it('restarts the follow when the union changes while it runs, stopping the old job by name', () => {
@@ -175,6 +209,7 @@ describe('LogFollowService', () => {
 
     expect(service.error()).toBe('The host closed the job stream.');
     expect(service.following()).toBe(false);
+    vi.advanceTimersByTime(BATCH_MS);
     expect(service.lines().map((l) => l.text)).toEqual(['gateway | started']);
   });
 
@@ -326,6 +361,7 @@ describe('LogFollowService', () => {
 
     service.clear();
 
+    vi.advanceTimersByTime(BATCH_MS);
     expect(service.lines()).toEqual([]);
   });
 });

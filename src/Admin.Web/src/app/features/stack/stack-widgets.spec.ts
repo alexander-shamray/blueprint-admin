@@ -15,6 +15,7 @@ import { ReachabilityWidget } from './widgets/reachability-widget';
 import { ReferenceClientWidget } from './widgets/reference-client-widget';
 import { StressRunWidget } from './widgets/stress-run-widget';
 import { WorkstationDoctorWidget } from './widgets/workstation-doctor-widget';
+import { BATCH_MS } from '../../shared/line-batch';
 
 /** The page's widgets laid out as the retired screen component laid them out, so these tests keep their fixture. */
 @Component({
@@ -425,6 +426,7 @@ describe('StackWidgets', () => {
       events.next(line(1, 'Stderr', ' Container commerce-sql-1  Healthy'));
       events.next(line(2, 'Stderr', ' Container commerce-gateway-1  Waiting'));
       events.next(line(3, 'Stderr', ' Container commerce-gateway-1 is unhealthy'));
+      await vi.advanceTimersByTimeAsync(BATCH_MS);
       fixture.detectChanges();
 
       const marked = Array.from(fixture.nativeElement.querySelectorAll('pre .stderr')) as HTMLElement[];

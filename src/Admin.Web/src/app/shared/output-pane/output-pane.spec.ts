@@ -2,8 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { JobEvent, SseClient } from '../../core/host/sse-client';
 import { MAX_ENTRIES, OutputPane } from './output-pane';
+import { BATCH_MS } from '../line-batch';
 
 describe('OutputPane', () => {
+  // A stream's lines are published a batch at a time (LineBatch), so a test moves the clock before it reads them.
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   it('renders lines as they arrive and the exit code at the end', async () => {
     const events = new Subject<JobEvent>();
     const sse = { follow: vi.fn(() => events.asObservable()) };
@@ -15,6 +20,7 @@ describe('OutputPane', () => {
     events.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stdout', text: 'one' } });
     events.next({ kind: 'line', line: { sequence: 1, at: '', stream: 'Stderr', text: 'two' } });
     events.next({ kind: 'exited', exitCode: 3 });
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     const pre = fixture.nativeElement.querySelector('pre') as HTMLElement;
@@ -37,10 +43,56 @@ describe('OutputPane', () => {
       events.next({ kind: 'line', line: { sequence: i, at: '', stream: 'Stdout', text: `line ${i}` } });
     }
 
+    vi.advanceTimersByTime(BATCH_MS);
     const entries = fixture.componentInstance.entries();
     expect(entries.length).toBe(MAX_ENTRIES);
     expect(entries[0].text).toBe('line 3');
     expect(entries[entries.length - 1].text).toBe(`line ${MAX_ENTRIES + 2}`);
+  });
+
+  it('drops the lines still held when it follows another job, and has them all by the time it reports the exit', () => {
+    const first = new Subject<JobEvent>();
+    const second = new Subject<JobEvent>();
+    const sse = { follow: vi.fn((id: string) => (id === 'j1' ? first : second).asObservable()) };
+    TestBed.configureTestingModule({ imports: [OutputPane], providers: [{ provide: SseClient, useValue: sse }] });
+    const fixture = TestBed.createComponent(OutputPane);
+    const pane = fixture.componentInstance;
+    let atExit: string[] = [];
+    pane.exited.subscribe(() => (atExit = pane.entries().map((e) => e.text)));
+    fixture.componentRef.setInput('jobId', 'j1');
+    fixture.detectChanges();
+    first.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stdout', text: 'of the first job' } });
+
+    fixture.componentRef.setInput('jobId', 'j2');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(BATCH_MS);
+    expect(pane.entries()).toEqual([]);
+
+    second.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stdout', text: 'of the second' } });
+    second.next({ kind: 'exited', exitCode: 0 });
+    expect(atExit).toEqual(['of the second']);
+  });
+
+  it('scrolls to the newest line once the batch holding it is on the page', () => {
+    const events = new Subject<JobEvent>();
+    const sse = { follow: vi.fn(() => events.asObservable()) };
+    TestBed.configureTestingModule({ imports: [OutputPane], providers: [{ provide: SseClient, useValue: sse }] });
+    const fixture = TestBed.createComponent(OutputPane);
+    fixture.componentRef.setInput('jobId', 'j1');
+    fixture.detectChanges();
+    const pre = fixture.nativeElement.querySelector('pre') as HTMLElement;
+    // jsdom lays nothing out: the height is the text's own length, and the scroll position a plain field.
+    let top = 0;
+    Object.defineProperty(pre, 'scrollHeight', { get: () => pre.textContent?.length ?? 0 });
+    Object.defineProperty(pre, 'scrollTop', { get: () => top, set: (v: number) => (top = v) });
+
+    events.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stdout', text: 'one' } });
+    events.next({ kind: 'line', line: { sequence: 1, at: '', stream: 'Stdout', text: 'two' } });
+    vi.advanceTimersByTime(BATCH_MS);
+    fixture.detectChanges();
+
+    expect(pre.textContent).toContain('two');
+    expect(top).toBe(pre.textContent?.length);
   });
 
   it('is a log that is read on demand and never announced line by line, with a status that says only start and end', () => {
@@ -59,6 +111,7 @@ describe('OutputPane', () => {
     expect(status.textContent).toContain('A job is running');
 
     events.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stdout', text: 'Container sql Started' } });
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
     expect(status.textContent).not.toContain('Container sql');
 
@@ -76,6 +129,7 @@ describe('OutputPane', () => {
     fixture.detectChanges();
     events.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stderr', text: 'Pulling the layers' } });
     events.next({ kind: 'line', line: { sequence: 1, at: '', stream: 'Stderr', text: 'Error response from daemon' } });
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
     const marked = () => Array.from(fixture.nativeElement.querySelectorAll('pre .stderr')).length;
     expect(marked()).toBe(2);
@@ -100,6 +154,7 @@ describe('OutputPane', () => {
     send(0, ' Container commerce-ordering-1  Recreate');
     send(1, ' Network commerce_default  Creating');
     send(2, 'Error response from daemon');
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     const marked = Array.from(fixture.nativeElement.querySelectorAll('pre .stderr')).map((e) =>
@@ -121,6 +176,7 @@ describe('OutputPane', () => {
     send(0, 'k6 could not start');
     send(1, ' Container commerce-ordering-1  Started');
     send(2, 'The stack stopped before the run; the stress run stops here.');
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     const marked = Array.from(fixture.nativeElement.querySelectorAll('pre .stderr')).map((e) =>
@@ -146,6 +202,7 @@ describe('OutputPane', () => {
     send(0, 'Pulling the layers');
     send(1, 'not ready after 120 s: ordering, payments');
     send(2, 'docker compose up -d --wait exited with 1; the reset stops here.');
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     const marked = Array.from(fixture.nativeElement.querySelectorAll('pre .stderr')).map((e) =>
@@ -167,6 +224,7 @@ describe('OutputPane', () => {
 
     events.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stdout', text: 'one' } });
     events.error(new Error('The host closed the job stream.'));
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.error')?.textContent).toContain('The host closed the job stream.');
@@ -196,6 +254,7 @@ describe('OutputPane', () => {
     });
     send(2, { id: 'Image redis:7.4.11-alpine', status: 'Working', text: 'Pulling' });
     send(3, { id: 'Container commerce-sql-1', status: 'Done', text: 'Healthy' });
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     const pull = fixture.nativeElement.querySelector('section.pull') as HTMLElement;
@@ -233,6 +292,7 @@ describe('OutputPane', () => {
       kind: 'line',
       line: { sequence: 0, at: '', stream: 'Stderr', text: '{"id":"Container sql-1","status":"Error","text":"Error"}' },
     });
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('pre .stderr')?.textContent).toContain('Container sql-1');
@@ -261,6 +321,7 @@ describe('OutputPane', () => {
         text: JSON.stringify({ id: image, status: 'Error', text: 'Error' }),
       },
     });
+    vi.advanceTimersByTime(BATCH_MS);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('section.pull tbody tr .state')?.textContent).toBe('failed');
@@ -322,6 +383,7 @@ describe('OutputPane', () => {
       send(events, 1, '{"id":"Container commerce-gateway-1","status":"Working","text":"Waiting"}');
       send(events, 4, '{"id":"Container commerce-sql-1","status":"Done","text":"Healthy"}');
       send(events, 5, '{"id":"Network commerce_default","status":"Done","text":"Created"}');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       const section = fixture.nativeElement.querySelector('section.containers') as HTMLElement;
@@ -346,6 +408,7 @@ describe('OutputPane', () => {
       const fixture = open(events);
 
       send(events, 0, '{"id":"Container commerce-sql-1","status":"Error","text":"Error"}');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.container-table tbody tr')?.className).toBe('failed');
@@ -359,6 +422,7 @@ describe('OutputPane', () => {
       send(events, 0, ' Container ordering-api-1  Recreate');
       send(events, 1, ' Container ordering-api-1  Starting');
       send(events, 2, ' Container ordering-api-1  Error');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       const section = fixture.nativeElement.querySelector('section.containers') as HTMLElement;
@@ -380,6 +444,7 @@ describe('OutputPane', () => {
       events.next({ kind: 'steps', steps: ['k6', 'run'] });
       send(events, 0, '== k6 (job j-1)', 'Stdout');
       events.next({ kind: 'steps', steps: ['k6', 'run'] });
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.steps li')?.className).toBe('running');
@@ -390,6 +455,7 @@ describe('OutputPane', () => {
       const fixture = open(events);
 
       send(events, 0, 'plain output', 'Stdout');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       expect(fixture.nativeElement.querySelector('.tables')).toBeNull();
@@ -410,11 +476,13 @@ describe('OutputPane', () => {
 
       send(events, 0, '$ docker compose down -v', 'Stdout');
       send(events, 3, '$ docker compose --progress json up -d --wait', 'Stdout');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
       expect(strip()).toEqual(['down -v done 3s', 'up -d --wait running', 'readiness pending']);
 
       send(events, 9, 'docker compose up exited with 1; the reset stops here.');
       events.next({ kind: 'exited', exitCode: 1 });
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
       expect(strip()).toEqual([
         'down -v done 3s',
@@ -433,6 +501,7 @@ describe('OutputPane', () => {
       send(events, 4, 'command • [   0% ] waiting    09.1s', 'Stdout');
       send(events, 2, 'running (0m43.0s), 06/10 VUs, 830 complete and 1 interrupted iterations', 'Stdout');
       send(events, 3, 'k6 exit: 0', 'Stdout');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;
@@ -462,6 +531,7 @@ describe('OutputPane', () => {
 
       send(events, 0, 'running (1m10.0s), 050/400 VUs, 9 complete and 0 interrupted iterations', 'Stdout');
       send(events, 1, 'journey   [  10% ] 050/400 VUs  1m10.0s/17m30s', 'Stdout');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;
@@ -491,6 +561,7 @@ describe('OutputPane', () => {
       expect(fixture.nativeElement.querySelector('.staircase')).toBeNull();
 
       send(events, 0, 'running (17m31.0s), 000/400 VUs, 900 complete and 194 interrupted iterations', 'Stdout');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       expect(
@@ -516,6 +587,7 @@ describe('OutputPane', () => {
         sendNow(0, '== readiness: up to 120 s');
         sendNow(1, 'waiting for: gateway, ordering');
         sendNow(2, 'waiting for: ordering');
+        vi.advanceTimersByTime(BATCH_MS);
         fixture.detectChanges();
 
         expect(list()).toEqual(['gateway answers', 'ordering waiting']);
@@ -534,6 +606,7 @@ describe('OutputPane', () => {
         expect(summary()).toBe('Surfaces answering: 1 of 2 · 1:30 left of 2:00');
 
         sendNow(3, 'ready: gateway, ordering');
+        vi.advanceTimersByTime(BATCH_MS);
         fixture.detectChanges();
 
         expect(list()).toEqual(['gateway answers', 'ordering answers']);
@@ -551,6 +624,7 @@ describe('OutputPane', () => {
       send(events, 0, '== readiness: up to 120 s', 'Stdout');
       send(events, 1, 'waiting for: ordering, bff', 'Stdout');
       send(events, 2, 'not ready after 120 s: ordering', 'Stderr');
+      vi.advanceTimersByTime(BATCH_MS);
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;

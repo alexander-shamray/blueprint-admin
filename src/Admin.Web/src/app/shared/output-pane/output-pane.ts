@@ -2,6 +2,7 @@ import {
   Component,
   ElementRef,
   LOCALE_ID,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -14,6 +15,7 @@ import {
 import { Subscription } from 'rxjs';
 import { OutputLine, StressProgress } from '../../core/host/host-types';
 import { SseClient } from '../../core/host/sse-client';
+import { LineBatch, appendCapped } from '../line-batch';
 import { composeEvent, composeFailed, composePlain } from './compose-json';
 import { ComposeProgress, ComposeService, ComposeTracker } from './compose-progress';
 import { K6Progress, K6Tracker } from './k6-progress';
@@ -628,6 +630,9 @@ export class OutputPane {
   private k6Tracker = new K6Tracker();
   private readinessTracker = new ReadinessTracker();
   private subscription?: Subscription;
+  private readonly batch = new LineBatch<Entry>(MAX_ENTRIES, (batch) =>
+    this.entries.update((all) => appendCapped(all, batch, MAX_ENTRIES)),
+  );
 
   private readonly now = signal(Date.now());
 
@@ -643,7 +648,18 @@ export class OutputPane {
   }
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.subscription?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.subscription?.unsubscribe();
+      this.batch.discard();
+    });
+
+    // Follows the newest line. After the render, so the lines just published are already in the box.
+    afterRenderEffect(() => {
+      this.entries();
+      this.exitCode();
+      const el = this.pane()?.nativeElement;
+      if (el) el.scrollTop = el.scrollHeight;
+    });
 
     // The cap's countdown redraws once a second while the wait is going on, and not otherwise.
     effect((onCleanup) => {
@@ -657,6 +673,7 @@ export class OutputPane {
     effect(() => {
       const id = this.jobId();
       this.subscription?.unsubscribe();
+      this.batch.discard();
       this.entries.set([]);
       this.exitCode.set(null);
       this.error.set(null);
@@ -683,6 +700,7 @@ export class OutputPane {
           } else if (event.kind === 'line') {
             this.append(event.line);
           } else {
+            this.batch.flush();
             if (this.stepTracker) {
               this.stepTracker.finish(event.exitCode);
               this.steps.set(this.stepTracker.snapshot());
@@ -690,17 +708,13 @@ export class OutputPane {
             this.exitCode.set(event.exitCode);
             this.exited.emit(event.exitCode);
           }
-          queueMicrotask(() => {
-            const el = this.pane()?.nativeElement;
-            if (el) {
-              el.scrollTop = el.scrollHeight;
-            }
-          });
         },
         error: (err: unknown) => {
+          this.batch.flush();
           this.error.set(err instanceof Error ? err.message : $localize`The job stream failed.`);
           this.failed.emit();
         },
+        complete: () => this.batch.flush(),
       });
     });
   }
@@ -735,6 +749,6 @@ export class OutputPane {
       tabulated: pull || container || progress || claimed || (wait && ReadinessTracker.isPoll(line.text)),
       compose: pull || container || event !== null || COMPOSE_LINE.test(line.text),
     };
-    this.entries.update((all) => (all.length >= MAX_ENTRIES ? [...all.slice(1), entry] : [...all, entry]));
+    this.batch.add(entry);
   }
 }
