@@ -137,7 +137,19 @@ builder.Services.AddHostedService<LeaseReconciler>();
 builder.Services.AddSingleton<LogFollower>();
 builder.Services.AddSingleton<BrokerService>();
 builder.Services.AddSingleton<PlatformMapService>();
+
+// A rebuild's journal lives beside the lease's, where a restart finds it; FakePlatform's is the host's own, as the
+// lease's is.
+builder.Services.AddSingleton(sp =>
+{
+    AdminOptions o = sp.GetRequiredService<IOptions<AdminOptions>>().Value;
+
+    return new RebuildJournal(o.FakePlatform
+        ? Path.Combine(Path.GetTempPath(), "blueprint-admin-fake", $"bff-rebuild-{Guid.NewGuid():N}.journal")
+        : Path.Combine(Path.GetFullPath(o.DataDir, clonesBase), "bff-rebuild.journal"));
+});
 builder.Services.AddSingleton<ProjectionRebuildService>();
+builder.Services.AddHostedService<RebuildReconciler>();
 
 // A record file is the last copy of a message the tool took, so it lives under Admin:DataDir beside the baselines.
 // FakePlatform writes nothing a real incident could need, so its runs go under the temp directory instead.

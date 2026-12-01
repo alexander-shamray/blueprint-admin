@@ -415,7 +415,8 @@ confirmation as `down -v`. There is no seed step: the backend has no seed to
 run yet.
 
 `ComposeGate` lets one job at a time stop or start the stack's services. Up,
-Down, Down and wipe, the reset, §5.5's projection rebuild, §5.14's game-day
+Down, Down and wipe, the reset, §5.5's projection rebuild and its start-time
+BFF restart, §5.14's game-day
 cause and restore, the stress run (below) and a Scenario's lease (below) claim
 it. The lease is a claim that outlives any one
 command rather than a running job, and every "another `ComposeGate` job" in §5.10
@@ -679,7 +680,15 @@ the way `ResetService` resets the stack: a repair is the backend's
 tool with `--reset` and starts `web-bff` again, because the tool's README says
 a reset needs the BFF's consumption stopped. The BFF is started again even
 when the tool fails, since leaving it down would turn a partial projection
-into an outage. The six connections the tool reads are handed to the child as
+into an outage. A host that ends between the stop and the start cannot start
+it, so a rebuild writes a journal under `Admin:DataDir` before the stop and
+deletes it once the start has run, whatever its exit; a stop that did not
+finish keeps it too. At the next host start a journal still there runs
+`start web-bff` in the background as a listed job under `ComposeGate` (§5.3),
+tried again every 30 seconds while another job holds the gate, and is deleted
+once that start has run; `start` leaves a running BFF as it is, and a start
+that fails says an Up starts it. FakePlatform's journal is the host's own, as
+the lease's is. The six connections the tool reads are handed to the child as
 environment variables (`ProcessSpec.Environment`, never part of the command
 line), built from `AdminOptions` and held by the drift gate to the Compose
 model and to `run-locally.md`; the transcript prints them scrubbed. A run ends
