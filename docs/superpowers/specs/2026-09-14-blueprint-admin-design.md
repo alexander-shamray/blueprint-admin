@@ -471,7 +471,8 @@ paragraph first:
   again from the journal when the host starts, so a host that was killed leaves
   nothing changed past its next start. A restore that fails keeps the lease, the
   journal and the gate, and says so; it is never dropped silently, and Restore
-  tries again.
+  tries again. A change's or a restore's command that cannot be started at all
+  fails as one that exits non-zero does.
 - **A deadline.** Every lease has one. The Scenario asks to hold a change for
   1 to 600 seconds, no change may be held longer, and the host restores at the
   deadline by itself, so a page that closed without asking still leaves nothing
@@ -486,8 +487,8 @@ paragraph first:
   shows the lease the host holds, what it changed and since when, with a Restore
   button. The journal is read in the background at host start: until
   that restore sets the lease the screen shows none. A journal the gate will not
-  let it restore yet, or whose file it cannot open, is tried again every
-  30 seconds; one it cannot parse, or that names a change it does not know, is
+  let it restore yet, whose file it cannot open, or whose restore cannot be
+  started, is tried again every 30 seconds; one it cannot parse, or that names a change it does not know, is
   logged and left in place for a person. While a journal waits with no lease
   held, a new lease is refused, so its record is never overwritten.
 - **Visible and stoppable.** Before Run the Scenario page names what the script

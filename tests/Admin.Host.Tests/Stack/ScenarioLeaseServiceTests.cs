@@ -139,6 +139,37 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         File.Exists(journal).ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task A_second_change_that_cannot_be_started_undoes_both_and_leaves_no_lease()
+    {
+        CannotStart(spec => spec.Arguments.Contains("stop"));
+
+        AcquireResult result = await AcquireBoth();
+
+        result.Outcome.ShouldBe(AcquireOutcome.Failed);
+        string detail = result.Detail.ShouldNotBeNull();
+        detail.ShouldContain("could not be started");
+        detail.ShouldContain("The changes were undone.");
+        Commands()[^1].ShouldBe(Prefix + "up -d --no-deps --wait ordering-api");
+        leases.Current.ShouldBeNull();
+        File.Exists(journal).ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Makes the runner throw at the start of the commands <paramref name="which"/> picks, as with no executable.
+    /// </summary>
+    private void CannotStart(Func<ProcessSpec, bool> which) =>
+        runner.OnStart = spec =>
+        {
+            if (which(spec))
+            {
+                throw new InvalidOperationException("docker cannot be started");
+            }
+        };
+
+    private static bool IsRestore(ProcessSpec spec) =>
+        spec.Arguments.Contains("up") && spec.Arguments.Contains("--wait");
+
     private Task<AddResult> Add(string change = ScenarioControl.StopInventory, CancellationToken? token = null) =>
         leases.AddChangeAsync(change, token ?? Token);
 
@@ -287,6 +318,23 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         string[] lines = Commands();
         lines.ShouldContain(Prefix + "up -d --no-deps --wait inventory-api");
         lines[^1].ShouldBe(Prefix + "up -d --no-deps --wait ordering-api");
+        leases.Current.ShouldBeNull();
+        File.Exists(journal).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task An_added_change_that_cannot_be_started_undoes_every_change_the_lease_made()
+    {
+        await Acquire(ScenarioControl.ShortWaits);
+        CannotStart(spec => spec.Arguments.Contains("stop"));
+
+        AddResult result = await Add();
+
+        result.Outcome.ShouldBe(AddOutcome.Failed);
+        string detail = result.Detail.ShouldNotBeNull();
+        detail.ShouldContain("could not be started");
+        detail.ShouldContain("The changes were undone.");
+        Commands()[^1].ShouldBe(Prefix + "up -d --no-deps --wait ordering-api");
         leases.Current.ShouldBeNull();
         File.Exists(journal).ShouldBeFalse();
     }
@@ -562,6 +610,45 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_deadline_restore_that_cannot_be_started_keeps_the_lease_says_why_and_is_tried_again()
+    {
+        await Acquire(seconds: 90);
+        CannotStart(IsRestore);
+
+        time.Advance(TimeSpan.FromSeconds(91));
+        await WaitUntilAsync(() => leases.Current is { RestoreError: not null });
+
+        leases.Current!.RestoreError!.ShouldContain("could not be started");
+        File.Exists(journal).ShouldBeTrue();
+        Claim claim = gate.Claim("up", () => throw new InvalidOperationException("the gate must stay held"));
+        claim.Kind.ShouldBe(ComposeGate.LeaseKind);
+
+        runner.OnStart = null;
+        time.Advance(ScenarioLeaseService.RetryAfter);
+        await WaitUntilAsync(() => leases.Current is null);
+
+        File.Exists(journal).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_restore_whose_check_cannot_be_started_keeps_the_lease_and_says_why()
+    {
+        await Acquire();
+        CannotStart(spec => spec.Arguments.Contains("ps"));
+
+        RestoreResult failed = await leases.RestoreAsync();
+
+        failed.Outcome.ShouldBe(RestoreOutcome.Failed);
+        failed.Detail!.ShouldContain("could not be started");
+        File.Exists(journal).ShouldBeTrue();
+
+        runner.OnStart = null;
+
+        (await leases.RestoreAsync()).Outcome.ShouldBe(RestoreOutcome.Restored);
+        leases.Current.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task A_journal_a_dead_host_left_is_restored_at_the_next_start()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
@@ -598,6 +685,25 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         await WaitUntilAsync(() => !File.Exists(journal));
 
         runner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldContain(Prefix + "up -d --no-deps --wait inventory-api");
+    }
+
+    [Fact]
+    public async Task A_journal_whose_restore_cannot_be_started_at_the_start_is_tried_again()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
+        await File.WriteAllTextAsync(journal, DeadHostJournal(), Token);
+        CannotStart(IsRestore);
+
+        await leases.ReconcileAsync();
+
+        File.Exists(journal).ShouldBeTrue();
+        leases.Current.ShouldBeNull();
+
+        runner.OnStart = null;
+        time.Advance(ScenarioLeaseService.RetryAfter + TimeSpan.FromSeconds(1));
+        await WaitUntilAsync(() => !File.Exists(journal));
+
+        Commands().Count(line => line == Prefix + "up -d --no-deps --wait inventory-api").ShouldBe(2);
     }
 
     [Fact]

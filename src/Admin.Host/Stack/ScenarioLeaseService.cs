@@ -162,7 +162,14 @@ public sealed partial class ScenarioLeaseService(
             {
                 for (int i = 0; i < changes.Length && failure is null; i++)
                 {
-                    running = i == 0 ? first! : changes[i].Apply(compose);
+                    if ((i == 0
+                        ? first
+                        : TryStart(changes[i].Apply, $"The change {changes[i].Id}", out failure)) is not { } next)
+                    {
+                        break;
+                    }
+
+                    running = next;
                     int exitCode = await running.Completion.WaitAsync(JobCap, time, cancellationToken);
 
                     if (exitCode != 0)
@@ -243,29 +250,29 @@ public sealed partial class ScenarioLeaseService(
             Held lease = held with { Journal = journal, Changes = [.. held.Changes, change] };
             current = lease;
 
-            string? failure = null;
-            Job running = change.Apply(compose);
-
-            try
+            if (TryStart(change.Apply, $"The change {changeId}", out string? failure) is { } running)
             {
-                int exitCode = await running.Completion.WaitAsync(JobCap, time, cancellationToken);
-
-                if (exitCode != 0)
+                try
                 {
-                    failure = $"{running.Spec.CommandLine} exited with {exitCode}.";
-                }
-            }
-            catch (TimeoutException)
-            {
-                failure = $"{running.Spec.CommandLine} did not finish within {JobCap.TotalSeconds:0} seconds.";
-                await compose.AbandonAsync(running);
-            }
-            catch (OperationCanceledException)
-            {
-                await compose.AbandonAsync(running);
-                await FinishRestoreAsync(lease, null);
+                    int exitCode = await running.Completion.WaitAsync(JobCap, time, cancellationToken);
 
-                throw;
+                    if (exitCode != 0)
+                    {
+                        failure = $"{running.Spec.CommandLine} exited with {exitCode}.";
+                    }
+                }
+                catch (TimeoutException)
+                {
+                    failure = $"{running.Spec.CommandLine} did not finish within {JobCap.TotalSeconds:0} seconds.";
+                    await compose.AbandonAsync(running);
+                }
+                catch (OperationCanceledException)
+                {
+                    await compose.AbandonAsync(running);
+                    await FinishRestoreAsync(lease, null);
+
+                    throw;
+                }
             }
 
             if (failure is not null)
@@ -341,7 +348,20 @@ public sealed partial class ScenarioLeaseService(
             JournalFound(logger, journal.Id, string.Join(", ", ids));
             ScenarioChange[] changes = [.. ids.Select(id => ScenarioControl.Table[id])];
             Job? firstRestore = null;
-            (bool held, _) = gate.HoldLease(() => firstRestore = changes[^1].Restore(compose));
+            bool held;
+
+            try
+            {
+                (held, _) = gate.HoldLease(() => firstRestore = changes[^1].Restore(compose));
+            }
+            catch (Exception ex)
+            {
+                // No job began, so the gate was not taken and the journal stays: tried again, as a busy gate's is.
+                string failure = $"The restore of {changes[^1].Id} could not be started: {ex.Message}";
+                RestoreFailed(logger, journal.Id, failure);
+                ArmReconcileRetry();
+                return;
+            }
 
             if (held)
             {
@@ -406,7 +426,13 @@ public sealed partial class ScenarioLeaseService(
         for (int i = held.Changes.Count - 1; i >= 0 && failure is null; i--)
         {
             ScenarioChange change = held.Changes[i];
-            Job restore = i == held.Changes.Count - 1 && started is not null ? started : change.Restore(compose);
+
+            if ((i == held.Changes.Count - 1 && started is not null
+                ? started
+                : TryStart(change.Restore, $"The restore of {change.Id}", out failure)) is not { } restore)
+            {
+                break;
+            }
 
             try
             {
@@ -423,10 +449,7 @@ public sealed partial class ScenarioLeaseService(
                 await compose.AbandonAsync(restore);
             }
 
-            if (failure is null && !await ServiceRunningAsync(change.Service))
-            {
-                failure = $"{change.Service} is not running after the restore.";
-            }
+            failure ??= await ServiceNotRunningAsync(change.Service);
         }
 
         // The journal goes last. One that cannot be deleted keeps the lease and the gate, as a restore that failed does: the retry
@@ -452,11 +475,43 @@ public sealed partial class ScenarioLeaseService(
         return new(RestoreOutcome.Restored, null);
     }
 
-    private async Task<bool> ServiceRunningAsync(string service)
+    /// <summary>Why <paramref name="service"/> is not known to run after its restore, or null when it is.</summary>
+    private async Task<string?> ServiceNotRunningAsync(string service)
     {
-        ComposeStatus status = await compose.PsAsync(CancellationToken.None);
+        ComposeStatus status;
 
-        return status.Services.Any(s => s.Service == service && s.State == "running");
+        try
+        {
+            status = await compose.PsAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            return $"docker compose ps could not be started to check {service}: {ex.Message}";
+        }
+
+        return status.Services.Any(s => s.Service == service && s.State == "running")
+            ? null
+            : $"{service} is not running after the restore.";
+    }
+
+    /// <summary>
+    /// Starts one change's or restore's command. One that cannot be started is a failure as a non-zero exit is, so the
+    /// lease is undone, or its restore kept and tried again, rather than left to the deadline (spec §5.3).
+    /// </summary>
+    private Job? TryStart(Func<ComposeService, Job> start, string what, out string? failure)
+    {
+        try
+        {
+            failure = null;
+
+            return start(compose);
+        }
+        catch (Exception ex)
+        {
+            failure = $"{what} could not be started: {ex.Message}";
+
+            return null;
+        }
     }
 
     /// <summary>The lease restores itself at its deadline, so a page that went away without asking leaves nothing changed.</summary>
