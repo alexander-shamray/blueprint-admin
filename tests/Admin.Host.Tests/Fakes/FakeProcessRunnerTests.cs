@@ -32,12 +32,12 @@ public sealed class FakeProcessRunnerTests
         Job job = runner.Start(new ProcessSpec("docker", ["compose", "-f", "x", "logs", "-f"], "/b"));
 
         // An unpaced script writes its lines inside Start and holds no timer, so only a Stop or a dispose ends it.
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
         job.Since(-1).Single().Text.ShouldBe("gateway | started");
 
         await runner.StopAsync(job, TestContext.Current.CancellationToken);
 
-        job.State.ShouldBe(JobState.Exited);
+        job.Status.State.ShouldBe(JobState.Exited);
     }
 
     [Fact]
@@ -47,11 +47,11 @@ public sealed class FakeProcessRunnerTests
             .OnLongRunning("docker", "compose -f x logs", "gateway | started");
 
         Job job = runner.Start(new ProcessSpec("docker", ["compose", "-f", "x", "logs", "-f"], "/b"));
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
 
         await runner.DisposeAsync();
 
-        job.State.ShouldBe(JobState.Exited);
+        job.Status.State.ShouldBe(JobState.Exited);
     }
 
     [Fact]

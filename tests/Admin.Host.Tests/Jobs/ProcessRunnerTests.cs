@@ -24,7 +24,7 @@ public sealed class ProcessRunnerTests
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         exit.ShouldBe(3);
-        job.State.ShouldBe(JobState.Exited);
+        job.Status.State.ShouldBe(JobState.Exited);
         job.Since(-1).Select(l => (l.Stream, l.Text)).ShouldBe([(OutputStream.Stdout, "out"), (OutputStream.Stderr, "err")], ignoreOrder: true);
         registry.Find(job.Id).ShouldBeSameAs(job);
     }
@@ -64,13 +64,13 @@ public sealed class ProcessRunnerTests
             await Task.Delay(50, firstLine.Token);
         }
 
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
 
         await runner.StopAsync(job, TestContext.Current.CancellationToken);
         await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        job.State.ShouldBe(JobState.Exited);
-        job.ExitCode.ShouldNotBe(0);
+        job.Status.State.ShouldBe(JobState.Exited);
+        job.Status.ExitCode.ShouldNotBe(0);
     }
 
     [Fact]
@@ -81,11 +81,11 @@ public sealed class ProcessRunnerTests
 
         Job job = runner.Start(spec);
         await WaitForLineAsync(job, "tick");
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
 
         await runner.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
 
-        job.State.ShouldBe(JobState.Exited);
+        job.Status.State.ShouldBe(JobState.Exited);
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class ProcessRunnerTests
         await runner.StopAsync(job, TestContext.Current.CancellationToken);
         await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        job.State.ShouldBe(JobState.Exited);
+        job.Status.State.ShouldBe(JobState.Exited);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class ProcessRunnerTests
         {
             await runner.StopAsync(job, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
-            job.State.ShouldBe(JobState.Exited);
+            job.Status.State.ShouldBe(JobState.Exited);
             (await IsRunningAfterAsync(pid, TimeSpan.FromSeconds(5))).ShouldBeFalse();
         }
         finally
@@ -242,7 +242,7 @@ public sealed class ProcessRunnerTests
             // The root is gone and the grandchild still writes on the job's output: the job outlives its root process.
             (await IsRunningAfterAsync(rootPid, TimeSpan.FromSeconds(20))).ShouldBeFalse();
             await WaitForLineAsync(job, "tick", after: job.Since(-1).Count);
-            job.State.ShouldBe(JobState.Running);
+            job.Status.State.ShouldBe(JobState.Running);
         }
         catch
         {

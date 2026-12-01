@@ -32,7 +32,7 @@ public static partial class StackEndpoints
         {
             lock (K6Runs)
             {
-                return stressRun.Current is { State: JobState.Running } stress
+                return stressRun.Current is { Status.State: JobState.Running } stress
                     ? Busy("load run", "stress run", stress)
                     : TypedResults.Accepted((string?)null, JobSummary.Of(loadRun.Start()));
             }
@@ -88,7 +88,7 @@ public static partial class StackEndpoints
 
             lock (K6Runs)
             {
-                if (loadRun.Current is { State: JobState.Running } load)
+                if (loadRun.Current is { Status.State: JobState.Running } load)
                 {
                     return Busy("stress run", "load run", load);
                 }

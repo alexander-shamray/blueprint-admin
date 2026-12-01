@@ -45,7 +45,7 @@ public static class JobStream
 
         // The follow ended with lines still undelivered, or with the job still
         // running: the follower overflowed. Ending here makes the browser resume.
-        if (job.State != JobState.Exited || job.HasLinesAfter(last))
+        if (job.Status.State != JobState.Exited || job.HasLinesAfter(last))
         {
             yield break;
         }
