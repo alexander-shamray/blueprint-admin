@@ -79,6 +79,19 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_first_change_that_cannot_be_started_leaves_no_journal_behind()
+    {
+        runner.OnStart = _ => throw new InvalidOperationException("docker cannot be started");
+
+        await Should.ThrowAsync<InvalidOperationException>(() => Acquire());
+
+        File.Exists(journal).ShouldBeFalse();
+        leases.Current.ShouldBeNull();
+        runner.OnStart = null;
+        (await Acquire()).Outcome.ShouldBe(AcquireOutcome.Held);
+    }
+
+    [Fact]
     public async Task The_short_waits_change_recreates_ordering_with_the_override_and_restores_without_it()
     {
         (await Acquire(ScenarioControl.ShortWaits)).Outcome.ShouldBe(AcquireOutcome.Held);

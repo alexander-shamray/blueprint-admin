@@ -59,12 +59,9 @@ public enum AddOutcome
 public sealed record AddResult(AddOutcome Outcome, LeaseView? Lease, string? Detail);
 
 /// <summary>
-/// A Scenario's hold on the stack (spec §5.3, <em>Scenario service control</em>): one or more changes from
-/// <see cref="ScenarioControl.Table"/>, made in order under <see cref="ComposeGate"/> and always undone, last first. The lease
-/// is journaled before the first command runs and the journal removed only after every restore is verified; the restore runs on
-/// a failed apply, on a cancelled request, at the lease's deadline, on request, and at the next host start from the journal, so
-/// a host that was killed leaves nothing changed past its next start. A killed host cannot run its own restore, which is the
-/// limit the spec states: until the next start the stack stays as the run left it, and the Stack screen shows the lease.
+/// A Scenario's hold on the stack (spec §5.3, <em>Scenario service control</em>, which owns the rules): changes from
+/// <see cref="ScenarioControl.Table"/>, made in order under <see cref="ComposeGate"/>, journaled first and undone last
+/// first, on every path that section names, the next host start from the journal among them.
 /// </summary>
 public sealed partial class ScenarioLeaseService(
     ComposeService compose,
@@ -129,7 +126,19 @@ public sealed partial class ScenarioLeaseService(
             (bool held, Claim claim) = gate.HoldLease(() =>
             {
                 WriteJournal(journal);
-                first = changes[0].Apply(compose);
+
+                try
+                {
+                    first = changes[0].Apply(compose);
+                }
+                catch
+                {
+                    // No job began, so there is nothing to restore; a journal left here would refuse every later lease.
+                    // One that cannot be deleted is left, and the start's failure is still what is thrown.
+                    _ = TryDeleteJournal();
+
+                    throw;
+                }
 
                 return first;
             });

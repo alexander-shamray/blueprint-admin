@@ -455,7 +455,10 @@ paragraph first:
   does not move. A change that fails undoes the whole lease, as a failed acquire does.
 - **Written before it is made.** The lease is journaled to a file under
   `Admin:DataDir` (service, change, the run, when) before the first command of
-  the change runs, and removed only after the restore has been verified.
+  the change runs, and removed only after the restore has been verified. One
+  exception: when the first change's command cannot be started at all, so no job
+  began and there is nothing to restore, the host removes the journal as the
+  failure is passed on; left there, it would refuse every later lease.
 - **Always restored, by one line.** The restore of either change is
   `up -d --no-deps <service>` on the base compose file alone. Compose starts a
   stopped container and recreates one whose environment differs, so one line
