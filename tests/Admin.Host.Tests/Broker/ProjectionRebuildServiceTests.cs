@@ -9,6 +9,10 @@ using Admin.Host.Jobs;
 using Admin.Host.Tests.TestSupport;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
@@ -26,6 +30,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     private readonly ComposeGate gate = new();
     private readonly JobRegistry registry;
     private readonly FakeProcessRunner runner;
+    private readonly RebuildJournal journal = TemporaryJournal();
 
     public ProjectionRebuildServiceTests()
     {
@@ -33,7 +38,11 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         runner = new FakeProcessRunner(registry);
     }
 
-    public ValueTask DisposeAsync() => runner.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await runner.DisposeAsync();
+        journal.TryDelete();
+    }
 
     [Fact]
     public async Task A_repair_runs_the_tool_alone_in_the_backend_clone_with_the_six_connections_and_then_watches_the_queue()
@@ -87,6 +96,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
             "Started",
             "bff-order-events: 0 messages (drained). Trust the projection now.",
         ]);
+        journal.Exists.ShouldBeFalse("the start has run, so the journal is gone");
     }
 
     [Fact]
@@ -99,6 +109,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
 
         exit.ShouldBe(1);
         runner.Started.Select(s => s.FileName).ShouldBe(["docker"]);
+        journal.Exists.ShouldBeTrue("a stop that did not finish may still have stopped the BFF");
     }
 
     [Fact]
@@ -281,7 +292,15 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         ThrowingRunner throwing = new(runner, "dotnet");
         ComposeService compose = new(throwing, Paths, time);
         ProjectionRebuildService service = new(
-            compose, gate, throwing, new BrokerService(compose, Options.Create(new AdminOptions())), registry, Paths, Options.Create(new AdminOptions()), time);
+            compose,
+            gate,
+            throwing,
+            new BrokerService(compose, Options.Create(new AdminOptions())),
+            registry,
+            Paths,
+            journal,
+            Options.Create(new AdminOptions()),
+            time);
 
         Job job = service.Start(RebuildMode.Rebuild).Job;
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -308,7 +327,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         ComposeService compose = new(throwing, Paths, time);
         IOptions<AdminOptions> options = Options.Create(new AdminOptions());
         ProjectionRebuildService service = new(
-            compose, gate, throwing, new BrokerService(compose, options), registry, Paths, options, time);
+            compose, gate, throwing, new BrokerService(compose, options), registry, Paths, journal, options, time);
 
         Job job = service.Start(RebuildMode.Repair).Job;
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -341,13 +360,126 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         plan.Limits.ShouldAllBe(l => l.Length > 0);
     }
 
-    private ProjectionRebuildService Service() => new(
-        new ComposeService(runner, Paths, time),
-        gate,
-        runner,
-        new BrokerService(new ComposeService(runner, Paths, time), Options.Create(new AdminOptions())),
-        registry,
+    [Fact]
+    public async Task A_host_that_ends_during_the_tool_leaves_the_journal_and_the_next_host_starts_the_bff()
+    {
+        runner.On("docker", Prefix + "stop web-bff", 0, "Stopped").OnLongRunning("dotnet", Tool + " -- --reset");
+
+        Service().Start(RebuildMode.Rebuild);
+        await WaitUntilAsync(() => runner.Started.Any(s => s.FileName == "dotnet"));
+
+        // The host ends here: nothing of it runs on. The next one shares only the journal's directory.
+        journal.Exists.ShouldBeTrue();
+        JobRegistry nextRegistry = new(time);
+        await using FakeProcessRunner nextRunner = new(nextRegistry);
+        nextRunner.On("docker", Prefix + "start web-bff", 0, "Started");
+
+        Claim claim = Service(nextRunner, nextRegistry, new ComposeGate()).Reconcile().ShouldNotBeNull();
+
+        claim.Kind.ShouldBe(ProjectionRebuildService.RestartKind);
+        (await claim.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token)).ShouldBe(0);
+        nextRunner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldBe([Prefix + "start web-bff"]);
+        claim.Job.Spec.CommandLine.ShouldBe("start web-bff");
+        Texts(claim.Job)[0].ShouldStartWith("A projection rebuild stopped web-bff and no start followed it");
+        Texts(claim.Job).ShouldContain("Started");
+        nextRegistry.All().ShouldContain(claim.Job);
+        journal.Exists.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_start_with_no_journal_starts_nothing()
+    {
+        Service().Reconcile().ShouldBeNull();
+
+        runner.Started.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_journal_the_gate_will_not_let_the_start_act_on_yet_is_kept_and_the_claim_holding_it_returned()
+    {
+        journal.Write(time.GetUtcNow());
+        Job busy = gate.Claim("up", () => registry.Create(new ProcessSpec("docker", [], "/"))).Job;
+
+        Claim refused = Service().Reconcile().ShouldNotBeNull();
+
+        refused.Job.ShouldBeSameAs(busy);
+        runner.Started.ShouldBeEmpty();
+        journal.Exists.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_start_that_fails_still_drops_the_journal_and_says_an_up_starts_the_bff()
+    {
+        journal.Write(time.GetUtcNow());
+        runner.OnFailing("docker", Prefix + "start web-bff", 1, "service \"web-bff\" has no container to start");
+
+        Claim claim = Service().Reconcile().ShouldNotBeNull();
+
+        (await claim.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token)).ShouldBe(1);
+        Texts(claim.Job).ShouldContain("web-bff may still be stopped; an Up starts it.");
+        journal.Exists.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task The_reconciler_tries_again_once_the_gate_is_free()
+    {
+        journal.Write(time.GetUtcNow());
+        runner.On("docker", Prefix + "start web-bff", 0, "Started");
+        Job busy = gate.Claim("up", () => registry.Create(new ProcessSpec("docker", [], "/"))).Job;
+        FirstLog log = new();
+        using RebuildReconciler reconciler = new(Service(), time, log);
+
+        await reconciler.StartAsync(TestContext.Current.CancellationToken);
+        await log.Logged.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        runner.Started.ShouldBeEmpty("the gate was held, so the first try started nothing");
+        busy.MarkExited(0);
+
+        // The retry's wait is armed on the reconciler's own thread at a moment the test cannot see: each poll moves
+        // the clock a wait on, and the first one after the arming reaches it.
+        await WaitUntilAsync(() =>
+        {
+            time.Advance(RebuildReconciler.RetryAfter);
+
+            return reconciler.ExecuteTask!.IsCompleted;
+        });
+
+        await WaitUntilAsync(() => !journal.Exists);
+        runner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldBe([Prefix + "start web-bff"]);
+    }
+
+    /// <summary>A logger that says when its first line is written: the first try, met by a held gate.</summary>
+    private sealed class FirstLog : ILogger<RebuildReconciler>
+    {
+        public TaskCompletionSource Logged { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Logged.TrySetResult();
+    }
+
+    private ProjectionRebuildService Service() => Service(runner, registry, gate);
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    internal static RebuildJournal TemporaryJournal() =>
+        new(Path.Combine(Path.GetTempPath(), "blueprint-admin-tests", $"bff-rebuild-{Guid.NewGuid():N}.journal"));
+
+    private ProjectionRebuildService Service(FakeProcessRunner processes, JobRegistry jobs, ComposeGate claims) => new(
+        new ComposeService(processes, Paths, time),
+        claims,
+        processes,
+        new BrokerService(new ComposeService(processes, Paths, time), Options.Create(new AdminOptions())),
+        jobs,
         Paths,
+        journal,
         Options.Create(new AdminOptions()),
         time);
 
@@ -464,7 +596,47 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
         output.ShouldContain("Sent 24 event(s) to bff-order-events.");
     }
 
-    private async Task<string> FinishedOutputAsync(string id)
+    [Fact]
+    public async Task A_host_started_over_a_journal_a_rebuild_left_starts_the_bff_as_a_listed_job()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        RebuildJournal left = ProjectionRebuildServiceTests.TemporaryJournal();
+        left.Write(DateTimeOffset.UtcNow);
+
+        try
+        {
+            using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(builder =>
+                builder.ConfigureTestServices(services => services.AddSingleton(left)));
+            HttpClient next = host.CreateClient();
+            string? id = null;
+            DateTime until = DateTime.UtcNow.AddSeconds(15);
+
+            while (id is null)
+            {
+                JsonElement jobs = await next.GetFromJsonAsync<JsonElement>("/api/jobs", token);
+                id = jobs.EnumerateArray()
+                    .Where(j => j.GetProperty("commandLine").GetString() == "start web-bff")
+                    .Select(j => j.GetProperty("id").GetString())
+                    .FirstOrDefault();
+                DateTime.UtcNow.ShouldBeLessThan(until, "the host never started the BFF");
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+
+            string output = await FinishedOutputAsync(next, id);
+
+            output.ShouldContain("A projection rebuild stopped web-bff and no start followed it");
+            output.ShouldContain("Container commerce-web-bff-1 Started");
+            left.Exists.ShouldBeFalse();
+        }
+        finally
+        {
+            left.TryDelete();
+        }
+    }
+
+    private Task<string> FinishedOutputAsync(string id) => FinishedOutputAsync(client, id);
+
+    private static async Task<string> FinishedOutputAsync(HttpClient client, string id)
     {
         DateTime until = DateTime.UtcNow.AddSeconds(15);
 
