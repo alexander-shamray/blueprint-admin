@@ -320,6 +320,75 @@ describe('WorkspaceGrid', () => {
     });
   }
 
+  // #906: the library's own `dragStop` throws on a removed item before it clears the flag every start waits on.
+  for (const [gesture, handle] of [
+    ['drag', '.widget-drag'],
+    ['resize', '.gridster-item-resizable-handler.handle-se'],
+  ]) {
+    it(`takes a new ${gesture} after the widget under the last one was removed`, async () => {
+      // jsdom measures nothing, and a grid of no width is a mobile one, where nothing drags or resizes.
+      vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1200);
+      // The removed item's own listeners are still on the document, and throw once when the pointer is let go.
+      const thrown: string[] = [];
+      const caught = (event: ErrorEvent): void => {
+        thrown.push(event.message);
+        event.preventDefault();
+      };
+      window.addEventListener('error', caught);
+      onTestFinished(() => {
+        window.removeEventListener('error', caught);
+        vi.restoreAllMocks();
+      });
+      const fixture = render([known, unknown], true);
+      const element: HTMLElement = fixture.nativeElement;
+      const said: boolean[] = [];
+      fixture.componentInstance.dragging.subscribe((d) => said.push(d));
+      // Gridster attaches an item's listeners in a layout pass it debounces onto a timer.
+      const settle = async (): Promise<void> => {
+        await new Promise((resolve) => setTimeout(resolve));
+        fixture.detectChanges();
+      };
+      const press = (id: string): void => {
+        const target = element.querySelector(`[data-widget-id="${id}"] ${handle}`)!;
+        target.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+      };
+      const release = (): void => {
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      };
+
+      await settle();
+      press('w1');
+      expect(said).toEqual([true]);
+      fixture.componentRef.setInput('widgets', [unknown]);
+      fixture.detectChanges();
+      await settle();
+      // The drag lines show while gridster believes a gesture is going.
+      expect(element.querySelector('gridster.display-grid')).toBeNull();
+      release();
+      expect(thrown).toEqual([expect.stringContaining('properties of null')]);
+
+      press('w2');
+      expect(said).toEqual([true, false, true]);
+      release();
+      await settle();
+      expect(said).toEqual([true, false, true, false]);
+      expect(thrown.length).toBe(1);
+    });
+  }
+
+  it('ends a gesture when a widget is maximised, which takes the grid away under it', () => {
+    const fixture = render([known], true);
+    const said: boolean[] = [];
+    fixture.componentInstance.dragging.subscribe((d) => said.push(d));
+    const [first] = fixture.componentInstance.items();
+    fixture.componentInstance.options().draggable?.start?.(first, undefined as never, undefined as never);
+
+    fixture.componentInstance.toggleMaximise(first);
+    fixture.detectChanges();
+
+    expect(said).toEqual([true, false]);
+  });
+
   it('ends a gesture when the grid turns to another page', () => {
     const fixture = render([known], true);
     const said: boolean[] = [];

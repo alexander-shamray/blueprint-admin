@@ -105,13 +105,14 @@ export class WorkspaceGrid {
       inject(DestroyRef).onDestroy(() => observer.disconnect());
     }
     // Gridster calls no `stop` for a widget that leaves the grid under the pointer, and a save waits for a gesture to
-    // end (widget-workspace spec §6.2), so the grid ends that one itself.
+    // end (widget-workspace spec §6.2), so the grid ends that one itself. A maximise takes every widget out of it.
     effect(() => {
       const items = this.items();
       const pageId = this.pageId();
+      const maximised = this.maximised();
       const going = this.gesture;
-      if (going && (going.pageId !== pageId || !items.some((i) => i.widget.id === going.widgetId))) {
-        untracked(() => this.endGesture());
+      if (going && (maximised || going.pageId !== pageId || !items.some((i) => i.widget.id === going.widgetId))) {
+        untracked(() => this.abandonGesture());
       }
     });
     // Leaving the layout editor closes an open settings panel, so the next edit starts without a stale draft.
@@ -309,6 +310,16 @@ export class WorkspaceGrid {
   private endGesture(): void {
     this.gesture = null;
     this.dragging.emit(false);
+  }
+
+  /**
+   * Ends a gesture gridster will not end: its release handler throws on a removed item before it clears
+   * `dragInProgress`, and while that is set the grid starts no other drag or resize.
+   */
+  private abandonGesture(): void {
+    const grid = this.grid();
+    if (grid) grid.dragInProgress = false;
+    this.endGesture();
   }
 
   private reportLayout(): void {
