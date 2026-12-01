@@ -114,7 +114,6 @@ export class AssistantClient {
         try {
           data = JSON.parse(e.data);
         } catch {
-          // Skipped, not thrown: EventSource dispatches each frame alone, but another openStream may loop over a chunk's.
           return;
         }
         onEvent({ name, data, id: Number(e.lastEventId) } as AssistantEvent);
