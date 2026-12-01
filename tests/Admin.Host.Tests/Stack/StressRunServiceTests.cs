@@ -165,7 +165,8 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         StressRunService service = new(runner, composeGate, registry, Paths, Options.Create(new AdminOptions { SqlPassword = password }), time, TimeSpan.Zero, _ => null, _ => overrideServices);
 
         Job run = service.Start().Job;
-        await WaitUntilAsync(() => runner.Started.Count == 4 && runner.LastStarted is { State: JobState.Running });
+        await WaitUntilAsync(() => runner.Started.Count == 4
+            && runner.LastStarted is { Status.State: JobState.Running });
         Job k6 = runner.LastStarted!;
         await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
@@ -234,7 +235,8 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         StressRunService service = Service(settle: TimeSpan.Zero);
 
         Job run = service.Start().Job;
-        await WaitUntilAsync(() => runner.LastStarted is { State: JobState.Running } k6 && k6.Spec.Arguments[^1] == StressRunService.Run);
+        await WaitUntilAsync(() => runner.LastStarted is { Status.State: JobState.Running } k6
+            && k6.Spec.Arguments[^1] == StressRunService.Run);
         Job k6Job = runner.LastStarted!;
 
         (await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBeSameAs(run);

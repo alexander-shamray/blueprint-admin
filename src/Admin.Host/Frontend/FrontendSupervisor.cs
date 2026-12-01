@@ -42,7 +42,7 @@ public sealed class FrontendSupervisor(IProcessRunner runner, RepoPaths paths, I
 
         try
         {
-            if (current is { State: JobState.Running } running)
+            if (current is { Status.State: JobState.Running } running)
             {
                 return new FrontendStartResult(FrontendStartOutcome.AlreadyRunning, running);
             }
@@ -69,7 +69,7 @@ public sealed class FrontendSupervisor(IProcessRunner runner, RepoPaths paths, I
 
         try
         {
-            if (deviceBuild is { State: JobState.Running } running)
+            if (deviceBuild is { Status.State: JobState.Running } running)
             {
                 return new FrontendStartResult(FrontendStartOutcome.AlreadyRunning, running);
             }
@@ -96,7 +96,7 @@ public sealed class FrontendSupervisor(IProcessRunner runner, RepoPaths paths, I
 
         try
         {
-            if (current is not { State: JobState.Running } running)
+            if (current is not { Status.State: JobState.Running } running)
             {
                 return null;
             }

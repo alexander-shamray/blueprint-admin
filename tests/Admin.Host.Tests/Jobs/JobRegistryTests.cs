@@ -17,7 +17,7 @@ public sealed class JobRegistryTests
         Job second = registry.Create(Spec);
 
         first.Id.ShouldNotBe(second.Id);
-        first.State.ShouldBe(JobState.Running);
+        first.Status.State.ShouldBe(JobState.Running);
         registry.Find(first.Id).ShouldBeSameAs(first);
         registry.All().Count.ShouldBe(2);
     }

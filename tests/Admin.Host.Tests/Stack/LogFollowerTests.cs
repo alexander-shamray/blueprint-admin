@@ -26,9 +26,9 @@ public sealed class LogFollowerTests
         // The client aborts while the host is stopping the previous follow.
         await Should.ThrowAsync<OperationCanceledException>(() => follower.StartAsync([], request.Token));
 
-        previous.State.ShouldBe(JobState.Exited);
+        previous.Status.State.ShouldBe(JobState.Exited);
         fake.Started.Count.ShouldBe(1);
-        registry.All().ShouldNotContain(j => j.State == JobState.Running);
+        registry.All().ShouldNotContain(j => j.Status.State == JobState.Running);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class LogFollowerTests
 
         await follower.StopAsync(job.Id, TestContext.Current.CancellationToken);
 
-        job.State.ShouldBe(JobState.Exited);
+        job.Status.State.ShouldBe(JobState.Exited);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class LogFollowerTests
 
         await follower.StopAsync(first.Id, TestContext.Current.CancellationToken);
 
-        second.State.ShouldBe(JobState.Running);
+        second.Status.State.ShouldBe(JobState.Running);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class LogFollowerTests
 
         await follower.StopAsync("not-a-follow-job", TestContext.Current.CancellationToken);
 
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
     }
 
     private static LogFollower Follower()

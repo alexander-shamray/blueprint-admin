@@ -26,7 +26,7 @@ public sealed class LogFollower(ComposeService compose, IProcessRunner runner) :
 
         try
         {
-            if (current is { State: JobState.Running } previous)
+            if (current is { Status.State: JobState.Running } previous)
             {
                 // Not the request's token: a cancelled request must not leave the old process half-stopped.
                 await runner.StopAsync(previous, CancellationToken.None);
@@ -57,7 +57,6 @@ public sealed class LogFollower(ComposeService compose, IProcessRunner runner) :
 
         try
         {
-            // Status, not State: only Job's own lock orders this read against MarkExited.
             if (current is { Status.State: JobState.Running } running && running.Id == jobId)
             {
                 // Not the request's token, as in StartAsync: an aborted request must not leave the process half-stopped.
