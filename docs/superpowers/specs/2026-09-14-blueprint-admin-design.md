@@ -488,9 +488,10 @@ paragraph first:
   button. The journal is read in the background at host start: until
   that restore sets the lease the screen shows none. A journal the gate will not
   let it restore yet, whose file it cannot open, or whose restore cannot be
-  started, is tried again every 30 seconds; one it cannot parse, or that names a change it does not know, is
-  logged and left in place for a person. While a journal waits with no lease
-  held, a new lease is refused, so its record is never overwritten.
+  started, is tried again every 30 seconds; one it cannot parse, or that names
+  a change it does not know, is logged and left in place for a person. While a
+  journal waits with no lease held, a new lease is refused, so its record is
+  never overwritten.
 - **Visible and stoppable.** Before Run the Scenario page names what the script
   will change, in the host's own words from `GET /stack/lease`, and the longest
   the host will hold it. A script that holds a lease has a `lease` step first and
