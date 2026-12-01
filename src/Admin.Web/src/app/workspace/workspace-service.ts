@@ -72,6 +72,8 @@ export class WorkspaceService {
   /** Bumped by an import, whose etag a save that was already on its way must not overwrite. */
   private epoch = 0;
   private readonly document = inject(DOCUMENT);
+  /** Makes the browser's leave question follow `unsaved`: run by an effect for every state, and by `schedule`. */
+  private readonly questionLeaving: () => void;
 
   constructor() {
     const view = this.document.defaultView;
@@ -81,17 +83,18 @@ export class WorkspaceService {
     };
     view?.addEventListener('pagehide', leaving);
     this.document.addEventListener('visibilitychange', hidden);
-    inject(DestroyRef).onDestroy(() => {
-      view?.removeEventListener('pagehide', leaving);
-      this.document.removeEventListener('visibilitychange', hidden);
-    });
     // Listened for only while there is something to lose: a standing `beforeunload` listener can keep a browser from
     // caching the page for Back.
     const question = (event: BeforeUnloadEvent): void => event.preventDefault();
-    effect((onCleanup) => {
-      if (!this.unsaved()) return;
-      view?.addEventListener('beforeunload', question);
-      onCleanup(() => view?.removeEventListener('beforeunload', question));
+    this.questionLeaving = (): void => {
+      if (this.unsaved()) view?.addEventListener('beforeunload', question);
+      else view?.removeEventListener('beforeunload', question);
+    };
+    effect(this.questionLeaving);
+    inject(DestroyRef).onDestroy(() => {
+      view?.removeEventListener('pagehide', leaving);
+      this.document.removeEventListener('visibilitychange', hidden);
+      view?.removeEventListener('beforeunload', question);
     });
   }
 
@@ -339,6 +342,8 @@ export class WorkspaceService {
     if (this.etag === null || kind === 'unavailable' || kind === 'conflict') return;
     if (this.timer !== null) clearTimeout(this.timer);
     this.saveState.set({ kind: 'pending' });
+    // At once, not when the effect next runs: a reload can follow an edit before change detection does (#909).
+    this.questionLeaving();
     this.timer = setTimeout(() => {
       this.timer = null;
       this.save();
