@@ -21,6 +21,7 @@ public sealed class ProjectionRebuildService(
     BrokerService broker,
     JobRegistry registry,
     RepoPaths paths,
+    RebuildJournal journal,
     IOptions<AdminOptions> options,
     TimeProvider time)
 {
@@ -39,6 +40,9 @@ public sealed class ProjectionRebuildService(
 
     /// <summary>What a person types to confirm a rebuild, spelled as the command is.</summary>
     public const string RebuildConfirm = "bff-replay --reset";
+
+    /// <summary>The kind the start-time <c>start web-bff</c> claims <see cref="ComposeGate"/> under.</summary>
+    public const string RestartKind = "BFF restart";
 
     /// <summary>
     /// What the tool cannot do, each line with the words of blueprint-backend's <c>tools/bff-replay/README.md</c> it
@@ -131,11 +135,14 @@ public sealed class ProjectionRebuildService(
     }
 
     /// <summary>
-    /// Stop, run, start. The BFF is started again whether or not the tool finished: a console that left the BFF down
-    /// after a failed run would turn a partial projection into an outage, and the output says what state the run left.
+    /// Stop, run, start. The BFF is started again whether or not the tool finished, or a partial projection becomes
+    /// an outage. <see cref="RebuildJournal"/> is written before the stop and deleted once the start has run, so a host
+    /// ending between, or a stop that did not finish, leaves it for <see cref="Reconcile"/> at the next host start.
     /// </summary>
     private async Task<bool> RebuildAsync(Job job)
     {
+        journal.Write(time.GetUtcNow());
+
         if (!await StepAsync(job, compose.Stop(BffService)))
         {
             return false;
@@ -149,8 +156,61 @@ public sealed class ProjectionRebuildService(
         }
 
         bool started = await StepAsync(job, compose.Start(BffService));
+        ForgetJournal(job);
 
         return replayed && started;
+    }
+
+    /// <summary>
+    /// At host start, the BFF a run stopped with no start after it (spec §5.5): with the journal present, a listed
+    /// <c>start web-bff</c> under <see cref="ComposeGate"/>. Null with no journal; else the restart's claim, or the one
+    /// holding the gate, for the caller to try again.
+    /// </summary>
+    public Claim? Reconcile() => journal.Exists ? composeGate.Claim(RestartKind, BeginRestart) : null;
+
+    private Job BeginRestart()
+    {
+        ProcessSpec spec = new("start", [BffService], paths.BackendDir) { Steps = [$"start {BffService}"] };
+        Job job = registry.Create(spec);
+        _ = Task.Run(() => RestartAsync(job));
+
+        return job;
+    }
+
+    private async Task RestartAsync(Job job)
+    {
+        try
+        {
+            job.Append(
+                OutputStream.Stdout,
+                $"A projection rebuild stopped {BffService} and no start followed it "
+                + $"(the host ended, or the stop did not finish; {journal.Path}). Starting it now.");
+            bool started = await StepAsync(job, compose.Start(BffService));
+            ForgetJournal(job);
+
+            if (!started)
+            {
+                job.Append(OutputStream.Stderr, $"{BffService} may still be stopped; an Up starts it.");
+            }
+
+            job.MarkExited(started ? 0 : 1);
+        }
+        catch (Exception ex)
+        {
+            job.Append(OutputStream.Stderr, $"{BffService} could not be started: {ex.Message}");
+            job.MarkExited(-1);
+        }
+    }
+
+    /// <summary>The start has run, so the journal goes; one that stays costs the next host start a start.</summary>
+    private void ForgetJournal(Job job)
+    {
+        if (journal.TryDelete() is { } error)
+        {
+            job.Append(
+                OutputStream.Stderr,
+                $"{error} The next host start runs start {BffService} again, which leaves a running BFF as it is.");
+        }
     }
 
     /// <summary>The tool as run-locally.md runs it, from the backend clone, with the six connections it reads from its environment.</summary>
