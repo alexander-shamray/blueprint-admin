@@ -140,8 +140,8 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
         }
     }
 
-    // On each mint, so an identity sent once is not kept for the host's lifetime. Removed as a pair: an entry another
-    // call has just replaced stays.
+    // An expired entry goes at the next mint, whoever it is for, so such entries do not accumulate. Removed as a pair:
+    // an entry another call has just replaced stays.
     private void DropExpired()
     {
         DateTimeOffset now = time.GetUtcNow();
