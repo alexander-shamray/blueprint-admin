@@ -183,8 +183,9 @@ public sealed class ProjectionRebuildService(
         {
             job.Append(
                 OutputStream.Stdout,
-                $"A projection rebuild stopped {BffService} and no start followed it "
-                + $"(the host ended, or the stop did not finish; {journal.Path}). Starting it now.");
+                $"A projection rebuild's journal is still at {journal.Path}, "
+                + $"so {BffService} may have been left stopped (the host ended, the stop did not finish, "
+                + "or the journal could not be deleted). Starting it now.");
             bool started = await StepAsync(job, compose.Start(BffService));
             ForgetJournal(job);
 

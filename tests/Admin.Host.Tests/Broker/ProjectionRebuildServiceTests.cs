@@ -380,7 +380,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         (await claim.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token)).ShouldBe(0);
         nextRunner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldBe([Prefix + "start web-bff"]);
         claim.Job.Spec.CommandLine.ShouldBe("start web-bff");
-        Texts(claim.Job)[0].ShouldStartWith("A projection rebuild stopped web-bff and no start followed it");
+        Texts(claim.Job)[0].ShouldStartWith($"A projection rebuild's journal is still at {journal.Path}");
         Texts(claim.Job).ShouldContain("Started");
         nextRegistry.All().ShouldContain(claim.Job);
         journal.Exists.ShouldBeFalse();
@@ -624,7 +624,7 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
 
             string output = await FinishedOutputAsync(next, id);
 
-            output.ShouldContain("A projection rebuild stopped web-bff and no start followed it");
+            output.ShouldContain($"A projection rebuild's journal is still at {left.Path}");
             output.ShouldContain("Container commerce-web-bff-1 Started");
             left.Exists.ShouldBeFalse();
         }
