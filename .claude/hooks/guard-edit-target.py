@@ -8,7 +8,10 @@ import functools
 import importlib.util
 import json
 import os
+import re
 import sys
+import traceback
+import types
 import unicodedata
 
 # The tools that write a file. `MultiEdit` is listed although this repository's
@@ -23,43 +26,51 @@ EDITING_TOOLS = ("Edit", "Write", "NotebookEdit", "MultiEdit")
 # this file cannot see is one it has established nothing about.
 PATH_KEYS = ("file_path", "notebook_path")
 
+
+def path_grammar():
+    """`path_grammar.py` beside this file, which names a path on another machine; compiled, so no bytecode is left."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "path_grammar.py")
+    module = types.ModuleType("path_grammar")
+    module.__file__ = path
+    with open(path, encoding="utf-8") as handle:
+        exec(compile(handle.read(), path, "exec"), module.__dict__)
+    return module
+
+
+def _loaded_grammar():
+    """The grammar, or `None` and why: a sibling broken mid-edit must reach main()'s refusal, not crash the import."""
+    try:
+        return path_grammar(), None
+    except Exception:  # noqa: BLE001
+        return None, traceback.format_exc()
+
+
+GRAMMAR, GRAMMAR_FAILURE = _loaded_grammar()
+
+
 GIT_GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                          "guard-git-argv.py")
 
-# Windows names the same file in more than one alphabet, and a permission rule
-# reads only one of them. Every spelling beginning `\\` is the other: the
-# extended-length prefix `\\?\` and the device prefix `\\.\`, which skip the
-# normalisation a matcher depends on, and the UNC form `\\server\share\...`,
-# which can reach the local disk through an administrative share such as
-# `\\localhost\C$` — so a write spelled either way can land in a directory
-# whose plain spelling is denied.
-#
-# The whole family is refused rather than a list of prefixes, which would miss
-# a spelling, and refused rather than resolved, because a hook can only allow
-# or deny: it cannot hand the matcher the plain spelling. A repository on a
-# network share is the one legitimate case, and the caller exempts a target
-# such a checkout contains. Scoped to Windows because `//x` on POSIX is an
-# ordinary path.
+# The shape of the names a build loads from above a checkout, which `GIT_GUARD`
+# lists; read only when that list cannot be, so the guard fails closed.
+BUILD_SHAPE = re.compile(
+    r"(?i)^(?:directory\.(?:build|solution|packages)\..+|nuget\.config|global\.json)$")
+
+# Windows' other alphabet, which a permission rule does not read: `\\?\`, `\\.\`
+# and the NT prefix `\??\` skip a matcher's normalisation, and `\\server\share`
+# reaches the local disk through `\\localhost\C$`. The family is refused, not
+# resolved, since a hook cannot hand the matcher the plain spelling; the caller
+# exempts a checkout on a share. Windows only: `//x` on POSIX is ordinary.
 def alternate_alphabet(path):
     """Whether `path` is spelled in Windows' non-drive path grammar."""
-    return os.name == "nt" and path[:2].replace("/", "\\") == "\\\\"
+    return GRAMMAR.other_grammar(path)
 
 
 def case_insensitive(path):
     """Whether `path`'s filesystem resolves a differently-cased spelling to it.
 
-    `os.path.normcase` folds case on Windows alone, which is a statement about
-    the platform where what matters is the filesystem: macOS mounts APFS
-    case-insensitively by default, and a Linux mount can be too, so a
-    comparison built on `normcase` would place a differently-cased target under
-    no anchor — the branch that admits.
-
-    A component is case-flipped and both spellings are `stat`ed; one device
-    and inode under two spellings is the answer. Every component is tried,
-    deepest first, because a last component with nothing to flip
-    (`/Users/me/123`) would leave the answer to the platform default. A path
-    with no cased component anywhere cannot arise under a root that holds a
-    `.git`.
+    A component is case-flipped, deepest first, and both spellings are
+    `stat`ed (`docs/harness-boundaries.md`, *Edit guard path resolution*).
     """
     normalised = os.path.normpath(path)
     parts = normalised.split(os.sep)
@@ -80,13 +91,8 @@ def case_insensitive(path):
 def form_insensitive(path):
     """Whether the filesystem resolves NFC and NFD spellings to one file.
 
-    The twin of `case_insensitive`: on a normalisation-sensitive filesystem,
-    ext4 among them, a composed name and its decomposed sibling are two
-    directories that can coexist, so composing unconditionally would let a link
-    into the sibling compare equal to a path inside the checkout. Where no
-    component has a distinct alternate form the answer is `False` by
-    construction: a path that re-normalises to itself has no
-    differently-normalised spelling to be confused with.
+    The twin of `case_insensitive`; why composing is not unconditional:
+    `docs/harness-boundaries.md`, *Normalisation, residuals and the sweeps*.
     """
     normalised = os.path.normpath(path)
     parts = normalised.split(os.sep)
@@ -114,10 +120,8 @@ def traits_of(path):
 def key(path, traits):
     """One comparable spelling of `path`, under its filesystem's equivalences.
 
-    Both halves are asked of the mount rather than assumed, because folding
-    nothing on a case-insensitive volume lets a differently-cased prefix match
-    no anchor, and folding normalisation everywhere collapses two coexisting
-    names into one.
+    Both halves are asked of the mount, not assumed:
+    `docs/harness-boundaries.md`, *Normalisation, residuals and the sweeps*.
     """
     folded, composed = traits
     spelling = os.path.normcase(os.path.normpath(path))
@@ -156,15 +160,8 @@ def below(child, parent):
 def checkout_root(path):
     """The nearest ancestor of `path` holding a `.git`, or `None`.
 
-    An anchor has to be a checkout root rather than any directory the session
-    stands in, because an anchor excuses the one link traversal on its own
-    prefix: an anchor at `<checkout>/docs/tree`, where `tree` links into
-    `.claude/scripts`, would make the spelling `docs/tree/helper.sh` and its
-    resolution `.claude/scripts/helper.sh` agree.
-
-    Walked lexically from the spelling, so `<checkout>/docs/tree` walks up to
-    `<checkout>`, where the `.git` is. A worktree's `.git` is a file rather
-    than a directory, so this asks whether the entry exists at all.
+    A worktree's `.git` is a file, so any entry counts; why an anchor is a root:
+    `docs/harness-boundaries.md`, *Edit guard path resolution*.
     """
     current = os.path.abspath(path)
     while True:
@@ -190,11 +187,19 @@ def verified_gitdir(root):
             text = handle.read().strip()
         if not text.startswith("gitdir:"):
             return None
-        gitdir = os.path.realpath(
-            os.path.join(root, text.split(":", 1)[1].strip()))
+        spelled = text.split(":", 1)[1].strip()
+        pointer = os.path.join(root, spelled)
+        if any(GRAMMAR.foreign(place, root, os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR"))
+               for place in (spelled, pointer)):
+            return None
+        gitdir = os.path.realpath(pointer)
         with open(os.path.join(gitdir, "gitdir"), encoding="utf-8") as handle:
-            backlink = os.path.join(gitdir, handle.read().strip())
+            named = handle.read().strip()
+        backlink = os.path.join(gitdir, named)
     except (OSError, ValueError):
+        return None
+    if any(GRAMMAR.foreign(place, root, os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR"))
+           for place in (named, backlink)):
         return None
     if os.path.normcase(os.path.realpath(backlink)) != os.path.normcase(
             os.path.realpath(marker)):
@@ -239,7 +244,12 @@ def common_git_dir(root):
         return None
     try:
         with open(os.path.join(gitdir, "commondir"), encoding="utf-8") as handle:
-            common = os.path.realpath(os.path.join(gitdir, handle.read().strip()))
+            spelled = handle.read().strip()
+        pointer = os.path.join(gitdir, spelled)
+        if any(GRAMMAR.foreign(place, gitdir, os.getcwd(), os.environ.get("CLAUDE_PROJECT_DIR"))
+               for place in (spelled, pointer)):
+            return None
+        common = os.path.realpath(pointer)
     except (OSError, ValueError):
         return None
     return common if os.path.isdir(common) else None
@@ -287,7 +297,7 @@ def protected_in_worktree(path, root):
         return "this target's deny list, which cannot be read"
 
 
-def home_offence(spelled, lexical, resolved):
+def home_offence(spelled, lexical, resolved, cwd=None):
     """The reason to refuse a target the home protects, or `None`.
 
     Asked whatever checkout holds it; spelling and resolution are both judged.
@@ -303,7 +313,8 @@ def home_offence(spelled, lexical, resolved):
         for root in (home, os.path.realpath(home)):
             if not under(path, root, traits) or same(path, root, traits):
                 continue
-            parts = os.path.relpath(path, root).replace("\\", "/").split("/")
+            # Counted, as `under` folds: `relpath` climbs out of a home typed in another case on a folding POSIX mount.
+            parts = below(path, root).replace("\\", "/").split("/")
             try:
                 place = git_guard().home_place([named(part) for part in parts])
             except (OSError, ValueError, TypeError, AttributeError):
@@ -315,37 +326,50 @@ def home_offence(spelled, lexical, resolved):
             if place == "login":
                 return (
                     f"guard-edit-target: {spelled} resolves to {resolved}, "
-                    "a key, a shell profile or git's own configuration below "
-                    "the home: what runs at login, under every session, which "
+                    "a key, a shell profile, git's or npm's own configuration, what "
+                    "Python starts with or picks, or what Windows runs at sign-in, below the home: what runs at "
+                    "login, under every session, which "
                     "no checkout's rules own (docs/harness-boundaries.md)."
                 )
             if place == "control":
                 return (
                     f"guard-edit-target: {spelled} resolves to {resolved}, "
-                    f"inside the harness's own control surface: `{parts[1]}` "
+                    f"inside the harness's own control surface: `{parts[1] if len(parts) > 1 else parts[0]}` "
                     "applies to every project, and a change to it is the "
                     "owner's to run (docs/harness-boundaries.md)."
                 )
+    try:
+        moved = next((label for path in (lexical, resolved)
+                      if (label := git_guard().moved_config(path, cwd))), None)
+    except (OSError, ValueError, TypeError, AttributeError):
+        npm = [value for name, value in os.environ.items() if name.lower() == "npm_config_userconfig"]
+        if not (os.environ.get("XDG_CONFIG_HOME") and any(
+                os.path.normcase(path).replace("\\", "/").lower().endswith("/git/config")
+                for path in (lexical, resolved))) and not any(
+                    value and os.path.basename(path).lower() == os.path.basename(value).lower()
+                    for value in npm for path in (lexical, resolved)):
+            return None
+        return (
+            f"guard-edit-target: {spelled} may be git's or npm's configuration "
+            "where `$XDG_CONFIG_HOME` or `$NPM_CONFIG_USERCONFIG` moves it, and "
+            f"the names that guard it cannot be read from {GIT_GUARD} "
+            "(docs/harness-boundaries.md)."
+        )
+    if moved:
+        return (
+            f"guard-edit-target: {spelled} resolves to {resolved}, git's or "
+            f"npm's own configuration at `{moved}`: what runs at "
+            "login, under every session, which no checkout's rules own "
+            "(docs/harness-boundaries.md)."
+        )
     return None
 
 
 def anchors(event):
     """The checkouts this guard is standing in: spelling, resolution, traits.
 
-    Three sources, because no one of them is right in every session:
-    `CLAUDE_PROJECT_DIR` is what the harness sets; the event's `cwd` is where
-    the session is, which differs once `/branch` moves it into a sibling
-    worktree; and this file's own location is the checkout that owns the
-    guard. The first and last are roots by construction; `cwd` is walked up to
-    its checkout root and dropped when it has none (`checkout_root`).
-
-    Each keeps its spelling and its resolution, because the judgement below
-    compares the two, and an anchor reached through a link would otherwise make
-    every edit under it look like the thing this file refuses.
-
-    Adding an anchor can only narrow this guard, because every anchor
-    containing the target must agree; that is what makes an
-    environment-supplied `CLAUDE_PROJECT_DIR` safe to trust.
+    `CLAUDE_PROJECT_DIR`, the event's `cwd` and this file's checkout; why
+    all must agree: `docs/harness-boundaries.md`, *Edit guard path resolution*.
     """
     here = os.path.dirname(os.path.dirname(os.path.dirname(
         os.path.abspath(__file__))))
@@ -434,6 +458,66 @@ def target_offence(event, spelled):
     lexical = os.path.normpath(os.path.abspath(joined))
     resolved = os.path.realpath(joined)
 
+    # A dispatched executor's `Write` reaches the main checkout's `artifacts/dispatch/`, the dispatcher's state, and no
+    # rule refuses it. `guard-git-argv.py` owns the predicate; unreadable, a write naming that tree is refused.
+    try:
+        state = any(git_guard().dispatcher_state(place) for place in (lexical, resolved))
+    except (OSError, ValueError, TypeError, AttributeError):
+        state = "HARNESS_DISPATCHED" in os.environ and any(
+            "/artifacts/dispatch" in os.path.normcase(place).replace("\\", "/").lower()
+            for place in (lexical, resolved))
+    if state:
+        return (
+            f"guard-edit-target: {spelled} is under a main checkout's "
+            "`artifacts/dispatch/`, the dispatcher's own state, which decides "
+            "what it launches; a dispatched session writes none of it. The "
+            "result goes in this worktree's `artifacts/dispatch/` "
+            "(docs/harness-boundaries.md, *Headless dispatched sessions*)."
+        )
+
+    # A build loads these names from every directory above a checkout, where none of its denies reach.
+    # `guard-git-argv.py` owns the names; unreadable, a target named in their shape is refused anywhere.
+    try:
+        above = git_guard().build_ancestor(
+            (lexical, resolved), [form for root, real, _ in checkouts for form in (root, real)])
+    except (OSError, ValueError, TypeError, AttributeError):
+        if any(BUILD_SHAPE.match(os.path.basename(place).split(":")[0].rstrip(". "))
+               for place in (lexical, resolved)):
+            return (
+                f"guard-edit-target: {spelled} may be a file a build loads "
+                "from above a checkout, and the names that guard it cannot be "
+                f"read from {GIT_GUARD} (docs/harness-boundaries.md)."
+            )
+        above = None
+    if above is not None:
+        return (
+            f"guard-edit-target: {spelled} resolves to {resolved}, a file "
+            "the .NET SDK or NuGet loads from a directory above the "
+            f"checkout {above} into its next build, and no deny reaches above "
+            "a checkout's root. Hand it to the owner "
+            "(docs/harness-boundaries.md, *The edit-target guard*)."
+        )
+
+    # pyenv, uv, asdf and mise read the nearest version file or mise config up from where a shim runs; unreadable,
+    # the names, mise's own config names and a `.mise` or `.config/mise` tree, or its `rtx` form, refuse.
+    try:
+        selector = git_guard().version_selector((lexical, resolved))
+    except (OSError, ValueError, TypeError, AttributeError):
+        selector = any(os.path.basename(place).split(":")[0].rstrip(". ").lower() in (
+            ".python-version", ".python-versions", ".tool-versions")
+            or re.fullmatch(r"\.?(mise|rtx)(rc)?(\..+)?\.(toml|lock)",
+                            os.path.basename(place).split(":")[0].rstrip(". ").lower())
+            or re.search(r"[\\/](\.mise|\.rtx|\.config[\\/]+(mise|rtx))[. ]*(:[^\\/]*)?([\\/]|$)", place.lower())
+            for place in (lexical, resolved))
+    if selector:
+        return (
+            f"guard-edit-target: {spelled} is a version file or mise config "
+            "such as `.python-version` or `mise.toml`, which picks the Python that pyenv, uv, asdf or "
+            "mise start from its directory down, the guards' own among them, "
+            "and no deny names it. Hand it to the owner "
+            "(docs/harness-boundaries.md, *The edit-target guard*)."
+        )
+
     # A rule anchored at the session's root misses a worktree it has not entered,
     # so the target's denies judge it, and it becomes an anchor so that a link
     # inside it is judged. The one the session stands in is the project.
@@ -483,15 +567,11 @@ def target_offence(event, spelled):
         expected = os.path.normpath(
             os.path.join(real_root, below(lexical, base)))
 
-        # The traits are measured at the root and a child can disagree: Windows
-        # sets case sensitivity per directory (`fsutil file
-        # setCaseSensitiveInfo`), and a mount below the root can differ
-        # outright, so `docs/Sub/x.md`, a junction beside a real `docs/sub/`, is
-        # two files the anchor's folding calls one. Where the two agree only
-        # because of an equivalence, `samefile` asks the filesystem, which is
-        # safe here because it compares two concrete paths rather than deciding
-        # what counts as a root. When either does not exist yet — the ordinary
-        # case for `Write` — the folded verdict stands, which is the residual.
+        # The traits are the root's and a child can disagree, so where the two
+        # agree only through an equivalence `samefile` asks the filesystem;
+        # when either does not exist yet the folded verdict stands, the
+        # residual (`docs/harness-boundaries.md`, *Normalisation, residuals
+        # and the sweeps*).
         if (same(resolved, expected, traits)
                 and os.path.normpath(resolved) != os.path.normpath(expected)):
             try:
@@ -521,8 +601,8 @@ def target_offence(event, spelled):
     # A spelling no anchor recognises, naming a file inside one, is refused, such
     # as an 8.3 alias of the whole prefix: if it resolves into a checkout that
     # did not recognise it, the matcher judged a string that is not this file.
-    # A target outside every anchor is asked only for what `home_offence` names,
-    # which keeps memory and scratch writes working.
+    # A target outside every anchor is asked only for the checks above and what
+    # `home_offence` names, which keeps memory and scratch writes working.
     if not judged:
         for _, real_root, traits in checkouts:
             if under(resolved, real_root, traits):
@@ -535,13 +615,33 @@ def target_offence(event, spelled):
                 )
 
     # Reached when every anchor containing the target agreed.
-    return home_offence(spelled, lexical, resolved)
+    return home_offence(spelled, lexical, resolved, cwd)
+
+
+def deny(reason):
+    json.dump(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": reason,
+            }
+        },
+        sys.stdout,
+    )
+    return 0
 
 
 def main():
+    # An event that is not UTF-8 holds a path nothing read, so it is refused, as guard-git-argv.py refuses one.
     try:
-        event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
-    except (json.JSONDecodeError, ValueError, UnicodeDecodeError):
+        text = sys.stdin.buffer.read().decode("utf-8")
+    except UnicodeDecodeError:
+        return deny("guard-edit-target: this hook event is not UTF-8, so the path in it cannot be read; "
+                    "refusing rather than admitting what nothing judged.")
+    try:
+        event = json.loads(text)
+    except (json.JSONDecodeError, ValueError):
         # The one deliberate fail-open, as in guard-git-argv.py: a hook that
         # cannot read its own input has established nothing, and refusing every
         # write on a malformed event would turn a defect here into a dead
@@ -557,21 +657,18 @@ def main():
               file=sys.stderr)
         return 0
 
-    reason = offence(event)
+    # The launcher maps a crash to a non-blocking error and the write runs unjudged, so a crash refuses it instead,
+    # as guard-helper-argv.py's does.
+    try:
+        if GRAMMAR is None:
+            raise RuntimeError(f"path_grammar.py did not load:\n{GRAMMAR_FAILURE}")
+        reason = offence(event)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc(file=sys.stderr)
+        reason = "this write crashed the edit target guard, so nothing about it is established; refusing it."
     if reason is None:
         return 0
-
-    json.dump(
-        {
-            "hookSpecificOutput": {
-                "hookEventName": "PreToolUse",
-                "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
-            }
-        },
-        sys.stdout,
-    )
-    return 0
+    return deny(reason)
 
 
 if __name__ == "__main__":
