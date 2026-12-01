@@ -88,6 +88,25 @@ public sealed class OpenApiBaselinesTests : IDisposable
     }
 
     [Fact]
+    public void A_replacement_that_cannot_be_made_leaves_the_previous_baseline_whole_and_no_temp_file()
+    {
+        // Only Windows refuses a rename over a file another handle holds without delete sharing.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "the held handle refuses the rename on Windows alone");
+        OpenApiBaselines baselines = new(directory, time);
+        baselines.Compare("ordering", V1);
+        string path = Path.Combine(directory, "openapi-ordering.json");
+        string before = File.ReadAllText(path);
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            baselines.Accept("ordering", V2).ShouldNotBeNull().ShouldContain("could not be written");
+        }
+
+        File.ReadAllText(path).ShouldBe(before);
+        Directory.GetFiles(directory).ShouldBe([path]);
+    }
+
+    [Fact]
     public void A_baseline_file_it_did_not_write_is_reported_rather_than_compared()
     {
         File.WriteAllText(Path.Combine(directory, "openapi-ordering.json"), """{"something":"else"}""");
