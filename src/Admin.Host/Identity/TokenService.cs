@@ -37,6 +37,9 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
 
     private readonly ConcurrentDictionary<(string Username, string PasswordDigest), TokenIssued> cache = new();
 
+    /// <summary>How many tokens are held; for tests.</summary>
+    internal int CachedCount => cache.Count;
+
     public async Task<TokenOutcome?> ForAsync(IdentityRequest? identity, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(identity?.Username))
@@ -118,6 +121,7 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
                 ?? throw new FormatException("access_token is null.");
             int expiresIn = document.RootElement.GetProperty("expires_in").GetInt32();
             TokenIssued issued = new(username, accessToken, requestedAt.AddSeconds(expiresIn), JwtPayload.Decode(accessToken));
+            DropExpired();
             cache[(username, Digest(password))] = issued;
 
             return issued;
@@ -133,6 +137,18 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             return new KeycloakUnreachable($"Keycloak answered with a body that is not a token response: {e.Message}");
+        }
+    }
+
+    // On each mint, so an identity sent once is not kept for the host's lifetime. Removed as a pair: an entry another
+    // call has just replaced stays.
+    private void DropExpired()
+    {
+        DateTimeOffset now = time.GetUtcNow();
+
+        foreach (KeyValuePair<(string, string), TokenIssued> entry in cache.Where(e => e.Value.ExpiresAt <= now))
+        {
+            cache.TryRemove(entry);
         }
     }
 
