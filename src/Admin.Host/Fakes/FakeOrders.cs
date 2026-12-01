@@ -295,8 +295,13 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
                 InTransit = string.Equals(postalCode, InTransitPostalCode, StringComparison.Ordinal),
                 EndDelay = after,
                 Waiting = ended,
-                Carrier = postalCode is not null && CarrierCodes.Contains(postalCode) ? postalCode : null,
-                ReviewReason = string.Equals(postalCode, StrangePostalCode, StringComparison.Ordinal) ? NotDespatchedReason : null,
+                // A scripted order is never confirmed, so Shipping never books it and no despatch is waited for.
+                Carrier = ended is null && postalCode is not null && CarrierCodes.Contains(postalCode)
+                    ? postalCode
+                    : null,
+                ReviewReason = ended is null && string.Equals(postalCode, StrangePostalCode, StringComparison.Ordinal)
+                    ? NotDespatchedReason
+                    : null,
                 ReviewAfter = stack.ShortWaits ? ShortDespatchWait : NormalDespatchWait,
                 CorrelationId = correlationId,
             };
