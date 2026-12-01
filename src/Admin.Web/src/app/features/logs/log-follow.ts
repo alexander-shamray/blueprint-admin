@@ -3,6 +3,7 @@ import { EMPTY, Subscription, switchMap } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { OutputLine } from '../../core/host/host-types';
 import { SseClient } from '../../core/host/sse-client';
+import { LineBatch, appendCapped } from '../../shared/line-batch';
 import { RunningWork } from '../../workspace/running-work';
 
 /** The lines the shared buffer keeps; the oldest go first. */
@@ -60,6 +61,10 @@ export class LogFollowService {
    */
   readonly requestOut = signal(false);
   readonly lines = signal<OutputLine[]>([]);
+  /** The lines received and not yet in `lines`: whatever ends or empties the buffer flushes or discards them. */
+  private readonly batch = new LineBatch<OutputLine>(MAX_LINES, (batch) =>
+    this.lines.update((all) => appendCapped(all, batch, MAX_LINES)),
+  );
   /** Set when a follow request or the SSE stream fails (spec §9); cleared on the next Follow. */
   readonly error = signal<string | null>(null);
 
@@ -148,16 +153,16 @@ export class LogFollowService {
         .subscribe({
           next: (event) => {
             if (event.kind === 'line') {
-              this.lines.update((all) =>
-                all.length >= MAX_LINES ? [...all.slice(1), event.line] : [...all, event.line],
-              );
+              this.batch.add(event.line);
             } else if (event.kind === 'exited') {
+              this.batch.flush();
               this.hostJob.set(null);
               this.pending.set(false);
               this.following.set(false);
             }
           },
           error: (e: unknown) => {
+            this.batch.flush();
             // Not yet following means the POST itself failed; already following means the SSE stream did.
             const fallback = this.following() ? undefined : $localize`The host refused the request.`;
             this.error.set(this.describeError(e, fallback));
@@ -170,6 +175,7 @@ export class LogFollowService {
             this.stopOnHost();
           },
           complete: () => {
+            this.batch.flush();
             this.requestOut.set(false);
             this.pending.set(false);
             this.following.set(false);
@@ -204,6 +210,7 @@ export class LogFollowService {
   }
 
   clear(): void {
+    this.batch.discard();
     this.lines.set([]);
   }
 
@@ -225,6 +232,7 @@ export class LogFollowService {
   private detach(): void {
     this.subscription?.unsubscribe();
     this.subscription = undefined;
+    this.batch.flush();
     this.pending.set(false);
     this.following.set(false);
   }
