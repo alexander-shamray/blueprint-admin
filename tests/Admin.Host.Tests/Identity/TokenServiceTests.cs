@@ -103,6 +103,22 @@ public sealed class TokenServiceTests
     }
 
     [Fact]
+    public async Task A_mint_drops_every_expired_token_and_keeps_the_ones_still_held()
+    {
+        TokenService service = Service(new ScriptedHandler(_ => Granted("demo")));
+        await service.GetAsync("demo", "sent-once", Token);
+        time.Advance(TimeSpan.FromSeconds(200));
+        await service.GetAsync("demo", "still-held", Token);
+        time.Advance(TimeSpan.FromSeconds(100));
+
+        await service.GetAsync("demo", "demo", Token);
+
+        service.CachedCount.ShouldBe(2);
+        service.Held(new IdentityRequest("demo", "still-held")).ShouldNotBeNull();
+        service.Held(new IdentityRequest("demo", "demo")).ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task A_cached_grant_does_not_keep_the_password_it_was_minted_with()
     {
         TokenService service = Service(new ScriptedHandler(_ => Granted("demo")));
