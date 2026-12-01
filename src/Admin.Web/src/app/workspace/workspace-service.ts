@@ -86,12 +86,15 @@ export class WorkspaceService {
     // Listened for only while there is something to lose: a standing `beforeunload` listener can keep a browser from
     // caching the page for Back.
     const question = (event: BeforeUnloadEvent): void => event.preventDefault();
+    // A save answered or a timer fired after the service is destroyed still reaches `schedule`, and must add nothing.
+    let destroyed = false;
     this.questionLeaving = (): void => {
-      if (this.unsaved()) view?.addEventListener('beforeunload', question);
+      if (this.unsaved() && !destroyed) view?.addEventListener('beforeunload', question);
       else view?.removeEventListener('beforeunload', question);
     };
     effect(this.questionLeaving);
     inject(DestroyRef).onDestroy(() => {
+      destroyed = true;
       view?.removeEventListener('pagehide', leaving);
       this.document.removeEventListener('visibilitychange', hidden);
       view?.removeEventListener('beforeunload', question);
