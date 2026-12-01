@@ -742,6 +742,24 @@ describe('AssistantConversation', () => {
 });
 
 describe('AssistantClient', () => {
+  it('skips a frame whose data is not JSON, and the later frames of its chunk still arrive', () => {
+    const host = new FakeHost();
+    const events: unknown[] = [];
+    new AssistantClient('/api/assistant', host.fetch, host.openStream).follow(
+      'c1',
+      0,
+      (e) => events.push(e),
+      () => undefined,
+    );
+
+    host.stream.emitChunk('text', [
+      ['{"delta":', 1],
+      ['{"delta":"after"}', 2],
+    ]);
+
+    expect(events).toEqual([{ name: 'text', data: { delta: 'after' }, id: 2 }]);
+  });
+
   it('reads the status, and null when the host cannot say', async () => {
     const host = new FakeHost().on('GET', /\/api\/assistant$/, () =>
       json({ enabled: false, provider: null, model: null, reason: 'off' }),

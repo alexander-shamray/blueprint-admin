@@ -18,8 +18,14 @@ export class FakeStream implements EventSourceLike {
   }
 
   emit(type: string, data: unknown, id: number): void {
-    for (const listener of this.listeners.get(type) ?? [])
-      listener(new MessageEvent(type, { data: JSON.stringify(data), lastEventId: String(id) }));
+    this.emitChunk(type, [[JSON.stringify(data), id]]);
+  }
+
+  /** The frames of one chunk as raw data, dispatched in one loop, so a listener that throws drops the rest. */
+  emitChunk(type: string, frames: [data: string, id: number][]): void {
+    for (const [data, id] of frames)
+      for (const listener of this.listeners.get(type) ?? [])
+        listener(new MessageEvent(type, { data, lastEventId: String(id) }));
   }
 
   /** What the browser does once it gives up: CLOSED, then a plain error. */
