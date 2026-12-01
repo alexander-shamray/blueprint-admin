@@ -78,8 +78,8 @@ public sealed class JobTests
         await reader.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         seen.ShouldBe(["before", "during"]);
-        job.State.ShouldBe(JobState.Exited);
-        job.ExitCode.ShouldBe(0);
+        job.Status.State.ShouldBe(JobState.Exited);
+        job.Status.ExitCode.ShouldBe(0);
         (await job.Completion).ShouldBe(0);
     }
 
@@ -125,7 +125,7 @@ public sealed class JobTests
         }
 
         seen.ShouldBe(["line 0", "line 1", "line 2"]);
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed class JobTests
         }
 
         job.FollowerCount.ShouldBe(0);
-        job.State.ShouldBe(JobState.Running);
+        job.Status.State.ShouldBe(JobState.Running);
     }
 
     [Fact]
@@ -223,6 +223,6 @@ public sealed class JobTests
         job.MarkExited(1);
         job.MarkExited(2);
 
-        job.ExitCode.ShouldBe(1);
+        job.Status.ExitCode.ShouldBe(1);
     }
 }

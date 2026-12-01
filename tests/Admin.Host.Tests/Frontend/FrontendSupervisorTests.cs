@@ -38,7 +38,7 @@ public sealed class FrontendSupervisorTests : IAsyncDisposable
         FrontendStartResult result = await supervisor.StartAsync(TestContext.Current.CancellationToken);
 
         result.Outcome.ShouldBe(FrontendStartOutcome.Started);
-        result.Job!.State.ShouldBe(JobState.Running);
+        result.Job!.Status.State.ShouldBe(JobState.Running);
         ProcessSpec spec = runner.Started.Single();
         spec.FileName.ShouldBe("npm");
         spec.Arguments.ShouldBe(["start"]);
@@ -108,7 +108,7 @@ public sealed class FrontendSupervisorTests : IAsyncDisposable
         Job? stopped = await supervisor.StopAsync(TestContext.Current.CancellationToken);
 
         stopped.ShouldBeSameAs(started.Job);
-        stopped!.State.ShouldBe(JobState.Exited);
+        stopped!.Status.State.ShouldBe(JobState.Exited);
         FrontendStatus status = supervisor.Status();
         status.Job!.Id.ShouldBe(started.Job!.Id);
         status.Job.State.ShouldBe(JobState.Exited);

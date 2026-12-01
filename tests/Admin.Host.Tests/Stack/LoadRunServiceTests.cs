@@ -153,7 +153,8 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
         LoadRunService service = Service();
 
         Job run = service.Start();
-        await WaitUntilAsync(() => runner.LastStarted is { State: JobState.Running } k6 && k6.Spec.Arguments[^1] == LoadRunService.Run);
+        await WaitUntilAsync(() => runner.LastStarted is { Status.State: JobState.Running } k6
+            && k6.Spec.Arguments[^1] == LoadRunService.Run);
         Job k6Job = runner.LastStarted!;
 
         Job? stopped = await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -178,7 +179,8 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
         LoadRunService service = new(runner, registry, Paths, Options.Create(new AdminOptions { SqlPassword = password }));
 
         Job run = service.Start();
-        await WaitUntilAsync(() => runner.Started.Count == LoadRunService.Steps.Count && runner.LastStarted is { State: JobState.Running });
+        await WaitUntilAsync(() => runner.Started.Count == LoadRunService.Steps.Count
+            && runner.LastStarted is { Status.State: JobState.Running });
         await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         Texts(run)[^1].ShouldBe(LoadRunService.StoppedInRun);
@@ -194,7 +196,8 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
         LoadRunService service = Service();
 
         Job run = service.Start();
-        await WaitUntilAsync(() => runner.LastStarted is { State: JobState.Running } token && token.Spec.Arguments[^1] == LoadRunService.TokenCheck);
+        await WaitUntilAsync(() => runner.LastStarted is { Status.State: JobState.Running } token
+            && token.Spec.Arguments[^1] == LoadRunService.TokenCheck);
 
         await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 

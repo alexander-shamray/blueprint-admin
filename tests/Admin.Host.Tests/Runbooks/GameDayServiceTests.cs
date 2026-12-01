@@ -137,7 +137,7 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         Claim cause = Service(gate: gate).Start("latency", GameDayMode.Cause, null);
 
         time.Advance(GameDayService.Cap - TimeSpan.FromTicks(1));
-        cause.Job.State.ShouldBe(JobState.Running, "the cap is not reached a tick early");
+        cause.Job.Status.State.ShouldBe(JobState.Running, "the cap is not reached a tick early");
 
         time.Advance(TimeSpan.FromTicks(1));
         (await cause.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token)).ShouldBe(-1);

@@ -42,7 +42,8 @@ public sealed class JobRegistry(TimeProvider time)
     {
         lock (trimGate)
         {
-            List<Job> exited = jobs.Values.Where(j => j.State == JobState.Exited).OrderBy(j => j.StartedAt).ToList();
+            List<Job> exited =
+                jobs.Values.Where(j => j.Status.State == JobState.Exited).OrderBy(j => j.StartedAt).ToList();
 
             foreach (Job stale in exited.Take(Math.Max(0, exited.Count - KeepExited)))
             {

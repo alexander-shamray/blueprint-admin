@@ -37,14 +37,14 @@ public sealed class Job
 
     public DateTimeOffset StartedAt { get; }
 
-    public JobState State { get; private set; } = JobState.Running;
+    // Private, so no reader outside this class can skip the lock: <see cref="Status"/> is the one way to see either.
+    private JobState State { get; set; } = JobState.Running;
 
-    public int? ExitCode { get; private set; }
+    private int? ExitCode { get; set; }
 
     /// <summary>
-    /// An atomic snapshot of <see cref="State"/> and <see cref="ExitCode"/>: reading the two
-    /// properties separately can observe them mid-update from <see cref="MarkExited"/> (Running
-    /// with an exit code, or Exited without one).
+    /// An atomic snapshot of the state and the exit code, ordered against <see cref="MarkExited"/> by its lock: the two
+    /// read apart could be seen mid-update (Running with an exit code, or Exited without one).
     /// </summary>
     public (JobState State, int? ExitCode) Status
     {

@@ -287,7 +287,7 @@ public sealed partial class StressRunService(
 
         lock (gate)
         {
-            if (current is not { State: JobState.Running } going)
+            if (current is not { Status.State: JobState.Running } going)
             {
                 return null;
             }
@@ -295,7 +295,7 @@ public sealed partial class StressRunService(
             run = going;
             running = step;
 
-            if (running is not null && IsRun(running) && (k6Ended || running.State == JobState.Exited))
+            if (running is not null && IsRun(running) && (k6Ended || running.Status.State == JobState.Exited))
             {
                 running = null;
             }

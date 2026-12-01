@@ -186,7 +186,6 @@ public sealed class AdminReadTools(
             return new ToolOutcome(false, $"filter is optional text, and lines an integer from 1 to {MaxLogLines}.");
         }
 
-        // Status, not State: only Job's own lock orders this read against MarkExited (LogFollower.StopAsync's reasoning).
         if (follower.Current is not { Status.State: JobState.Running } job)
         {
             return new ToolOutcome(true, "No log follow is running in this console. The Logs screen starts one.");

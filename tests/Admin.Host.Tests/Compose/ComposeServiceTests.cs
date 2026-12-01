@@ -42,7 +42,7 @@ public sealed class ComposeServiceTests : IAsyncDisposable
         Job up = Service.Up();
 
         time.Advance(ComposeService.UpCap - TimeSpan.FromTicks(1));
-        up.State.ShouldBe(JobState.Running, "the cap is not reached a tick early");
+        up.Status.State.ShouldBe(JobState.Running, "the cap is not reached a tick early");
 
         time.Advance(TimeSpan.FromTicks(1));
         (await up.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken)).ShouldBe(-1);
@@ -143,7 +143,7 @@ public sealed class ComposeServiceTests : IAsyncDisposable
 
         await Should.ThrowAsync<OperationCanceledException>(() => psTask);
         runner.Started.Count.ShouldBe(1);
-        runner.LastStarted.ShouldNotBeNull().State.ShouldBe(JobState.Exited);
+        runner.LastStarted.ShouldNotBeNull().Status.State.ShouldBe(JobState.Exited);
         registry.All().ShouldBeEmpty();
     }
 
@@ -163,7 +163,7 @@ public sealed class ComposeServiceTests : IAsyncDisposable
         status.Reachable.ShouldBeFalse();
         status.Error.ShouldNotBeNull().ShouldContain("did not answer within 30 seconds");
         runner.Started.Count.ShouldBe(1);
-        runner.LastStarted.ShouldNotBeNull().State.ShouldBe(JobState.Exited);
+        runner.LastStarted.ShouldNotBeNull().Status.State.ShouldBe(JobState.Exited);
         registry.All().ShouldBeEmpty();
     }
 
@@ -226,7 +226,7 @@ public sealed class ComposeServiceTests : IAsyncDisposable
 
         output.Error.ShouldBe("docker compose exec rabbitmq did not answer within 30 seconds");
         runner.Started.Count.ShouldBe(1);
-        runner.LastStarted.ShouldNotBeNull().State.ShouldBe(JobState.Exited);
+        runner.LastStarted.ShouldNotBeNull().Status.State.ShouldBe(JobState.Exited);
         registry.All().ShouldBeEmpty();
     }
 
@@ -241,7 +241,7 @@ public sealed class ComposeServiceTests : IAsyncDisposable
 
         await Should.ThrowAsync<OperationCanceledException>(() => execTask);
         runner.Started.Count.ShouldBe(1);
-        runner.LastStarted.ShouldNotBeNull().State.ShouldBe(JobState.Exited);
+        runner.LastStarted.ShouldNotBeNull().Status.State.ShouldBe(JobState.Exited);
         registry.All().ShouldBeEmpty();
     }
 

@@ -152,7 +152,7 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
         {
             lock (gate)
             {
-                longRunning.RemoveAll(j => j.State == JobState.Exited);
+                longRunning.RemoveAll(j => j.Status.State == JobState.Exited);
                 longRunning.Add(job);
             }
         }
@@ -165,7 +165,7 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
     {
         foreach (string line in lines)
         {
-            if (job.State == JobState.Exited)
+            if (job.Status.State == JobState.Exited)
             {
                 return;
             }

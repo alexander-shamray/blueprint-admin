@@ -163,7 +163,7 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
     {
         lock (gate)
         {
-            if (current is { State: JobState.Running } running)
+            if (current is { Status.State: JobState.Running } running)
             {
                 return running;
             }
@@ -190,7 +190,7 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
 
         lock (gate)
         {
-            if (current is not { State: JobState.Running } going)
+            if (current is not { Status.State: JobState.Running } going)
             {
                 return null;
             }
@@ -199,7 +199,7 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
             running = step;
 
             // k6 already ended on its own: its verdict stands, and the job is about to say it.
-            if (running is { State: JobState.Exited } && IsRun(running))
+            if (running is { Status.State: JobState.Exited } && IsRun(running))
             {
                 running = null;
             }
