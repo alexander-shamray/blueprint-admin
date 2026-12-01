@@ -294,6 +294,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             {
                 InTransit = string.Equals(postalCode, InTransitPostalCode, StringComparison.Ordinal),
                 EndDelay = after,
+                Waiting = ended,
                 Carrier = postalCode is not null && CarrierCodes.Contains(postalCode) ? postalCode : null,
                 ReviewReason = string.Equals(postalCode, StrangePostalCode, StringComparison.Ordinal) ? NotDespatchedReason : null,
                 ReviewAfter = stack.ShortWaits ? ShortDespatchWait : NormalDespatchWait,
@@ -343,9 +344,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     }
 
     /// <summary>
-    /// A cancel for an order never placed changes nothing and is accepted, as the fake's cancel always answered 204 for
-    /// any id. One asked of an order Shipping has already despatched is refused, as the platform refuses it (422
-    /// <c>order.already_shipped</c>, run-locally.md "After despatch there is nothing to compensate"), and changes nothing.
+    /// Refuses only a despatched order (422 <c>order.already_shipped</c>, run-locally.md "After despatch there is
+    /// nothing to compensate"), as blueprint-backend's <c>Order.Cancel</c> does; an id never placed is accepted. A
+    /// waiting scripted order ends cancelled one <see cref="Step"/> later; past that, or asked again, nothing changes.
     /// </summary>
     public CancelOutcome Cancel(string orderId)
     {
@@ -361,14 +362,23 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
                 return CancelOutcome.AlreadyShipped;
             }
 
+            if (order.CancelAskedAt is not null)
+            {
+                return CancelOutcome.Accepted;
+            }
+
             DateTimeOffset now = time.GetUtcNow();
 
-            // run-locally.md, "Release timeout": a .09 order is still waiting for a payment answer that comes late, with its stock
-            // reserved. A cancel that lands before the payment wait lapses ends it cancelled by the customer, and the release the
-            // saga then asks of Inventory is answered, or with Inventory stopped is never answered and flagged once the release
-            // wait lapses.
-            if (order.Ended == "declined" && order.CancelAskedAt is null && IsPaymentWait(order) && now < order.At + order.EndDelay)
+            if (order.Ended is null)
             {
+                // The write records the ask; Moments decides whether it cancels.
+                placed[orderId] = order with { CancelAskedAt = now };
+            }
+            else if (now < order.At + order.EndDelay)
+            {
+                // The saga was still waiting for stock or for payment, and asks Inventory to release (run-locally.md,
+                // "Release timeout"): with Inventory stopped that is never answered, and flagged once the release
+                // wait lapses.
                 TimeSpan sincePlace = now - order.At;
                 placed[orderId] = order with
                 {
@@ -378,15 +388,6 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
                     ReviewReason = stack.InventoryStopped ? StockNotReleasedReason : null,
                     ReviewAfter = sincePlace + (stack.ShortWaits ? ShortReleaseWait : NormalReleaseWait),
                 };
-
-                return CancelOutcome.Accepted;
-            }
-
-            // The write records the ask; Moments decides whether it cancels an unscripted order,
-            // and a scripted one's script still ends it.
-            if (order.CancelAskedAt is null)
-            {
-                placed[orderId] = order with { CancelAskedAt = now };
             }
 
             return CancelOutcome.Accepted;
@@ -548,7 +549,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
 
         string? state = Moments(order).Status switch
         {
-            "placed" => order.Ended switch
+            "placed" => order.Waiting switch
             {
                 "out_of_stock" => "AwaitingStock",
                 "declined" => "AwaitingPayment",
@@ -566,12 +567,12 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     {
         DateTimeOffset p = order.At;
         (DateTimeOffset? confirmed, DateTimeOffset? dispatched, DateTimeOffset? delivered, DateTimeOffset? cancelled, string status) = Moments(order);
-        bool scripted = order.Ended is not null;
 
         DateTimeOffset asOf = new[] { p, confirmed, dispatched, delivered, cancelled }.Max()!.Value;
         var money = new { amount = order.Amount, currency = "EUR" };
         var timeline = new { placed = p, confirmed, dispatched, delivered, cancelled };
-        bool cancellable = !scripted && status is "placed" or "confirmed";
+        // blueprint-backend's OrderView.IsCancellable.
+        bool cancellable = status is "placed" or "confirmed";
 
         if (!detail)
         {
@@ -635,9 +636,6 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         }
     }
 
-    /// <summary>Whether the order's total ends in the minor units the payment simulator answers after the adapter's own budget.</summary>
-    private static bool IsPaymentWait(Placed order) => Math.Abs(order.Amount) % 1m * 100m == PaymentWaitMinorUnits;
-
     /// <summary>
     /// The product an order's stock is reserved for, or null where there is no reservation: an order the fake never placed, or
     /// one whose reservation failed. A reservation is read as <c>Reserved</c> whatever became of the order, because the release a
@@ -647,7 +645,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     {
         lock (gate)
         {
-            return placed.TryGetValue(orderId, out Placed? order) && order.Ended != "out_of_stock" ? order.ProductId : null;
+            return placed.TryGetValue(orderId, out Placed? order) && order.Waiting != "out_of_stock"
+                ? order.ProductId
+                : null;
         }
     }
 
@@ -735,6 +735,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     {
         /// <summary>The carrier collected the parcel and never delivers it: the order stays dispatched.</summary>
         public bool InTransit { get; init; }
+
+        /// <summary>The end the place scripted, which a cancel does not rewrite: what the saga waits for.</summary>
+        public string? Waiting { get; init; }
 
         /// <summary>How long after the place a scripted end lands: one <see cref="Step"/> unless a saga wait is what ends it.</summary>
         public TimeSpan EndDelay { get; init; } = Step;

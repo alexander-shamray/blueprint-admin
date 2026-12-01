@@ -99,18 +99,20 @@ keeps a small amount of state in `FakeOrders`, written by hand:
   stock never set, or set below one, ends it `out_of_stock` (a product published a moment ago has no count, and the
   platform's reservation fails for it as for zero), else a price whose minor units are
   `DeclinedMinorUnits` ends it `declined`. Either lands one `Step` after the
-  place with nothing confirmed, despatched or delivered, and a cancel asked of
-  it changes nothing. A product the fake never published takes the happy path.
+  place with nothing confirmed, despatched or delivered. A cancel asked before
+  that end is taken, as below, and one asked after it is accepted and changes
+  nothing. A product the fake never published takes the happy path.
 - **The object store** (`FakeObjectStore`) keeps a key when a signed `PUT`
   reaches it and refuses one with no signature in the URL; it keeps any bytes
   and records whether they were an image. A publish with an `imageKey` is
   refused as the platform refuses it, with the 422 rule errors Catalog's
   `ProductErrors` names: not this seller's key, nothing uploaded under it,
   or not an image. The edge serves a key only once a publish attached it.
-- **The release.** A `.09` order cancelled while it still waits for its payment ends
+- **The release.** A scripted order, a `.09` one among them, cancelled while the saga
+  still waits for its stock or its payment ends
   `cancelled` (the customer's cancel), and with Inventory stopped at the cancel it is
   flagged `stock_not_released` after the release wait (the real wait is 30 s with the
-  override and ten minutes without). Any order the fake placed, bar one that ended out
+  override and ten minutes without). Any order the fake placed, bar one scripted to end out
   of stock, answers the reservation read `Reserved`, whatever state Inventory is in (a
   stopped Inventory would give the gateway no answer) and after a cancel; the fake does
   not model the release that would end it `Released`.
