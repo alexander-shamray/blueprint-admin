@@ -187,17 +187,71 @@ public sealed class FakeOrdersTests
     }
 
     [Fact]
-    public void A_cancel_of_a_scripted_order_is_answered_and_the_order_still_ends_as_scripted()
+    public void A_cancel_in_the_stock_wait_ends_the_order_cancelled_a_step_later_and_flags_the_unanswered_release()
     {
         FakeOrders orders = new(time, new FakeStack { InventoryStopped = true, ShortWaits = true });
+        DateTimeOffset placed = time.GetUtcNow();
         string id = orders.Place();
+        time.Advance(FakeOrders.Step);
+
+        orders.Cancel(id).ShouldBe(CancelOutcome.Accepted);
+
+        // Until the cancel takes effect the saga still reads the wait it was in.
+        SagaState(orders, id).ShouldBe("AwaitingStock");
+        time.Advance(FakeOrders.Step);
+        using JsonDocument read = JsonDocument.Parse(orders.Detail(id)!);
+        read.RootElement.GetProperty("status").GetString().ShouldBe("cancelled");
+        JsonElement timeline = read.RootElement.GetProperty("timeline");
+        timeline.GetProperty("cancelled").GetDateTimeOffset().ShouldBe(placed + (FakeOrders.Step * 2));
+        read.RootElement.GetProperty("cancellable").GetBoolean().ShouldBeFalse();
+        orders.ReservedProduct(id).ShouldBeNull();
+
+        time.Advance(FakeOrders.ShortReleaseWait);
+        orders.ReviewFlags(id).ShouldHaveSingleItem().Reason.ShouldBe("stock_not_released");
+        Status(orders.Detail(id)!).ShouldBe("cancelled");
+    }
+
+    [Theory]
+    [InlineData(19.99, 0, "AwaitingStock", false)]
+    [InlineData(10.01, 10, "AwaitingPayment", true)]
+    public void A_cancel_before_a_scripted_end_ends_the_order_cancelled_and_not_as_scripted(
+        double amount, int onHand, string waiting, bool reserved)
+    {
+        FakeOrders orders = new(time);
+        string product = orders.Publish((decimal)amount);
+        orders.Stock(product, onHand);
+        string id = orders.Place(product);
+
+        using (JsonDocument read = JsonDocument.Parse(orders.Detail(id)!))
+        {
+            read.RootElement.GetProperty("cancellable").GetBoolean().ShouldBeTrue();
+        }
+
+        orders.Cancel(id).ShouldBe(CancelOutcome.Accepted);
+
+        SagaState(orders, id).ShouldBe(waiting);
+        string[] seen = [.. Enumerable.Range(0, 3).Select(_ => Advance(orders, id))];
+        seen.ShouldBe(["placed", "cancelled", "cancelled"]);
+        (orders.ReservedProduct(id) is not null).ShouldBe(reserved);
+        time.Advance(FakeOrders.NormalReleaseWait);
+        orders.ReviewFlags(id).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_second_cancel_of_a_scripted_order_does_not_move_the_first()
+    {
+        FakeOrders orders = new(time, new FakeStack { InventoryStopped = true, ShortWaits = true });
+        DateTimeOffset placed = time.GetUtcNow();
+        string id = orders.Place();
+        orders.Cancel(id);
+        time.Advance(FakeOrders.Step * 0.5);
 
         orders.Cancel(id).ShouldBe(CancelOutcome.Accepted);
         time.Advance(FakeOrders.ShortStockWait);
 
-        Status(orders.Detail(id)!).ShouldBe("out_of_stock");
         using JsonDocument read = JsonDocument.Parse(orders.Detail(id)!);
-        read.RootElement.GetProperty("cancellable").GetBoolean().ShouldBeFalse();
+        JsonElement timeline = read.RootElement.GetProperty("timeline");
+        timeline.GetProperty("cancelled").GetDateTimeOffset().ShouldBe(placed + FakeOrders.Step);
     }
 
     [Fact]
@@ -724,17 +778,25 @@ public sealed class FakeOrdersTests
     }
 
     [Fact]
-    public void A_cancel_asked_of_a_scripted_order_changes_nothing()
+    public void A_cancel_after_a_scripted_end_is_accepted_and_changes_nothing()
     {
-        FakeOrders orders = new(time);
+        FakeStack stack = new();
+        FakeOrders orders = new(time, stack);
         string product = orders.Publish(19.99m);
         orders.Stock(product, 0);
+        DateTimeOffset placed = time.GetUtcNow();
         string id = orders.Place(product);
-        orders.Cancel(id);
+        time.Advance(FakeOrders.Step);
+        stack.InventoryStopped = true;
 
-        string[] seen = [.. Enumerable.Range(0, 3).Select(_ => Advance(orders, id))];
+        orders.Cancel(id).ShouldBe(CancelOutcome.Accepted);
+        time.Advance(FakeOrders.NormalReleaseWait * 2);
 
-        seen.ShouldBe(["placed", "out_of_stock", "out_of_stock"]);
+        using JsonDocument read = JsonDocument.Parse(orders.Detail(id)!);
+        read.RootElement.GetProperty("status").GetString().ShouldBe("out_of_stock");
+        JsonElement timeline = read.RootElement.GetProperty("timeline");
+        timeline.GetProperty("cancelled").GetDateTimeOffset().ShouldBe(placed + FakeOrders.Step);
+        orders.ReviewFlags(id).ShouldBeEmpty();
     }
 
     [Theory]
