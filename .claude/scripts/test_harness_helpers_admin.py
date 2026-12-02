@@ -229,7 +229,11 @@ class AdminStack(unittest.TestCase):
 
     def test_the_msbuild_and_nuget_names_are_protected_files_and_untracked(self):
         # Untracked save TRACKED_BY_DESIGN; protected without exception.
-        spec = importlib.util.spec_from_file_location("guard_git_argv", HOOK)
+        # `denied_path` is git_argv_guard.py's once the payload splits the guard
+        # from its hook, and the hook's own before; the test reads whichever holds it.
+        guard = HOOK.parent / "git_argv_guard.py"
+        spec = importlib.util.spec_from_file_location(
+            "guard_git_argv", guard if guard.is_file() else HOOK)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         tracked = self.tracked_root_files()
