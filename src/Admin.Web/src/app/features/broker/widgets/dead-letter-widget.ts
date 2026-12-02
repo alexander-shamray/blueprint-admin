@@ -28,12 +28,11 @@ import { MoveOutcome, MoveResult, MoveResultReader, isDryRun } from './dead-lett
       } @else if (openQueue(); as queue) {
         <p>
           <span i18n
-            >Dead letters on <code>{{ queue }}</code
-            >. The first {{ feed.deadLetterPlan()?.inspectLimit }} messages, read with the backend's
-            <code>tools/dead-letters</code>, which puts each back, flagged redelivered; a deeper queue holds more than
-            this shows. Each replay or discard is a dry run first; the real run writes every message it takes to a
-            record file under <code>{{ feed.deadLetterPlan()?.recordDir }}</code> before it moves it. The runbook says
-            when to do either.</span
+            >Dead letters on <code>{{ queue }}</code>. The first {{ feed.deadLetterPlan()?.inspectLimit }} messages,
+            read with the backend's <code>tools/dead-letters</code>, which puts each back, flagged redelivered; a deeper
+            queue holds more than this shows. Each replay or discard is a dry run first; the real run writes every
+            message it takes to a record file under <code>{{ feed.deadLetterPlan()?.recordDir }}</code> before it moves
+            it. The runbook says when to do either.</span
           >&ngsp;<button class="close-dead-letters" (click)="close()" i18n>Close</button>
         </p>
         @if (inspecting()) {

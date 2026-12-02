@@ -178,7 +178,7 @@
     "8001030452988243281": "The broker did not answer: {$INTERPOLATION}",
     "2369742814572661392": "Loading…",
     "5801542667756156492": "The host did not give the dead-letter tool's plan.",
-    "444181358141748173": "Dead letters on {$START_TAG_CODE}{$INTERPOLATION}{$CLOSE_TAG_CODE}. The first {$INTERPOLATION_1} messages, read with the backend's\n            {$START_TAG_CODE}tools/dead-letters{$CLOSE_TAG_CODE}, which puts each back, flagged redelivered; a deeper queue holds more than\n            this shows. Each replay or discard is a dry run first; the real run writes every message it takes to a\n            record file under {$START_TAG_CODE}{$INTERPOLATION_2}{$CLOSE_TAG_CODE} before it moves it. The runbook says\n            when to do either.",
+    "3658617666917742205": "Dead letters on {$START_TAG_CODE}{$INTERPOLATION}{$CLOSE_TAG_CODE}. The first {$INTERPOLATION_1} messages,\n            read with the backend's {$START_TAG_CODE}tools/dead-letters{$CLOSE_TAG_CODE}, which puts each back, flagged redelivered; a deeper\n            queue holds more than this shows. Each replay or discard is a dry run first; the real run writes every\n            message it takes to a record file under {$START_TAG_CODE}{$INTERPOLATION_2}{$CLOSE_TAG_CODE} before it moves\n            it. The runbook says when to do either.",
     "7819314041543176992": "Close",
     "2525769111231094291": "Reading…",
     "1650885195483720971": "{$START_TAG_CODE}{$INTERPOLATION}{$CLOSE_TAG_CODE} went to the real run, so the listing is dropped; any other message read is still on\n              the queue. Read the queue again once the run's output says it has ended.",
