@@ -37,7 +37,13 @@ updates:
     schedule:
       interval: weekly
 
+  # github/codeql-action's analyze step refuses a configuration that a
+  # different init version wrote, so the two pins in codeql.yml move together.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      codeql-action:
+        patterns:
+          - 'github/codeql-action/*'
