@@ -15,7 +15,8 @@ the whole is about 46k. `Grep -n "^## <title>"` gives its first line.
 | Grant semantics | allowed-tools as auto-approval rather than whitelist, and a deny as the only refusal; where the external reviewers' machinery went. |
 | Prefix grants and wildcard denies | Table of over-wide git grants, the reset-grant lesson, mid-pattern deny wildcards, the quoting bypass and the helper argv guard. |
 | The guards' threat model | What the guard hooks are written against, which guard findings are filed, and which are recorded as out of scope. |
-| The guard launcher | run-guard.sh starting the five guards on any host's Python 3.12, exit 2 on every failure, the mark that skips the probe, run-guard.py's proof, and the residuals. |
+| Paths on another machine | Why no hook opens a share or device path a proposed call names before the prompt, what each one does with it instead, and the places that stay the session's own. |
+| The guard launcher | run-guard.sh starting the five guards on any host's Python 3.12 or newer, exit 2 on every failure, the mark that skips the probe, run-guard.py's proof, pick-python.sh holding the same rule for every other launcher, and the residuals. |
 | Destructive classes | One table of what the harness refuses, the layer that refuses each, and the test that holds the table to the deny list and the hooks. |
 | Git argv guard hook | How guard-git-argv.py resolves the executed argv, its successive bypasses, git -c and stated residuals. |
 | The ext transport and pinned grants | Why ext:: cannot be written as a rule, hook coverage, and fetch and pull grant pinning. |
@@ -25,13 +26,14 @@ the whole is about 46k. `Grep -n "^## <title>"` gives its first line.
 | Output deny and shell-expansion residuals | The --output entry closed by the hook, expansion readings, locale quotes, process substitution, crashes and pipes. |
 | Agent-type and push entries | Agent-type deny enumeration and the inverted push check. |
 | The edit-target guard | The symbolic-link premise and guard-edit-target.py refusing spelling mismatches. |
+| Dependency manifests | The content rule that admits a dependency change to package.json or Directory.Packages.props and refuses the rest, the target's list, the shell refusal and the residuals. |
 | Edit guard path resolution | Link anchors, case folding, checkout-root anchors, UNC and device prefixes, and short-name aliases. |
 | Normalisation, residuals and the sweeps | Unicode and per-directory traits, the deny matcher's case folding, the .. admission, out-of-tree residual, how the sweeps share worktrees, and their slice lists and ref. |
 | The sed line-ending guard | guard-sed-crlf.py refusing `sed -i` on a tracked CRLF file: what it reads, what a crafted path makes it run, where it fails open, and its residuals. |
 | Headless dispatched sessions | Unattended `claude -p` executors, what holds them, why no grant was added, and the night's residuals: a refusal read in the morning, and the weekly stop. |
 | The suite's shard runner | shard-harness-suite.py dealing the `.claude/scripts` classes to parallel workers, what it may never stop placing, its tables, its one-run-per-user lock, its `--selective` run and the time each run records. |
 | The harness legs decision | harness-legs.py deciding whether a target's Windows and macOS legs test a pull request, what reaches them, and why only a cleanly read merge commit may skip. |
-| Managed files | Which paths blueprint-harness owns and where they are changed, the `local` paths a repository keeps, and the drift gate that holds them. |
+| Managed files | Which paths blueprint-harness owns and where they are changed, the `local` paths a repository keeps, the drift gate that holds them, and the gates' accepted accident-only scope. |
 
 ## Purpose and provenance of this file
 
@@ -192,16 +194,18 @@ widens the next invocation's Bash surface. The deny list in
 `.claude/settings.json` is the owner of the paths; this paragraph is the
 reason `skills/` is on it.
 
-**A command that holds `Write` or `Edit` denies the user's memory and output
-styles.** `~/.claude/projects/*/memory/` is loaded into later sessions as the
-user's own standing instruction, and `~/.claude/output-styles/` shapes how they
-answer; a command that reads a branch diff and holds `Write` could otherwise
-plant one. `guard-edit-target.py` refuses only named control paths below
-`~/.claude`, and these two are not among them, since a session's own memory
-lives there and it cannot tell a save from an injection, so
-`Edit(~/.claude/projects/**)` and `Edit(~/.claude/output-styles/**)` sit in
-`disallowed-tools` of `/ship`, `/pr`, `/style-pass`, `/dispatch` and `/team`,
-and `AWritingCommandDeniesTheUsersMemoryAndOutputStyles` fails when a managed
+**A command that holds `Write` or `Edit` denies the user's memory, output
+styles and `CLAUDE.md`.** `~/.claude/projects/*/memory/` and
+`~/.claude/CLAUDE.md` are loaded into later sessions as the user's own standing
+instruction, and `~/.claude/output-styles/` shapes how they answer; a command
+that reads a branch diff and holds `Write` could otherwise plant one.
+`guard-edit-target.py` refuses only named control paths below `~/.claude`, and
+these three are not among them, since a session's own memory lives there and
+it cannot tell a save from an injection, and `CLAUDE.md` is the owner's to
+edit, so `Edit(~/.claude/projects/**)`, `Edit(~/.claude/output-styles/**)` and
+`Edit(~/.claude/CLAUDE.md)` sit in `disallowed-tools` of `/ship`, `/pr`,
+`/style-pass`, `/dispatch` and `/team`, and
+`AWritingCommandDeniesTheUsersMemoryAndOutputStyles` fails when a managed
 command that grants either tool lacks them. Like every frontmatter deny they
 last only the turn that loaded the command (*A boundary an agent must keep
 across turns*), so they cover that turn's reading of a branch and not `/ship`
@@ -234,8 +238,8 @@ guard misses, is unmeasured, and so is a command that computes its path.
 `Bash(bash .claude/skills/codebase-index/scripts/cbx search:*)` matches the
 typed string; the shell still runs `$(…)` and a second command on that line.
 `.claude/hooks/guard-index-argv.py` is the argv-level guard: substitutions,
-extra command runs, write redirections, and `graph` / `clean` / `init` /
-`watch` are refused.
+extra command runs, write redirections but one to a bare `/dev/null`, and
+`graph` / `clean` / `init` / `watch` are refused.
 The `cbx` wrapper is the other half — whitelist and
 `CBX_NO_SKILL_AUTO_UPDATE=1` — and is not a substitute for the hook.
 `cbx.ps1` runs in its caller's process, so the two variables it sets
@@ -365,7 +369,10 @@ tracked skill, and `-P` keeps a checkout's own `codebase_index.py` off the
 import path. The hook sets `NoDefaultCurrentDirectoryInExePath` for everything
 it starts, the worker and the CLI, and does not leave it to its launcher: the
 CLI runs in the checkout, where a branch can plant a program that Windows
-would otherwise find first for any name the CLI starts bare.
+would otherwise find first for any name the CLI starts bare. Both `cbx`
+wrappers set it too, for the CLI a session starts through them, and
+`dispatch_run.py` sets it for each executor it starts in a worktree, whose
+`claude.cmd` shim names `node` bare.
 
 **Both shell tools are in the matcher, `Bash` and `PowerShell`, because
 agents write through them more than through any edit tool** — a commit, a
@@ -459,14 +466,23 @@ file.
 **`cbx` asks the same judgement before it starts the CLI.** `gate.sh` runs
 `gate-index.py`, which loads this hook and asks `index_openable` of the
 working directory and of the checkout git puts it in; exit 3 is a refusal,
-and no Python 3.12 is exit 4 rather than a pass, since the CLI would open an
-index nobody judged. `cbx.ps1` runs the same `gate-index.py` inside its `try`,
-under the first `py -3.12` or 3.12 `python`; the gate's exit becomes the
+and no Python 3.12 or newer is exit 4 rather than a pass, since the CLI would
+open an index nobody judged. The gate takes the interpreter by
+`pick-python.sh`'s rule (*The guard launcher*), 3.12 or newer, and not
+exactly 3.12: `gate-index.py` asks this hook's `index_openable`, which
+`index-hook.sh` already runs on whatever interpreter that rule picks, and
+uses nothing a newer release removes, so a pin would refuse on a 3.13-only
+host the judgement its own refresh makes there (#723). The CLI fallback
+takes the same rule with `codebase_index` importable. `cbx.ps1` runs the same
+`gate-index.py` inside its `try`, under the first interpreter that rule
+reaches, restated in PowerShell; the gate's exit becomes the
 script's and the CLI starts only when none was set, so the one `exit` after
 the `finally` still holds. `test_cbx.py`'s launcher stubs answer the gate's
 `-I` call with the exit `CBX_STUB_GATE_EXIT` names; the bash wrapper's
 stubs always pass it. The window between the
 gate's look and the CLI's own open is the one every check here leaves.
+The MCP route asks it too, per call: `index-mcp-root.py`, below, refuses
+every `codebase-index` MCP tool over an index this judgement would not open.
 
 **The approval of `.mcp.json`'s servers belongs to a directory, so the fork
 carries it.** A session started in a worktree reads that worktree's own
@@ -481,21 +497,30 @@ servers the main checkout approves and does not disable, with an
 `enableAllProjectMcpServers` expanded to the servers `.mcp.json` defines at
 the fork, and nothing else. The rest of that file is the main checkout's own
 `permissions` rows, and copying it would widen every worktree by them; the
-approve-all itself would approve servers defined after the fork. `.mcp.json`
-is gitignored and not copied: the session finds the main checkout's by
-walking up, because the helper forks only under `.claude/worktrees/` and the
-worktree has none of its own. Two residuals stand. The helper writes a file
+approve-all itself would approve servers defined after the fork. The helper
+copies no `.mcp.json`: where a target gitignores it, the session finds the
+main checkout's by walking up, because the helper forks only under
+`.claude/worktrees/` and the worktree has none of its own; where a target
+tracks it, so that every clone shares one server map, the worktree checks out
+the branch's own. Two residuals stand. The helper writes a file
 the session's `Edit` is denied, and what it writes is one key read from a
 file the session is denied too, or, under an approve-all, from `.mcp.json`,
 which the session's `Edit` is denied as well and whose servers the main
 checkout's approve-all already approves. And the approval names servers
 rather than definitions, so a `.mcp.json` that reaches a worktree through
-git, force-added past the ignore, is found before the main checkout's and
-approved under the same name without a prompt. The fork writes nothing at a
-`settings.local.json` the branch already carries, a dangling link included,
-and the locality gate refuses a pull request that leaves an ignored path in
-the tree, so neither file reaches `main`; a branch checked out before its
-pull request is judged still can carry a `.mcp.json`.
+git is found before the main checkout's and approved under the same name
+without a prompt: whatever `command`, `args` or `env` the branch gave a server
+the approval names runs at session start, before any hook. Where the target
+gitignores `.mcp.json` that takes a force-add past the ignore; the fork writes
+nothing at a `settings.local.json` the branch already carries, a dangling link
+included, and the locality gate refuses a pull request that leaves an ignored
+path in the tree, so neither file reaches `main`, and a branch checked out
+before its pull request is judged still can carry a `.mcp.json`. **A target
+may track `.mcp.json`, and its residual is then the wider one**: any branch,
+not only a force-add, carries its own server definitions under the by-name
+approval, and the locality gate's ignored-path refusal does not reach a
+tracked file. Such a target records it in its own `docs/harness-local.md`
+*Residuals*, with whatever its locality gate refuses of a change to the file.
 
 **`SessionStart` runs the same script, for the moves no tool call makes.** A
 merge, a switch or a pull made outside the session rewrites the tree with no
@@ -566,7 +591,10 @@ completely and a ranked top three does not, and so is a search confined to
 by creating a file named after the session under the temporary directory,
 which only one call can create, so a parallel batch is refused once and a
 session whose file cannot be made is never refused, since the rerun would be
-refused too. A lookup made by any route — an MCP tool or the CLI, through
+refused too. On POSIX the file sits in a directory named for the user's id
+and shut to others; one another user made first, one open to others, or a
+link in its place is never written into, and counts as a file that cannot be
+made. A lookup made by any route — an MCP tool or the CLI, through
 either shell — lets every search through, and the hook reads that from the
 session's transcript, parsing a call's line only when it names the index
 and a result's only when it answers a lookup, and stopping at the first
@@ -606,11 +634,26 @@ command to run alone from the session's checkout: the whole line, arguments
 quoted for the shell, where it can carry every argument the call holds, and
 otherwise the subcommand alone, since a line that dropped an option such as
 a depth or a limit would answer another question. `healthcheck` is never
-refused, since its `root` is how a session sees which tree the server reads,
-and a session started in a worktree is let through, since its server reads
-that worktree. `test_index_mcp_root.py` holds the wiring, the map from tool
-to command against `index-query-hint.py`'s and the wrapper's whitelist, and
-every command it emits to `guard-index-argv.py`.
+refused for a mismatch, since its `root` is how a session sees which tree the
+server reads, and a session started in a worktree is let through, since its
+server reads that worktree.
+
+**It refuses every `codebase-index` MCP tool, `healthcheck` included, over an
+index that is not openable**, before it compares roots: it loads
+`refresh-index.py` and asks `index_openable` of the checkout the server reads
+and of the one the session works in, as `gate-index.py` asks it for `cbx`,
+and refuses with that gate's sentence. Without it a branch that force-tracks
+a `-journal` or a link under `.claude/cache/codebase-index/` is refused on
+the CLI route and opened on this one. It asks on every call, so a journal a
+checkout plants after the server started is caught too, which a launch-time
+gate in `.mcp.json` would miss, and it needs no change to a `.mcp.json` a
+branch can rewrite. A question it could not ask, the hook failing to load,
+is a refusal, as the gate's is; its residuals are the gate's window between
+the look and the server's open, and a hook that did not start at all (*The
+guard launcher*). `test_index_mcp_root.py` holds the wiring, the map from
+tool to command against `index-query-hint.py`'s and the wrapper's whitelist,
+every command it emits to `guard-index-argv.py`, and the refusal over a
+planted journal, link or rollback header against the gate's own.
 
 **The two hint hooks run under `.claude/hooks/hint-bound.sh`, because a hook
 the harness kills leaves nothing to say it did not run.** Raising their
@@ -622,22 +665,29 @@ the settings timeout, and on a stall, or any non-zero exit, prints one
 `additionalContext` line naming the hook that did not run. It leaves with 0
 either way, since exit 2 under these events blocks the prompt or the call,
 and it writes the hook's output to a file and not a pipe, so a launcher's
-orphaned child cannot hold it past the bound. **It wraps the two hints and
-no other hook**: the guards fail closed on their own and carry no timeout,
-and `index-mcp-root` and `refresh-index` print nothing a session reads as
-advice. Those two run under `.claude/hooks/index-hook.sh` instead, which
-takes the interpreter as this wrapper does and leaves the same way, with 0
-and a line naming the hook on any non-zero exit, but holds no bound: the
-root check reads two paths, and the refresh hands its work to a detached
-worker inside a 3 s git budget, so once started neither waits long. Its
+orphaned child cannot hold it past the bound. It takes the hook's name from
+its argument and hands it to `runpy.run_path` under `.claude/hooks/`, so it
+runs those two names alone, a closed set as `index-hook.sh`'s is: any other,
+a path included, exits 0 with a line on stderr and starts nothing. **It wraps
+the two hints and no other hook**: the guards fail closed on their own and
+carry no timeout, and `index-mcp-root` and `refresh-index` print nothing a
+session reads as advice. Those two run under `.claude/hooks/index-hook.sh`
+instead, which takes the interpreter as this wrapper does and leaves the same
+way, with 0 and a line naming the hook on any non-zero exit, but holds no
+bound: the
+root check reads two paths and asks `index_openable` of each, and the
+refresh hands its work to a detached worker inside a 3 s git budget, so
+once started neither waits long. Its
 residual is the one this wrapper closes: an interpreter start that stalls
 past the settings timeout is killed by the harness and leaves no line, so
 a root check or refresh that did not run then looks like one with nothing
 to say, as it did under a raw `py -3.12`.
-Both wrappers take `py -3.12` where a `py` is on `PATH`, else `python3`,
-else `python`, in *The guard launcher*'s order, because a raw `py -3.12`
-exits 127 on every call on a host without the Windows launcher (#543); an
-interpreter older than `-P` fails into the line. Two residuals are
+Both wrappers take the interpreter from `pick-python.sh`, *The guard
+launcher*'s order and 3.12 floor with each candidate probed before it is
+chosen (#723), because a raw `py -3.12` exits 127 on every call on a host
+without the Windows launcher (#543) and fails on one whose launcher holds
+no 3.12; none passing is exit 127, into the line. `hint-bound.sh` chooses
+inside its bound. Two residuals are
 accepted, because neither can be reported from inside the hook and neither
 has been seen: a wrapper's own start, where `bash` stalling past the
 settings timeout is a case no hook can report, and a machine without Git
@@ -649,8 +699,9 @@ timeout. A `shell` field with an invocation that needs no `bash` would
 close the second, and is not taken: it would run a hint hook the wrapper
 cannot bound.
 `test_hint_bound.py` runs the wrapper against a launcher that never answers,
-one that fails and one that answers, and holds `settings.json` to routing
-both hints through it with a timeout above the bound. `test_index_hook.py`
+one that fails, one that answers and a name outside its set, and holds
+`settings.json` to routing both hints through it with a timeout above the
+bound. `test_index_hook.py`
 runs each registered root check and refresh with no `py` on `PATH`, holds
 them to the launcher under their own events, and `test_run_guard.py` holds
 no hook command to naming `py -3.12` itself.
@@ -920,7 +971,10 @@ from #297 to #461 is the record — and none of them is how an agent doing
 ordinary work goes wrong. What bounds a session that sets out to do harm is
 elsewhere: the permission deny list, auto mode's classifier, `main`'s branch
 protection (no direct push, no force push, required checks), and the owner's
-review of every merged pull request.
+review of every merged pull request. The required checks are bounded the
+same way: a same-repository pull request can edit the workflows that run
+them, `gates.yml` among them, so they hold against accident and the owner's
+review bounds the rest (*Managed files*).
 
 **A finding against a guard is in scope, and filed, when one of these
 holds:**
@@ -931,7 +985,13 @@ holds:**
    error or a timeout on ordinary input, because then it admits the honest
    mistake it exists to stop;
 3. the guard refuses a command it should allow, because a false refusal
-   blocks work and teaches sessions to route around the hook.
+   blocks work and teaches sessions to route around the hook;
+4. a hook itself opens, before the permission prompt, a share or device
+   path on another machine that a proposed call names, so the act happens
+   whatever the user answers; a local path is the session's to read anyway.
+   That is no spelling
+   hiding a command but the hook's own reach, and no deny or classifier
+   stands before it (*Paths on another machine*).
 
 **Out of scope, and not filed:** a spelling whose only purpose is to hide a
 command from the hook. A review or a sweep that finds one records it in its
@@ -939,6 +999,91 @@ summary as outside the guards' threat model and moves on; an issue already
 open for one is closed as not planned, with a link to this section. This
 section is the owner for all three repositories; blueprint-admin and
 blueprint-frontend cite it rather than restate it.
+
+## Paths on another machine
+
+**A hook runs before the permission prompt, so no hook opens a path on
+another machine that a proposed call names.** On Windows a stat, a
+`realpath`, an `open`, a glob or a `git -C` on `//host/share/…` connects to
+that host and offers it the user's NTLM response, and it does so whether the
+user then allows the call or denies it. A prompt-injected session that
+proposes `sed -i` on a share, a `Grep` of one or an `echo` into one would
+otherwise hand the host a hash to relay or crack, with no approval given.
+That is the hooks reaching the network, not a spelling built to hide a
+command: the fourth in-scope case of *The guards' threat model*, which holds
+however the session came to propose the call.
+
+**One predicate, `.claude/hooks/path_grammar.py`, names the paths**, and the
+five hooks that open a path a call names — the git argv, edit-target and
+sed guards, the search hint and the index refresh — load it by path. The
+refresh runs after the call and at session start, not before the prompt,
+but it opens what a checkout's `.git` file points at, and an unpacked
+archive or a command can write that file, though no commit can carry it.
+It is the grammar the
+edit-target guard refuses (*Edit guard path resolution*): any spelling
+opening with two
+separators, either way round — a UNC share, `\\?\` or `\\.\` — and,
+added with it, the NT namespace's `\??\`, which Win32 passes through as it
+is, on Windows
+alone, since `//x` on POSIX is a local path. A path on the share the home,
+the working directory or the project is on is the user's own and is judged
+as before; that covers a worktree on a share, whose `gitdir` sits elsewhere
+on it, in the main checkout. Anything else in that grammar is foreign,
+compared by the drive as spelled, so an alias of an own share, `\\?\UNC\…`,
+is foreign too.
+
+**What each hook does with a foreign path, before any filesystem call:**
+
+- `guard-git-argv.py` refuses a write, a removal, or a `git rm`, `git mv` or
+  checkout or restore from another source — the git writes it judges at
+  all — whose target is one, as the edit-target guard refuses an edit
+  there: it cannot judge the
+  target without opening it, and a device spelling of a local file would pass
+  the denies. A relative target after a `cd` or `git -C` onto one lands on
+  the share, and is refused the same way.
+- `guard-edit-target.py` refuses an edit there, and follows no `gitdir:`
+  pointer, backlink or `commondir` into one.
+- `guard-sed-crlf.py` admits an operand or a `cd` it would have to open to
+  place, since a file on another machine is not a checkout's CRLF file, and
+  runs no git in a checkout whose `.git` file points at one.
+- `index-search-hint.py` gives no hint for a search of one, and follows no
+  `gitdir:` pointer into one.
+- `refresh-index.py` refreshes no checkout an event places on one, and
+  follows no `gitdir:` pointer, backlink or `commondir` into one; where its
+  grammar will not load it refreshes nothing, and still exits 0.
+
+Each judges a pointer or an operand as spelled as well as where it lands,
+because a join or `abspath` puts the working directory's drive before
+`\??\`: `C:\??\UNC\host\…` is not the grammar, yet git and Windows read the
+`\??\UNC\host\…` that was written.
+
+A grammar that will not load is refused, not skipped: the three guards load it
+through `_loaded_grammar` and refuse every call they judge while it is
+missing, since a crash at import exits 1, which `PreToolUse` admits: the
+launcher turns that 1 into 2 too (*The guard launcher*), but only the
+guard's own refusal says why.
+
+`test_host_paths.py` runs each hook in process with every filesystem and
+process entry point the hooks use fenced, and fails on any call that names
+its share, joined to a directory or not; the grammar is switched on there,
+so the POSIX legs judge every spelling too. Only the Windows join that
+turns `\??\` into `C:\??\…` is exercised on Windows alone.
+
+**Residuals.** A local link whose target is a share is followed: each hook
+resolves, stats or globs the local path it was named, and the link takes
+that call to the host. The link must be on disk first: an approved command
+that makes one (`ln -s`, `mklink`, a checkout carrying one), or the user's.
+What git follows past the first pointer — a `commondir`, a
+config `include`, a link whose target is a share — is git's own reading,
+which no hook sees before it runs; reaching it takes a file the session
+wrote first, in a checkout the sed guard then runs git in. A share the
+user's `PATH` names is the user's configuration, not a call's, and the sed
+guard still resolves it. A worktree on a local drive whose main checkout is
+on a share points at that share, which none of the session's own places
+stands on, so its pointer reads as foreign: the sed guard runs no git there
+and admits its files, and the edit-target guard does not recognise it as a
+worktree of the main checkout. Trusting the pointer would trust the file
+the fence exists to doubt.
 
 ## The guard launcher
 
@@ -961,9 +1106,13 @@ command through its config. It runs the five guards and nothing else.
 - **Each candidate is run before it is chosen**, `py -3.12`, `py -3`,
   `python3` and `python` in that order, with a probe that exits non-zero
   below 3.12: a name on PATH is not a working interpreter, and on Windows
-  `python3` is the Store alias, which is why `py` comes first. One `exec`
-  then runs the guard. A `||` chain would run it twice whenever the first
-  refused, judging the event a second time. No candidate passing exits 2.
+  `python3` is the Store alias, which is why `py` comes first. One child
+  then runs the guard, and the launcher leaves with 0 for its 0 and 2 for
+  every other status: a crash outside a guard's own `try`, at compile time
+  or on a `BaseException`, leaves the interpreter with 1, and an `exec`
+  would hand that 1 to the harness, which does not block on it (#708). A
+  `||` chain would run the guard twice whenever the first refused, judging
+  the event a second time. No candidate passing exits 2.
 - **The probe is paid once per checkout.** The first call that finds the
   first candidate working leaves an empty directory,
   `.claude/cache/run-guard.<candidate>`, beside the launcher of the checkout
@@ -974,30 +1123,66 @@ command through its config. It runs the five guards and nothing else.
   the program the probe would have run. Only the candidate probed first is
   remembered, so a host whose first candidate fails pays the probe every call.
 - **A remembered candidate runs `run-guard.py`, as a child, and is believed
-  on three statuses only.** An `exec` cannot notice an interpreter
-  uninstalled or repointed below the floor since the mark was made; it exits
-  49, 103 or 127 and the tool runs. `run-guard.py` checks the floor in the
+  on three statuses only.** The guard run bare cannot tell an interpreter
+  uninstalled or repointed below the floor since the mark was made, which
+  exits 49, 103 or 127, from a guard that failed, so the mark would never be
+  forgotten. `run-guard.py` checks the floor in the
   interpreter about to judge, runs the guard as `__main__` from its source,
   and answers 91, 92 or 93 for the guard's 0, 2 and anything else, which the
-  launcher turns back into 0, 2 and 1. Every other status, 0 included, is the
+  launcher turns back into 0, 2 and 2. Every other status, 0 included, is the
   call refused and the mark removed, so the next call probes again. A mark
   something was put inside cannot be removed, and refuses every call until
   somebody removes it, saying so.
+- **No interpreter it starts reads Python's user site.** The launcher exports
+  `PYTHONNOUSERSITE`, so a `.pth` or `usercustomize` planted there runs in no
+  probe, no guard and no Python a guard starts; a flag such as `-s` would hold
+  only the line carrying it. The home guards refuse the write as well (#720).
+- **And none it starts reads a site directory at all.** Every probe, guard
+  and remembered run takes `-S`, since an install under the home, pyenv's,
+  conda's or uv's, reads its own site-packages whatever `PYTHONNOUSERSITE`
+  says, and the guards import only the standard library. The variable stays
+  for any Python a guard starts, which the flag does not reach (#731).
+
+**Every other shell launcher takes this rule from
+`.claude/scripts/pick-python.sh` (#723).** `hint-bound.sh`, `index-hook.sh`,
+`gate.sh` and through it `cbx`, `git-worktree-remove.sh`,
+`git-worktree-fork.sh` and `gh-issue-create.sh` source it, and it probes
+`py -3.12`, `py -3`, `python3` and `python` in this launcher's order
+against the same 3.12 floor, a module probe adding the import `cbx` runs,
+and hands back the first that passes; `cbx.ps1` restates
+it, since PowerShell cannot source a shell file. The launchers had drifted
+to four rules, a blind `py -3.12`, a `python3` with no version check and an
+exact 3.12 in the index gate among them, so a host whose only Python was 3.13
+ran its guards and failed its index hooks, its `cbx` gate and three helpers.
+This launcher keeps its own copy, unrolled, because its marks name the
+candidate; `test_pick_python.py` holds that copy and `cbx.ps1`'s to the
+helper's order and floor, and fails on any other launcher under `.claude/`
+that names an interpreter itself. The probe costs each hint and index hook
+one interpreter start per candidate it tries, so at least one more per call
+and two where `py` holds no 3.12, which is accepted rather than remembered
+as this launcher's marks are, for one rule over a second cache;
+`hint-bound.sh` runs it inside its bound, so a stalled probe still leaves
+the hint's line.
 
 The hints keep `hint-bound.sh`, which bounds them, and the root check and
 the refresh take `index-hook.sh`, and both leave with 0 (*Index hint hooks
 and hook wiring*): this launcher's exit 2 would erase a prompt or block
-every index call. `index-mcp-root.py` does refuse calls, but it fails open
-by design, letting through every call it cannot judge, so a check that did
-not start gives the answer it gives on any failure, and says so in a line;
-the refresh refuses nothing.
+every index call. `index-mcp-root.py` does refuse calls, but its root
+comparison fails open by design, letting through every call it cannot judge,
+so a check that did not start gives the answer that comparison gives on any
+failure, and says so in a line; its openability question, which refuses what
+it cannot ask, is then not asked at all, which is that hook's residual. The
+refresh refuses nothing.
 
 **Residuals.** A machine without Git Bash runs a hook command under
 PowerShell, which has no `sh`: the command fails with a status that is not
 2, and the guards do not run. Claude Code wants Git Bash on Windows and the
 owner's machines have it, so this is accepted rather than closed. A host
-changing under a mark costs one refused call. A signal sent to the launcher
-from outside ends it as it would end the guard. `test_run_guard.py` holds
+changing under a mark costs one refused call. The guard is the launcher's
+child on both paths, and the launcher forwards no signal: one sent to the
+launcher alone ends the shell, and the guard runs on to its own end with
+its verdict read by nobody, so the call is decided by however the harness
+reads a hook it ended. `test_run_guard.py` holds
 the launcher, its mark and its proof; each guard's suite holds its wiring to
 the launcher, and the launcher and `run-guard.py` to the 3.12 floor.
 
@@ -1153,6 +1338,24 @@ the harness waves through as promptless built-ins, where no allow or deny rule
 is consulted at all. Measured, not read — the docs do not say so, and a
 `git log --out''put=` probe was refused by the hook with no file written.
 
+**The hook is a launcher, and the judging is in `git_argv_guard.py` beside it**
+(#769). A script Python runs is compiled on every run and a module it imports is
+compiled once, its bytecode kept in a `__pycache__` directory beside it, so
+importing the body took the compile of its 4300 lines out of every Bash call:
+about 30 ms of 135, measured locally. The launcher clears the host's
+`PYTHONPYCACHEPREFIX` and `PYTHONDONTWRITEBYTECODE` for that import, since the
+first would keep the bytecode outside every deny below and the second would
+compile the body on every call again. A body that will not import refuses the
+call, as a crash inside it does. The kept bytecode is no wider an opening than
+the source: it lies under the same `Edit(.claude/hooks/**)` deny and the same
+Bash write refusal, every writing verb and a link in the directory's place
+included, and an interpreter's own write reaches it as it reaches the source.
+Python recompiles it when the source's recorded size or time differs, and a hand
+that could plant a matching `.pyc` could rewrite the hook. Hash-checked bytecode
+would not narrow that: the hash is of the source, which the planter can read,
+and the loader trusts the flags the `.pyc` itself carries. `path_grammar.py`
+stays compiled in place, since its 36 lines cost nothing to compile.
+
 The deny stays beside it as defence in depth. **A substring deny over a shell
 command string can never be more than a speed bump**, which is still the
 generalisation worth carrying past this one flag — what changed is that the
@@ -1230,10 +1433,13 @@ registered on `Bash` alone, so git through the PowerShell tool was judged by
 nothing here: a second registration sends PowerShell calls to the git guard,
 which parses Bash's grammar and not PowerShell's, so it admits a PowerShell
 command only as one of a few read-only cmdlets over plain words that do not
-name `git`. A quote, an escape, a variable, a call, a separator, a wildcard, a
-backslash or any other first word refuses it, because each is a way another
-interpreter, an encoded command or a computed name could run git unseen, and a
-list of launchers would trail PowerShell's. The index guard stays on
+name `git`. A quote, an escape, a variable, a call, a separator, a wildcard or
+any other first word refuses it, because each is a way another interpreter, an
+encoded command or a computed name could run git unseen, and a list of
+launchers would trail PowerShell's. A backslash is admitted, as a Windows
+path's separator: PowerShell's escape is the backtick, and the other
+interpreters that read a backslash as one are first words already refused.
+The index guard stays on
 `Bash`, because the skill's prefix grants are `Bash(...)` rules and a
 PowerShell call is prompted like any other.
 And a heredoc with no closing line, whose body then fails to tokenise, is
@@ -1260,7 +1466,25 @@ a copy or a move puts into a directory is judged by the name it lands under, so
 glob or brace source has no known name, and `-T` lands on the directory itself,
 so each is judged as the whole directory.
 `~` and the variables this process shares with the session are expanded and
-judged, and a literal `cd` is followed, through a subshell's end as well.
+judged, and a literal `cd` is followed, through a subshell's end as well. A
+`cd` bash may not make, one that can fail before a `;`, one `||`, a branch or a
+loop can skip, one in a pipeline stage or backgrounded, `pushd -n`, or one under
+`!`, leaves the directory before it possible too, and a relative write is judged
+from every directory the shell may stand in; only the runs after `cd X &&` are
+judged from `X` alone. A writing verb behind `env -C DIR` or `--chdir` is
+judged from `DIR`, and a script behind one from `DIR` as well; where `DIR`
+cannot be read, or `-S` may hold it, the verb is judged from no directory
+at all, so only an absolute operand is placed. Each `find -exec` command
+starts again from find's own directory. In a command with a loop every run
+is also judged from every directory one walk of it reaches, so a relative
+`cd` the loop repeats is followed once, not on each pass, and that is a
+residual.
+A script a shell, an evaluator or a substitution runs is judged from every
+directory its outer command stands in, so
+`cd .claude && bash -c 'ls > settings.json'` is refused, and so is the rarer
+command that would place the write there only from a point it never runs at.
+Past `MAX_STANDINGS` directories a write or a script is refused rather than
+judged, and past `MAX_EXTRA_JUDGEMENTS` judgements beyond one a run, a write.
 
 **The same check holds three more writes, each narrowed by what agents type.**
 `find` is judged by what it writes: `-delete` as `rm -r` from each start, so
@@ -1277,11 +1501,12 @@ directory, so `rm -rf ..` and `rm -rf ../*` are refused from the root, and
 `rm -rf .`, `rm -rf ../foo*` and `mv notes.md ..` are not.
 
 **What it cannot read it admits, and that is the narrowing, not a gap.** An
-unknown variable, a computed operand, or a relative target after a `cd` nothing
-can read is admitted: `> "$var…"` was typed 523 times, `cd x && … > y` 736 and
-`cp "$a" "$b"` 107, so refusing them is the false refusal *The guards' threat
-model* files. An expansion's readings, which exist to find a hidden program,
-place no file. The list of verbs trails the programs that write: `curl -o`,
+unknown variable, a computed operand, or a relative target after `cd X &&`
+where nothing can read `X` is admitted: `> "$var…"` was typed 523 times,
+`cd x && … > y` 736 and `cp "$a" "$b"` 107, so refusing them is the false
+refusal *The guards' threat model* files. An expansion's readings, which
+exist to find a hidden program, place no file. The list of verbs trails the
+programs that write: `curl -o`,
 `rsync`, `tar -x`, `patch` and an interpreter's own writes are not on it, and
 that is a residual. A write under `.claude/worktrees/<name>/` is judged as that
 worktree's by its place, with a `.git` left there or not, since it lands in that
@@ -1331,6 +1556,126 @@ memory (`docs/harness/pitfalls.md` holds the traps no guard can see). The
 refusal of a heredoc handed to a shell names the same kind of remedy: a
 script's input goes through `< <path>`, written with `Write`.
 
+**Why the hook is shaped as it is.** The deny list's `--output` spelling is one
+case of a general limit: a permission rule matches the typed string and the
+shell executes an argv. The push half of the hook is an allow-list, because a
+deny-list of dangerous spellings trails git's grammar —
+`--force-with-lease=<ref>`, the abbreviation `--for`, the bundle `-fv`, `--all`
+and `--mirror` with no refspec to inspect, a wildcard destination that includes
+`main`, and `git push origin HEAD`, which names no destination, each walk past
+one — so a push is refused unless one remote, one refspec that names a
+destination and options from a fixed set are all recognised. What a
+value-taking flag is depends on the subcommand (`-m` takes a value for `commit`
+and none for `log`), so the map is consulted per subcommand and skips nothing
+by default: not skipping costs a false positive, skipping wrongly a bypass, and
+the map is load-bearing for false positives only. The hook answers with the
+deny JSON at exit 0 rather than exit 2, because the JSON carries a reason the
+caller can read and a guard that refuses without saying why gets worked around
+rather than fixed. A `-c` after `commit` and a `-c` before the subcommand are
+told apart by where they stand, since refusing the first would break an
+ordinary commit. Git accepts any unambiguous abbreviation of a long option
+(`git fetch --upl=<cmd>` runs the command), so the forbidden-flag test runs
+both ways, the element starting with a flag and a flag starting with the
+element, and an abbreviation of something harmless that prefixes one is refused
+too, which is the direction to be wrong in.
+
+**The parser reads a command in the order bash does.** A heredoc body is data
+the shell hands to a command, so it is removed before anything tokenises, and
+in one pass of the quote scanner that opener, body and closing line share:
+feeding spans back between whole passes recovers one body per pass, which is
+quadratic, and a timeout fails open. An opener counts only in executable
+position, so `git status # <<EOF` does not delete the next line. A delimiter is
+a shell word read as bash reads it: `<<E"OF"`, `<<'EOF'` and `<<\EOF` name
+`EOF` and take their bodies verbatim, only a wholly bare `<<EOF` expands, a
+newline after `<<` is not a heredoc, and a delimiter read short or long shifts
+the body over a command line. One this file cannot read exactly, an ANSI-C
+fragment with an escape it does not decode or a locale-quoted one, opens no
+body, so the following lines are judged as commands and a delimiter read too
+long cannot swallow them. A reading that rewrites expansions skips a quoted
+body, where a `${x:-EOF}` line would otherwise become an early terminator, and
+does not skip an unquoted one, where bash expands and removes a line
+continuation too. The same scan reads the order of the passes: heredoc bodies
+and comments go once, ahead of both paths, because each is data on every path;
+redirections go outermost, because one inside a body or a comment is not
+performed; and continuations join after comments, because a backslash ending a
+comment continues nothing.
+
+**One model of quoting, and one parse of a word.** Every scanner reads quotes,
+comments and escapes through `_quoting`, the one model, directly or by way of
+its adapters `quote_states` and `shell_positions`: a copy that misses a form,
+`$'…'` for one, leaves its pass a quote out of step and `$( )`, `${x:-push}`, a
+continuation or a nested substitution then walks past the pass meant to catch
+it. Where a scanner must know where an escape sits it keeps its own backslash
+branch: a continuation join deletes the pair and an expansion rewrite copies it
+through. A substitution body is re-parsed as a fresh command line, so the
+closer of `$(`, and of Bash 5.3's `${ cmd; }` and `${| cmd; }`, is found over
+the body alone, with quotes tracked: absolute positions would mark the whole of
+`"$(printf x)"` as double-quoted, and a raw paren count closes
+`"$(printf ')'; git push origin +HEAD:main)"` at the quoted one. The function
+substitution is closed whether or not the host's bash supports it, because an
+exemption resting on a version expires silently. A process substitution is
+extracted as a command wherever bash performs it, including where the
+redirection strip would consume it as a target, and not in a heredoc body,
+which performs no process substitution. A redirection is removed whole, target
+included, so what remains is the argv bash passes: the descriptor in
+`2>&1` is bash's own token and `shlex` would otherwise count it as a refspec,
+while one in `echo foo2>x` is part of the word. The strip and `stdin_scripts`
+share one parse of a word, because two disagree: ending a here-string at the
+first metacharacter yields `$` as the script of
+`bash <<<$(printf 'git push origin +HEAD:main')`. A substitution is part of
+the word, an unbalanced opener stops it, and a word never begins at `(`,
+since `echo <(git push …)` is a process substitution that runs. An unquoted
+newline becomes `;` before tokenising, because `shlex` reads it as whitespace
+and every line of a script would join the run before it, so a push after an
+`echo` would be exempt as data.
+
+**Readings of an expansion are bounded by what is written.** The special
+parameters `$@`, `$*` and `$!` are empty in the shell the commands run in, so
+`git $@push …` closes up into the push; `$#`, `$?`, `$$`, `$-` and `$0` expand
+to something and cannot join two words. An expansion is deleted only where it
+is glued into a word, whose boundary is whitespace, a metacharacter or the end
+of the string and never a quote (`git $x'push' …` runs the push):
+`git push origin $BRANCH` is traffic written here, and deleting a whole word
+would refuse it for naming no destination. A command substitution is deleted
+rather than tokenised, because one that prints nothing joins the words around
+it while `shlex` emits its parentheses and ends the run there, and both
+readings are judged. A `$'…'` or `$"…"` has no rule in `shlex`, so `$'git'`
+would tokenise as `$git` and skip every check; the escapes are decoded rather
+than refused so that `grep -n $'\t' file` passes, and the list of known escapes
+only sizes the honest traffic admitted, because an unknown one refuses. Neither
+form is a quoting form inside double quotes, and its closer is escape-aware so
+that `$"\"'"` is not read as opening a single quote.
+
+**What feeds a shell, and what is data.** A heredoc belongs to the run that
+opens it and its bytes to whatever is downstream of the pipe, and only a `|`
+carries stdout onward, so `||` ends the walk to a shell and a `)` is stepped
+over. A pipe is not an adjacency, since a
+printer writes into a shell through any number of stages, so runs are grouped
+by pipeline. The join of a printer's argv is not the bytes it writes, and where
+the two differ the join is the safe-looking one: `printf 'git p%ssh origin
++HEAD:main' u | bash` runs the push while the join reads as harmless, and
+reproducing `printf` is a specification this file will not carry. The leading
+word of a run, not where `git` sits in it, decides whether it is an invocation,
+because a wrapper puts the real command in the middle; `DATA_ONLY_COMMANDS` is
+an allow-list because the converse fails open on the first wrapper nobody
+listed. A token made wholly of punctuation ends a run whatever it is glued
+into, so in `git log -1; (echo ok);git push …` the push stays out of the
+`echo` run.
+
+**Cost and failure direction.** Nested readings and extracted substitutions
+each recurse onto a string barely shorter than the one they came from, so a
+short `$( echo ${a:-{z,X}} )` nest would run past the hook timeout, which
+produces no verdict, which `PreToolUse` treats as non-blocking; the verdict
+cache, keyed by the string and the directories it is judged from, is what
+keeps the cost finite. It holds the
+verdict, not the visit, since remembering only that a string was seen returns
+no refusal the second time it appears, and a string reached inside its own
+evaluation is recorded as no verdict first so a cycle ends. The scanners as a
+whole grow faster than linearly: measured, 200,000 plain characters took 6
+seconds and 1,000,000 took 58, against a default timeout of 60. So a command
+past `LENGTH_BUDGET` is refused before any scan runs, which fails closed where
+the timeout fails open.
+
 ## The ext transport and pinned grants
 
 **The `::` in a value collides with the `:*` suffix syntax, and the collision
@@ -1362,7 +1707,7 @@ in the first place.
 `Bash(git fetch origin:*)` **pins the remote**: a literal remote name occupies
 the repository position, so a URL never reaches it. That is the control the
 sentence describes, and it is real. It says nothing about the refspec after
-the remote, whose destination writes a ref: `guard-git-argv.py`'s
+the remote, whose destination writes a ref: `git_argv_guard.py`'s
 `refspec_offence` admits only `refs/heads/main:main`, a `refs/heads/<name>` of
 origin onto its own tracking ref and a tag onto itself, for a fetch and for a
 pull alike, and refuses `--refmap` on both and a fetch's `--stdin`. Each source
@@ -1673,8 +2018,9 @@ refused every sync; that fails closed.
 `Bash(bash .claude/scripts/git-worktree-sync.sh:*)` admits `<path> <branch>`
 and nothing else. A prefix grant on `git worktree add` also buys `-B`, which
 resets an existing branch past the `git branch --force` deny, so the helper
-spells `git fetch origin <branch>` and `git worktree add --track -b <branch>
-<path> origin/<branch>` itself. The branch must match `SYNC_HEAD` in full,
+spells the fetch of `<branch>` into `origin/<branch>`, by an explicit refspec,
+and `git worktree add --track -b <branch> <path> origin/<branch>` itself. The
+branch must match `SYNC_HEAD` in full,
 `main` included, and a harness test holds the helper's pattern to `pr.py`'s;
 the path and root checks are `git-worktree-fork.sh`'s; a branch that exists
 locally, or that origin lacks, is refused. A name that matches is not a proved
@@ -1726,11 +2072,13 @@ to declare, which is why no command is granted that helper. So
 the grant is the boundary: `/ship`'s frontmatter names the helper, the settings
 do not allow it, and both sweeps deny it by the same key as the force-push
 helpers, for the day someone allows it globally. It first searches the open
-issues for that exact title and comments on a match instead of creating, every
-`gh` call under a timeout, and a failed search files nothing. It skips the label
-sibling, which resolves the checkout's repository, so a label the harness lacks
-fails the create rather than being made. Residual: `/ship` can file any text in
-the harness with it, which is its whole use.
+issues for that exact title and comments on a match the repository owner
+opened instead of creating, as `gh-issue-suppresses.sh` judges authorship, so
+an issue anyone else opened under a sync row's predictable title takes nothing;
+every `gh` call is under a timeout, and a failed search files nothing. It skips
+the label sibling, which resolves the checkout's repository, so a label the
+harness lacks fails the create rather than being made. Residual: `/ship` can
+file any text in the harness with it, which is its whole use.
 
 **The issue route is the entry point a command is granted, never an argument.**
 `gh-issue-create.sh` takes the route as its fourth word and so lets whoever
@@ -1897,7 +2245,9 @@ whole run, because a verdict list with one line withheld reads as complete.
 For the same reason it reads the pull request's `changedFiles` and exits 3
 when the endpoint's count of `filename`s differs, a rename being one file: the
 endpoint stops short of a very large pull request, and a short list would print
-verdicts for part of the diff.
+verdicts for part of the diff. A pull request with no changed file exits 3
+too, as the CI gate refuses an empty subject: a lone `class` line would read as
+a diff with nothing outside its set.
 
 **Its grammar refuses rather than guesses.** A body carrying neither row
 prints nothing, and the caller skips its touch-set check and says so; one
@@ -1911,8 +2261,16 @@ quoted example beside the table is a second row and the round refuses a
 body the gate passes. A fence opened after a list item, a block quote or an
 HTML block start is the exception, and a row in it, indented or without its
 leading pipe, exits 3 as the gate refuses it: GitHub ends a fence in a list
-item when the list ends and hides one in an HTML comment, which a line reader
-cannot follow, so that row may be the table GitHub shows. A carriage return
+item when the list ends, which a line reader cannot follow, so that row may be
+the table GitHub shows. A row or a fence line after an HTML comment left
+open exits 3 too: a `<!--` outside a fence with no `-->` after it on its line
+leaves one open, the `-->` free to reuse the opener's own `--`, so `<!-->` and
+`<!--->` close on their line. An open one is never closed, since whether a
+later `-->` ends it on GitHub turns on block or inline context and paragraph
+ends, which a line reader cannot tell. So does such a `<!--` inside a fence
+opened after a list item, block quote or HTML block, which GitHub may have
+ended already. A backtick is not read as a code span there, so a quoted
+`<!--` counts as an opener. A carriage return
 that ends no CRLF ends a line for GitHub and not for the helper, and exits 3
 too. A
 class cell is one letter A–E, two distinct letters joined by `+`, or
@@ -2206,16 +2564,17 @@ and its gate stays green.
 **That guard holds no copy of any deny list, and refusing to write one is
 the whole of why it is safe to run on every write this repository makes.**
 A path deny is *correct* when the spelling is true of the file, so inside a
-checkout the session stands in, the home's own names aside, the hook judges
-only the disagreement and leaves every list — `.claude/settings.json`'s and
-both commands' frontmatter — to say what may be edited; where no rule
-reaches it reads that list rather than copying it, as the next paragraph
-says. Nothing here goes stale as those change, and the PR that lifts a deny
-to edit a helper is not refused by the guard on its way past. A test pins
-that control: a denied tree spelled as itself is **admitted** here.
+checkout the session stands in, the home's own names, a build's names above
+another checkout and a target's dependency manifests (*Dependency manifests*)
+aside, the hook judges only the disagreement and leaves every list —
+`.claude/settings.json`'s and both commands' frontmatter — to say what may be
+edited; where no rule reaches it reads that list rather than copying it,
+as the next paragraph says. Nothing here goes stale as those change, and the PR
+that lifts a deny to edit a helper is not refused by the guard on its way past.
+A test pins that control: a denied tree spelled as itself is **admitted** here.
 
-**Two things a path deny may not reach are judged here all the same, and
-neither takes a copy of a list.** A rule of more than one component anchors at
+**Things a path deny may not reach are judged here all the same, and none
+takes a copy of a deny list.** A rule of more than one component anchors at
 the session's permission root (*Normalisation, residuals and the sweeps* has
 the shapes that do not), so a worktree of this repository that the session has
 not entered, the main checkout seen from a linked one included, launched there
@@ -2223,7 +2582,7 @@ or entered with the project left at main, is reached by none
 of those, and by a rule of one component only where it sits under that root.
 So its `.claude/scripts/x` and its `.git`
 are judged by this target's own `Edit(...)` denies, read from
-`.claude/settings.json` through `guard-git-argv.py`'s `denied_path`, anchored at
+`.claude/settings.json` through `git_argv_guard.py`'s `denied_path`, anchored at
 that worktree's root and folded for case, and a link inside it is judged as in
 any checkout. `.github` there is refused only where a target denies it, and
 the worktree the session stands in is the project, not this rule. A worktree is
@@ -2238,28 +2597,156 @@ a checkout at `~/.claude` or `~/.ssh` (#504), still refuses a link that
 disagrees, as any checkout does, but excuses none of these names: containing
 a target is not owning it, and the denies of one inside a place are anchored
 at its own root and name none of them.
-`~/.ssh`, the shell profiles and `~/.gitconfig` run at login under every
-session, and `~/.claude`'s credentials, settings, hooks, commands, agents,
-plugins, scripts, skills and sandbox apply to every project, judged on the
-first component only, so a name below `projects` is a session's own state. An
+`~/.ssh`, the shell profiles, `~/.gitconfig` and git's XDG
+`~/.config/git/config`, with `$XDG_CONFIG_HOME/git/config` wherever the hook's
+environment moves it (#589), and `~/.npmrc`, read on every npm call, whose
+`script-shell` and `node-options` run a program under each one that runs a
+script (#597), with `$NPM_CONFIG_USERCONFIG` wherever the hook's environment
+moves it and npm's Windows global config,
+`~/AppData/Roaming/npm/etc/npmrc`, which its default prefix puts below the
+home (#611), and Python's user site, `~/AppData/Roaming/Python`,
+`~/.local/lib/python*` and `~/Library/Python`, with a per-user Windows
+install's `~/AppData/Local/Programs/Python`, whose `.pth` files and
+`usercustomize` run inside every interpreter the guard launcher does not
+start, and whose standard library runs inside the guards (#720), and what
+Windows runs at sign-in or in the next shell, PowerShell's profiles and the
+modules it autoloads under `~/Documents/PowerShell` and
+`~/Documents/WindowsPowerShell`, the same two under any `~/OneDrive*`
+folder's Documents, whatever language names it, and the Startup folder under
+`~/AppData/Roaming/Microsoft/Windows/Start Menu/Programs` (#743), run at
+login under every session, and
+`~/.claude.json` and `~/.claude`'s credentials, settings, hooks, commands,
+agents, plugins, scripts, skills and sandbox apply to every project (#585),
+judged on the first component only, so a name below `projects` is a session's
+own state. The names are counted off the home rather than taken by
+`os.path.relpath`, which folds case on Windows alone, so a home typed in
+another case on a folding POSIX mount still names them (#719). An
+interpreter installed elsewhere under the home, by pyenv, conda or uv, is
+asked rather than named: the prefixes of the interpreter running the guard,
+a venv's and its base's, are refused whole when they lie below the home, and
+so is each directory on `PATH` below it, where a shim, an `sh` or a
+`dirname` put first, in `~/.pyenv/shims`, `~/.local/bin` or Windows' app
+execution aliases, is what the hook line and the guard launcher run; one
+that is relative or holds the session's working directory or the home keeps
+only `py`, `python` and `python3`, bare or `.exe` (#731). What runs behind a
+shim, or picks among installs rather than being one, is refused too (#739):
+the root holding a `shims` directory on `PATH`, and `$PYENV_ROOT`, whole, as
+a `PATH` directory is, which takes in pyenv's `libexec` and its `version`
+file; that file, pyenv-win's and the `py` launcher's
+`~/AppData/Local/py.ini` by name off `PATH`; and a `.python-version`,
+`.python-versions` or `.tool-versions`, which pyenv, uv, asdf and mise read
+from the working directory up, by name wherever it is written, the checkout
+included, and a dot-led glob or brace copied into a directory, which can land
+one under a name the guard cannot list. mise's configuration is refused the
+same way (#746), since its `[tools]` picks what its shims start and its `[env]`
+and hooks what that runs with: `mise.toml`, `mise.local.toml`, their dot-led,
+`.rtx` and `MISE_ENV` forms, `miserc.toml` and `mise.lock`, `config.toml` and
+`config.local.toml` in a `mise` directory, and the `.mise` and `.config/mise`
+trees whole, with their `rtx` spellings. A glob is asked of
+these names where the text before its first wildcard could begin one, so `m*`
+is refused wherever it is written; one whose lead begins none, a bare `*` or
+`*.toml`, would refuse every directory glob a session writes if asked as a
+pattern, so it is listed on disk as bash expands it, a source's in its own
+directory, a POSIX class read as any character, and each name it matches is
+asked: `cp /tmp/stage/* notes/` is refused only where a `mise.toml` is staged
+there, and a glob matching past 20,000 names is refused unread (#755). It is
+asked of the `MISE_ENV` forms' shape too, so `mise.d*` and `mise.dev.t?ml` are
+refused, as is `?ise.dev.toml`, since for that shape only a leading `*` goes
+unasked; a comma brace is expanded once over the whole path, before it is
+split, a copied source's included, so a brace spanning a `/` is asked word by
+word, a range and a brace nested in one as bash expands them (#761); a
+comma brace left whole, past 64 words, is refused as possibly any name, and
+a sequence brace such as `{n..p}` left whole is read as any run, in a `mise`
+directory's name as in a file's (#756). A directory that a copy, a move or a
+link lands is read for those names below it, as they land under the destination:
+inside a directory under its own name, and as the destination itself for a
+rename, a `.` or a `-T`, with a symbolic link's relative source read from the
+link's directory unless `-r` reads it from the working one. A glob, a comma
+brace or a range of integers or letters in the source, one nested in another
+included, is expanded as bash expands it, to 64 distinct words, each word's
+literal name read as well since bash passes an unmatched glob as it stands,
+and a source quoted whole, holding no other quote, backslash, `$` or
+backtick, read as the one name it is; any other source with a brace beside a
+quote or backslash is refused, since bash may not expand it, and one
+command's trees are read to 20,000 entries between them (#748), past which
+the copy, move or link is refused unread: every session's transcripts held
+19 tree copies or moves on 2026-12-02, none near the count (#761). A source the
+guard cannot expand as bash does — a range of mixed or non-ASCII ends or more
+than 64 words — names no directory it can read, so the copy, move or link is
+refused, a file's included, and the source is named outright (#761); a
+POSIX class in it is read as any character, as a written name's is. Both are
+read when the hook runs, before any of the line does, so a glob or a tree is
+not read at all where another run on the same line, a substitution or the
+line around a nested script included, may fill its directory first: one led
+by anything but a reader, a printer, a directory change, `mkdir` or a test, or
+redirected into a file. A copy counts, since a `config.toml` that is no
+version file where it lands is one once a glob copies it under `mise/`. `git
+clone <repo> /tmp/stage && cp /tmp/stage/* .`, a `tar x` before `cp -r`, and
+`mv a b && mv c d` are refused, and are admitted as two commands; a removal
+lands nothing and is still listed, and a run's own writes follow its
+globbing, so `sed -i` alone is read as before, but for a loop's next pass
+(#768).
+Windows' registry is read as well, with `winreg`, which starts no process
+(#748): the Documents and Startup
+folders that `User Shell Folders` and `Shell Folders` name, wherever a
+redirect moved them, below the home or outside it, the first holding
+PowerShell's two trees and the second whole, and each install PEP 514
+registers, wherever it lies, in the user's hive and both of the machine's
+views, whole as a `PATH` directory is, since the `py` launcher picks among
+them when the guards' own fails (#761). A `..` path component inside a comma
+brace, which the path's normalising folds before the brace is expanded, a file
+that a background job from an earlier command fills while this one is judged,
+an install outside the home that no key registers, the guards' own and a
+`PATH` directory's included, one the launcher reaches by no `PATH` entry, no
+name here and no registered key, and what runs at sign-in from the registry or a
+scheduled task rather than a file, are this rule's residual. An
 allow-list of roots is the stronger form and it was measured against what
 sessions write: it refuses sibling checkouts, `run-locally.md` and the task
 list, a false refusal under *The guards' threat model*. `~/.claude/CLAUDE.md`
-stays writable because it is the owner's rules rather than a grant, and a
+stays writable by an editing tool because it is the owner's rules rather than
+a grant, and a
 change to `~/.claude/settings.json` is the owner's to run from a script.
 
 **The git guard refuses the same names for a shell write**, and reads them from
-one list, `HOME_TREES` and its neighbours in `guard-git-argv.py`, which the edit
+one list, `HOME_TREES` and its neighbours in `git_argv_guard.py`, which the edit
 guard loads; if it cannot load them it refuses a target under the home
 directory. A redirect and a writing verb's operand are judged by spelling and by
-resolution, with `HOME` and the process's own home both read as the root,
+resolution, with `HOME` and the process's own home both read as the root, and
+`$XDG_CONFIG_HOME` and `$NPM_CONFIG_USERCONFIG` expanded as `HOME` is,
 whatever checkout holds the target, the one the session stands in included: a
 checkout at `~/.claude` or inside a place below excuses none of these names, as
 the edit guard's does not (#512, #537).
-The shell also may not write `~/.claude/projects/` or
-`~/.claude/output-styles/`, which the edit guard
+The shell also may not write `~/.claude/projects/`,
+`~/.claude/output-styles/` or `~/.claude/CLAUDE.md`, which the edit guard
 admits: a `Write` there meets a command's deny in the turn that holds one, and a
-shell write meets none.
+shell write meets none (#586).
+
+**Under `HARNESS_DISPATCHED`, both guards also refuse a main checkout's
+`artifacts/dispatch/`**, the dispatcher's own state; *Headless dispatched
+sessions* has the rule and its reason (#604).
+
+**Above a checkout, both guards refuse the names a build loads from there**
+(#596): `Directory.Build.props`, `.targets` and `.rsp`,
+`Directory.Solution.props` and `.targets`, `Directory.Packages.props`,
+`NuGet.Config` and `global.json`, folded, with a `:` stream and trailing dots
+and spaces dropped as Windows drops them, in any directory above a checkout the
+session stands in, a worktree's main checkout root included. The .NET SDK takes
+the nearest above a project, which a root file importing no parent stops, but
+NuGet merges every `NuGet.Config` from the drive root down, so a key the root's
+leaves unset falls through to the planted one, and no deny, anchored at a root,
+reaches above it. The checkouts are the project's, the session's, the command's
+and the guard's own; one in the checkout's own root, below it or in a sibling is
+the checkout's to judge. A glob in a write's own target is asked as bash expands
+it, so `echo x >> ../nuget.conf?g` is refused. A glob, a brace, a `.` or a `-T`
+copy or move into such a directory lands under names the shell guard cannot
+know, so it is refused where it can match one of these, `mv * ..`, `cp -r x/.
+..` or `cp -rT x ..`, with a bash `[^...]` read as bash reads it and a
+`[:alpha:]` class as any name, and `mv *.md ..` stays admitted. An extended
+glob, and a `$` inside single quotes such as `'NuGet.Config::$DATA'`, are not
+read as bash reads them, so they are spellings built to hide a name, outside
+*The guards' threat model*; the edit guard has no shell to misread and refuses
+the stream. `BUILD_ANCESTOR_FILES` in `git_argv_guard.py` is the one list; if
+the edit guard cannot load it, it refuses a name of that shape anywhere.
 
 **A replay narrowed it.** 79,469 commands of these repositories' sessions since
 2026-10-01 gave 34 new refusals, none under the login or control names. 30 wrote
@@ -2269,6 +2756,76 @@ to `MEMORY.md`; the refusal names the editing tool, which does the same. 3 were
 so `rm` and `unlink` of a file named below a project's `memory/` are admitted. A
 `mv` stays refused, as the 1 typed was, since the same verb plants a file, and
 so does a glob there, or a removal of the directory or anything wider.
+
+## Dependency manifests
+
+**A target's dependency manifests are guarded by what a change does, not by
+their path** (#764). An outright `Edit` deny on `package.json` or
+`Directory.Packages.props` sent every version bump, `overrides` entry and
+Dependabot repair to the owner, while the inputs left writable carried the same
+power: a spec file Vitest runs in Node, `eslint.config.js`, a lock whose
+`resolved` names any tarball, and in admin any `.csproj`, which may hold a
+`<Target>` of its own. Install scripts are off by the tracked `.npmrc`, which
+stays denied. What the deny held alone was the `scripts` block, the names a
+check script runs, and the build logic around the package versions; those are
+what the guard still refuses.
+
+**The list is the target's.** `.harness/config.json` names the manifests under
+`manifests`, by file name, folded, at any depth below the checkout that holds
+the config; a target with no such key has none. Every checkout above a file is
+asked, not the nearest, so a `.git` made beside a nested manifest hides
+nothing. Each name must be one a rule below parses, `package.json` or
+`Directory.Packages.props`: blueprint-harness's `harness_sync/config.py` and
+the drift gate refuse any other, and blueprint-harness's
+`harness_sync/tests/test_target_configs.py` holds the guards' lists to theirs.
+The config sits under `.harness/`, which is Edit-denied, so a session cannot
+shorten its own list. Admin names its `package.json` as well, which no deny
+held, though its check script runs that file's `scripts`.
+
+**The edit guard reads the file as the call leaves it.** For an `Edit`,
+`MultiEdit` or `Write` of a named manifest, `guard-edit-target.py` reads the
+file, applies the call's edits in order, line endings folded, and parses both
+sides:
+
+- `package.json`: the two objects must be equal once `dependencies`,
+  `devDependencies`, `optionalDependencies`, `peerDependencies`,
+  `peerDependenciesMeta` and `overrides` are removed. Values are compared as
+  JSON text, so `true` and `1` differ. A refusal names each key that changed.
+- `Directory.Packages.props`: the two documents must be equal, canonically and
+  without comments or whitespace, once every `PackageVersion` and
+  `GlobalPackageReference` element is removed, with an `ItemGroup` that held
+  only those and carries no attribute. A DTD on either side is refused before
+  parsing, so no entity expands. A refusal names each element whose count
+  changed.
+
+**Whatever cannot be worked out refuses**: a side that does not parse, an
+`old_string` that is not in the file or is empty, a manifest that does not
+exist yet, a `NotebookEdit`, and a config that cannot be read, which refuses
+only a target named like a manifest, in both guards.
+
+**A shell write to a named manifest is refused** by `git_argv_guard.py`, which
+owns the list's reading (`manifest_names`, `manifest_name`) as it owns the
+denies: a redirect, `sed -i`, `perl -i`, `cp`, `mv`, `tee`, `touch`, `rm`, a
+glob that lists one, and a tree a copy or a move lands with one below it, read
+as it is for a version file, since a shell write cannot be read as the edit
+guard reads a call. The Edit deny used to give the direct refusal through
+`denied_path`, and dropping the deny would have taken it away.
+
+**Residuals.** `npm pkg set`, `npm install <pkg>` and the .NET CLI's
+`add package` write a manifest and are ungranted, so they are the auto
+classifier's to judge. A new dependency is admitted, and so is its specifier,
+a `file:`, `git` or URL one included: `npm ci` installs from
+`package-lock.json`, which is writable and whose `resolved` names any tarball,
+so refusing a specifier in
+the manifest would hold nothing the lock does not hand back. A
+`GlobalPackageReference` brings a package's build assets into every project,
+as a `PackageReference` in a writable project file brings them into one.
+Whether either should be added is the reviewer's question, and the lock's
+checks in CI (`audit`, `lockfile-check`). A version attribute in the props
+file may name a property, and a build property function in one is read at
+evaluation; it can do no more than a project file. A removal of a directory
+holding a manifest is not read for one, as the deny's `**/` rule never read
+it: it plants nothing.
 
 ## Edit guard path resolution
 
@@ -2328,7 +2885,8 @@ one to `\\localhost\C$\dev\ashamray\.claude\sandbox\probe-share.txt`; the plain
 spelling of either file is refused. Both probe files were deleted.
 
 **So the guard refuses the family rather than the prefixes** — every spelling
-beginning `\\`, unless an anchor that is itself named that way **contains the
+beginning `\\`, and the NT namespace's `\??\` (*Paths on another
+machine*), unless an anchor that is itself named that way **contains the
 target**. The exemption was session-wide for one round, which reopened the
 bypass it was carved for: once any checkout was `\\`-spelled, an alias of that
 same checkout — `\\?\UNC\localhost\C$\…`, not lexically under
@@ -2560,10 +3118,25 @@ confirm it, since MSYS grep strips the CR before matching (#37).
 reads the file a `sed -i` names, because nothing in the command's text says
 what line endings that file holds. It reads the command's lines as bash
 does, continuations joined and comments and heredoc bodies dropped, splits
-them into simple commands with `shlex`, follows a plain `cd <dir>` within
-its subshell, finds `sed` behind the prefix words, past the options of
+them into simple commands with `shlex`, judges an unquoted `$(…)`'s
+command on its own, from where the command whose word holds it stands,
+and leaves that word whole (one inside arithmetic, holding a `<<`,
+unclosed or nested past 16 levels is read as a subshell that ends its
+word, and a `case` pattern's bare `)` inside one closes it early),
+follows a plain `cd <dir>` within
+its subshell — none at all in a pipeline stage or in a list a lone `&`
+ends, which bash runs in a subshell, and one behind `&&` or `||`, or
+anywhere in an `if`, a loop, a `case`, a group behind either or a
+function's body, to where it
+moves and to where it may not have, judging the files in both, up to
+`MAX_PLACES` at once; one joined by `&&` to a move already followed runs
+only where that move landed and is followed alone, a loop's body is
+followed for one pass, and a `popd`
+after a `pushd` that may not have run is unplaceable — finds `sed` behind
+the prefix words, past the options of
 `command`, `exec`, `time`, `builtin` and `nohup`, and behind the `env`,
-`nice`, `timeout` and `stdbuf` wrappers, judges what a shell runs — its
+`nice`, `timeout` and `stdbuf` wrappers, looks for its files where an
+`env -C` or `--chdir` moves it, judges what a shell runs — its
 `-c` line,
 or a heredoc, a here-string, or an `echo` or a `cat` piped into one reading
 its input —
@@ -2581,9 +3154,10 @@ there would block a harmless edit, the false refusal *The guards' threat
 model* files.
 
 **The line reader is one scan that tracks quotes**, because each of its
-three jobs turns on whether a character sits inside one: a backslash-newline
+four jobs turns on whether a character sits inside one: a backslash-newline
 inside single quotes is kept, a `#` starts a comment only where it begins a
-word, and a `<<` opens a heredoc only outside quotes. `shlex` knows none of
+word, a `<<` opens a heredoc only outside quotes, and only an unquoted
+`$(…)` is lifted out of its word. `shlex` knows none of
 this, so an indented continuation would reach it as a newline token, read
 as a separator, and an apostrophe in a comment as an unbalanced quote.
 
@@ -2592,7 +3166,8 @@ file is opened, read-only, and nothing read leaves the hook but a path: the
 one the command spelled, or a file its brace expansion names or a glob of
 it matched. So a device, a FIFO or a directory is never opened,
 and a path outside the checkout costs a read the session could `cat`
-anyway. The one thing a path can make it run is git in that path's
+anyway; one on another machine is not opened at all (*Paths on another
+machine*). The one thing a path can make it run is git in that path's
 directory, whose checkout may be foreign: the call switches
 `core.fsmonitor` off, since `ls-files` would otherwise run the command a
 hostile config names, and sets `GIT_OPTIONAL_LOCKS=0` so the read writes no
@@ -2617,11 +3192,17 @@ only a `.cmd`, read as no git on `PATH`.
 
 **Where it fails open, by design rather than by crash.** An operand holding
 an expansion (`"$FILE"`, `$(git ls-files)`), a `cd` it cannot follow, a
-`cd` or `pushd` to a directory not there when the hook runs, a file
-that does not exist or cannot be read, a command `shlex` cannot tokenise, no
+`cd` or `pushd` to a directory not there when the hook runs, an operand
+or a `cd` on another machine, a file in a checkout whose `.git` file points
+at one (*Paths on another machine*), a file that does not exist or cannot
+be read, a command `shlex` cannot tokenise, no
 git on `PATH`, or a git that cannot answer: each is admitted, because a
 guard that refuses what it cannot resolve blocks ordinary work for want of
-a resolution. An unreadable event is admitted, as in the other guards.
+a resolution. An event that is UTF-8 but not a JSON object is admitted, as in
+the other guards, and one that is not UTF-8 is refused, as they refuse it. A
+crash while judging is refused too, as the argv guards refuse one: an
+exception is empty stdout, which a `PreToolUse` hook's caller reads as
+admitted.
 
 **Its residuals, stated rather than left to be found, and pinned in its
 suite as what the hook returns.** The launchers and wrappers *The guards'
@@ -2662,7 +3243,7 @@ It also changes the executor: it never tears down its workspace, step 6 runs
 only lines 1 and 8, step 0's finished teardown is skipped, and it never
 writes the task list, not even for an issue it files or closes, which goes
 only in its result's `filed`: `dispatch_run.py` sets `HARNESS_DISPATCHED` in
-its environment, under which every run-less `tasks` write refuses and the
+its environment, under which every `tasks` write refuses, `--run` too, and the
 filing helper places no row. The dispatcher grants no agent type and
 denies every one, because it spawns sessions.
 
@@ -2686,7 +3267,9 @@ config names and write nothing to a row a run moved, `start`, `state`,
 `reconcile` take a row's section from GitHub rather than the caller
 (`docs/harness/task-list.md`); the `done`, `back`,
 `place` and `rewrite` grants are prefixes, so they reach the `--run` forms
-too, which still refuse without that run's `state.json`. `tasks rewrite`, run
+too, which refuse without that run's `state.json` and, in a `/dispatch`
+executor, under `HARNESS_DISPATCHED` whatever the run (*An executor writes
+none of the dispatcher's state*). `tasks rewrite`, run
 or not, refuses any change to the *In progress* section and any issue's row
 added, dropped or moved, and `done` and `back` touch only the
 rows the run's own move recorded, `done` only once `verify` has passed.
@@ -2694,15 +3277,38 @@ After `verify`, the dispatcher pulls with `--ff-only`, checks
 containment with `git merge-base --is-ancestor`, runs `tasks done` and
 removes the worktree with `git-worktree-remove.sh`.
 
-**An issue is a work order only from the repository owner.** The repositories
-are public, so anyone can open an issue, and a row the night launches merges
-with nobody watching. `dispatch_board.py` takes `gh-issue-owned.sh`'s numbers in
-code, never from the session: `board`, `wake` and `report` hold back a row whose
+**An issue is a work order only from the repository owner, or from one of its
+own workflows under an admitted title.** The repositories are public, so anyone
+can open an issue, and a row the night launches merges with nobody watching.
+`dispatch_board.py` takes `gh-issue-owned.sh`'s numbers in code, never from the
+session: `board`, `wake` and `report` hold back a row whose
 issue is not among them, `launch` refuses one, `--berserk` lifts neither, and a
 failed read refuses rather than reading as empty. The test is authorship, as
 `gh-issue-suppresses.sh`'s is, and not a label: a label stays on an issue its
 author then rewrites. Work the owner wants from such an issue is filed as their
 own, in their words, which the interview offers.
+
+A workflow's issue counts by its author, `app/github-actions` flagged a bot,
+which only a workflow run in that repository writes as, and by its exact title,
+admitted once every workflow that files it, in the payload and in each target,
+was read for text an outside account controls and found to write none. No
+workflow in any of them runs on `pull_request_target` or an issue event, so a
+fork's own run holds a read-only token. The red-main filers that run on
+`workflow_run`, which holds a write token whatever run it heard, and whose
+`branches: [main]` also matches a fork's pull request from a branch named
+`main`, file only for a heard run whose event is `push`, directly or through
+the rerun job they need; that condition is what the red-main admission rests
+on, and a filer that drops it reopens the reading. Admitted on 2026-12-01
+(#741): the red-main
+titles by `main-red-open.sh`'s own rule, whose suffix is a workflow name in the
+repository's file and whose body holds a commit, a run link and job names; the
+failed `Sync` run's, a commit and a run link; and blueprint-admin's drift pin, a
+commit, the backend's tip and a fixed verdict. Held: the NuGet audit, whose body
+quotes advisory text; the ruleset read-back, answered by a ruleset; and the
+deployed object store and realm checks, answered by a deployment. Accepted
+residual: a workflow later changed to write an admitted title, or outside text
+under one, is not caught by the helper, so a title's reading is redone with any
+change to a workflow that files it.
 
 **What an executor reports is not trusted.** A prompt-injected body, which is
 now text an owner's issue quotes, reaches an executor as it reaches any
@@ -2710,6 +3316,22 @@ now text an owner's issue quotes, reaches an executor as it reaches any
 against `dispatch_run.py`'s schema by `result`, and a claimed merge is read
 from GitHub by `verify` before it counts; a missing or mis-shaped file is a
 crash, never a success.
+
+**An executor writes none of the dispatcher's state.** Each run's
+`state.json` and `handbacks.json`, under the main checkout's
+`artifacts/dispatch/`, decide what the dispatcher launches, so a forged pair
+could relaunch a group every wake (#604). With `HARNESS_DISPATCHED` set, set
+at all being the test, both guards refuse a write under a main checkout's
+`artifacts/dispatch/`, one whose `.git` is a directory, as spelled and as
+resolved and folded for case: `guard-edit-target.py` an editing tool's, and
+`git_argv_guard.py`, which owns the predicate `dispatcher_state`, a
+redirection's or a writing verb's, a parent `rm -r` names included. The
+executor's result goes under its own worktree's `artifacts/dispatch/`, which
+a `.git` file marks, and stays writable. The granted `tasks` prefixes reach
+`--run`, whose `--root` could name the main checkout, so `dispatch_board.py`
+refuses every `tasks --run` while `HARNESS_DISPATCHED` is set. No settings
+deny states it: a rule cannot read the environment, and one anchored at the
+worktree would refuse that result.
 
 **Residuals.**
 
@@ -2734,9 +3356,12 @@ crash, never a success.
   (`docs/superpowers/plans/2026-11-01-dispatch-spike.md`), so an executor
   may run on past the limit.
 - The `Edit(artifacts/dispatch/**)` grant also reaches the helper-owned
-  `state.json`. No step edits it, so an honest mistake does not reach it,
+  `state.json` in the dispatcher's own session, which `HARNESS_DISPATCHED`
+  does not mark. No step edits it, so an honest mistake does not reach it,
   and a session setting out to defeat the helper's checks is what *The
-  guards' threat model* puts outside what the guards defend.
+  guards' threat model* puts outside what the guards defend. An executor's
+  write there by a path no guard reads, an interpreter's own file call or a
+  computed word, is the same residual.
 - A stranger's issue still reaches the dispatcher as data: its row is added
   and held, and the rebuild and the interview read its text. A collaborator's
   is held like a stranger's, and under a repository an organisation owns every
@@ -2945,20 +3570,31 @@ inside a managed directory: a sync neither writes nor deletes it.
 gate refuses, how a config change re-renders the settings, and what to do
 when it is red.
 
-**The gate checks hold against accident, not against a pull request that
-names its own job after one.** `pull_request` runs the head's copy of
-`gates.yml`, and a job's check run needs no token, so a branch that edits it
-(or adds a workflow) with a job named `closure-gate`, `commit-gate` or
-`harness-drift` posts a passing check of that name. It held before the
-`report` legs too, when the verdicts were posted through the API. It is
-accepted, and the fix is not filed again: the two ways to close it are a
-required workflow taken from `main`, a ruleset `workflows` rule that
-GitHub offers organisation repositories only, and verdicts posted from a
-`pull_request_target` or `workflow_run` workflow, a redesign that runs
-judges beside a token and a pull request's refs. What bounds a branch that
-sets out to spoof a gate is the owner's review of every merged pull request,
-which sees the edit to `gates.yml`, as *The guards' threat model* bounds the
-guards.
+**The gate checks hold against accident, not against a same-repository
+pull request that edits `gates.yml`.** `pull_request` runs the head's copy
+of the workflow, and every protection in it is in that copy: the steps that
+take each judge from the base commit, the `report` legs' refusal of a fork,
+and the job names a ruleset requires. A branch that edits it can run its
+own judge, drop a gate's steps, or name a job (in it or in a workflow it
+adds) `closure-gate`, `commit-gate` or `harness-drift` and post a passing
+check of that name, since a job's check run needs no token. The only mark
+such an edit leaves is a `::notice::` from the closure gate's take step, and
+the locality gate's where a target has one, and only while the edited copy
+keeps those steps; a workflow the branch adds leaves none. It held before
+the `report` legs too, when the verdicts were posted through the API. It is
+accepted, and the fix is not filed again. The three ways to close it each
+fail here: a required workflow taken from `main`, a ruleset `workflows`
+rule, is offered to organisation repositories only; a CODEOWNERS review
+required on `.github/workflows/**` and the gate trees asks the owner, who
+opens every pull request that edits them but Dependabot's action-pin bumps,
+for a review GitHub never lets an author give; and verdicts posted from a
+`pull_request_target` or `workflow_run` workflow are a redesign that runs
+judges beside a token and a pull request's refs. What
+bounds a branch that sets out to rewrite a gate is the owner's review of
+every merged pull request, which sees the edit to `gates.yml`, as *The
+guards' threat model* bounds the guards. A target's own workflow that takes
+a check from the head, as blueprint-frontend's `ci.yml` did with its
+lockfile check, is that target's to move to a base-commit copy.
 
 **`docs/harness-local.md` is the one document every target writes for the
 payload**, and the payload cites it rather than any target document by path:

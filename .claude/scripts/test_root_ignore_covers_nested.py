@@ -1,14 +1,11 @@
 """The root ignore file names every directory a nested ignore blanks out.
 
-A directory whose own `.gitignore` is a single `*` is scratch by declaration.
-Git honours that file wherever it sits; a reader that opens only the ignore
-files named in its own configuration — the code index is one — never
-sees it, so the directory stays indexed. The root file is the one both
-readers agree on. The shared harness, and the reason this shells out rather
-than re-implementing, are `review_helpers.py`'s.
+A nested `.gitignore` of a single `*` is invisible to the code index, which
+reads only configured ignore files. The harness is `review_helpers.py`'s.
 """
 
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -43,12 +40,23 @@ def blanking_directories(root):
 
 
 def matching_ignore_file(root, directory):
-    """The ignore file git says excludes `directory`, or None if none does."""
+    """The ignore file git says excludes `directory` when the root's is the only one, or None."""
     probe = directory.relative_to(root).as_posix()
-    result = subprocess.run(
-        [GIT, "check-ignore", "-v", "-z", "--stdin", "--no-index"], input=probe + chr(0),
-        cwd=str(root), capture_output=True, text=True, encoding="utf-8",
-    )
+    # Asked in place, git names the deepest file that matches, so a nested one naming the directory would hide a
+    # root rule that covers it; a scratch repository holding only the root file asks about that file alone.
+    with tempfile.TemporaryDirectory(prefix="rootignore-") as tmp:
+        subprocess.run([GIT, "init", "-q", tmp], check=True, capture_output=True)
+        if (root / ".gitignore").is_file():
+            shutil.copyfile(root / ".gitignore", Path(tmp) / ".gitignore")
+        (Path(tmp) / probe).mkdir(parents=True)
+        # The excludes file git reads for `root` still applies, so its rules and their parsing are judged as before.
+        excludes = subprocess.run([GIT, "config", "core.excludesFile"], cwd=str(root), capture_output=True,
+                                  text=True, encoding="utf-8").stdout.strip()
+        setting = ["-c", f"core.excludesFile={excludes}"] if excludes else []
+        result = subprocess.run(
+            [GIT, *setting, "check-ignore", "-v", "-z", "--stdin", "--no-index"], input=probe + chr(0),
+            cwd=tmp, capture_output=True, text=True, encoding="utf-8",
+        )
     if result.returncode != 0:
         return None
     # `-z` ends the source, line, pattern and path each with a NUL, so a drive
@@ -61,11 +69,8 @@ def matching_ignore_file(root, directory):
 class EveryBlankedDirectoryIsNamedAtTheRoot(unittest.TestCase):
     """The root ignore file, not only a nested one, excludes each of them.
 
-    The failure this refuses is invisible in `git status` and visible only in
-    the index: scratch competes with code in every search result until
-    somebody measures the index and asks why. A blanked directory is untracked
-    by construction, so a fresh checkout has no subject here and this passes
-    vacuously; the control below is what keeps the walk honest instead.
+    The failure shows only in the index; a fresh checkout has no subject, so
+    the control below keeps the walk honest.
     """
 
     def test_each_of_them_is_excluded_by_the_root_file(self):
@@ -80,10 +85,8 @@ class EveryBlankedDirectoryIsNamedAtTheRoot(unittest.TestCase):
 class TheCheckFailsWhereTheRootRuleIsAbsent(unittest.TestCase):
     """The positive control the check needs to mean anything.
 
-    It plants a blanked directory, so the walk is asserted to find one
-    somewhere whatever the checkout holds, and asserts the check reports it
-    when the root file does not name it. Without that, a check that never
-    reports and a check that cannot report read the same on a green run.
+    It plants a blanked directory and asserts the walk finds it and the check
+    reports it when the root file does not name it.
     """
 
     def scratch_repository(self, root_rule):
@@ -122,6 +125,16 @@ class TheCheckFailsWhereTheRootRuleIsAbsent(unittest.TestCase):
         subprocess.run([GIT, "config", "core.excludesFile", excludes.as_posix()], cwd=str(root), check=True)
 
         self.assertIsNone(matching_ignore_file(root, scratch))
+
+    def test_a_nested_file_naming_the_directory_does_not_hide_the_root_rule(self):
+        # Git ranks the deeper file first, so asked in place it names `parent/.gitignore` though the root covers it.
+        root, _ = self.scratch_repository("parent/scratch/")
+        scratch = root / "parent" / "scratch"
+        scratch.mkdir(parents=True)
+        (scratch / ".gitignore").write_text("*" + NEWLINE, encoding="utf-8", newline=NEWLINE)
+        (root / "parent" / ".gitignore").write_text("scratch/" + NEWLINE, encoding="utf-8", newline=NEWLINE)
+
+        self.assertEqual(matching_ignore_file(root, scratch), ".gitignore")
 
     def test_a_root_negation_is_not_a_match(self):
         # `check-ignore -v` exits 0 for a negated pattern too, and names it as the rule.
