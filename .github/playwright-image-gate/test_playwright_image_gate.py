@@ -204,7 +204,8 @@ class TheSmokeJob(unittest.TestCase):
         script = self.deciding()
         for result, status in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1), ("", 1)):
             with self.subTest(result=result):
-                ran = subprocess.run([BASH, "-c", script], env={"SHARDS": result}, capture_output=True, text=True)
+                ran = subprocess.run([BASH, "-c", script], env={"SHARDS": result}, capture_output=True, text=True,
+                                     encoding="utf-8")
                 self.assertEqual(status, ran.returncode, ran.stdout + ran.stderr)
 
 
