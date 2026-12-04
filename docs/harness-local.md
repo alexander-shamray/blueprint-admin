@@ -123,8 +123,8 @@ under the same name: that is the review's to read.
 
 **A project file stays editable, and the pin gate is what holds it** (#542,
 #547). `*.csproj` is MSBuild that `host-checks.sh` runs, the same class of input
-as `src/**`, and a supply-chain input the denied `Directory.Packages.props` does
-not close: it can name its own version with `VersionOverride`, opt out of
+as `src/**`, and a supply-chain input that `Directory.Packages.props`, judged by
+content, does not close: it can name its own version with `VersionOverride`, opt out of
 central management or add a feed. `.github/pin-gate/` refuses each in CI. A
 session can edit that gate too, since `.github/**` is not denied here, a deny on
 it being a new stop on ordinary CI work: CI's read of the head and the review
@@ -144,7 +144,7 @@ stoppers, `Directory.Build.targets`, `Directory.Solution.props` and
 MSBuild's walk upward for its name ends at the root, as `Directory.Build.props`
 already ends it for that name. `.harness/config.json` denies them all at the
 root in both spellings and by family at any depth, with `MSBuild.rsp`, any
-`global.json`, `Directory.Packages.*`, `*.csproj.user` and any `obj` tree, where
+`global.json`, `*.csproj.user` and any `obj` tree, where
 a restore that finds nothing changed does not rewrite a planted
 `*.nuget.g.targets`. Not covered: what sits above the checkout under the other
 names. MSBuild still walks past the root for `Directory.Build.rsp`, whose
@@ -164,25 +164,25 @@ settings allows that hold every turn. A session can therefore edit a script or a
 prompt, as it already can with a spec through `npm test`. No settings deny
 replaces them, since 25 edits in three weeks were ordinary Class E and tooling
 work; review and CI stand. Only `.npmrc`, which no session edited and which
-moves the registry `spa-ci.sh` installs from, is denied. `/style-pass` edits
+moves the registry `spa-ci.sh` installs from, is denied, and `package.json`'s
+`scripts` block, which names what `npm-checks.sh` runs, is refused by the edit
+guard as the next paragraph says. `/style-pass` edits
 `eslint.config.js` and runs the linter it configures, which is the pass's job.
 Only the local `/review-branch` still denies the executed configs, and
 `test_the_auto_load_surface_is_denied` holds that list.
 
-**This repository names no dependency manifests, so the edit guard judges
-neither by content** (#949). `docs/harness-boundaries.md`, *Dependency
-manifests*, which arrives with harness a86830c (sync #943), guards a target's
-manifests by what a change does and says admin names its `package.json`.
-`.harness/config.json` holds no `manifests` key, so the guard's list is empty
-here. `src/Admin.Web/package.json`, its `scripts` block included, stays
-editable with no guard, as the paragraph above describes, and
-`Directory.Packages.props` stays denied by name rather than judged by content.
-The config is Edit-denied, so naming both is the owner's change, together with
-the re-rendered settings and manifest and `MSBUILD_FAMILIES` in
-`test_harness_helpers_admin.py`.
+**The dependency manifests are judged by content, not denied by name.**
+`.harness/config.json` names `Directory.Packages.props` and `package.json` under
+`manifests` and denies neither, so a version change to either is a session's,
+and a change to `package.json`'s `scripts` block, or to the build logic around
+the props file's versions, is refused by the edit guard and by
+`git_argv_guard.py` for a shell write (`docs/harness-boundaries.md`, *Dependency
+manifests*). `test_the_dependency_manifests_are_named_and_not_denied` holds the
+list and the absence of a deny together, so the props file is never left with
+neither guard.
 
-**Install scripts run under `npm ci` here** (#950). The same section admits a
-version change on the ground that the tracked `.npmrc` turns install scripts
+**Install scripts run under `npm ci` here** (#950). *Dependency manifests*
+admits a version change on the ground that the tracked `.npmrc` turns install scripts
 off. `src/Admin.Web/.npmrc` sets only `save-exact`, so `spa-ci.sh` and CI's
 `npm ci` run every `preinstall` and `postinstall` that a lockfile entry
 carries. A version that a session or Dependabot moves is therefore code that
