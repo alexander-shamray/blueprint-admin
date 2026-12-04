@@ -83,7 +83,7 @@ public sealed partial class LiteralDriftTests
         simulator.ShouldContain("`/__admin/requests`");
         simulator.ShouldContain("`psp_` followed by the request's `Idempotency-Key`");
         Backend.Read("src", "Services", "Payments", "Payments.Application", "Provider", "AuthorisationRequest.cs")
-            .ShouldContain("""IdempotencyKey => $"authorise:{OrderId.Value}";""");
+            .ShouldContain("""IdempotencyKey => $"authorise:{OrderId}";""");
     }
 
     [Fact]
@@ -134,7 +134,8 @@ public sealed partial class LiteralDriftTests
         File.Exists(Path.Combine(Backend.Dir, "src", "Services", "Shipping", service, $"{service}.csproj")).ShouldBeTrue();
         observability.ShouldContain($"public const string ServiceNameKey = \"{serviceNameKey}\";");
         observability.ShouldContain("string assembly = builder.Environment.ApplicationName;");
-        observability.ShouldContain("string serviceName = builder.Configuration[ServiceNameKey] is { } named");
+        observability.ShouldContain("string serviceName = ServiceName(builder.Configuration, assembly);");
+        observability.ShouldContain("return configuration[ServiceNameKey] is { } named");
         observability.ShouldContain("            : assembly;");
 
         // The fallback is the one that applies only while nothing local names the service: a Compose file, or the
