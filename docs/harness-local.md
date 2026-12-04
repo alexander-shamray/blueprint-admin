@@ -169,6 +169,28 @@ moves the registry `spa-ci.sh` installs from, is denied. `/style-pass` edits
 Only the local `/review-branch` still denies the executed configs, and
 `test_the_auto_load_surface_is_denied` holds that list.
 
+**This repository names no dependency manifests, so the edit guard judges
+neither by content** (#949). `docs/harness-boundaries.md`, *Dependency
+manifests*, which arrives with harness a86830c (sync #943), guards a target's
+manifests by what a change does and says admin names its `package.json`.
+`.harness/config.json` holds no `manifests` key, so the guard's list is empty
+here. `src/Admin.Web/package.json`, its `scripts` block included, stays
+editable with no guard, as the paragraph above describes, and
+`Directory.Packages.props` stays denied by name rather than judged by content.
+The config is Edit-denied, so naming both is the owner's change, together with
+the re-rendered settings and manifest and `MSBUILD_FAMILIES` in
+`test_harness_helpers_admin.py`.
+
+**Install scripts run under `npm ci` here** (#950). The same section admits a
+version change on the ground that the tracked `.npmrc` turns install scripts
+off. `src/Admin.Web/.npmrc` sets only `save-exact`, so `spa-ci.sh` and CI's
+`npm ci` run every `preinstall` and `postinstall` that a lockfile entry
+carries. A version that a session or Dependabot moves is therefore code that
+runs at the next install. The `resolved` and `sha512` that `TheLockfile` holds
+pin what arrives, not what it does. Turning install scripts off is an edit to
+the denied `.npmrc`, and the build has to be shown to work without lifecycle
+scripts first, so it is the owner's change.
+
 **The auto-mode classifier has refused `/ship`'s merge, and no grant in this
 tree answers it** (#613). Under a user-level `"defaultMode": "auto"`,
 `gh-pr-merge.sh` was refused as "Merge Without Review" with every step 6 gate
