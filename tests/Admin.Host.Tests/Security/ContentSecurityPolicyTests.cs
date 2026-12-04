@@ -6,12 +6,12 @@ namespace Admin.Host.Tests.Security;
 public sealed class ContentSecurityPolicyTests
 {
     /// <summary>
-    /// The switch <c>@angular/build</c>'s critical-CSS inlining (Beasties) writes into a production index.html, as the
-    /// build of 2026-12-04 wrote it, and its hash as blueprint-frontend's <c>src/index.html</c> admits it there: a value
-    /// computed elsewhere, so this holds the hashing to what a browser computes, not to itself.
+    /// The script Beasties writes into a production index.html, and its hash as blueprint-frontend's
+    /// <c>src/index.html</c> admits it: a value computed elsewhere, so the hashing is held to a browser's, not itself.
     /// </summary>
     private const string BeastiesSwitch =
-        "document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})";
+        "document.querySelectorAll('link[data-beasties-media]').forEach(function(l){" +
+        "l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})";
 
     private const string BeastiesHash = "sha256-LMY6wYoFV9I4wWzxaq1N/dTpl4iurQktw706UCHK3vM=";
 
@@ -20,7 +20,8 @@ public sealed class ContentSecurityPolicyTests
     {
         string html =
             "<body><app-root></app-root>" +
-            "<script src=\"polyfills-X.js\" type=\"module\"></script><script SRC='main-Y.js' type=\"module\"></script>" +
+            "<script src=\"polyfills-X.js\" type=\"module\"></script>" +
+            "<script SRC='main-Y.js' type=\"module\"></script>" +
             $"<script>{BeastiesSwitch}</script></body>";
 
         ContentSecurityPolicy.InlineScriptHashes(html).ShouldBe([BeastiesHash]);
@@ -30,8 +31,8 @@ public sealed class ContentSecurityPolicyTests
     public void The_policy_is_the_owners_shape_with_each_hash_beside_self()
     {
         ContentSecurityPolicy.For([BeastiesHash]).ShouldBe(
-            $"default-src 'self'; script-src 'self' '{BeastiesHash}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+            $"default-src 'self'; script-src 'self' '{BeastiesHash}'; style-src 'self' 'unsafe-inline'; " +
+            "img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
     }
 
     [Fact]

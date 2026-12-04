@@ -382,7 +382,14 @@ app.Map("/api/{**catchAll}", () => Results.NotFound());
 if (spaFiles is not null)
 {
     // Short-circuited, so it runs inside routing and before UseFramingProtection: it sets those headers itself.
-    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = spaFiles, OnPrepareResponse = c => FramingProtection.Apply(c.Context.Response, policy) }).ShortCircuit();
+    app.MapFallbackToFile(
+        "index.html",
+        new StaticFileOptions
+        {
+            FileProvider = spaFiles,
+            OnPrepareResponse = c => FramingProtection.Apply(c.Context.Response, policy),
+        })
+        .ShortCircuit();
 }
 
 await app.StartAsync();
