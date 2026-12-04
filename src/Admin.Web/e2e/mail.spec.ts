@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Against the fake platform's mail sink (src/Admin.Host/Fakes/FakeMailSink.cs), answering from the four messages a live
 // sink held for one order on 2026-10-15: placed, confirmed, despatched and delivered, each carrying that order's

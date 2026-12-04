@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // FakePlatformScripts answers run-locally.md's stress run: its up puts the gateway, both workers and Ordering on the override,
 // which the fake ps then labels with docker-compose.stress.yml, with Ordering's host port gone, and its run block prints a cut staircase a line at a time

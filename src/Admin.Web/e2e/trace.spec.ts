@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Against the fake platform's recorded Grafana answers (src/Admin.Host/Fakes/fixtures/grafana-*.json):
 // six Loki lines for demo-trace-0001 across two traces, of which Tempo holds one (seven spans; the

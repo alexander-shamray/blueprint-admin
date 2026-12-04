@@ -75,7 +75,10 @@ for as long as the issue is open, not a silent skip.
 flag, then `npm run e2e` in `src/Admin.Web`. CI's `smoke` job is the same
 path. A green unit suite is not a green smoke. `playwright.config.ts` starts
 a second fake host, with the assistant off, on the port `e2e/hosts.ts` names;
-only `assistant-off.spec.ts` reads it.
+only `assistant-off.spec.ts` reads it. Every spec takes `test` and `expect`
+from `e2e/fixtures.ts`, whose `test` fails one in which a page logged a
+Content-Security-Policy violation: the smoke is the browser run that holds
+the host's policy to what each screen needs.
 
 The assistant's protocol is pinned by golden JSON files its owner,
 blueprint-backend's `Common.Assistant` package, keeps under

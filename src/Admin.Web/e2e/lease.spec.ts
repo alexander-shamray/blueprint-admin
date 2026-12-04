@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Against the fake host (FakePlatformScripts): the lease's stop, its one restore line and the recorded ps, which keeps
 // Inventory running, so the restore's verification reads true. The host lives for the whole run and one worker drives it,

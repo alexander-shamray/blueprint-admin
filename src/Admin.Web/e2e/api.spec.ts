@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Against the fake platform (src/Admin.Host/Fakes/FakeGateway.cs, FakeKeycloak.cs): the product
 // listing is anonymous and names "Walnut desk"; publishing is 401 with no token, 403 for browser

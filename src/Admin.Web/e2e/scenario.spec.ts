@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Against the fake platform (src/Admin.Host/Fakes/FakeGateway.cs, FakeOrders.cs): publish and place-order answer
 // with an id, the quote with a priced basket and cancel with 204; the recorded projection queue is empty, so the

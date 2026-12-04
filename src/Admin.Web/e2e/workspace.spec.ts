@@ -2,7 +2,8 @@
 // browser has it from the build's polyfills and this Node process does not.
 import '@angular/localize/init';
 import { readFile } from 'node:fs/promises';
-import { Locator, Page, Request, expect, test } from '@playwright/test';
+import { Locator, Page, Request } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openPalette } from './palette';
 import { join } from 'node:path';
 import { SCREENS } from '../src/app/screens';

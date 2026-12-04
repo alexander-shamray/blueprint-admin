@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The fake host lives for the whole run and a CI retry re-enters with whatever
 // the failed attempt left running, so every test starts from a stopped frontend.
