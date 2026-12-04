@@ -174,7 +174,7 @@ class AdminStack(unittest.TestCase):
     MSBUILD_FAMILIES = (
         "**/Directory.Build.*", "**/Directory.Solution.*", "**/NuGet.Config",
         "**/nuget.config", "**/NuGet.config", "**/*.slnx.targets",
-        "**/Directory.Packages.*", "**/*.csproj.user", "**/obj/**",
+        "**/*.csproj.user", "**/obj/**",
         "**/MSBuild.rsp", "**/msbuild.rsp", "**/global.json",
     )
 
@@ -209,6 +209,24 @@ class AdminStack(unittest.TestCase):
         for rule in self._msbuild_rules():
             with self.subTest(rule=rule):
                 self.assertIn(rule, denied)
+
+    # The two dependency manifests are guarded by what a change does, through the config's `manifests`
+    # (docs/harness-boundaries.md, *Dependency manifests*), not by an Edit deny: a version bump stays the
+    # session's, and the scripts block and the build logic around the versions stay refused.
+    MANIFESTS = ("Directory.Packages.props", "package.json")
+
+    def test_the_dependency_manifests_are_named_and_not_denied(self):
+        root = SCRIPTS.parent.parent
+        config = json.loads((root / ".harness" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(config.get("manifests", [])), sorted(self.MANIFESTS))
+        for rule in json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]["deny"]:
+            with self.subTest(rule=rule):
+                self.assertNotIn("directory.packages", rule.lower())
+                self.assertNotIn("package.json", rule.lower())
+        spec = importlib.util.spec_from_file_location("guard_manifests", HOOK.parent / "git_argv_guard.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(module.manifest_names(str(root)), frozenset(name.lower() for name in self.MANIFESTS))
 
     def test_settings_denies_the_files_claude_code_loads_as_instructions(self):
         # #343: `.claude/rules/**`, `.claude/output-styles/**` and `CLAUDE.local.md` are read
