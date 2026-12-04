@@ -232,10 +232,17 @@ already carry, as to the static read's, which costs one more build: the
 fork point's. The gate's job is the merge, not the run: the build it judges
 has already run the pull request's code, the residual above.
 
+In the `commits` job, an exit above 1 from either judge, or a 1 that names no
+refusal (an uncaught exception's traceback goes to stderr), is the judge not
+running, and stops the job there. At the fork point alone, a judge that does
+not run (its SDK pin older than the head's, under `rollForward: disable`), or
+a build that fails, forgives nothing: every commit is held to that judge's
+every refusal, and the other judge's inherited refusals still count.
+
 In the `commits` job the **base commit's copies** judge, as in `pin-gate.yml`,
 but only against accident: `ci.yml` is a file the pull request can edit, and
 per-commit judging is not repeated in the enforcing run, which builds the head
-alone. A session can
-write `.github/**` here (`docs/harness-local.md`, *Residuals*), so a judge the
-head supplies is no judge of the head. The `harness` job runs the suite
-beside it; `docs/testing.md` has the live invocation.
+alone. A session can write `.github/**` here (`docs/harness-local.md`,
+*Residuals*), so a judge the head supplies is no judge of the head. The
+`harness` job runs the suite beside it; `docs/testing.md` has the live
+invocation.

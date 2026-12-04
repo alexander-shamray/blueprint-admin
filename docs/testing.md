@@ -158,7 +158,15 @@ py -3.12 .github/commit-gate/commit_gate.py --pr <n> origin/main HEAD
 ```
 
 The `commits` job in `ci.yml` is its other half: it builds every commit
-before the head and runs no tests.
+before the head and runs no tests. A pull request lands by rebase, so `host`,
+`web` and `smoke` have only ever seen the head; building each earlier commit
+means `git bisect` meets only commits that compile, on the pull request and
+again on the push to `main`, where the landing has replayed them onto a
+`main` the pull request was never tested against. A red test in one costs a
+single step, so tests are not run, and a range of one commit has nothing to
+build and passes. The SPA is built only for a commit that touches it, after
+one `npm ci` per lockfile. Each commit passes the pin gate first, as that
+gate's README says under *How it runs*.
 
 ## Pin gate
 
