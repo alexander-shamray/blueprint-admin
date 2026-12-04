@@ -1327,7 +1327,11 @@ refuses an `Origin` whose scheme, host or port is not the request's own. Every
 response the application produces also
 forbids framing (`frame-ancestors 'none'`,
 `X-Frame-Options: DENY`), because a page that frames the console makes no
-cross-site request: the clicks inside the frame are the console's own. There is
+cross-site request: the clicks inside the frame are the console's own. The
+same Content-Security-Policy admits scripts from the console's origin only,
+and the build's one inline script by the hash the host reads from the built
+`index.html`, with no `'unsafe-eval'`; the smoke fails on any violation a
+browser reports. There is
 no login of its own. `down -v` requires the typed
 confirmation, as do a projection rebuild and a dead letter's real replay or
 discard. The one service change the console makes beyond Up, Down and the BFF

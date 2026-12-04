@@ -1,4 +1,7 @@
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using Admin.Host.Security;
 using Admin.Host.Tests.TestSupport;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
@@ -18,7 +21,9 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
 
     private static void ForbidsFraming(HttpResponseMessage response)
     {
-        response.Headers.GetValues("Content-Security-Policy").ShouldBe(["frame-ancestors 'none'"]);
+        string policy = response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem();
+        policy.Split("; ").ShouldContain("frame-ancestors 'none'");
+        policy.Split("; ").ShouldContain(d => d.StartsWith("script-src 'self'", StringComparison.Ordinal));
         response.Headers.GetValues("X-Frame-Options").ShouldBe(["DENY"]);
         response.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
     }
@@ -75,4 +80,42 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
             Directory.Delete(webRoot, recursive: true);
         }
     }
+
+    /// <summary>
+    /// The served index.html's inline script is admitted by its own hash, and a rebuild under a running host is served
+    /// with the new one: a stale hash would leave the console unstyled (#868).
+    /// </summary>
+    [Fact]
+    public async Task The_policy_admits_the_built_index_inline_script_by_its_hash_and_follows_a_rebuild()
+    {
+        string webRoot = Directory.CreateTempSubdirectory("admin-webroot-").FullName;
+        string index = Path.Combine(webRoot, ContentSecurityPolicy.IndexFile);
+
+        try
+        {
+            await File.WriteAllTextAsync(index, "<!doctype html><title>console</title><script>first()</script>", TestContext.Current.CancellationToken);
+            using WebApplicationFactory<Program> built = factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:WebRoot", webRoot));
+            using HttpClient builtClient = built.CreateClient();
+
+            (await PolicyAsync(builtClient, "/")).ShouldBe(ContentSecurityPolicy.For([Sha256("first()")]));
+
+            await File.WriteAllTextAsync(index, "<!doctype html><title>console</title><script>second(1)</script>", TestContext.Current.CancellationToken);
+
+            (await PolicyAsync(builtClient, "/jobs")).ShouldBe(ContentSecurityPolicy.For([Sha256("second(1)")]));
+            (await PolicyAsync(builtClient, "/api/config")).ShouldBe(ContentSecurityPolicy.For([Sha256("second(1)")]));
+        }
+        finally
+        {
+            Directory.Delete(webRoot, recursive: true);
+        }
+    }
+
+    private static async Task<string> PolicyAsync(HttpClient client, string path)
+    {
+        using HttpResponseMessage response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+
+        return response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem();
+    }
+
+    private static string Sha256(string script) => "sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
 }
