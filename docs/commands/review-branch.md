@@ -283,6 +283,16 @@ belt to the exact names' braces, so if that syntax turned out inert in a
 `disallowed-tools` value the demonstrated vector would still be closed. Do not
 read them as the control; read the names as the control.
 
+**Python is the same shape (#794).** `harness-checks.sh` is granted here and
+runs `unittest discover` as a module from the repository root, and a module run
+puts the working directory first on `sys.path`, so an untracked `unittest.py`,
+`runpy.py` or `argparse.py` written at the root would be imported in place of
+the standard library and run as host code under the grant. Both halves close as
+Node's do: the runner passes `-P` to a module run, so the checkout stays off
+`sys.path`, and `Edit(*.py)` and `Edit(./*.py)` deny writing one. `-P` rather
+than `-I`: isolation also drops the user site-packages a `pip install --user`
+puts the gates' dependencies in. The harness suite asserts both.
+
 **A redirection on any granted `Bash` command still writes what these refuse,
 and that is a residual rather than a closed boundary.** Measured against this
 repository's own hook, not reasoned about: `ls > .claude/settings.json` and
