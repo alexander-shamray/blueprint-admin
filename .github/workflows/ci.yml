@@ -148,9 +148,21 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  smoke:
+  # The Playwright suite in three shards, each with its own FakePlatform hosts,
+  # in the official image: the browsers and their packages come with it, not
+  # from the Ubuntu mirrors. As root, so setup-dotnet installs as on a runner. A
+  # pull that fails fails the shard; `smoke` gates the image and reads the shards.
+  smoke-shard:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
+      # Playwright's Docker guidance for Chromium, which can run out of memory and crash without it.
+      options: --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
@@ -178,19 +190,35 @@ jobs:
         working-directory: src/Admin.Web
       - run: npm run build
         working-directory: src/Admin.Web
-      # `--with-deps` installs Playwright's system packages from the live Ubuntu mirrors: retries
-      # make a blip cheap, and the step's own bound makes an outage fail before the job's does.
-      - run: echo 'Acquire::Retries "3";' | sudo tee /etc/apt/apt.conf.d/80-retries
-      - run: npx playwright install --with-deps chromium
-        timeout-minutes: 8
-        working-directory: src/Admin.Web
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/3
         working-directory: src/Admin.Web
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: src/Admin.Web/playwright-report/
+
+  # The required check: one name the ruleset and *Ship checks* hold, whatever the
+  # shard count. `always()` runs it after a red, cancelled or skipped shard too,
+  # and only a `success` across every shard passes it, so a shard that never ran
+  # never reads as a pass; the playwright-image-gate's suite holds that step.
+  smoke:
+    needs: [smoke-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: The Playwright image is the version the SPA locks
+        run: python3 .github/playwright-image-gate/playwright_image_gate.py
+      - name: Every shard passed
+        env:
+          SHARDS: ${{ needs.smoke-shard.result }}
+        run: |
+          echo "smoke-shard: $SHARDS"
+          test "$SHARDS" = success
 
   # Each commit before the head builds, so `git bisect` meets only commits
   # that compile (docs/testing.md, *Commit gate*), and first passes the pin
@@ -450,7 +478,7 @@ jobs:
   # other job, this one is rerun with the failed jobs and reports the attempt by
   # main-red.yml's issue and tip rule; pin-gate's TheCiWiring holds `needs`.
   main-red:
-    needs: [host, drift, web, smoke, commits, harness, gate-suites, workflow-lint]
+    needs: [host, drift, web, smoke-shard, smoke, commits, harness, gate-suites, workflow-lint]
     if: always() && github.event_name == 'push' && github.run_attempt != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
