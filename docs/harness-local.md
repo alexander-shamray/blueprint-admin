@@ -121,8 +121,8 @@ opt out of central management or add a feed. `.github/pin-gate/` refuses each
 in CI. A session can edit that gate too, since `.github/**` is not denied here,
 a deny on it being a new stop on ordinary CI work, so its enforcing run takes
 both judges from the base commit, in `pin-gate.yml`, a `workflow_run`
-workflow the pull request cannot alter (#886, #967); the README there says what that
-still leaves to the review. `/style-pass` used to deny `*.csproj` in its
+workflow the pull request cannot alter (#886, #967); the README there says what
+that still leaves to the review. `/style-pass` used to deny `*.csproj` in its
 frontmatter; a managed command has no per-target line and a settings deny
 would also stop `/ship`, so that is lost.
 
