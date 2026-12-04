@@ -4,6 +4,7 @@ name: pin-gate
 # `workflow_run` takes this workflow from the default branch, never the head,
 # and both judges come from that branch's commit, so a branch that edits this
 # file, a judge or `ci.yml` is still judged by the copies `main` holds.
+
 # `requested` starts it as soon as `ci` starts on a pull request, not once
 # `ci` ends, and never for a rerun of `ci`: a rerun is this workflow's own.
 on:
