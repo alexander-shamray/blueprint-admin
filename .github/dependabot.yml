@@ -29,21 +29,55 @@ updates:
           - '@angular-devkit/*'
 
   # Directory.Packages.props is the central pin file; Dependabot reads it from
-  # the root.
+  # the root. Each group takes minor and patch only, so a major still arrives
+  # as its own pull request. A Microsoft.* testing package is a test package:
+  # the microsoft group excludes it, so no name matches two groups.
   - package-ecosystem: nuget
     directory: /
     registries:
       - blueprint-backend
     schedule:
       interval: weekly
+    groups:
+      tests:
+        applies-to: version-updates
+        patterns:
+          - 'xunit*'
+          - 'Microsoft.NET.Test.Sdk'
+          - 'Shouldly'
+          - '*.Testing'
+        update-types:
+          - minor
+          - patch
+      microsoft:
+        applies-to: version-updates
+        patterns:
+          - 'Microsoft.Extensions.*'
+          - 'Microsoft.AspNetCore.*'
+        exclude-patterns:
+          - '*.Testing'
+        update-types:
+          - minor
+          - patch
+      common-assistant:
+        applies-to: version-updates
+        patterns:
+          - 'Common.Assistant*'
+        update-types:
+          - minor
+          - patch
 
   # github/codeql-action's analyze step refuses a configuration that a
   # different init version wrote, so the two pins in codeql.yml move together.
+  # Dependabot names each sub-action as its own dependency
+  # (github/codeql-action/init, github/codeql-action/analyze); the one pattern
+  # matches both, and the bare repository name, at every update type.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     groups:
       codeql-action:
+        applies-to: version-updates
         patterns:
-          - 'github/codeql-action/*'
+          - 'github/codeql-action*'
