@@ -82,16 +82,15 @@ among them.
 which the grant admits.
 
 **`.mcp.json` is tracked here, so a branch carries its own MCP server command**
-(#797). `docs/harness-boundaries.md` takes the file to be gitignored; here it is
-shared, so Claude in every clone uses the same map, and Claude Code approves its
-servers by name. A branch that rewrites the `codebase-index` entry's `command`,
-`args` or `env` runs that command at session start under the existing approval,
-before any hook, once the owner checks it out, and `Edit(.mcp.json)` stops only
-this session's own edits, never a checkout. What holds is narrower: the locality
-gate refuses `.mcp.json` in every class, so a change to it reaches `main` only
-by a pull request that first changes the gate, and nothing guards a branch
-checked out before its pull request is judged. The managed text's correction is
-the harness's: blueprint-harness#600.
+(#797). It is shared so that Claude in every clone uses the same map, so the
+wider residual `docs/harness-boundaries.md` gives a target that tracks it holds
+here (*The approval of `.mcp.json`'s servers belongs to a directory, so the
+fork carries it*): any branch, once the owner checks it out, runs the
+`command`, `args` or `env` it gave a server under the by-name approval, and
+`Edit(.mcp.json)` stops only this session's own edits, never a checkout. What
+the locality gate refuses of a change to it: `.mcp.json` in every class, so a
+change reaches `main` only by a pull request that first changes the gate, and
+nothing guards a branch checked out before its pull request is judged.
 
 **The locality gate reads the pull request's own ignore rules** (#799).
 `gates.yml` runs it in the pull request's checkout, so a path force-added
@@ -100,13 +99,6 @@ What holds is `OWNER_ONLY`, code the base copy carries, which refuses
 `.claude/settings.local.json` and `.mcp.json` in every class whatever the
 ignore rules say; any other ignored path, un-ignored in the same pull request,
 is the review's to read.
-
-**The code index's MCP route opens the index unjudged** (#798). `cbx` asks
-`index_openable` before the CLI opens the index; the `mcp__codebase-index__*`
-tools reach the server `.mcp.json` starts, whose only hook compares checkout
-roots, so a rollback journal or a link a checked-out branch tracks under
-`.claude/cache/codebase-index/` is replayed or written through there. The hook
-is managed, so the fix is the harness's: blueprint-harness#599.
 
 **Code a session writes runs unjudged through a granted check helper, and only
 the trust boundary stands** (#310). `/ship` can write `src/**`, `tests/**` and
@@ -158,14 +150,14 @@ already ends it for that name. `.harness/config.json` denies them all at the
 root in both spellings and by family at any depth, with `MSBuild.rsp`, any
 `global.json`, `*.csproj.user` and any `obj` tree, where
 a restore that finds nothing changed does not rewrite a planted
-`*.nuget.g.targets`. Not covered: what sits above the checkout under the other
-names. MSBuild still walks past the root for `Directory.Build.rsp`, whose
-stopper the pin gate refuses as it refuses every tracked `.rsp` (#805), and
-NuGet merges a `NuGet.Config` from every directory above the root. The denies
-are written relative to the checkout, and the edit guard judges a path outside
-every checkout only against the home names `home_offence` holds, so a file
-planted in the checkout's parent under either name is neither denied nor
-refused; the guard is managed, and blueprint-harness#596 is its fix.
+`*.nuget.g.targets`. Above the checkout no deny reaches, yet MSBuild still
+walks past the root for `Directory.Build.rsp`, whose stopper the pin gate
+refuses as it refuses every tracked `.rsp` (#805), and NuGet merges a
+`NuGet.Config` from every directory above the root. Both guards refuse those
+names there, in any directory above a checkout the session stands in
+(`docs/harness-boundaries.md`, *Above a checkout, both guards refuse the names
+a build loads from there*), so what is left above the root is that paragraph's
+to state.
 
 **The SPA toolchain is editable, and the granted runners execute it.** This
 repository's `/ship` and `/pr` denied `package.json`, `angular.json`, `tsconfig`,
