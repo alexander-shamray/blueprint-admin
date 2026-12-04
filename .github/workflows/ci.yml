@@ -49,14 +49,10 @@ jobs:
       # since the tree is the same on both.
       - if: runner.os == 'Linux'
         run: python3 .github/pin-gate/pin_gate.py
-      # Its judge of the build (the same README): what each build below
-      # imported and restored, read from its binary log, so restore's and the
-      # solution's global properties, the step's environment and restore's
-      # own output are the build's own (#566). Debug, as `smoke` and a
-      # developer build it, and Release, on both legs, since a condition can
-      # key an import on the configuration or the operating system. Each log
-      # is judged before the next build restores: both configurations share
-      # one project.assets.json, which the judge reads beside its log.
+      # Its judge of each build below, read from its binary log (the same
+      # README, *What the build's judge refuses*): Debug, as `smoke-shard` and
+      # a developer build it, and Release, on both legs. Each log is judged
+      # before the next build restores, as both share one project.assets.json.
       - run: dotnet build -bl:${{ runner.temp }}/debug.binlog
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
