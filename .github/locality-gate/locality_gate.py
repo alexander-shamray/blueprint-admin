@@ -53,6 +53,8 @@ _FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 # and a row in any spelling GitHub could render once the fence ends: indented, or without its leading pipe.
 _CONTAINER = re.compile(r"^ {0,3}([-+*]|[0-9]{1,9}[.)])([ \t]|$)|^ {0,3}[<>]")
 _ROWISH = re.compile(r"^[ \t]*\|?[ \t]*(Class|Touch set)[ \t]*\|")
+# Any fence-like run, info string or not: after an open HTML comment it is refused, not read.
+_FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _MAP_CLASS = re.compile(r"^([A-E]):\s*$")
 _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
 
@@ -132,19 +134,29 @@ def read_rows(body: str) -> tuple[list[str], list[str]]:
 def _unfenced(body: str) -> list[str]:
     """The body's lines outside fenced code blocks, where a quoted row is an example, not the declaration. Lines
     end on a newline alone, as pr-locality.sh reads them; a lone CR, which ends a line for GitHub only, is refused,
-    and so is a fenced row after a list, block quote or HTML block, since GitHub can end that fence sooner."""
+    and so is a fenced row after a list, block quote or HTML block, since GitHub can end that fence sooner. So is a
+    row or fence line after an HTML comment left open, which GitHub may hide: `_opens_comment` says when one is."""
     body = body.replace("\r\n", "\n")
     if "\r" in body:
         raise InputRefused("the body carries a carriage return that is not part of a CRLF line ending")
     lines: list[str] = []
     fence = ""
-    after_container = contained = False
+    after_container = contained = comment = False
     for line in body.split("\n"):
+        if comment:
+            if _ROWISH.match(line) or _FENCE_LINE.match(line):
+                raise InputRefused(
+                    "a Class or Touch set row, or a fence line, sits after an HTML comment left open, "
+                    "which GitHub may hide"
+                )
+            continue
         if fence:
             if contained and _ROWISH.match(line):
                 raise InputRefused(
                     "a Class or Touch set row sits in a fenced block after a list, block quote or HTML block"
                 )
+            if contained and _opens_comment(line):
+                comment = True
             closed = _FENCE_CLOSE.match(line)
             if closed and closed.group(1)[0] == fence[0] and len(closed.group(1)) >= len(fence):
                 fence = ""
@@ -155,8 +167,17 @@ def _unfenced(body: str) -> list[str]:
             fence = opened.group(1)
             contained = after_container
         else:
+            comment = _opens_comment(line)
             lines.append(line)
     return lines
+
+
+def _opens_comment(line: str) -> bool:
+    # pr-locality.sh's rule: a `<!--` with no `-->` after its last one on the line leaves a comment open, and the
+    # `-->` may reuse the opener's own `--`, so `<!-->` and `<!--->` close where they open. An open one is never
+    # closed here, since whether a later `-->` ends it turns on context a line reader cannot see, and a backtick
+    # is no code span: a quoted `<!--` opens one too.
+    return "<!--" in line and "-->" not in "--" + line.rsplit("<!--", 1)[1]
 
 
 def _cell(rest: str, row: str) -> str:
