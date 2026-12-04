@@ -322,15 +322,6 @@ _ = app.Services.GetRequiredService<RepoPaths>();
 _ = app.Services.GetRequiredService<FixtureRecorder>();
 _ = app.Services.GetRequiredService<AssistantRuntime>();
 
-// First, so every response carries them, an error page included: no page may frame the console (spec §8).
-app.UseFramingProtection();
-app.UseExceptionHandler();
-app.UseStatusCodePages();
-
-// Before static files and endpoints: a cross-site page must not be able to
-// drive /api even though it cannot read the answer (spec §8).
-app.UseLoopbackOriginGuard();
-
 // The SPA build lands under this repository-root-relative directory
 // (Admin:WebRoot, angular.json's outputPath) regardless of the process's
 // working directory or environment: Playwright starts the host from
@@ -342,6 +333,18 @@ app.UseLoopbackOriginGuard();
 string webRootPath = Path.GetFullPath(
     app.Services.GetRequiredService<IOptions<AdminOptions>>().Value.WebRoot, baseDir);
 IFileProvider? spaFiles = Directory.Exists(webRootPath) ? new PhysicalFileProvider(webRootPath) : null;
+
+// Its inline scripts' hashes are read from the build's index.html (spec §8).
+ContentSecurityPolicy policy = new(spaFiles);
+
+// First, so every response carries them, an error page included: no page may frame the console (spec §8).
+app.UseFramingProtection(policy);
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+// Before static files and endpoints: a cross-site page must not be able to
+// drive /api even though it cannot read the answer (spec §8).
+app.UseLoopbackOriginGuard();
 
 if (spaFiles is not null)
 {
@@ -379,7 +382,7 @@ app.Map("/api/{**catchAll}", () => Results.NotFound());
 if (spaFiles is not null)
 {
     // Short-circuited, so it runs inside routing and before UseFramingProtection: it sets those headers itself.
-    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = spaFiles, OnPrepareResponse = c => FramingProtection.Apply(c.Context.Response) }).ShortCircuit();
+    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = spaFiles, OnPrepareResponse = c => FramingProtection.Apply(c.Context.Response, policy) }).ShortCircuit();
 }
 
 await app.StartAsync();
