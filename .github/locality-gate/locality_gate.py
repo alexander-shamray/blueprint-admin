@@ -173,10 +173,10 @@ def _unfenced(body: str) -> list[str]:
 
 
 def _opens_comment(line: str) -> bool:
-    # The rule pr-locality.sh carries from harness a86830c: a `<!--` with no `-->` after its last one on the line
-    # leaves a comment open, and the `-->` may reuse the opener's own `--`, so `<!-->` and `<!--->` close where
-    # they open. An open one is never closed here, since whether a later `-->` ends it turns on context a line
-    # reader cannot see, and a backtick is no code span: a quoted `<!--` opens one too.
+    # A `<!--` with no `-->` after its last one on the line leaves a comment open, and the `-->` may reuse the
+    # opener's own `--`, so `<!-->` and `<!--->` close where they open. An open one is never closed here, since
+    # whether a later `-->` ends it turns on context a line reader cannot see, and a backtick is no code span: a
+    # quoted `<!--` opens one too.
     return "<!--" in line and "-->" not in "--" + line.rsplit("<!--", 1)[1]
 
 
