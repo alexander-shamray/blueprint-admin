@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The BFF projection panel against the fake platform's recordings of run-locally.md's lines: the repair finds every
 // row already in the BFF's inbox, and the rebuild stops the BFF, replays the 24 events, starts it, and sees the queue empty.

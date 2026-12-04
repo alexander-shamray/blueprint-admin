@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The console in several languages (AI assistant design §5.5, #427): one build, the chosen language's translations
 // fetched from the host before bootstrap, and a picker that stores the choice and reloads. Against the fake platform,

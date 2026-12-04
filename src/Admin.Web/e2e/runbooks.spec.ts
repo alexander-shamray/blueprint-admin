@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The Runbooks screen against the fake platform (src/Admin.Host/Fakes/RunbookRecordings.cs): four entries of the game
 // day's catalogue, three runbook texts, and a cause that fires its alert in the alert read until Undo takes it back.

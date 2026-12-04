@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openPalette } from './palette';
 
 // The command palette, driven by the keyboard alone (#81). Against the fake platform: demo-trace-0001 is the

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The shell around every page (#381, #383): a side navigation of the pages, and a top bar whose theme switch
 // sets data-theme on <html> and survives a reload. Against the fake platform, which only supplies the config.

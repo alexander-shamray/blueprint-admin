@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { OFF_URL } from './hosts';
 import { openPalette } from './palette';
 
