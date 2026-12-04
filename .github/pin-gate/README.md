@@ -207,18 +207,18 @@ and run nothing of the head. A head from a fork is refused before anything is
 checked out, as the gates' report legs refuse one, so the build that runs
 beside that token is a branch of this repository, whose author holds more than
 it grants; no status is posted for a fork's head, which may be a commit a
-branch here also holds, so its verdict stays missing. That build runs in the default branch's cache scope, where its code
-could write an entry `main`'s runs then restore, so no workflow here keeps a
-cache: `ci.yml`'s `web` and `smoke` jobs install from the registry, every
-`setup-node` turns its automatic cache off, and the suite holds every workflow
-to both.
+branch here also holds, so its verdict stays missing. That build runs in the
+default branch's cache scope, where its code could write an entry `main`'s
+runs then restore, so no workflow here keeps a cache: `ci.yml`'s `web` and
+`smoke` jobs install from the registry, every `setup-node` turns its automatic
+cache off, and the suite holds every workflow to both.
 
 What it does not hold, against intent. The static read runs before the
 head's code, but the build's judge reads what the head's build wrote, so a
 project written to rewrite its own job's files after it runs is not refused
 here; it is a project-file diff, and the review reads it. A branch can also
-add a workflow whose job posts a passing status or check under the same name, the
-residual `docs/harness-boundaries.md` accepts for the gates' check names.
+add a workflow whose job posts a passing status or check under the same name,
+the residual `docs/harness-boundaries.md` accepts for the gates' check names.
 And a change that relaxes a judge is itself judged by the copy it relaxes,
 so it lands before the tree that needs it.
 
