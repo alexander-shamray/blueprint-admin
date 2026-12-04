@@ -184,7 +184,7 @@ runs* says which copy judges where):
 py -3.12 .github/pin-gate/pin_gate.py
 ```
 
-Its judge of the build runs beside it in both places, after the build
+Its judge of the build runs beside it in all three, after the build
 rather than before it: it replays the binary log the build wrote, so build
 with `-bl` first. It reads each project's `project.assets.json` from that
 project's restore output, so judge the tree that was built, and each log

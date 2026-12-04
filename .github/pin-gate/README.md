@@ -221,12 +221,12 @@ the fork point carries is a rule the judging copy holds and the fork point's
 tree predates, most often one `main` gained after the branch forked, which no
 commit of the branch can satisfy (#563).
 
-The build's judge runs in the same two places, after the build rather than
-before it, since the log is what it reads: in the `host` job on both legs,
-after each of a Debug and a Release build, before the next one restores
-over the `project.assets.json` both share, and in the `commits` job after
-each commit's build. It fails on an assets file written after the log it is
-read with, which only another restore since could have written. There a
+In `ci.yml` the build's judge runs in the same two places, after the build
+rather than before it, since the log is what it reads: in the `host` job on
+both legs, after each of a Debug and a Release build, before the next one
+restores over the `project.assets.json` both share, and in the `commits` job
+after each commit's build. It fails on an assets file written after the log it
+is read with, which only another restore since could have written. There a
 commit is held only to the judge's refusals its fork point's build does not
 already carry, as to the static read's, which costs one more build: the
 fork point's. The gate's job is the merge, not the run: the build it judges
