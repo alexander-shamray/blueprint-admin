@@ -3,10 +3,9 @@ name: pin-gate
 # The pin gate's enforcing run (.github/pin-gate/README.md, *How it runs*).
 # `workflow_run` takes this workflow from the default branch, never the head,
 # and both judges come from that branch's commit, so a branch that edits this
-# file, a judge or `ci.yml` is still judged by the copies `main` holds. It
-# stands where `pull_request_target` stood (#886), which GitHub's default
-# policy blocks on a public repository (#967). `requested` starts it as soon as
-# `ci` starts on a pull request, not once `ci` ends.
+# file, a judge or `ci.yml` is still judged by the copies `main` holds.
+# `requested` starts it as soon as `ci` starts on a pull request, not once
+# `ci` ends, and never for a rerun of `ci`: a rerun is this workflow's own.
 on:
   workflow_run:
     workflows: [ci]
