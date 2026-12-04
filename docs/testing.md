@@ -72,8 +72,12 @@ for as long as the issue is open, not a silent skip.
 
 `npm-checks.sh` has no `e2e` mode. Playwright talks to the Host under
 `--Admin:FakePlatform=true`. Locally: build the SPA, run the Host with that
-flag, then `npm run e2e` in `src/Admin.Web`. CI's `smoke` job is the same
-path. A green unit suite is not a green smoke. `playwright.config.ts` starts
+flag, then `npm run e2e` in `src/Admin.Web`. CI runs the same path in the
+`smoke-shard` matrix of `ci.yml`, one Playwright shard per job, each with its
+own hosts, inside the Playwright image that job pins; the `smoke` job passes
+only when every shard did, and `.github/playwright-image-gate/README.md` says
+how the image moves with `@playwright/test`. A green unit suite is not a green
+smoke. `playwright.config.ts` starts
 a second fake host, with the assistant off, on the port `e2e/hosts.ts` names;
 only `assistant-off.spec.ts` reads it. Every spec takes `test` and `expect`
 from `e2e/fixtures.ts`, whose `test` fails one in which a page logged a
