@@ -42,6 +42,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       # The pin gate (.github/pin-gate/README.md): the head's copies, the
       # proposal tested against its own tree; `pin-gate.yml` runs the base
       # commit's, from a workflow the pull request cannot alter. One leg,
@@ -125,8 +126,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: src/Admin.Web/package-lock.json
+          package-manager-cache: false
       # setup-node leaves the npm bundled with .nvmrc's Node, and reads package.json's `packageManager` only to pick a
       # cache. That field names the npm that writes the lockfile, here and for Dependabot, and an older npm's `npm ci`
       # can refuse a lockfile a newer one wrote, so each job that installs from the lockfile installs that npm first.
@@ -159,8 +159,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: src/Admin.Web/package-lock.json
+          package-manager-cache: false
       - run: dotnet build
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -230,6 +229,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
       # The npm the head's package.json names, as in the `web` job, for every commit's `npm ci`.
       - name: Install the npm package.json names
         working-directory: src/Admin.Web
