@@ -76,6 +76,8 @@
     ".claude/skills/admin-invariants/SKILL.md",
     "docs/commands/review-branch.md",
     ".github/issue-form-gate/test_issue_form_gate_admin.py",
+    ".github/comment-gate/test_comment_gate_admin.py",
+    ".github/comment-gate/width_baseline_admin.txt",
     ".github/locality-gate/locality_gate.py"
   ],
   "exclude": [],
