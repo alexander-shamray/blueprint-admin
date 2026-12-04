@@ -157,7 +157,8 @@ class TouchSetGrammar(unittest.TestCase):
 
     def test_a_row_or_fence_after_an_open_html_comment_is_refused(self) -> None:
         # GitHub hides an HTML comment, and whether a later `-->` ends it turns on context a line reader cannot
-        # see, so pr-locality.sh refuses every row or fence line after a `<!--` left open on its line.
+        # see, so the gate refuses every row or fence line after a `<!--` left open on its line, as pr-locality.sh
+        # does from harness a86830c on.
         table = "| Class | D |\n| Touch set | `docs/**` |\n"
         example = "| Class | A |\n| Touch set | `src/**` |\n"
         for name, text in (
