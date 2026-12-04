@@ -1,11 +1,9 @@
 name: pin-gate
 
-# The pin gate's enforcing run (.github/pin-gate/README.md, *How it runs*):
-# both judges are the base commit's copies, run from this workflow, which a
-# pull request cannot alter. `pull_request_target` takes the workflow from the
-# base branch, never the head, so a branch that edits this file, a judge or
-# `ci.yml` is still judged by the copies `main` holds. The `host` job
-# in `ci.yml` runs the head's copies, the proposal tested against its own tree.
+# The pin gate's enforcing run (.github/pin-gate/README.md, *How it runs*).
+# `pull_request_target` takes this workflow from the base branch, never the
+# head, and both judges come from the base commit, so a branch that edits
+# this file, a judge or `ci.yml` is still judged by the copies `main` holds.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]

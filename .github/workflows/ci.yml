@@ -192,30 +192,10 @@ jobs:
           name: playwright-report
           path: src/Admin.Web/playwright-report/
 
-  # A pull request lands by rebase, so `host`, `web` and `smoke` have only ever
-  # seen the head. Each commit before the head is built here, so `git bisect`
-  # meets only commits that compile: on the pull request, and again on the push
-  # to `main`, where the landing has replayed them onto a `main` the pull request
-  # was never tested against. A red test in one costs a single step, so tests
-  # are not run; a range of one commit has nothing to build and passes. The SPA
-  # is built only for a commit that touches it, after one `npm ci` per lockfile.
-  # Each commit passes the pin gate before it is built, since a later bisect
-  # restores it on a developer's machine; the base commit's copy judges, as in
-  # `pin-gate.yml`, though only against accident here: a pull request can
-  # edit this file. It judges each commit against the branch's fork point, not
-  # against a clean slate: a refusal the fork point already carries is a rule
-  # the judging copy holds and the fork point's tree predates, most often one
-  # `main` gained after the branch forked (#563). No commit of the branch can
-  # satisfy it and a bisect meets it on `main` too, so only a refusal a commit
-  # adds stops it. An exit above 1, or a 1 that names no refusal (an uncaught
-  # exception's traceback goes to stderr), is the gate not running, and stops
-  # it there. The build's judge reads each commit's
-  # log after its build, and its refusals are held to the fork point's the
-  # same way, so the fork point is built once too. At the fork point alone, a
-  # gate that does not run (its SDK pin older than the head's, under
-  # `rollForward: disable`), or a build that fails, forgives nothing: every
-  # commit is held to that gate's every refusal, and the other gate's
-  # inherited refusals still count.
+  # Each commit before the head builds, so `git bisect` meets only commits
+  # that compile (docs/testing.md, *Commit gate*), and first passes the pin
+  # gate's base copies, held to its fork point's refusals
+  # (.github/pin-gate/README.md, *How it runs*).
   commits:
     runs-on: ubuntu-latest
     timeout-minutes: 60
