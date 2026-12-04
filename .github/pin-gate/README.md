@@ -153,8 +153,9 @@ refuses.
 
 ## What it does not judge
 
-A build the judge is not handed. It sees the `host` job's builds (Debug and
-Release on both operating systems) and each earlier commit's Release build
+A build the judge is not handed. It sees `pin-gate.yml`'s and the `host`
+job's builds (Debug and Release on both operating systems, the same pair in
+each) and each earlier commit's Release build
 in `commits`, and no other: `drift` builds one test project alone and
 `smoke` builds Debug on Linux, and neither log is judged, as neither job's
 restore holds the merge (*How it runs*). So a condition keyed on a context no
@@ -177,18 +178,45 @@ generates rather than tracks.
 
 ## How it runs
 
-`ci.yml`, twice. In the `host` job before its build, on the Linux leg alone
-since the tree is the same on both: a required check, so **it holds the
-merge**, and a merge outside `/ship` waits on it too. It does not hold the
-restore: the `host` job's Windows leg, `drift` and `smoke` restore in
-parallel, as they already build and run the pull request's own code, which
-is the residual above. In the `commits` job, on each commit before the head
-and before that commit is built, because a later bisect restores each one on
-a developer's machine. There a commit is held only to the refusals its
-branch's fork point does not already carry: one the fork point carries is a
-rule the judging copy holds and the fork point's tree predates, most often one
-`main` gained after the branch forked, which no commit of the branch can
-satisfy (#563).
+**`pin-gate.yml` is the enforcing run, and its judges are the base commit's
+copies** (#886). It runs on `pull_request_target`, which takes the workflow
+from the base branch, so a pull request that edits it, either judge or
+`ci.yml` is still judged by what `main` holds. On each operating system it
+takes both judges out of the base commit, runs the static read on the head
+before any of the head's code runs, then builds Debug and Release and judges
+each log before the next build restores. A base carrying no judge fails
+rather than falling back to the head's copy. Its two checks, `pin-gate
+(ubuntu-latest)` and `pin-gate (windows-latest)`, hold the merge once `main`'s
+ruleset requires them (#962). It does not hold the restore: `ci.yml`'s jobs
+restore in parallel, as they already build and run the pull request's own
+code, which is the residual above.
+
+`pull_request_target` runs beside the base's token, which this job holds to
+reading the repository and the packages its restore reads. A head from a
+fork is refused before anything is checked out, as the gates' report legs
+refuse one, so the build that runs beside that token is a branch of this
+repository, whose author holds more than it grants. No cache is read or
+written, since the base branch's runs would read one this run wrote.
+
+What it does not hold, against intent. The static read runs before the
+head's code, but the build's judge reads what the head's build wrote, so a
+project written to rewrite its own job's files after it runs is not refused
+here; it is a project-file diff, and the review reads it. A branch can also
+add a workflow whose job posts a passing check under the same name, the
+residual `docs/harness-boundaries.md` accepts for the gates' check names.
+And a change that relaxes a judge is itself judged by the copy it relaxes,
+so it lands before the tree that needs it.
+
+`ci.yml` runs the gate twice more. In the `host` job before its build, on
+the Linux leg alone since the tree is the same on both, and its judge of each
+build on both legs: the **head's copies**, the proposal tested against its own
+tree, which a pull request changing the gate needs to see. In the `commits`
+job, on each commit before the head and before that commit is built, because
+a later bisect restores each one on a developer's machine. There a commit is
+held only to the refusals its branch's fork point does not already carry: one
+the fork point carries is a rule the judging copy holds and the fork point's
+tree predates, most often one `main` gained after the branch forked, which no
+commit of the branch can satisfy (#563).
 
 The build's judge runs in the same two places, after the build rather than
 before it, since the log is what it reads: in the `host` job on both legs,
@@ -201,9 +229,10 @@ already carry, as to the static read's, which costs one more build: the
 fork point's. The gate's job is the merge, not the run: the build it judges
 has already run the pull request's code, the residual above.
 
-**The head's copy judges**, unlike the commit gate's base copy. The commit
-gate judges a pull request's metadata, which the branch writes freely; this
-one judges the tree, and a branch that weakens the gate does so in a
-`.github/**` diff, which no unattended command may write and the review
-reads. The `harness` job runs the suite beside it; `docs/testing.md` has the
-live invocation.
+In the `commits` job the **base commit's copies** judge, as in `pin-gate.yml`,
+but only against accident: `ci.yml` is a file the pull request can edit, and
+per-commit judging is not repeated in the enforcing run, which builds the head
+alone. A session can
+write `.github/**` here (`docs/harness-local.md`, *Residuals*), so a judge the
+head supplies is no judge of the head. The `harness` job runs the suite
+beside it; `docs/testing.md` has the live invocation.

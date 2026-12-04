@@ -164,8 +164,10 @@ before the head and runs no tests.
 
 `python -m unittest` in `.github/pin-gate/` is the gate's own suite, and the
 `harness` job runs it too. The gate reads the tracked tree, so it runs
-anywhere from the repository root; `ci.yml` runs it before the `host` job's
-build and before each commit the `commits` job builds:
+anywhere from the repository root; `pin-gate.yml` runs the base commit's
+copy before it builds the head, and `ci.yml` runs it before the `host` job's
+build and before each commit the `commits` job builds (the README's *How it
+runs* says which copy judges where):
 
 ```bash
 py -3.12 .github/pin-gate/pin_gate.py
