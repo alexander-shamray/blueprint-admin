@@ -144,7 +144,7 @@ class TouchSetGrammar(unittest.TestCase):
             ("list item", "- note\n\n  ```\n"),
             ("numbered item", "1. note\n\n   ```\n"),
             ("block quote", "> note\n\n```\n"),
-            ("html comment", "<!--\n```\n-->\n"),
+            ("html block", "<div>\n```\n</div>\n"),
             ("container long before the fence", "* note\n\ntext\n\n```\n"),
         )]
         bodies += [(f"row {row!r}", "- note\n\n  ```\n" + row + "\n```\n" + table)
@@ -154,6 +154,39 @@ class TouchSetGrammar(unittest.TestCase):
                     InputRefused, "^a Class or Touch set row sits in a fenced block after a list, block quote "
                                   "or HTML block$"):
                 read_rows(text)
+
+    def test_a_row_or_fence_after_an_open_html_comment_is_refused(self) -> None:
+        # GitHub hides an HTML comment, and whether a later `-->` ends it turns on context a line reader cannot
+        # see, so pr-locality.sh refuses every row or fence line after a `<!--` left open on its line (#953).
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        example = "| Class | A |\n| Touch set | `src/**` |\n"
+        for name, text in (
+            ("row after the opener", "<!--\n" + table),
+            ("closed on a later line", "<!--\nnote\n-->\n" + table),
+            ("fence after the opener", "<!--\n```\n-->\n" + table + "```\n" + example + "```\n"),
+            ("fence with an info string", table + "<!-- open\n```a`b\n"),
+            ("opener after a closed one", "<!-- a --> <!--\n" + table),
+            ("opener ending the Class row", "| Class | D | <!--\n| Touch set | `docs/**` |\n"),
+            ("quoted opener", "`<!--`\n" + table),
+            ("opener in a fence after a container", "- note\n\n  ```\n<!--\n```\n" + table),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row, or a fence line, sits after an HTML comment left "
+                                  "open, which GitHub may hide$"):
+                read_rows(text)
+
+    def test_a_comment_closed_on_its_line_or_unseen_hides_nothing(self) -> None:
+        # `-->` may reuse the opener's `--`, and an opener inside a fence no container precedes is code, not markup.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for name, text in (
+            ("closed on its line", "<!-- note -->\n" + table),
+            ("shortest closer", "<!-->\n" + table),
+            ("closer reusing a dash", "<!--->\n" + table),
+            ("opener in a plain fence", "```\n<!--\n```\n" + table),
+            ("opener after the table", table + "<!--\n"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(read_rows(text), (["D"], ["docs/**"]))
 
     def test_a_fence_after_a_container_that_hides_no_row_is_read(self) -> None:
         # A dash with no blank after it, or four spaces of indent, starts no list item.
