@@ -373,3 +373,38 @@ assignment (the [README](../tools/token-usage/README.md) owns the rule), as
 the *shell reads* section does apart from the assignment, so its `gh pr
 checks` row is smaller than the *effect of `--interval 60`* section's, which
 took the first named command anywhere in the call.
+
+## 2026-12-04 — steps 7 and 7d since #655, the owner's machine
+
+Measured by the report at `main` 8cac512, `--since 2026-11-10 --until
+2026-12-04`, plain and with `--models`. #655 merged on 2026-11-09, so the
+span starts the day after it; its responses run to 2026-12-02. This
+checkout's transcripts start on 2026-11-06, so no `--models` span before
+#655 is long enough to compare with: the three days there hold only
+`branch-reviewer`, on Opus.
+
+| `/ship` `main` | contexts | calls | `mean_context` | after a wake |
+|---|---|---|---|---|
+| all models | 93 | 4,627 | 127,605 | 25.1M of 80.5M (31%) |
+| `claude-opus-5-5` | 53 | 3,222 | 133,439 | 19.3M of 56.2M (34%) |
+| `claude-sonnet-5-5` | 38 | 1,400 | 114,634 | 5.7M of 24.3M (24%) |
+
+| Subagent | Opus contexts | Sonnet contexts | Sonnet's share of its input equivalent |
+|---|---|---|---|
+| `branch-reviewer` | 187 | 0 | 0% |
+| `bug-auditor` | 83 | 125 | 11% |
+| `security-auditor` | 41 | 28 | 8% |
+| `Explore` | 1 | 0 | 0% |
+
+- **Step 7.** A `/ship` main session averaged 128k a call, under step 2's
+  200k on either model. No plan file was added to
+  `docs/superpowers/plans/` in the span, so the plan-size gate had nothing
+  new to hold.
+- **Step 7d.** Every `branch-reviewer` context ran on Opus, the profile's
+  pin, whatever the session ran on. The Sonnet `bug-auditor` and
+  `security-auditor` contexts are the sweeps' re-verification, which the
+  spawn moves to Sonnet: their mean context is 22k–24k against the Opus
+  fan-out's 91k–124k. The one `Explore` spawn, 19k, ran on Opus, its brief
+  naming no model. The report prices no model, and the span before #655 is
+  too short, so whether the input equivalent priced per model fell is not
+  read; nor is recall, since no quality-set run used Sonnet.

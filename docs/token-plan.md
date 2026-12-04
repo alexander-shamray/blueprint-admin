@@ -164,8 +164,10 @@ session accumulates and re-sends on a wake, rather than what it is handed.
 
 **Exit.** Measured over a span since #655: a `/ship` main session's mean
 context, read from `mean_context`, holds step 2's exit; and every plan
-added since the gate is within the limit. **Not measured**: no span has
-been read since #655, and no plan has been added since the rule.
+added since the gate is within the limit. **Exit met** over 2026-11-10 to
+2026-12-02 ([`token-usage.md`](token-usage.md), 2026-12-04): a `/ship`
+main session averaged under step 2's 200k a call on either model, and no
+plan was added, so the gate had none to hold.
 
 ### Step 7d — which model a subagent runs on
 
@@ -182,13 +184,21 @@ error*; neither is restated here.
   whose error is a silent miss. **Landed** with #655.
 - **Owed:** the rows that table moves to Sonnet only once recall holds —
   a review recheck and a plan task's implementer — wait on a run of each
-  on Sonnet over this repository's quality sets finding no fewer rows, and
-  on the backend settling its own (`alexander-shamray/blueprint-backend#857`).
+  on Sonnet over this repository's quality sets finding no fewer rows. The
+  backend closed its #857 as done on 2026-12-01 with the same two rows
+  still owed in its own step 7d, so there is no settled backend row to
+  follow; this repository's quality sets decide its own.
 
 **Exit.** Measured with `--models` over a span after #655: the rows the
 table moves run on the named model, and the input equivalent priced per
 model falls, with nothing kept on the parent's model losing recall on
-[`token-quality-sets.md`](token-quality-sets.md). **Not measured.**
+[`token-quality-sets.md`](token-quality-sets.md). **Partly measured**
+([`token-usage.md`](token-usage.md), 2026-12-04): the rows the table moves
+ran on the named model, the reviewer always on Opus and the sweeps'
+re-verification on Sonnet, but for one `Explore` spawn whose brief named
+no model. Whether the priced input equivalent fell is not read, since the
+report prices no model and the transcripts before #655 cover three days;
+recall is not read, since no quality-set run used Sonnet.
 
 ## 3. What each step may not do
 
