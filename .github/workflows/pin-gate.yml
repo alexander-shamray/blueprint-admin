@@ -1,0 +1,117 @@
+name: pin-gate
+
+# The pin gate's enforcing run (.github/pin-gate/README.md, *How it runs*):
+# both judges are the base commit's copies, run from this workflow, which a
+# pull request cannot alter. `pull_request_target` takes the workflow from the
+# base branch, never the head, so a branch that edits this file, a judge or
+# `ci.yml` is still judged by the copies `main` holds. The `host` job
+# in `ci.yml` runs the head's copies, the proposal tested against its own tree.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+# `pull_request_target` runs beside the base's token, and this job builds the
+# head, so the token reads and writes nothing else: the restore reads
+# blueprint-backend's packages, as in `ci.yml`, and nothing is checked out
+# until the head is known to be this repository's own branch.
+permissions: {}
+
+# As `ci.yml`'s group: a newer push cancels the head it superseded, and a
+# rerun has a group of its own, so rerunning a stale head cannot cancel the
+# newest head's required check.
+concurrency:
+  group: >-
+    pin-gate-${{ github.event.pull_request.number }}${{
+    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  pin-gate:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      # A fork's head would build beside this repository's token. Its commits
+      # land only once pushed to a branch here, whose author already holds
+      # more than this job's read grants.
+      - name: The head is a branch of this repository
+        shell: bash
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::the head is $HEAD_REPO, a fork; push its commits to a branch of $REPO to be judged"
+            exit 1
+          fi
+
+      # The head, which is what lands, with the history that holds the base
+      # commit the judges come from. No token is left in its git config.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No fallback to the head's copy: `main` carries both judges, so only a
+      # base older than them reaches this, and the head's copy is the one
+      # this workflow exists not to trust.
+      - name: Take both judges from the base commit
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/pin-gate"
+          mkdir -p "$out"
+          for judge in pin_gate.py judge_build.py; do
+            if ! git cat-file -e "$BASE_SHA:.github/pin-gate/$judge" 2>/dev/null; then
+              echo "::error::base commit $BASE_SHA carries no .github/pin-gate/$judge; rebase onto a base that has it"
+              exit 1
+            fi
+            git show "$BASE_SHA:.github/pin-gate/$judge" > "$out/$judge"
+            # An empty judge would read nothing and pass.
+            if [ ! -s "$out/$judge" ]; then
+              echo "::error::.github/pin-gate/$judge at $BASE_SHA is empty"
+              exit 1
+            fi
+          done
+          if ! git diff --quiet "$BASE_SHA" -- .github/pin-gate/ .github/workflows/pin-gate.yml; then
+            echo "::notice::this pull request modifies the pin gate or its workflow; the judges below are the copies at $BASE_SHA"
+          fi
+          echo "enforcing with the judges as of $BASE_SHA"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      # Before any of the head's code runs. `-I` keeps the checkout's own
+      # modules off the import path; the judges import only the standard
+      # library.
+      - name: No project file chooses a version or a feed
+        shell: bash
+        run: python -I "$RUNNER_TEMP/pin-gate/pin_gate.py"
+
+      # No cache: a cache this run wrote would be read by the base branch's.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      # As the `host` job: Debug and Release on both legs, each log judged
+      # before the next build restores over the assets file both share.
+      - run: dotnet build -bl:${{ runner.temp }}/debug.binlog
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - shell: bash
+        run: python -I "$RUNNER_TEMP/pin-gate/judge_build.py" "$RUNNER_TEMP/debug.binlog"
+      - run: dotnet build --configuration Release -bl:${{ runner.temp }}/release.binlog
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - shell: bash
+        run: python -I "$RUNNER_TEMP/pin-gate/judge_build.py" "$RUNNER_TEMP/release.binlog"

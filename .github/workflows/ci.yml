@@ -42,10 +42,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
-      # The pin gate (.github/pin-gate/README.md): no project file chooses
-      # a version or a feed. A required check, so it holds the merge; the
-      # restores beside it already run the PR's own code. One leg, since the
-      # tree is the same on both.
+      # The pin gate (.github/pin-gate/README.md): the head's copies, the
+      # proposal tested against its own tree; `pin-gate.yml` runs the base
+      # commit's, from a workflow the pull request cannot alter. One leg,
+      # since the tree is the same on both.
       - if: runner.os == 'Linux'
         run: python3 .github/pin-gate/pin_gate.py
       # Its judge of the build (the same README): what each build below
@@ -201,8 +201,9 @@ jobs:
   # are not run; a range of one commit has nothing to build and passes. The SPA
   # is built only for a commit that touches it, after one `npm ci` per lockfile.
   # Each commit passes the pin gate before it is built, since a later bisect
-  # restores it on a developer's machine; the head's copy judges, as in the
-  # host job. It judges each commit against the branch's fork point, not
+  # restores it on a developer's machine; the base commit's copy judges, as in
+  # `pin-gate.yml`, though only against accident here: a pull request can
+  # edit this file. It judges each commit against the branch's fork point, not
   # against a clean slate: a refusal the fork point already carries is a rule
   # the judging copy holds and the fork point's tree predates, most often one
   # `main` gained after the branch forked (#563). No commit of the branch can
@@ -256,8 +257,15 @@ jobs:
           mapfile -t shas < <(printf '%s' "$range" | grep -vx "$HEAD_SHA" || true)
           echo "${#shas[@]} commit(s) besides the head"
           installed=""
-          cp .github/pin-gate/pin_gate.py "$RUNNER_TEMP/pin_gate.py"
-          cp .github/pin-gate/judge_build.py "$RUNNER_TEMP/judge_build.py"
+          # The base commit's judges, as `pin-gate.yml` takes them; an empty
+          # one would read nothing and pass.
+          for judge in pin_gate.py judge_build.py; do
+            git show "$BASE_SHA:.github/pin-gate/$judge" > "$RUNNER_TEMP/$judge"
+            if [ ! -s "$RUNNER_TEMP/$judge" ]; then
+              echo "::error::.github/pin-gate/$judge at $BASE_SHA is missing or empty"
+              exit 1
+            fi
+          done
           # One gate's refusals, sorted; 2, with its output, when it did not run.
           refusals() {
             local status=0

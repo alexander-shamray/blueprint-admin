@@ -16,7 +16,7 @@ from pathlib import Path
 
 from judge_build import (JudgeError, config_sources, imports, judge, judge_assets, main, pin_versions,
                          read_assets)
-from test_pin_gate import inside as cwd, job, run, step
+from test_pin_gate import TAKE_FROM_BASE, inside as cwd, job, run, step
 
 PIN = """<Project>
   <PropertyGroup>
@@ -384,7 +384,8 @@ class TheCiWiring(unittest.TestCase):
         # The static read before the build, the judge of its log after, each
         # held to the fork point's refusals (#563).
         block = job("commits")
-        self.assertIn('cp .github/pin-gate/judge_build.py "$RUNNER_TEMP/judge_build.py"', block)
+        self.assertIn(TAKE_FROM_BASE, block)
+        self.assertIn("for judge in pin_gate.py judge_build.py; do", block)
         self.assertIn('-bl:"$RUNNER_TEMP/build.binlog"', block[block.index("build() {"):])
         fork = block[block.index("git merge-base"):block.index('for sha in "${shas[@]}"')]
         self.assertIn('refusals judge_build.py "$RUNNER_TEMP/build.binlog"', fork)
