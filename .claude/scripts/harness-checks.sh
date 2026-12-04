@@ -9,11 +9,13 @@ cd "$root"
 # the floor (docs/harness-boundaries.md, *The guard launcher*).
 . "$root/.claude/scripts/pick-python.sh"
 pick_python || {
-  echo "harness-checks.sh: no Python 3.12+ as py -3.12, py -3, python3 or python" >&2
+  echo "harness-checks.sh: no Python passes pick-python.sh's rule (docs/harness-boundaries.md, *The guard launcher*)" >&2
   exit 2
 }
 run_py() {
-  $python "$@"
+  # A module run takes -P: it puts the working directory, the root, first on sys.path, where a
+  # written unittest.py would shadow the standard library (#794; docs/commands/review-branch.md).
+  if [ "$1" = -m ]; then $python -P "$@"; else $python "$@"; fi
 }
 
 # One line of how long this run took and how it ended, outside every checkout

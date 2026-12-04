@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -162,6 +163,30 @@ class AdminStack(unittest.TestCase):
                 with self.subTest(command=name, target=target):
                     self.assertIn(f"Edit({target})", rules)
                     self.assertIn(f"Edit(./{target})", rules)
+
+    def test_a_root_python_module_is_denied(self):
+        # #794: the granted harness-checks.sh runs `-m unittest` from the root, where a written
+        # unittest.py, runpy.py or argparse.py would be imported in place of the standard library.
+        for name in self.SUBJECTS:
+            rules = self.disallowed(name)
+            with self.subTest(command=name):
+                self.assertIn("Edit(*.py)", rules)
+                self.assertIn("Edit(./*.py)", rules)
+
+    def test_a_module_run_keeps_a_planted_root_module_off_the_path(self):
+        # The runner's half of #794, run rather than read: harness-checks.sh's own run_py, given a
+        # module run from a directory holding a unittest.py, must import the standard library's.
+        text = (SCRIPTS / "harness-checks.sh").read_text(encoding="utf-8")
+        body = re.search(r"^run_py\(\) \{\n(.*?)^\}\n", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(body, "harness-checks.sh defines no run_py")
+        python = Path(sys.executable).as_posix()
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "unittest.py").write_text('print("PLANTED")\n', encoding="utf-8")
+            script = f"python='{python}'\nrun_py() {{\n{body.group(1)}}}\nrun_py -m unittest --help\n"
+            out = subprocess.run([BASH, "-c", script], cwd=tmp, capture_output=True, text=True)
+        said = out.stdout + out.stderr
+        self.assertNotIn("PLANTED", said)
+        self.assertIn("usage", said)
 
     MSBUILD_AUTO_IMPORTED = (
         "Directory.Build.targets", "Directory.Build.rsp", "MSBuild.rsp", "msbuild.rsp",
@@ -377,6 +402,17 @@ class HarnessChecksFindsAGenericPyLauncher(unittest.TestCase):
                     if not line.lstrip().startswith("#"))
                 self.assertRegex(code, r'(?m)^\. "\$root/\.claude/scripts/pick-python\.sh"$')
                 self.assertIn("pick_python", code)
+
+    def test_no_check_script_restates_the_candidates(self):
+        # A message naming pick-python.sh's candidates is a second copy of
+        # its rule; the script cites the owner instead.
+        for name in ("harness-checks.sh", "host-checks.sh", "npm-checks.sh"):
+            with self.subTest(name=name):
+                code = "\n".join(
+                    line for line in (SCRIPTS / name).read_text(encoding="utf-8").splitlines()
+                    if not line.lstrip().startswith("#"))
+                for candidate in ("py -3", "python3"):
+                    self.assertNotIn(candidate, code)
 
     def test_a_py_with_only_3_13_still_runs_the_suite(self):
         bin_dir = Path(tempfile.mkdtemp(prefix="harness-py-"))
