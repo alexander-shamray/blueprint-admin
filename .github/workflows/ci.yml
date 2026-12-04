@@ -130,7 +130,6 @@ jobs:
       # setup-node leaves the npm bundled with .nvmrc's Node, and reads package.json's `packageManager` only to pick a
       # cache. That field names the npm that writes the lockfile, here and for Dependabot, and an older npm's `npm ci`
       # can refuse a lockfile a newer one wrote, so each job that installs from the lockfile installs that npm first.
-      # The `smoke` and `commits` jobs run the same step.
       - name: Install the npm package.json names
         run: |
           pm=$(node -p "require('./package.json').packageManager")
