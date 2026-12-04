@@ -134,6 +134,16 @@ still leaves to the review. `/style-pass` used to deny `*.csproj` in its
 frontmatter; a managed command has no per-target line and a settings deny
 would also stop `/ship`, so that is lost.
 
+**`pin-gate.yml` is this target's one `pull_request_target` workflow**
+(#886). `docs/harness-boundaries.md` says, under *Headless dispatched
+sessions*, that no workflow here runs on that event, and under *Managed files*
+it sets verdicts posted from one aside for the gates as a redesign. The first
+sentence's conclusion still holds: this job files no issue, holds read grants
+alone, and refuses a fork's head before any checkout. The sentence itself is
+untrue here, and correcting it is the managed text's owner's job,
+blueprint-harness#787. The cache this event would expose is closed by keeping
+none, as the pin gate's README says.
+
 **The files MSBuild and NuGet load without being asked are denied by name**
 (#311). `Directory.Build.rsp`, `NuGet.Config` in each casing and the solution's
 `before.`/`after.`/plain `.slnx.targets` are untracked, so no listing of tracked
