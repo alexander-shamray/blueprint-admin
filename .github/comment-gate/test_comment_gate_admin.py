@@ -27,7 +27,7 @@ def tracked():
 
 
 def read(path):
-    return (ROOT / path).read_text(encoding="utf-8-sig")
+    return (ROOT / path).read_bytes().decode("utf-8-sig")
 
 
 def digest(line):
