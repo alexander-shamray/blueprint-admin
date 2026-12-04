@@ -1,8 +1,8 @@
 """Every tracked C# line held to the comment gate's width, against the record `width_baseline_admin.txt` keeps.
 
 The payload's whole-tree case only reads each file, and the gate judges added lines alone (its README, The width of a
-C# line). The record holds a digest of each wide line's text, so a rename or a moved line passes, and it only shrinks,
-since a Class A or B change cannot reach .github/ to grow it. `--record` drops what the tree lost and adds nothing."""
+C# line). The record keys each wide line by a digest of its text, so a rename or a moved line passes untouched, as a
+Class A or B change needs; `--record` drops what the tree lost and adds nothing; review refuses a hand-added digest."""
 
 import collections
 import hashlib
