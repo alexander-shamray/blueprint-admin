@@ -49,6 +49,25 @@ module.exports = defineConfig([
     },
   },
   {
+    // A spec runs under the Content-Security-Policy check only through e2e/fixtures.ts's `test` (#868): one taken from
+    // Playwright itself would stay green with a screen the policy breaks.
+    files: ['e2e/**/*.spec.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              message: "Take test and expect from './fixtures', which fails a test on a CSP violation.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [angular.configs.templateRecommended, angular.configs.templateAccessibility],
     rules: {},
