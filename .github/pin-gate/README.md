@@ -195,8 +195,11 @@ code, which is the residual above.
 reading the repository and the packages its restore reads. A head from a
 fork is refused before anything is checked out, as the gates' report legs
 refuse one, so the build that runs beside that token is a branch of this
-repository, whose author holds more than it grants. No cache is read or
-written, since the base branch's runs would read one this run wrote.
+repository, whose author holds more than it grants. That build runs in the
+base branch's cache scope, where its code could write an entry `main`'s runs
+then restore, so no workflow here keeps a cache: `ci.yml`'s `web` and `smoke`
+jobs install from the registry, every `setup-node` turns its automatic cache
+off, and the suite holds every workflow to both.
 
 What it does not hold, against intent. The static read runs before the
 head's code, but the build's judge reads what the head's build wrote, so a
