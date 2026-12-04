@@ -83,7 +83,7 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
 
     /// <summary>
     /// The served index.html's inline script is admitted by its own hash, and a rebuild under a running host is served
-    /// with the new one: a stale hash would leave the console unstyled (#868).
+    /// with the new one: a stale hash would leave the console unstyled.
     /// </summary>
     [Fact]
     public async Task The_policy_admits_the_built_index_inline_script_by_its_hash_and_follows_a_rebuild()
@@ -93,16 +93,18 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
 
         try
         {
-            await File.WriteAllTextAsync(index, "<!doctype html><title>console</title><script>first()</script>", TestContext.Current.CancellationToken);
-            using WebApplicationFactory<Program> built = factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:WebRoot", webRoot));
+            await WriteIndexAsync(index, "first()");
+            using WebApplicationFactory<Program> built =
+                factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:WebRoot", webRoot));
             using HttpClient builtClient = built.CreateClient();
 
             (await PolicyAsync(builtClient, "/")).ShouldBe(ContentSecurityPolicy.For([Sha256("first()")]));
 
-            await File.WriteAllTextAsync(index, "<!doctype html><title>console</title><script>second(1)</script>", TestContext.Current.CancellationToken);
+            await WriteIndexAsync(index, "second(1)");
+            string rebuilt = ContentSecurityPolicy.For([Sha256("second(1)")]);
 
-            (await PolicyAsync(builtClient, "/jobs")).ShouldBe(ContentSecurityPolicy.For([Sha256("second(1)")]));
-            (await PolicyAsync(builtClient, "/api/config")).ShouldBe(ContentSecurityPolicy.For([Sha256("second(1)")]));
+            (await PolicyAsync(builtClient, "/jobs")).ShouldBe(rebuilt);
+            (await PolicyAsync(builtClient, "/api/config")).ShouldBe(rebuilt);
         }
         finally
         {
@@ -117,5 +119,12 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
         return response.Headers.GetValues("Content-Security-Policy").ShouldHaveSingleItem();
     }
 
-    private static string Sha256(string script) => "sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
+    private static Task WriteIndexAsync(string index, string script) =>
+        File.WriteAllTextAsync(
+            index,
+            $"<!doctype html><title>console</title><script>{script}</script>",
+            TestContext.Current.CancellationToken);
+
+    private static string Sha256(string script) =>
+        "sha256-" + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
 }
