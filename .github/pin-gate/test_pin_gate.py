@@ -613,7 +613,7 @@ class TheEnforcingWorkflow(unittest.TestCase):
 
     def test_it_runs_on_ci_starting_alone(self) -> None:
         # The default branch's copy of the workflow runs, never the head's; `pull_request_target`,
-        # which also would, is blocked by GitHub's default policy on a public repository (#967).
+        # which also would, is blocked by GitHub's default policy on a public repository.
         on = self.TEXT[self.TEXT.index("\non:\n"):self.TEXT.index("\npermissions:")]
         self.assertEqual(["workflow_run"], re.findall(r"^  ([a-z_]+):", on, re.MULTILINE))
         self.assertIn("    workflows: [ci]\n    types: [requested]\n", on)
