@@ -6,6 +6,7 @@ What it reads and why is `README.md`'s; the rule is Section 4.1's.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import sys
 import xml.etree.ElementTree as ElementTree
@@ -35,6 +36,11 @@ OUTPUT_DIRECTORY_NAMES = frozenset({"bin", "obj"})
 # each one establishes. Ordered, because a project missing from both should be
 # reported against the earlier stage rather than twice.
 ARTIFACT_STAGES = (("obj", "restore"), ("bin", "build"))
+
+# What `npm ci` and the Angular CLI write under a web project in `src/`. A
+# package ships its own `bin/`, which is not MSBuild's, so the residue walk
+# does not enter them.
+NOT_SOURCE_DIRECTORY_NAMES = frozenset({"node_modules", ".angular"})
 
 
 def find_solution(repo_root: Path) -> tuple[Path | None, list[str]]:
@@ -81,30 +87,27 @@ def solution_projects(solution: Path) -> list[Path]:
 
 
 def walked_projects(repo_root: Path) -> list[Path]:
-    """Every `.csproj` on disk under the source roots, spelled the same way."""
+    """Every `.csproj` on disk under the source roots, spelled the same way,
+    outside `NOT_SOURCE_DIRECTORY_NAMES`: a package's own `.csproj` there is
+    not the solution's, and the tree is not walked for nothing. `fnmatch`
+    keeps the case rule `rglob` had on each host."""
     projects: list[Path] = []
     for source_root in SOURCE_ROOTS:
-        for csproj in (repo_root / source_root).rglob("*.csproj"):
-            projects.append(csproj.relative_to(repo_root))
+        for directory, subdirectories, files in os.walk(repo_root / source_root):
+            subdirectories[:] = [
+                name for name in subdirectories if name.lower() not in NOT_SOURCE_DIRECTORY_NAMES]
+            projects.extend(
+                (Path(directory) / name).relative_to(repo_root)
+                for name in files if fnmatch.fnmatch(name, "*.csproj"))
     return sorted(projects)
 
 
 def compare_subject(walked: list[Path], listed: list[Path], solution: str) -> list[str]:
     """The two views of what this gate is looking at, reconciled.
 
-    Both directions are findings, and they are different defects. A project the
-    solution lists and the walk cannot find means the walk is reading the wrong
-    tree, and every assertion made from it is worth nothing. A project the walk
-    finds and the solution does not list means the solution has stopped being
-    an independent inventory, so the reconciliation itself no longer
-    establishes anything.
-
-    Neither says CI skipped a build: MSBuild builds the `ProjectReference`
-    closure, so an unlisted project a listed one references still compiles.
-    The first says the walk did not find the project rather than that it is
-    not on disk, because a project listed outside `SOURCE_ROOTS` is on disk and
-    absent from this walk.
-    """
+    Listed but not walked: the walk reads the wrong tree. Walked but not listed:
+    the solution is no longer an independent inventory. The README's *What it
+    reads* says why neither means a skipped build."""
     if not walked and not listed:
         roots = spoken("and")
         return [
@@ -136,19 +139,9 @@ def compare_subject(walked: list[Path], listed: list[Path], solution: str) -> li
 def find_duplicate_names(walked: list[Path]) -> list[str]:
     """Two projects cannot share a stem, because their output would collide.
 
-    This is a defect in the repository before it is a problem for the gate:
-    `UseArtifactsOutput` pivots on `MSBuildProjectName`, so a shared stem means
-    a shared `artifacts/obj/` and `artifacts/bin/` entry. It is checked here
-    rather than left to the SDK because everything below this line looks a
-    project up by name, and a name that means two projects makes those lookups
-    answer for whichever one it happens to find.
-
-    Stems are compared with `casefold()`, because the collision is the
-    filesystem's: two stems differing only in case are two directories on the
-    Linux runner and one on Windows and a default macOS install, so a
-    case-sensitive check would pass in CI on the pair that collides where the
-    repository is developed.
-    """
+    Everything below looks a project up by name, so a stem naming two answers
+    for whichever it finds. Stems are case-folded, as the collision is the
+    filesystem's; the README's *What it reads* names the platforms."""
     counted = Counter(path.stem.casefold() for path in walked)
 
     findings: list[str] = []
@@ -168,16 +161,9 @@ def find_duplicate_names(walked: list[Path]) -> list[str]:
 def find_missing_output(artifacts: Path, walked: list[Path], solution: str) -> list[str]:
     """Every walked project appears under `artifacts/obj/` and `artifacts/bin/`.
 
-    This is the assertion that makes a green result mean something. Without it
-    the gate passes on a fresh checkout, on a failed build, and on a build of
-    some other solution — three states in which `src/` holds no output for the
-    uninteresting reason.
-
-    The two stages are asked separately because a tree can be in between them.
-    `dotnet restore` writes every `artifacts/obj/<Project>/` and not one
-    `artifacts/bin/` entry, so a gate asking only about `obj` reports a fully
-    built solution to anyone who has run restore and nothing else.
-    """
+    Without it a fresh checkout, a failed build or another solution's build
+    passes. The stages are asked apart because `dotnet restore` writes every
+    `obj` entry and no `bin` one, so `obj` alone would pass a bare restore."""
     names = sorted(path.stem for path in walked)
 
     for directory, stage in ARTIFACT_STAGES:
@@ -201,12 +187,10 @@ def find_missing_output(artifacts: Path, walked: list[Path], solution: str) -> l
 
 
 def find_residue(repo_root: Path) -> list[str]:
-    """Any `bin/` or `obj/` under the source roots, outermost first.
+    """Any `bin/` or `obj/` under the source roots, outside `NOT_SOURCE_DIRECTORY_NAMES`, outermost first.
 
-    The walk prunes what it reports, so a stale `obj/` full of a previous
-    layout's subdirectories is one finding rather than a screenful. The
-    outermost directory is also the one to delete, which makes the finding and
-    the fix the same sentence.
+    The walk prunes what it reports: a stale `obj/` is one finding, and the
+    outermost directory is the one to delete.
     """
     findings: list[str] = []
     for source_root in SOURCE_ROOTS:
@@ -220,7 +204,9 @@ def find_residue(repo_root: Path) -> list[str]:
                     f"built from. Delete it: git-ignored output is never removed by a "
                     f"checkout, so a directory written before the redirect landed "
                     f"survives every branch")
-            subdirectories[:] = [name for name in subdirectories if name not in residue]
+            subdirectories[:] = [
+                name for name in subdirectories
+                if name not in residue and name.lower() not in NOT_SOURCE_DIRECTORY_NAMES]
     return findings
 
 

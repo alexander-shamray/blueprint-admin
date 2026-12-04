@@ -51,10 +51,25 @@ fence="" fence_open='^ {0,3}(`{3,}|~{3,})(.*)$' fence_close='^ {0,3}(`{3,}|~{3,}
 container='^ {0,3}([-+*]|[0123456789]{1,9}[.)])([[:blank:]]|$)|^ {0,3}[<>]'
 rowish='^[[:blank:]]*\|?[[:blank:]]*(Class|Touch set)[[:blank:]]*\|'
 after_container=0 contained=0
+# GitHub hides an HTML comment. A `<!--` outside a fence with no `-->` after it on its line leaves one open, the
+# `-->` free to reuse the opener's own `--`, so `<!-->` and `<!--->` close on their line. An open one
+# is never closed here: whether a later `-->` ends it turns on block or inline context and paragraph ends, which a line
+# reader cannot tell. So every row or fence line after one is refused, as after such a `<!--` inside a fence opened
+# after a container, which GitHub may have ended. A backtick is no code span here, so a quoted `<!--` is an opener.
+comment=0
 while IFS= read -r line; do
+  if [ "$comment" -eq 1 ]; then
+    if [[ "$line" =~ $rowish ]] || [[ "$line" =~ $fence_open ]]; then
+      refuse "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"
+    fi
+    continue
+  fi
   if [ -n "$fence" ]; then
     if [ "$contained" -eq 1 ] && [[ "$line" =~ $rowish ]]; then
       refuse "a Class or Touch set row sits in a fenced block after a list, block quote or HTML block"
+    fi
+    if [ "$contained" -eq 1 ]; then
+      case "$line" in *'<!--'*) case "--${line##*'<!--'}" in *'-->'*) ;; *) comment=1 ;; esac ;; esac
     fi
     if [[ "$line" =~ $fence_close ]] && [ "${BASH_REMATCH[1]:0:1}" = "${fence:0:1}" ] &&
       [ "${#BASH_REMATCH[1]}" -ge "${#fence}" ]; then fence=""; fi
@@ -67,6 +82,7 @@ while IFS= read -r line; do
       *) fence=${BASH_REMATCH[1]}; contained=$after_container; continue ;;
     esac
   fi
+  case "$line" in *'<!--'*) case "--${line##*'<!--'}" in *'-->'*) ;; *) comment=1 ;; esac ;; esac
   if [[ "$line" =~ $class_at ]]; then class_row=$line; class_rows=$((class_rows + 1)); fi
   if [[ "$line" =~ $touch_at ]]; then touch_row=$line; touch_rows=$((touch_rows + 1)); fi
 done < <(printf '%s\n' "$body")
@@ -173,7 +189,9 @@ named=" " stocked=" "
 class_patterns=(); member=""
 while IFS= read -r raw || [ -n "$raw" ]; do
   raw=${raw%$'\r'}
-  t="${raw#"${raw%%[! ]*}"}"
+  # Any ASCII whitespace, as the gate's read_map strips it: a tab-indented comment or
+  # a tab-only line is skipped there, and refusing it here is a verdict CI never gives.
+  t="${raw#"${raw%%[![:space:]]*}"}"
   case "$t" in ''|'#'*) continue ;; esac
   if [[ "$raw" =~ ^([ABCDE]):[[:space:]]*$ ]]; then
     member=${BASH_REMATCH[1]}
@@ -247,31 +265,31 @@ while IFS= read -r line; do
 done < <(printf '%s\n' "$files")
 # The endpoint stops short of a very large pull request, and a short list would read as the whole diff.
 [ "$names" -eq "$changed" ] || refuse "the files endpoint returned $names names against changedFiles $changed"
+# No changed file is an empty subject, which the CI gate refuses rather than passes; a lone `class` line would read
+# to a caller as a diff with nothing outside its set.
+[ "$names" -gt 0 ] || refuse "the pull request has no changed files, which is an empty subject rather than a pass"
 # One grep per pattern over every path, reading a pipe, and line N's hit is
 # path N's: a validated path holds no newline. Status 2, a pattern grep
 # cannot compile, matches nothing; a status past 2 stops the run, since a
 # verdict read past a grep that did not finish is `outside` for a path
 # nothing judged.
 hits=(); class_hits=()
-if [ -n "$list" ]; then
-  for re in "${patterns[@]}"; do
-    matched=$(printf '%s\n' "${list%$'\n'}" | grep -nE -e "$re") || [ $? -le 2 ] || grep_died
-    while IFS=: read -r n _; do
-      [ -z "$n" ] || hits[n - 1]=1
-    done < <(printf '%s\n' "$matched")
-  done
-  for re in "${class_patterns[@]}"; do
-    matched=$(printf '%s\n' "${list%$'\n'}" | grep -nE -e "$re") || [ $? -le 2 ] || grep_died
-    while IFS=: read -r n _; do
-      [ -z "$n" ] || class_hits[n - 1]=1
-    done < <(printf '%s\n' "$matched")
-  done
-fi
+for re in "${patterns[@]}"; do
+  matched=$(printf '%s\n' "${list%$'\n'}" | grep -nE -e "$re") || [ $? -le 2 ] || grep_died
+  while IFS=: read -r n _; do
+    [ -z "$n" ] || hits[n - 1]=1
+  done < <(printf '%s\n' "$matched")
+done
+for re in "${class_patterns[@]}"; do
+  matched=$(printf '%s\n' "${list%$'\n'}" | grep -nE -e "$re") || [ $? -le 2 ] || grep_died
+  while IFS=: read -r n _; do
+    [ -z "$n" ] || class_hits[n - 1]=1
+  done < <(printf '%s\n' "$matched")
+done
 # Printed once every grep has finished, so a run stopped above prints nothing that reads as a pull request with no paths.
 printf 'class %s\n' "$class"
 i=0
-# bash 3.2 calls an empty array unbound under `set -u`, and a pull request can have no changed file.
-for path in ${verdicts[@]+"${verdicts[@]}"}; do
+for path in "${verdicts[@]}"; do
   verdict=outside
   [ -z "${hits[i]:-}" ] || verdict=inside
   # The class's verdict overrides the row's, because no row may declare a path

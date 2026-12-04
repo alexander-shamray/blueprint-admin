@@ -23,11 +23,8 @@ from review_helpers import (
 class LabelStub:
     """A `gh` on PATH answering the three calls gh-label-ensure.sh makes.
 
-    It records every argv it is handed, which is what turns "never spells
-    `--force`" from a grep over the source into an assertion about the command
-    that actually ran. `label list` answers from `labels_before` until a create
-    has been attempted and from `labels_after` afterwards, which is how the
-    concurrent-create branch gets a race to lose.
+    It records every argv, and `label list` answers from `labels_before`
+    until a create is attempted, then from `labels_after`.
     """
 
     def __init__(self, before=(), after=None, repo="acme/widgets",
@@ -90,9 +87,8 @@ class LabelStub:
 class LabelHelperBehaviour(unittest.TestCase):
     """The paths a source grep cannot reach.
 
-    The class below asserts what the helper refuses and what its text does not
-    contain, and every one of those cases exits before `gh` is reached; a
-    branch no case reaches can regress with CI green.
+    The cases of `LabelHelperHasNoFreeParameter` exit before `gh` is reached,
+    so a branch none reaches can regress with CI green.
     """
 
     def stub(self, **kw):
@@ -264,9 +260,8 @@ class LabelHelperJudgesNoLineWithATool(unittest.TestCase):
 class LabelHelperHasNoFreeParameter(unittest.TestCase):
     """The label helper pins the repository and never overwrites a label.
 
-    `gh label create --force` updates an existing label's colour and
-    description, and `-R` unpinned puts that write in any repository; prose in
-    a command is a rule a reader enforces and a finding can talk past.
+    `gh label create --force` rewrites an existing label and `-R` unpinned
+    aims that write at any repository; prose in a command binds no one.
     """
 
     HELPER = SCRIPTS / "gh-label-ensure.sh"
@@ -277,13 +272,15 @@ class LabelHelperHasNoFreeParameter(unittest.TestCase):
         )
 
     def test_a_name_outside_the_vocabulary_never_reaches_gh(self):
-        # Refused by the case, before `gh repo view` is called — so this test
-        # needs no network and proves the refusal is the first thing that
-        # happens rather than a message printed after a lookup.
+        # Refused by the case, before `gh repo view` is called: a recording
+        # `gh` first on PATH shows the refusal comes before any lookup.
+        stub = LabelStub()
+        self.addCleanup(stub.cleanup)
         for name in ("nonsense", "security --force", "-R other/repo", ""):
             with self.subTest(name=name):
-                result = self.run_helper(name)
+                result = stub.run(name)
                 self.assertEqual(2, result.returncode)
+                self.assertEqual([], stub.calls())
 
     def test_it_takes_exactly_one_argument(self):
         self.assertEqual(2, self.run_helper().returncode)

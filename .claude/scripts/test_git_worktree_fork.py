@@ -12,11 +12,14 @@ from pathlib import Path
 
 from review_helpers import (
     SCRIPTS,
+    bash_path,
     code_lines,
+    interpreter_stand_ins,
     setUpModule,
     temp_root,
     run_bash,
 )
+from test_link_skips import skip_only_without_links
 
 
 FORK = SCRIPTS / "git-worktree-fork.sh"
@@ -43,6 +46,9 @@ if [ "$LINK" = yes ]; then
   git -C "$root/origin" update-index --add --cacheinfo "120000,$blob,.claude/settings.local.json"
   git -C "$root/origin" -c user.name=t -c user.email=t@t commit -q -m link
   git -C "$root/checkout" fetch -q origin
+  # A link, not a file holding its target, wherever the host can make one:
+  # Git for Windows defaults this off, which would leave nothing to judge.
+  git -C "$root/checkout" config core.symlinks true
 fi
 if [ "$IGNORE" = yes ]; then printf '.claude/worktrees/\\n' > "$root/checkout/.gitignore"; fi
 mkdir -p "$root/checkout/src"
@@ -137,16 +143,48 @@ class ForkShape(unittest.TestCase):
                          json.loads(copied.stdout))
 
     def test_the_approval_is_not_written_through_a_link_the_branch_carries(self):
+        probe = Path(temp_root(self))
+        try:
+            os.symlink(probe / "absent", probe / "link")
+        except (OSError, NotImplementedError) as refused:
+            skip_only_without_links(refused, "symbolic link")
         root = self.fixture(link="yes")
         self.local_settings(root, json.dumps({"enabledMcpjsonServers": ["codebase-index"]}))
         result = self.fork(f"{root}/checkout", ".claude/worktrees/probe")
         self.assertEqual(0, result.returncode, result.stderr)
         linked = run_bash('[ -L "$W/.claude/settings.local.json" ]',
                           W=f"{root}/checkout/.claude/worktrees/probe")
-        if linked.returncode != 0:
-            self.skipTest("git checked the link out as a file: no symbolic links here")
+        self.assertEqual(0, linked.returncode, "git checked the link out as a file")
         self.assertNotEqual(0, run_bash('[ -e "$R/outside.json" ]', R=root).returncode,
                             "the approval was written through the link")
+
+    def fork_with(self, root, **stand_ins):
+        shim = Path(root) / "shim"
+        shim.mkdir()
+        log = interpreter_stand_ins(shim, **stand_ins)
+        return log, run_bash('cd "$WHERE" && PATH="$SHIM:$PATH" bash "$FORK" .claude/worktrees/probe feat/probe',
+                             WHERE=f"{root}/checkout", FORK=str(FORK), SHIM=bash_path(shim))
+
+    def test_the_approval_is_copied_under_the_python_the_shared_rule_chooses(self):
+        # A `py` with no 3.12 copied nothing under a blind `py -3.12`,
+        # nor did a 3.13 `python3` beside a `py` that runs none.
+        for stand_ins, chosen in (({"py": {"-3": (3, 13, 0)}}, "py -3"), ({"python3": (3, 13, 0)}, "python3")):
+            with self.subTest(chosen=chosen):
+                root = self.fixture()
+                self.local_settings(root, json.dumps({"enabledMcpjsonServers": ["codebase-index"]}))
+                log, result = self.fork_with(root, **stand_ins)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertNotIn("MCP approval", result.stderr)
+                self.assertTrue(log.read_text(encoding="utf-8").startswith(f"{chosen} -I - "))
+
+    def test_no_python_on_the_floor_still_forks_and_says_what_it_skipped(self):
+        root = self.fixture()
+        self.local_settings(root, json.dumps({"enabledMcpjsonServers": ["codebase-index"]}))
+        log, result = self.fork_with(root, py={"-3": (3, 11, 0)}, python3=(3, 11, 0), python=(3, 10, 0))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("no Python 3.12 or newer to copy the MCP approval", result.stderr)
+        self.assertNotEqual(0, self.probe_settings(root).returncode)
+        self.assertFalse(log.exists(), "an interpreter below the floor ran")
 
     def test_a_checkout_approving_nothing_gives_the_worktree_no_settings(self):
         root = self.fixture()
@@ -330,6 +368,88 @@ class NeitherCreatorTakesMain(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         result = self.fork(f"{root}/checkout", ".claude/worktrees/probe", "fix/main")
         self.assertEqual(0, result.returncode, result.stderr)
+
+
+class NeitherCreatorShadowsAPackedBranch(unittest.TestCase):
+    """A packed branch is refused under any spelling of its case, by both creators.
+
+    A case-exact existence check misses `Feat/Probe` against a packed `feat/probe`, and on a case-insensitive
+    filesystem the new loose ref then shadows the packed one and moves it.
+    """
+
+    SPELLINGS = ("feat/probe", "Feat/Probe", "FEAT/PROBE", "feat/Probe")
+    CREATE = SCRIPTS / "git-branch-create.sh"
+    fixture = ForkShape.fixture
+    fork = ForkShape.fork
+    refs = NeitherCreatorTakesMain.refs
+
+    def packed(self):
+        root = self.fixture()
+        for step in ('git -C "$C" branch feat/probe', 'git -C "$C" pack-refs --all'):
+            made = run_bash(step, C=f"{root}/checkout")
+            self.assertEqual(0, made.returncode, made.stderr)
+        return root
+
+    def test_the_fork_refuses_every_spelling(self):
+        root = self.packed()
+        before = self.refs(root)
+        for spelling in self.SPELLINGS:
+            with self.subTest(spelling=spelling):
+                result = self.fork(f"{root}/checkout", ".claude/worktrees/probe", spelling)
+                self.assertEqual(3, result.returncode, f"{spelling!r}: {result.stderr}")
+                self.assertIn("branch already exists", result.stderr)
+                self.assertEqual(before, self.refs(root))
+
+    def test_the_in_place_create_refuses_every_spelling(self):
+        root = self.packed()
+        before = self.refs(root)
+        for spelling in self.SPELLINGS:
+            with self.subTest(spelling=spelling):
+                result = run_bash('cd "$C" && bash "$H" "$B" HEAD', C=f"{root}/checkout", H=str(self.CREATE),
+                                  B=spelling)
+                self.assertEqual(3, result.returncode, f"{spelling!r}: {result.stderr}")
+                self.assertIn("branch already exists", result.stderr)
+                self.assertEqual(before, self.refs(root))
+
+    def test_a_match_early_in_a_long_list_is_still_refused(self):
+        # A `grep -q` on a pipe under `pipefail` reads as "absent" once the list outgrows the pipe's buffer, as it
+        # stops at its match and the writer dies of SIGPIPE, so the probe sorts first among heads that fill several.
+        root = self.packed()
+        # Written into packed-refs, sorted as its header promises, rather than made loose and packed: that is 3000
+        # files written and removed, most of this case's time on Windows.
+        head = run_bash('git -C "$C" rev-parse HEAD', C=f"{root}/checkout").stdout.strip()
+        packed = Path(root, "checkout", ".git", "packed-refs")
+        header, *lines = packed.read_text(encoding="utf-8").splitlines(keepends=True)
+        self.assertTrue(header.startswith("# pack-refs with:") and " sorted" in header, header)
+        lines += [f"{head} refs/heads/zz/filler-{n:04d}-{'x' * 80}\n" for n in range(3000)]
+        packed.write_text(header + "".join(sorted(lines, key=lambda line: line.split(" ", 1)[1])), encoding="utf-8",
+                          newline="\n")
+        before = self.refs(root)
+        self.assertEqual(3000, sum(line.startswith("refs/heads/zz/filler-") for line in before.splitlines()),
+                         "git does not read the heads written into packed-refs")
+        result = run_bash('cd "$C" && bash "$H" Feat/Probe HEAD', C=f"{root}/checkout", H=str(self.CREATE))
+        self.assertEqual(3, result.returncode, result.stderr)
+        self.assertIn("branch already exists", result.stderr)
+        self.assertEqual(before, self.refs(root))
+        result = self.fork(f"{root}/checkout", ".claude/worktrees/probe", "Feat/Probe")
+        self.assertEqual(3, result.returncode, result.stderr)
+        self.assertIn("branch already exists", result.stderr)
+        self.assertEqual(before, self.refs(root))
+
+    def test_a_name_that_is_not_the_whole_of_one_is_created(self):
+        # Whole names, matched literally: a prefix, an extension and a name a `.` pattern would match are other names.
+        for creator in ("create", "fork"):
+            root = self.packed()
+            made = run_bash('git -C "$C" branch feat/a.b && git -C "$C" pack-refs --all', C=f"{root}/checkout")
+            self.assertEqual(0, made.returncode, made.stderr)
+            for name in ("feat/prob", "feat/probe-two", "feat/axb"):
+                with self.subTest(creator=creator, name=name):
+                    if creator == "create":
+                        result = run_bash('cd "$C" && bash "$H" "$B" HEAD', C=f"{root}/checkout",
+                                          H=str(self.CREATE), B=name)
+                    else:
+                        result = self.fork(f"{root}/checkout", f".claude/worktrees/{name.split('/')[1]}", name)
+                    self.assertEqual(0, result.returncode, result.stderr)
 
 
 class TheAddAsksForLongPaths(unittest.TestCase):

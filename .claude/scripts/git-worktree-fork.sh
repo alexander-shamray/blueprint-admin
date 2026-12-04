@@ -47,8 +47,12 @@ esac
 # It must not exist: refusing here is what makes the missing -B harmless
 # rather than merely unavailable, since a caller cannot reset a branch by
 # passing its name.
-! git show-ref --verify --quiet "refs/heads/$branch" ||
-  { echo "branch already exists: $branch" >&2; exit 3; }
+# Folded, as `main` is above: a case-exact check misses `Feat/X` beside a packed `feat/x`, whose loose ref then moves
+# it on a case-insensitive filesystem. In bash, not a grep on a pipe (`docs/harness/pitfalls.md`, `pipefail`).
+wanted=$(printf %s "refs/heads/$branch" | tr '[:upper:]' '[:lower:]')
+heads=$(git for-each-ref --format='%(refname)' refs/heads/ | tr '[:upper:]' '[:lower:]')
+[[ $'\n'"$heads"$'\n' != *$'\n'"$wanted"$'\n'* ]] ||
+  { echo "branch already exists: $branch, or a spelling of it that differs only in case" >&2; exit 3; }
 git show-ref --verify --quiet refs/remotes/origin/main ||
   { echo "no refs/remotes/origin/main — fetch first (step 1)" >&2; exit 4; }
 # origin/main is fixed because step 5 forks only from the fetched base, and read
@@ -80,9 +84,10 @@ if [ "$added" -ne 0 ]; then
   fi
   exit "$added"
 fi
-# python3 stands in where the `py` launcher the hooks name does not exist.
-python=python3
-command -v py >/dev/null 2>&1 && python="py -3.12"
+# pick-python.sh's choice, the one rule every launcher takes; with none, the
+# approval is not copied and the index is not seeded, each said below.
+. "$(dirname "$0")/pick-python.sh"
+pick_python || :
 # A session started in the worktree reads that directory's own untracked local
 # settings, where the main checkout's approval of its `.mcp.json` servers does
 # not reach, so the approval crosses as the names it covers, an approve-all
@@ -92,7 +97,9 @@ settings=.claude/settings.local.json
 # -L as well as -e, because -e follows a link and a dangling one reads absent.
 if [ -f "$settings" ] && [ ! -L "$path/$settings" ] && [ ! -e "$path/$settings" ]; then
   # -I keeps a checkout-root json.py off the import path, as the hooks' -P does.
-  if ! $python -I - "$settings" "$path/$settings" .mcp.json <<'PY'; then
+  if [ -z "$python" ]; then
+    echo "warning: no Python 3.12 or newer to copy the MCP approval from $settings; the worktree's MCP servers stay unapproved" >&2
+  elif ! $python -I - "$settings" "$path/$settings" .mcp.json <<'PY'; then
 import json, os, sys
 local = json.load(open(sys.argv[1], encoding="utf-8"))
 servers = local.get("enabledMcpjsonServers", [])
@@ -120,6 +127,6 @@ fi
 # entries are, and with no event it takes the working directory; it detaches
 # its own refresh, so the `&` only spares a wait.
 hook=.claude/hooks/refresh-index.py
-if [ -f "$path/$hook" ]; then
+if [ -n "$python" ] && [ -f "$path/$hook" ]; then
   (cd "$path" && env -u CLAUDE_PROJECT_DIR $python "$hook") </dev/null >/dev/null 2>&1 &
 fi

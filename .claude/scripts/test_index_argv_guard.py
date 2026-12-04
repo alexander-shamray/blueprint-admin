@@ -1,9 +1,7 @@
 """What `.claude/hooks/guard-index-argv.py` refuses, and what it must not.
 
-Prefix grants auto-approve `search:*`, so a second command or a `$(…)` after
-that prefix would run without a prompt. The hook is the argv-level guard.
-Registration is a separate case: every verdict here is silent if settings
-never calls the file.
+Why: `docs/harness-boundaries.md`, *Edit denies and agent self-protection*.
+Registration is separate: every verdict is silent if settings omits the file.
 """
 
 import importlib.util
@@ -102,6 +100,24 @@ class GuardIndexArgv(unittest.TestCase):
         ):
             with self.subTest(command=command):
                 reason = self.judge(command)
+                self.assertIsNotNone(reason)
+                self.assertIn("write redirection", reason)
+
+    def test_a_redirection_to_the_null_device_is_admitted(self):
+        cbx = "bash .claude/skills/codebase-index/scripts/cbx search Foo --json"
+        for redirect in ("2>/dev/null", "> /dev/null", ">>/dev/null",
+                         "&>/dev/null", "&>> /dev/null", ">|/dev/null",
+                         "2>&1 >/dev/null", ">&/dev/null"):
+            with self.subTest(redirect=redirect):
+                self.assertIsNone(self.judge(f"{cbx} {redirect}"))
+
+    def test_only_the_bare_null_device_is_admitted(self):
+        cbx = "bash .claude/skills/codebase-index/scripts/cbx search Foo --json"
+        for redirect in ("2>/dev/nullx", "> /dev/null/../../tmp/x",
+                         "> /dev/null.json", "2>'/dev/null'",
+                         "> /dev/null 2> /tmp/err"):
+            with self.subTest(redirect=redirect):
+                reason = self.judge(f"{cbx} {redirect}")
                 self.assertIsNotNone(reason)
                 self.assertIn("write redirection", reason)
 
