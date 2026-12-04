@@ -1,4 +1,5 @@
-import { Page, expect, test } from '@playwright/test';
+import { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The fake logs -f output (src/Admin.Host/Fakes/FakePlatformScripts.cs) by Compose
 // service: gateway 3, catalog-api 4, ordering-api 3, web-bff 1, rabbitmq 1. The fake

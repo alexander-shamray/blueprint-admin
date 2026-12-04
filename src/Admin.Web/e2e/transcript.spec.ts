@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // The copy button writes to the clipboard, and the test reads it back from the page.
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });

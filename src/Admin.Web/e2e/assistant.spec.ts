@@ -1,4 +1,5 @@
-import { Page, expect, test } from '@playwright/test';
+import { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openPalette } from './palette';
 
 // The assistant panel on FakePlatform (AI assistant design §14, "Playwright"): with no provider set, the fake one plays
