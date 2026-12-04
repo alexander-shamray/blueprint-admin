@@ -16,6 +16,8 @@ from pathlib import Path
 from pin_gate import PIN_FILE, check, check_other, check_pin_file, collect, main
 
 ROOT = Path(__file__).resolve().parents[2]
+# How a workflow takes a judge from the base commit rather than the head, which the head could rewrite.
+TAKE_FROM_BASE = 'git show "$BASE_SHA:.github/pin-gate/$judge"'
 
 PLAIN = """<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -536,8 +538,8 @@ class TheCiWiring(unittest.TestCase):
         self.assertLess(block.index(gate), block.index("dotnet build"))
 
     def test_the_host_job_runs_the_gate_before_it_builds(self) -> None:
-        # `host (ubuntu-latest)` is a required check, so the gate holds a
-        # merge outside /ship too, with no ruleset change.
+        # The head's copy: the proposal tested against its own tree, which a
+        # pull request changing the gate needs; pin-gate.yml enforces.
         block = job("host")
         self.gate_before_build(block, "python3 .github/pin-gate/pin_gate.py")
         # The step whole, so a condition that never holds or a failure let through is a finding.
@@ -550,7 +552,10 @@ class TheCiWiring(unittest.TestCase):
         # loop runs the gate through `refusals` before building, and `held`
         # reads what it found against the fork point's refusals (#563).
         block = job("commits")
-        self.assertIn('cp .github/pin-gate/pin_gate.py "$RUNNER_TEMP/pin_gate.py"', block)
+        # The base commit's copy, never the head's.
+        self.assertIn(TAKE_FROM_BASE, block)
+        self.assertIn("for judge in pin_gate.py judge_build.py; do", block)
+        self.assertNotIn("cp .github/pin-gate/", block)
         helper = block[block.index("refusals() {"):block.index('for sha in "${shas[@]}"')]
         self.assertIn('python3 "$RUNNER_TEMP/$1" "${@:2}"', helper)
         self.assertIn('git merge-base "$BASE_SHA" "$HEAD_SHA"', helper)
@@ -599,6 +604,73 @@ class TheCiWiring(unittest.TestCase):
         self.assertNotEqual(added, text)
         others, needs = main_red_needs(added)
         self.assertEqual(sorted(set(others) - set(needs)), ["e2e_2"])
+
+
+class TheEnforcingWorkflow(unittest.TestCase):
+    """pin-gate.yml: the base commit's judges, from a workflow the pull request cannot alter."""
+
+    TEXT = (ROOT / ".github/workflows/pin-gate.yml").read_text(encoding="utf-8")
+
+    def test_it_runs_on_pull_request_target_alone(self) -> None:
+        # The base branch's copy of the workflow runs, never the head's.
+        on = self.TEXT[self.TEXT.index("\non:\n"):self.TEXT.index("\npermissions:")]
+        self.assertEqual(["pull_request_target"], re.findall(r"^  ([a-z_]+):", on, re.MULTILINE))
+
+    def test_its_token_reads_and_writes_nothing_else(self) -> None:
+        self.assertIn("\npermissions: {}\n", self.TEXT)
+        self.assertIn("    permissions:\n      contents: read\n      packages: read\n    steps:", self.TEXT)
+        self.assertIsNone(re.search(r":\s*write\b", self.TEXT))
+
+    def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
+        refusal = self.TEXT.index('if [ "$HEAD_REPO" != "$REPO" ]; then')
+        self.assertLess(refusal, self.TEXT.index("actions/checkout@"))
+        self.assertIn("HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}", self.TEXT)
+
+    def test_the_head_is_checked_out_with_no_token(self) -> None:
+        checkout = step(self.TEXT, "actions/checkout@")
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", checkout)
+        self.assertIn("persist-credentials: false", checkout)
+        self.assertIn("fetch-depth: 0", checkout)
+
+    def test_both_judges_come_from_the_base_commit_and_never_the_head(self) -> None:
+        take = step(self.TEXT, "Take both judges from the base commit")
+        self.assertIn("BASE_SHA: ${{ github.event.pull_request.base.sha }}", take)
+        self.assertIn("for judge in pin_gate.py judge_build.py; do", take)
+        self.assertIn(TAKE_FROM_BASE, take)
+        self.assertIn('if [ ! -s "$out/$judge" ]; then', take)
+        self.assertNotIn("cp ", self.TEXT)
+        self.assertNotIn("python .github/pin-gate/", self.TEXT)
+        self.assertNotIn("python3 .github/pin-gate/", self.TEXT)
+
+    def test_the_static_judge_runs_before_the_head_builds_and_each_log_before_the_next(self) -> None:
+        judge = 'run: python -I "$RUNNER_TEMP/pin-gate/judge_build.py" '
+        order = ["Take both judges from the base commit",
+                 'run: python -I "$RUNNER_TEMP/pin-gate/pin_gate.py"\n',
+                 "- run: dotnet build -bl:${{ runner.temp }}/debug.binlog",
+                 judge + '"$RUNNER_TEMP/debug.binlog"\n',
+                 "- run: dotnet build --configuration Release -bl:${{ runner.temp }}/release.binlog",
+                 judge + '"$RUNNER_TEMP/release.binlog"\n']
+        at = 0
+        for text in order:
+            self.assertIn(text, self.TEXT[at:], text)
+            at = self.TEXT.index(text, at) + len(text)
+        self.assertNotIn("dotnet build", self.TEXT[:self.TEXT.index(order[1])])
+
+    def test_no_judge_step_is_conditional_or_forgiven(self) -> None:
+        for text in ("pin-gate/pin_gate.py", '"$RUNNER_TEMP/debug.binlog"', '"$RUNNER_TEMP/release.binlog"'):
+            whole = step(self.TEXT, text)
+            for key in ("if:", "continue-on-error"):
+                with self.subTest(step=text, key=key):
+                    self.assertNotIn(key, whole)
+        self.assertNotIn("continue-on-error", self.TEXT)
+        # A cache this run wrote would be read by the base branch's runs.
+        self.assertNotIn("actions/cache", self.TEXT)
+        self.assertIsNone(re.search(r"^\s+cache(-[a-z-]+)?:", self.TEXT, re.MULTILINE))
+
+    def test_it_judges_on_both_operating_systems(self) -> None:
+        # A condition can key an import on the operating system, as in the host job.
+        self.assertIn("os: [ubuntu-latest, windows-latest]", self.TEXT)
+        self.assertIn("runs-on: ${{ matrix.os }}", self.TEXT)
 
 
 def main_red_needs(text: str) -> tuple[list[str], list[str]]:
