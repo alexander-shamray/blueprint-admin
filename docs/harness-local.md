@@ -120,21 +120,22 @@ content, does not close: it can name its own version with `VersionOverride`,
 opt out of central management or add a feed. `.github/pin-gate/` refuses each
 in CI. A session can edit that gate too, since `.github/**` is not denied here,
 a deny on it being a new stop on ordinary CI work, so its enforcing run takes
-both judges from the base commit, in `pin-gate.yml`, a `pull_request_target`
-workflow the pull request cannot alter (#886); the README there says what that
+both judges from the base commit, in `pin-gate.yml`, a `workflow_run`
+workflow the pull request cannot alter (#886, #967); the README there says what that
 still leaves to the review. `/style-pass` used to deny `*.csproj` in its
 frontmatter; a managed command has no per-target line and a settings deny
 would also stop `/ship`, so that is lost.
 
-**`pin-gate.yml` is this target's one `pull_request_target` workflow**
-(#886). `docs/harness-boundaries.md` says, under *Headless dispatched
-sessions*, that no workflow here runs on that event, and under *Managed files*
-it sets verdicts posted from one aside for the gates as a redesign. The first
-sentence's conclusion still holds: this job files no issue, holds read grants
-alone, and refuses a fork's head before any checkout. The sentence itself is
-untrue here, and correcting it is the managed text's owner's job,
-blueprint-harness#787. The cache this event would expose is closed by keeping
-none, as the pin gate's README says.
+**`pin-gate.yml` posts verdicts from a `workflow_run` workflow** (#886,
+#967). `docs/harness-boundaries.md` sets verdicts posted from one aside, under
+*Managed files*, as a redesign for the gates; this target took it for the pin
+gate alone, once GitHub's default policy left `pull_request_target`, its first
+trigger, never starting. Its judging legs hold read grants alone and refuse a
+fork's head before any checkout; the two jobs that write commit statuses run
+nothing of the head; and it files no issue, so the red-main filers' reading of
+`workflow_run` under *Headless dispatched sessions* does not reach it. The
+cache this event would expose is closed by keeping none, as the pin gate's
+README says.
 
 **The files MSBuild and NuGet load without being asked are denied by name**
 (#311). `Directory.Build.rsp`, `NuGet.Config` in each casing and the solution's
