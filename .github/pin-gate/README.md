@@ -179,33 +179,45 @@ generates rather than tracks.
 ## How it runs
 
 **`pin-gate.yml` is the enforcing run, and its judges are the base commit's
-copies** (#886). It runs on `pull_request_target`, which takes the workflow
-from the base branch, so a pull request that edits it, either judge or
-`ci.yml` is still judged by what `main` holds. On each operating system it
-takes both judges out of the base commit, runs the static read on the head
-before any of the head's code runs, then builds Debug and Release and judges
-each log before the next build restores. A base carrying no judge fails
-rather than falling back to the head's copy. Its two checks, `pin-gate
-(ubuntu-latest)` and `pin-gate (windows-latest)`, hold the merge once `main`'s
-ruleset requires them (#962). It does not hold the restore: `ci.yml`'s jobs
-restore in parallel, as they already build and run the pull request's own
+copies** (#886). It runs on `workflow_run`, as `ci.yml` starts on a pull
+request, which takes the workflow from the default branch, so a pull request
+that edits it, either judge or `ci.yml` is still judged by what `main` holds.
+It stands where `pull_request_target` stood, which GitHub's default policy
+blocks on a public repository, so the workflow never started (#967). On each
+operating system it takes both judges out of the default branch's commit the
+workflow came from, runs the static read on the head before any of the head's
+code runs, then builds Debug and Release and judges each log before the next
+build restores. A base carrying no judge fails rather than falling back to the
+head's copy. A run that `ci.yml` started on any event but a pull request
+judges nothing.
+
+Its verdicts, `pin-gate (ubuntu-latest)` and `pin-gate (windows-latest)`, are
+commit statuses on the head: pending when the run starts, then each leg's own
+conclusion, where only a pass passes. A `workflow_run` workflow's own check
+runs land on the default branch's commit, not the head, so the legs are named
+`judge (…)` and a last job posts the statuses. They hold the merge once
+`main`'s ruleset requires them (#962). It does not hold the restore: `ci.yml`'s
+jobs restore in parallel, as they already build and run the pull request's own
 code, which is the residual above.
 
-`pull_request_target` runs beside the base's token, which this job holds to
-reading the repository and the packages its restore reads. A head from a
-fork is refused before anything is checked out, as the gates' report legs
-refuse one, so the build that runs beside that token is a branch of this
-repository, whose author holds more than it grants. That build runs in the
-base branch's cache scope, where its code could write an entry `main`'s runs
-then restore, so no workflow here keeps a cache: `ci.yml`'s `web` and `smoke`
-jobs install from the registry, every `setup-node` turns its automatic cache
-off, and the suite holds every workflow to both.
+`workflow_run` runs beside the default branch's token, whatever run it heard,
+which the judging legs hold to reading the repository and the packages their
+restore reads. Only the two jobs that post a status write, and they check out
+and run nothing of the head. A head from a fork is refused before anything is
+checked out, as the gates' report legs refuse one, so the build that runs
+beside that token is a branch of this repository, whose author holds more than
+it grants; no status is posted for a fork's head, which may be a commit a
+branch here also holds, so its verdict stays missing. That build runs in the default branch's cache scope, where its code
+could write an entry `main`'s runs then restore, so no workflow here keeps a
+cache: `ci.yml`'s `web` and `smoke` jobs install from the registry, every
+`setup-node` turns its automatic cache off, and the suite holds every workflow
+to both.
 
 What it does not hold, against intent. The static read runs before the
 head's code, but the build's judge reads what the head's build wrote, so a
 project written to rewrite its own job's files after it runs is not refused
 here; it is a project-file diff, and the review reads it. A branch can also
-add a workflow whose job posts a passing check under the same name, the
+add a workflow whose job posts a passing status or check under the same name, the
 residual `docs/harness-boundaries.md` accepts for the gates' check names.
 And a change that relaxes a judge is itself judged by the copy it relaxes,
 so it lands before the tree that needs it.

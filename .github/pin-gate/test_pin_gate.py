@@ -482,11 +482,11 @@ class TheTree(unittest.TestCase):
                 self.assertEqual(main([]), 1)
 
 
-def job(name: str) -> str:
-    """One job's block of ci.yml, from its key to the next job's."""
-    text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+def job(name: str, workflow: str = "ci.yml") -> str:
+    """One job's block of a workflow, ci.yml unless named, from its key to the next job's."""
+    text = (ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8")
     match = re.search(rf"^  {name}:\n(.*?)(?=^  [a-z-]+:\n|\Z)", text, re.MULTILINE | re.DOTALL)
-    assert match, f"ci.yml has no {name} job"
+    assert match, f"{workflow} has no {name} job"
     return match.group(1)
 
 
@@ -611,30 +611,70 @@ class TheEnforcingWorkflow(unittest.TestCase):
 
     TEXT = (ROOT / ".github/workflows/pin-gate.yml").read_text(encoding="utf-8")
 
-    def test_it_runs_on_pull_request_target_alone(self) -> None:
-        # The base branch's copy of the workflow runs, never the head's.
+    def test_it_runs_on_ci_starting_alone(self) -> None:
+        # The default branch's copy of the workflow runs, never the head's; `pull_request_target`,
+        # which also would, is blocked by GitHub's default policy on a public repository (#967).
         on = self.TEXT[self.TEXT.index("\non:\n"):self.TEXT.index("\npermissions:")]
-        self.assertEqual(["pull_request_target"], re.findall(r"^  ([a-z_]+):", on, re.MULTILINE))
+        self.assertEqual(["workflow_run"], re.findall(r"^  ([a-z_]+):", on, re.MULTILINE))
+        self.assertIn("    workflows: [ci]\n    types: [requested]\n", on)
+        # The run it hears is ci.yml's, by that workflow's name.
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertTrue(ci.startswith("name: ci\n"))
 
-    def test_its_token_reads_and_writes_nothing_else(self) -> None:
+    def test_every_job_holds_a_pull_requests_run_alone(self) -> None:
+        self.assertIn("    if: github.event.workflow_run.event == 'pull_request'\n", job("pin-gate", "pin-gate.yml"))
+        # No status is written for a fork's head, a commit a branch here may also hold.
+        self.assertIn("    if: >-\n      github.event.workflow_run.event == 'pull_request' &&\n"
+                      "      github.event.workflow_run.head_repository.full_name == github.repository\n",
+                      job("pending", "pin-gate.yml"))
+        # The verdict waits on `pending`, so it is skipped wherever `pending` was.
+        self.assertIn("    needs: [pending, pin-gate]\n    if: always() && needs.pending.result == 'success'\n",
+                      job("report", "pin-gate.yml"))
+
+    def test_its_token_writes_statuses_alone_and_only_where_nothing_of_the_head_runs(self) -> None:
         self.assertIn("\npermissions: {}\n", self.TEXT)
-        self.assertIn("    permissions:\n      contents: read\n      packages: read\n    steps:", self.TEXT)
-        self.assertIsNone(re.search(r":\s*write\b", self.TEXT))
+        self.assertIn("    permissions:\n      contents: read\n      packages: read\n    steps:",
+                      job("pin-gate", "pin-gate.yml"))
+        self.assertEqual(["statuses", "statuses"], re.findall(r"(\w+):\s*write\b", self.TEXT))
+        for name in ("pending", "report"):
+            block = job(name, "pin-gate.yml")
+            with self.subTest(job=name):
+                self.assertIn("      statuses: write\n", block)
+                for text in ("actions/checkout@", "dotnet", "python", "contents:", "packages:"):
+                    self.assertNotIn(text, block)
+
+    def test_the_verdicts_are_the_checks_962_requires_posted_on_the_head(self) -> None:
+        for name in ("pending", "report"):
+            block = job(name, "pin-gate.yml")
+            with self.subTest(job=name):
+                self.assertIn("for os in ubuntu-latest windows-latest; do", block)
+                self.assertIn('-f context="pin-gate ($os)"', block)
+                self.assertIn('"repos/$REPO/statuses/$HEAD_SHA"', block)
+                self.assertIn("HEAD_SHA: ${{ github.event.workflow_run.head_sha }}", block)
+        # The legs carry another name, since their own check runs land on the default branch's commit.
+        self.assertIn("    name: judge (${{ matrix.os }})\n", job("pin-gate", "pin-gate.yml"))
+        report = job("report", "pin-gate.yml")
+        self.assertIn('-v name="judge ($os)"', report)
+        # Only a leg that passed passes; a cancelled, skipped or missing one is an error.
+        self.assertIn("success) state=success;", report)
+        self.assertIn("failure) state=failure;", report)
+        self.assertIn("*) state=error;", report)
 
     def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
         refusal = self.TEXT.index('if [ "$HEAD_REPO" != "$REPO" ]; then')
         self.assertLess(refusal, self.TEXT.index("actions/checkout@"))
-        self.assertIn("HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}", self.TEXT)
+        self.assertIn("HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}", self.TEXT)
 
     def test_the_head_is_checked_out_with_no_token(self) -> None:
         checkout = step(self.TEXT, "actions/checkout@")
-        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", checkout)
+        self.assertIn("ref: ${{ github.event.workflow_run.head_sha }}", checkout)
         self.assertIn("persist-credentials: false", checkout)
         self.assertIn("fetch-depth: 0", checkout)
 
     def test_both_judges_come_from_the_base_commit_and_never_the_head(self) -> None:
         take = step(self.TEXT, "Take both judges from the base commit")
-        self.assertIn("BASE_SHA: ${{ github.event.pull_request.base.sha }}", take)
+        # Under `workflow_run`, `github.sha` is the default branch's commit this workflow was taken from.
+        self.assertIn("BASE_SHA: ${{ github.sha }}", take)
         self.assertIn("for judge in pin_gate.py judge_build.py; do", take)
         self.assertIn(TAKE_FROM_BASE, take)
         self.assertIn('if [ ! -s "$out/$judge" ]; then', take)

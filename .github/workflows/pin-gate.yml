@@ -1,30 +1,66 @@
 name: pin-gate
 
 # The pin gate's enforcing run (.github/pin-gate/README.md, *How it runs*).
-# `pull_request_target` takes this workflow from the base branch, never the
-# head, and both judges come from the base commit, so a branch that edits
-# this file, a judge or `ci.yml` is still judged by the copies `main` holds.
+# `workflow_run` takes this workflow from the default branch, never the head,
+# and both judges come from that branch's commit, so a branch that edits this
+# file, a judge or `ci.yml` is still judged by the copies `main` holds. It
+# stands where `pull_request_target` stood (#886), which GitHub's default
+# policy blocks on a public repository (#967). `requested` starts it as soon as
+# `ci` starts on a pull request, not once `ci` ends.
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [ci]
+    types: [requested]
 
-# `pull_request_target` runs beside the base's token, and this job builds the
-# head, so the token reads and writes nothing else: the restore reads
-# blueprint-backend's packages, as in `ci.yml`, and nothing is checked out
-# until the head is known to be this repository's own branch.
+# `workflow_run` runs beside the default branch's token whatever run it heard,
+# so each job asks for its own grants: the judging legs read the repository and
+# the packages their restore reads, as in `ci.yml`, and only the two jobs that
+# post a verdict, which check out and run nothing of the head, write statuses.
 permissions: {}
 
-# As `ci.yml`'s group: a newer push cancels the head it superseded, and a
-# rerun has a group of its own, so rerunning a stale head cannot cancel the
-# newest head's required check.
+# A newer push cancels the head it superseded; a rerun has a group of its own,
+# so rerunning a stale head cannot cancel the newest head's verdict.
 concurrency:
   group: >-
-    pin-gate-${{ github.event.pull_request.number }}${{
+    pin-gate-${{ github.event.workflow_run.head_repository.full_name }}-${{
+    github.event.workflow_run.head_branch }}${{
     github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # A run that ran on any event but a pull request has no head to hold, so
+  # every job is skipped there, `main`'s own pushes included. Nor is a status
+  # posted for a fork's head, which can be a commit a branch here also holds:
+  # its legs refuse it, and the verdict stays missing, which holds the merge.
+  pending:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Mark both verdicts pending on the head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          for os in ubuntu-latest windows-latest; do
+            gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" \
+              -f state=pending -f context="pin-gate ($os)" -f target_url="$RUN_URL" \
+              -f description="judging the head with the default branch's judges" > /dev/null
+          done
+
   pin-gate:
+    if: github.event.workflow_run.event == 'pull_request'
+    # Not `pin-gate (…)`: this run's own check runs land on the default
+    # branch's commit, and the verdicts the head carries are `report`'s.
+    name: judge (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -41,7 +77,7 @@ jobs:
       - name: The head is a branch of this repository
         shell: bash
         env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
           REPO: ${{ github.repository }}
         run: |
           if [ "$HEAD_REPO" != "$REPO" ]; then
@@ -49,28 +85,30 @@ jobs:
             exit 1
           fi
 
-      # The head, which is what lands, with the history that holds the base
-      # commit the judges come from. No token is left in its git config.
+      # The head, which is what lands, with the history of every branch, so
+      # the default branch's commit the judges come from is here. No token is
+      # left in its git config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
 
+      # The base is the default branch's commit this workflow was taken from.
       # No fallback to the head's copy: `main` carries both judges, so only a
       # base older than them reaches this, and the head's copy is the one
       # this workflow exists not to trust.
       - name: Take both judges from the base commit
         shell: bash
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/pin-gate"
           mkdir -p "$out"
           for judge in pin_gate.py judge_build.py; do
             if ! git cat-file -e "$BASE_SHA:.github/pin-gate/$judge" 2>/dev/null; then
-              echo "::error::base commit $BASE_SHA carries no .github/pin-gate/$judge; rebase onto a base that has it"
+              echo "::error::base commit $BASE_SHA carries no .github/pin-gate/$judge"
               exit 1
             fi
             git show "$BASE_SHA:.github/pin-gate/$judge" > "$out/$judge"
@@ -81,7 +119,7 @@ jobs:
             fi
           done
           if ! git diff --quiet "$BASE_SHA" -- .github/pin-gate/ .github/workflows/pin-gate.yml; then
-            echo "::notice::this pull request modifies the pin gate or its workflow; the judges below are the copies at $BASE_SHA"
+            echo "::notice::the head's pin gate or its workflow differs from $BASE_SHA; the judges below are the copies at $BASE_SHA"
           fi
           echo "enforcing with the judges as of $BASE_SHA"
 
@@ -113,3 +151,42 @@ jobs:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - shell: bash
         run: python -I "$RUNNER_TEMP/pin-gate/judge_build.py" "$RUNNER_TEMP/release.binlog"
+
+  # The verdicts the pull request shows, `pin-gate (ubuntu-latest)` and
+  # `pin-gate (windows-latest)`, posted on the head as commit statuses from a
+  # job that runs none of the head's code: each leg's own conclusion, read
+  # from this run. Anything but a pass, a cancelled or skipped leg included,
+  # is not one.
+  report:
+    needs: [pending, pin-gate]
+    if: always() && needs.pending.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      statuses: write
+    steps:
+      - name: Post each leg's verdict on the head
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          legs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | [.name, (.conclusion // "none")] | @tsv')
+          for os in ubuntu-latest windows-latest; do
+            conclusion=$(printf '%s\n' "$legs" | awk -F'\t' -v name="judge ($os)" '$1 == name { print $2 }')
+            case "$conclusion" in
+              success) state=success; description="the default branch's judges passed the head" ;;
+              failure) state=failure; description="a judge refused the head, or its build failed" ;;
+              *) state=error; description="the leg did not finish: ${conclusion:-no such job}" ;;
+            esac
+            gh api --method POST "repos/$REPO/statuses/$HEAD_SHA" \
+              -f state="$state" -f context="pin-gate ($os)" -f target_url="$RUN_URL" \
+              -f description="$description" > /dev/null
+          done
