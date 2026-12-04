@@ -10,8 +10,8 @@ project file evaluated after the pin file can set `VersionOverride`, turn
 central management off for itself and take a `Version=`, add a feed, or
 import a file that does any of these (#547). The edit guard keeps the
 unattended commands to the pin file's version data, but not out of a
-`.csproj`, which `/ship` edits; this gate is what refuses the version that would otherwise reach
-`main` past a review that did not read for it.
+`.csproj`, which `/ship` edits; this gate is what refuses the version that
+would otherwise reach `main` past a review that did not read for it.
 
 ## What it refuses
 
