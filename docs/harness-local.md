@@ -185,16 +185,6 @@ manifests*). `test_the_dependency_manifests_are_named_and_not_denied` holds the
 list and the absence of a deny together, so the props file is never left with
 neither guard.
 
-**Install scripts run under `npm ci` here** (#950). *Dependency manifests*
-admits a version change on the ground that the tracked `.npmrc` turns install
-scripts off. `src/Admin.Web/.npmrc` sets only `save-exact`, so `spa-ci.sh` and
-CI's `npm ci` run every `preinstall` and `postinstall` that a lockfile entry
-carries. A version that a session or Dependabot moves is therefore code that
-runs at the next install. The `resolved` and `sha512` that `TheLockfile` holds
-pin what arrives, not what it does. Turning install scripts off is an edit to
-the denied `.npmrc`, and the build has to be shown to work without lifecycle
-scripts first, so it is the owner's change.
-
 **The auto-mode classifier has refused `/ship`'s merge, and no grant in this
 tree answers it** (#613). Under a user-level `"defaultMode": "auto"`,
 `gh-pr-merge.sh` was refused as "Merge Without Review" with every step 6 gate
