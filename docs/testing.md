@@ -142,6 +142,14 @@ directories rather than listing them, fails on finding none, and then runs the
 plan-size gate itself. Each suite runs locally as `python -m unittest` in its
 directory; `harness-checks.sh` runs only the four gate suites its list names.
 
+`.github/comment-gate/test_comment_gate_admin.py` is this repository's own
+suite beside the comment gate's: it holds every tracked C# line to the gate's
+width, against the record `width_baseline_admin.txt` keeps of the lines already
+over it. Its docstring says why the record is keyed by text and only shrinks.
+A line over the width that the record does not hold is wrapped, never recorded;
+`py -3.12 .github/comment-gate/test_comment_gate_admin.py --record` drops what
+the tree no longer holds, in a change that may reach `.github/**`.
+
 The `workflow-lint` job in `ci.yml` runs `actionlint` over the workflows, after
 requiring it to fail on `.github/workflow-lint/broken-reference.yml`. What it
 reads and claims is [its README](../.github/workflow-lint/README.md)'s.
