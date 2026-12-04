@@ -667,6 +667,24 @@ class TheEnforcingWorkflow(unittest.TestCase):
         self.assertNotIn("actions/cache", self.TEXT)
         self.assertIsNone(re.search(r"^\s+cache(-[a-z-]+)?:", self.TEXT, re.MULTILINE))
 
+    def test_no_workflow_keeps_a_cache_this_run_could_poison(self) -> None:
+        # This job builds the head in the base branch's cache scope, so any
+        # cache a workflow restores there is one the head's code could write.
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                self.assertNotIn("actions/cache", text)
+                self.assertIsNone(re.search(r"^\s+cache(-dependency-path)?:", text, re.MULTILINE))
+                # setup-node caches unasked once a package.json names npm.
+                self.assertEqual(text.count("actions/setup-node@"), text.count("package-manager-cache: false"))
+
+    def test_the_cache_reading_sees_a_cache(self) -> None:
+        text = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertGreater(text.count("actions/setup-node@"), 0)
+        added = text.replace("package-manager-cache: false", "cache: npm", 1)
+        self.assertIsNotNone(re.search(r"^\s+cache(-dependency-path)?:", added, re.MULTILINE))
+        self.assertNotEqual(added.count("actions/setup-node@"), added.count("package-manager-cache: false"))
+
     def test_it_judges_on_both_operating_systems(self) -> None:
         # A condition can key an import on the operating system, as in the host job.
         self.assertIn("os: [ubuntu-latest, windows-latest]", self.TEXT)
