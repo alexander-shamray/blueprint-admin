@@ -81,9 +81,10 @@ public sealed partial class LiteralDriftTests
         string simulator = Backend.Read("deploy", "compose", "psp-simulator", "README.md");
 
         simulator.ShouldContain("`/__admin/requests`");
-        simulator.ShouldContain("`psp_` followed by the request's `Idempotency-Key`");
-        Backend.Read("src", "Services", "Payments", "Payments.Application", "Provider", "AuthorisationRequest.cs")
-            .ShouldContain("""IdempotencyKey => $"authorise:{OrderId}";""");
+        Backend.Read("deploy", "compose", "psp-simulator", "mappings", "start-authorised.json")
+            .ShouldContain("psp_{{request.headers.Idempotency-Key}}");
+        Backend.Read("src", "Services", "Payments", "Payments.Application", "Provider", "StartRequest.cs")
+            .ShouldContain("""IdempotencyKey => $"start:{OrderId}";""");
     }
 
     [Fact]
