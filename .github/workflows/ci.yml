@@ -127,6 +127,19 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: src/Admin.Web/package-lock.json
+      # setup-node leaves the npm bundled with .nvmrc's Node, and reads package.json's `packageManager` only to pick a
+      # cache. That field names the npm that writes the lockfile, here and for Dependabot, and an older npm's `npm ci`
+      # can refuse a lockfile a newer one wrote, so each job that installs from the lockfile installs that npm first.
+      # The `smoke` and `commits` jobs run the same step.
+      - name: Install the npm package.json names
+        run: |
+          pm=$(node -p "require('./package.json').packageManager")
+          if [[ ! $pm =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json's packageManager is '$pm', not an exact npm@<x.y.z>"
+            exit 1
+          fi
+          npm install -g "$pm"
+          npm --version
       - run: npm ci
       # High and critical only, dev dependencies included: the same toolchain runs on a developer's machine beside the
       # realm passwords, and this is where an advisory in it is caught. Dependabot security updates (a repository
@@ -152,6 +165,17 @@ jobs:
       - run: dotnet build
         env:
           GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # The npm package.json names, as in the `web` job.
+      - name: Install the npm package.json names
+        working-directory: src/Admin.Web
+        run: |
+          pm=$(node -p "require('./package.json').packageManager")
+          if [[ ! $pm =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json's packageManager is '$pm', not an exact npm@<x.y.z>"
+            exit 1
+          fi
+          npm install -g "$pm"
+          npm --version
       - run: npm ci
         working-directory: src/Admin.Web
       - run: npm run build
@@ -206,6 +230,17 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
+      # The npm the head's package.json names, as in the `web` job, for every commit's `npm ci`.
+      - name: Install the npm package.json names
+        working-directory: src/Admin.Web
+        run: |
+          pm=$(node -p "require('./package.json').packageManager")
+          if [[ ! $pm =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::package.json's packageManager is '$pm', not an exact npm@<x.y.z>"
+            exit 1
+          fi
+          npm install -g "$pm"
+          npm --version
       - name: Every commit before the head builds
         shell: bash
         env:
