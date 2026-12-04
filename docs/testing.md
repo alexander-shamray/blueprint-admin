@@ -145,10 +145,12 @@ directory; `harness-checks.sh` runs only the four gate suites its list names.
 `.github/comment-gate/test_comment_gate_admin.py` is this repository's own
 suite beside the comment gate's: it holds every tracked C# line to the gate's
 width, against the record `width_baseline_admin.txt` keeps of the lines already
-over it. Its docstring says why the record is keyed by text and only shrinks.
-A line over the width that the record does not hold is wrapped, never recorded;
+over it. Its docstring says why the record is keyed by text.
 `py -3.12 .github/comment-gate/test_comment_gate_admin.py --record` drops what
-the tree no longer holds, in a change that may reach `.github/**`.
+the tree no longer holds, in a change that may reach `.github/**`, and adds
+nothing. Nothing but review stops a change that reaches `.github/**` adding a
+digest by hand, so review refuses one: a line over the width is wrapped, never
+recorded.
 
 The `workflow-lint` job in `ci.yml` runs `actionlint` over the workflows, after
 requiring it to fail on `.github/workflow-lint/broken-reference.yml`. What it
