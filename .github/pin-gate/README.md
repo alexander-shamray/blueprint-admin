@@ -157,7 +157,7 @@ A build the judge is not handed. It sees `pin-gate.yml`'s and the `host`
 job's builds (Debug and Release on both operating systems, the same pair in
 each) and each earlier commit's Release build
 in `commits`, and no other: `drift` builds one test project alone and
-`smoke` builds Debug on Linux, and neither log is judged, as neither job's
+`smoke-shard` builds Debug on Linux, and neither log is judged, as neither job's
 restore holds the merge (*How it runs*). So a condition keyed on a context no
 judged build has, such as one project built alone rather than through the
 solution, or a developer's environment, imports what no judged log
@@ -210,8 +210,8 @@ it grants; no status is posted for a fork's head, which may be a commit a
 branch here also holds, so its verdict stays missing. That build runs in the
 default branch's cache scope, where its code could write an entry `main`'s
 runs then restore, so no workflow here keeps a cache: `ci.yml`'s `web` and
-`smoke` jobs install from the registry, every `setup-node` turns its automatic
-cache off, and the suite holds every workflow to both.
+`smoke-shard` jobs install from the registry, every `setup-node` turns its
+automatic cache off, and the suite holds every workflow to both.
 
 What it does not hold, against intent. The static read runs before the
 head's code, but the build's judge reads what the head's build wrote, so a
