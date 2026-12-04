@@ -124,13 +124,13 @@ under the same name: that is the review's to read.
 **A project file stays editable, and the pin gate is what holds it** (#542,
 #547). `*.csproj` is MSBuild that `host-checks.sh` runs, the same class of input
 as `src/**`, and a supply-chain input that `Directory.Packages.props`, judged by
-content, does not close: it can name its own version with `VersionOverride`, opt out of
-central management or add a feed. `.github/pin-gate/` refuses each in CI. A
-session can edit that gate too, since `.github/**` is not denied here, a deny on
-it being a new stop on ordinary CI work: CI's read of the head and the review
-hold it. `/style-pass` used to deny `*.csproj` in its frontmatter; a managed
-command has no per-target line and a settings deny would also stop `/ship`, so
-that is lost.
+content, does not close: it can name its own version with `VersionOverride`,
+opt out of central management or add a feed. `.github/pin-gate/` refuses each
+in CI. A session can edit that gate too, since `.github/**` is not denied here,
+a deny on it being a new stop on ordinary CI work: CI's read of the head and the
+review hold it. `/style-pass` used to deny `*.csproj` in its frontmatter; a
+managed command has no per-target line and a settings deny would also stop
+`/ship`, so that is lost.
 
 **The files MSBuild and NuGet load without being asked are denied by name**
 (#311). `Directory.Build.rsp`, `NuGet.Config` in each casing and the solution's
@@ -182,9 +182,9 @@ list and the absence of a deny together, so the props file is never left with
 neither guard.
 
 **Install scripts run under `npm ci` here** (#950). *Dependency manifests*
-admits a version change on the ground that the tracked `.npmrc` turns install scripts
-off. `src/Admin.Web/.npmrc` sets only `save-exact`, so `spa-ci.sh` and CI's
-`npm ci` run every `preinstall` and `postinstall` that a lockfile entry
+admits a version change on the ground that the tracked `.npmrc` turns install
+scripts off. `src/Admin.Web/.npmrc` sets only `save-exact`, so `spa-ci.sh` and
+CI's `npm ci` run every `preinstall` and `postinstall` that a lockfile entry
 carries. A version that a session or Dependabot moves is therefore code that
 runs at the next install. The `resolved` and `sha512` that `TheLockfile` holds
 pin what arrives, not what it does. Turning install scripts off is an edit to
