@@ -349,19 +349,16 @@ class HarnessChecksFindsAGenericPyLauncher(unittest.TestCase):
 
     HELPER = SCRIPTS / "harness-checks.sh"
 
-    def test_the_probe_order_matches_the_hook_launcher(self):
-        code = "\n".join(
-            line for line in self.HELPER.read_text(encoding="utf-8").splitlines()
-            if not line.lstrip().startswith("#"))
-        py312 = code.find("py -3.12")
-        py3 = code.find("py -3 ")
-        python3 = code.find("command -v python3")
-        python = code.find("command -v python ")
-        self.assertNotEqual(py312, -1)
-        self.assertNotEqual(py3, -1)
-        self.assertLess(py312, py3)
-        self.assertLess(py3, python3)
-        self.assertLess(python3, python)
+    def test_each_check_script_takes_the_payload_s_rule(self):
+        # The order and the floor are pick-python.sh's, held by the payload's
+        # test_pick_python; a copy here would be a second one to drift.
+        for name in ("harness-checks.sh", "host-checks.sh", "npm-checks.sh"):
+            with self.subTest(name=name):
+                code = "\n".join(
+                    line for line in (SCRIPTS / name).read_text(encoding="utf-8").splitlines()
+                    if not line.lstrip().startswith("#"))
+                self.assertRegex(code, r'(?m)^\. "\$root/\.claude/scripts/pick-python\.sh"$')
+                self.assertIn("pick_python", code)
 
     def test_a_py_with_only_3_13_still_runs_the_suite(self):
         bin_dir = Path(tempfile.mkdtemp(prefix="harness-py-"))

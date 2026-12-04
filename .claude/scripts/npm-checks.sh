@@ -44,19 +44,21 @@ mode="${1:-all}"
 root="$(git rev-parse --show-toplevel)"
 cd "$root/src/Admin.Web"
 
+# Python is chosen by the payload's one rule (docs/harness-boundaries.md,
+# *The guard launcher*).
+. "$root/.claude/scripts/pick-python.sh"
+
 # One line of how long this run took and how it ended, outside every checkout
 # (docs/harness-boundaries.md, *The suite's shard runner*). The exit stays the
 # checks': a record that cannot be made is said and never changes it.
 record_run() {
   code=$?
-  for py in "py -3.12" "py -3" python3 python; do
-    if $py -c 'import sys; sys.exit(sys.version_info < (3, 12))' >/dev/null 2>&1; then
-      $py "$root/.claude/scripts/harness_timings.py" record --script npm-checks.sh \
-        --mode "$mode" --wall "$SECONDS" --exit "$code" || true
-      exit "$code"
-    fi
-  done
-  echo "npm-checks.sh: no Python 3.12+, so the run's time was not recorded" >&2
+  if pick_python; then
+    $python "$root/.claude/scripts/harness_timings.py" record --script npm-checks.sh \
+      --mode "$mode" --wall "$SECONDS" --exit "$code" || true
+  else
+    echo "npm-checks.sh: no Python 3.12+, so the run's time was not recorded" >&2
+  fi
   exit "$code"
 }
 trap record_run EXIT
