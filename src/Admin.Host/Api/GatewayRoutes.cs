@@ -13,11 +13,13 @@ public static class GatewayRoutes
     public const string Direct = "direct, anonymous";
 
     // Method null is "any method". A prefix ends in '/' (a catch-all route) so /api/v1/catalogue does not match
-    // /api/v1/catalog; a path with no trailing '/' is a route with no catch-all and matches only itself. The first
-    // row that matches wins, so an exact path sits above the prefix it would otherwise fall under.
+    // /api/v1/catalog; a path with no trailing '/' is a route with no catch-all and matches only itself, a segment in
+    // braces standing for any one segment. The first row that matches wins, so an exact path sits above the prefix it
+    // would otherwise fall under.
     internal static readonly (string? Method, string Prefix, string Policy)[] Routes =
     [
         ("GET", "/api/v1/catalog/products/mine", "authenticated"),
+        ("GET", "/api/v1/payments/{orderId}/action", "authenticated"),
         ("GET", "/api/v1/catalog/", "anonymous"),
         ("POST", "/api/v1/catalog/", "authenticated"),
         ("PUT", "/api/v1/catalog/", "authenticated"),
@@ -31,7 +33,7 @@ public static class GatewayRoutes
     /// <summary>The row a gateway route copies: the path up to its catch-all, or the whole path when it has none.</summary>
     internal static string PrefixOf(string routePath)
     {
-        int catchAll = routePath.IndexOf('{', StringComparison.Ordinal);
+        int catchAll = routePath.IndexOf("{*", StringComparison.Ordinal);
 
         return catchAll < 0 ? routePath : routePath[..catchAll];
     }
@@ -44,7 +46,7 @@ public static class GatewayRoutes
         {
             bool exact = !prefix.EndsWith('/');
             bool matches = exact
-                ? string.Equals(path, prefix + "/", StringComparison.OrdinalIgnoreCase)
+                ? IsExactly(prefix, path)
                 : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
             if ((routeMethod is null || routeMethod == method) && matches)
@@ -54,5 +56,16 @@ public static class GatewayRoutes
         }
 
         return NoRoute;
+    }
+
+    /// <summary>Whether a path is the one an exact row names, segment by segment, where a braced segment takes any one.</summary>
+    private static bool IsExactly(string row, string path)
+    {
+        string[] wanted = row.Split('/');
+        string[] given = path.TrimEnd('/').Split('/');
+
+        return wanted.Length == given.Length && wanted.Zip(given).All(pair => pair.First.StartsWith('{')
+            ? pair.Second.Length > 0
+            : string.Equals(pair.First, pair.Second, StringComparison.OrdinalIgnoreCase));
     }
 }
