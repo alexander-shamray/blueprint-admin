@@ -25,10 +25,9 @@ A branch's type falls out of what it touched: `docs/**` alone is `docs/`;
 `tools/**`, CI, `.mcp.json`, `.codeindexignore`, `src/Admin.Web/package.json`,
 `src/Admin.Web/eslint.config.js` and `src/Admin.Web/.prettierrc` are `chore/`;
 `src/Admin.Host/**`, `src/Admin.Mcp/**`, `src/Admin.Web/**` and `tests/**` are
-`feat(<scope>)/`, `fix/` or `refactor/`, as the diff decides. A branch a
-helper forks takes the helper's name whatever it touched: a `/deps` repair is
-`fix/deps-<cause>-<issue>` (`docs/commands/deps.md`), a `/dispatch` group
-`chore/dispatch-<slug>`.
+`feat(<scope>)/`, `fix/` or `refactor/`, as the diff decides. A `/deps`
+repair is the exception: the night forks it as `fix/deps-<cause>-<issue>`
+whatever it touched (`docs/commands/deps.md`).
 
 ## Ship checks
 
