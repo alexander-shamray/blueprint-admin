@@ -193,6 +193,27 @@ class TheRefusalsMirrorTheGate(Case):
                 self.assertEqual("", result.stdout, "a refusal prints no verdict")
                 self.assertTrue(phrase in gate, f"the Python gate no longer carries {phrase!r}")
 
+    # Refusals of the whole body rather than of a cell: (case, body, phrase).
+    BODY_REFUSALS = (
+        ("a row in a fence after a list item", "- item\n\n```\n| Class | A |\n```\n\n" + body(),
+         "a Class or Touch set row sits in a fenced block after a list, block quote or HTML block"),
+        ("a row after an HTML comment left open", "<!--\n" + body(),
+         "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
+        ("a lone carriage return", body().replace("| Touch set", "\r| Touch set"),
+         "the body carries a carriage return that is not part of a CRLF line ending"),
+    )
+
+    def test_each_body_refusal_is_in_the_shell_copy_and_the_gate(self):
+        gate = re.sub(r'"\s*\n\s*f?"', "", GATE.read_text(encoding="utf-8"))
+        for name, text, phrase in self.BODY_REFUSALS:
+            with self.subTest(case=name):
+                result = self.run_helper(text)
+
+                self.assertEqual(3, result.returncode, f"{name}: {result.stdout!r} {result.stderr!r}")
+                self.assertIn(phrase, result.stderr)
+                self.assertEqual("", result.stdout, "a refusal prints no verdict")
+                self.assertTrue(phrase in gate, f"the Python gate no longer carries {phrase!r}")
+
     def test_the_class_letters_are_spelled_out_not_ranged(self):
         # The case above runs in the host's own locale, so on a C-locale runner it passes whichever way the
         # script spells a class. This reads the script instead: a range over letters collates by locale.
@@ -223,7 +244,9 @@ class TheRefusalsMirrorTheGate(Case):
 
 class TheFencesMirrorTheGate(Case):
     """A row inside a fenced code block is an example, not the table: the gate's `_unfenced` skips it, and so
-    does the helper."""
+    does the helper. Two bodies are refused by both instead: a row in a fence opened after a list item, block
+    quote or HTML block, where GitHub can end the fence sooner and render the row, and a carriage return that
+    does not end a CRLF line, which ends a line for GitHub and not for a line reader."""
 
     def test_a_fenced_example_beside_the_table_is_skipped(self):
         for name, example in (
@@ -257,6 +280,31 @@ class TheFencesMirrorTheGate(Case):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(["class D", "inside docs/a.md"], result.stdout.splitlines())
+
+    def test_a_row_in_a_fence_after_a_container_is_refused_in_any_spelling(self):
+        for container in ("- item", "1. item", "> quote", "<div>"):
+            for row in ("| Class | A |", "  | Class | A |", "Class | A |", "| Touch set | src/** |"):
+                with self.subTest(container=container, row=row):
+                    result = self.run_helper(container + "\n\n```\n" + row + "\n```\n\n" + body("D", "docs/**"))
+
+                    self.assertEqual(3, result.returncode, result.stdout)
+                    self.assertIn("sits in a fenced block after a list", result.stderr)
+                    self.assertEqual("", result.stdout, "a refusal prints no verdict")
+
+    def test_a_fence_before_the_first_container_is_still_skipped(self):
+        # Only a fence opened after a container is refused; one above it is an example as before.
+        result = self.run_helper("```\n| Class | A |\n```\n\n- item\n\n" + body("D", "docs/**"))
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["class D", "inside docs/a.md"], result.stdout.splitlines())
+
+    def test_a_crlf_body_is_read_and_a_lone_carriage_return_is_refused(self):
+        crlf = self.run_helper(body("D", "docs/**").replace("\n", "\r\n"))
+        lone = self.run_helper(body("D", "docs/**").replace("| Touch set", "\r| Touch set"))
+
+        self.assertEqual((0, ["class D", "inside docs/a.md"]), (crlf.returncode, crlf.stdout.splitlines()), crlf.stderr)
+        self.assertEqual((3, ""), (lone.returncode, lone.stdout))
+        self.assertIn("a carriage return that is not part of a CRLF line ending", lone.stderr)
 
 
 if __name__ == "__main__":
