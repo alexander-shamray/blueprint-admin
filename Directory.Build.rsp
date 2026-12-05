@@ -1,0 +1,4 @@
+# Empty on purpose: MSBuild reads the nearest Directory.Build.rsp found by walking up from a
+# build, so this one stops the walk at the root and a file planted above the checkout is
+# never read: docs/harness-local.md, Residuals. Comments alone, the one response file the
+# pin gate admits.
