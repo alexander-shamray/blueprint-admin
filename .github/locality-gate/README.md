@@ -31,6 +31,16 @@ missing row, a repeated one, a class letter outside A-E, a repeated member or
 prose where a path list should be is a refusal naming the row, never its
 content.
 
+The rows read are the ones the page shows as the table. A row in a fenced
+example is skipped, but a row GitHub may show or hide otherwise is refused:
+in a fence opened after a list, block quote or HTML block, after an HTML
+comment left open, after any other HTML block start, or spelled in a form the row
+patterns do not read, indented, without its leading pipe or with a tab beside
+its label. So is a carriage return outside a CRLF ending. `_unfenced` in
+`locality_gate.py` says which lines each refusal reads. The helper's copy of
+the HTML-block and spelling refusals is blueprint-harness#799's, and until a
+sync brings it here the helper passes bodies this gate refuses.
+
 ## The map
 
 The map is read by a parser that accepts the one shape its header states,
