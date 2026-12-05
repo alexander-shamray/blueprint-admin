@@ -58,8 +58,9 @@ _FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 # An HTML block start other than a comment, whose own refusal is `_opens_comment`'s: an element, a closing tag, a
 # processing instruction, a CDATA section or a declaration. As an open comment is, it is never closed here: GitHub
 # folds or drops the markdown a `<details>` or `<script>` holds, past blank lines, and where it ends turns on
-# nesting, quoted attributes and inline context a line reader cannot see.
-_HTML_START = re.compile(r"^ {0,3}<(?:[A-Za-z/?]|![A-Za-z\[])")
+# nesting, quoted attributes and inline context a line reader cannot see. An autolink, whose name holds a `:` or `@`
+# before any space, starts none; an inline tag opening a line of prose is still counted, as GitHub may.
+_HTML_START = re.compile(r"^ {0,3}<(?:(?![^\s<>]*[:@])[A-Za-z]|[/?]|![A-Za-z\[])")
 _MAP_CLASS = re.compile(r"^([A-E]):\s*$")
 _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
 

@@ -246,6 +246,8 @@ class TouchSetGrammar(unittest.TestCase):
             ("void element", "<br>\n\n" + table),
             ("closing tag", "</div>\n\n" + table),
             ("processing instruction", "<?x\n\n| Class | A |\n?>\n\n" + table),
+            ("processing instruction with a colon", "<?x:y\n\n" + table),
+            ("closing tag with a colon", "</x:y>\n\n" + table),
             ("declaration", "<!DOCTYPE html>\n" + table),
             ("cdata", "<![CDATA[\n\n| Class | A |\n]]>\n\n" + table),
             ("script in a fence after a list",
@@ -263,6 +265,8 @@ class TouchSetGrammar(unittest.TestCase):
             ("indented four", "    <div>\n\n" + table),
             ("inline html in prose", "Prose with <b>bold</b>.\n\n" + table),
             ("a lone angle bracket", "< 3 items\n\n" + table),
+            ("an autolink", "<https://github.com/o/r/pull/1>\n\n" + table),
+            ("an email autolink", "<someone@example.com>\n\n" + table),
         ):
             with self.subTest(name=name):
                 self.assertEqual(read_rows(text), (["D"], ["docs/**"]))
