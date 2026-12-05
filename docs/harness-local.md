@@ -57,7 +57,8 @@ jobs, `dotnet test`, `npm test` and `smoke`.
 The checks `/ship` step 6's wait requires: `closure-gate`, `commit-gate`,
 `commits`, `drift`, `harness (macos-latest)`, `harness (ubuntu-latest)`,
 `harness (windows-latest)`, `harness-drift`, `host (ubuntu-latest)`,
-`host (windows-latest)`, `locality-gate`, `smoke` and `web`.
+`host (windows-latest)`, `locality-gate`, `pin-gate (ubuntu-latest)`,
+`pin-gate (windows-latest)`, `smoke` and `web`.
 `rulesets/main.json` in `blueprint-harness` owns what the `main` ruleset
 requires. A check is added here first, so the wait is not short of the ruleset;
 no gate compares the two.
