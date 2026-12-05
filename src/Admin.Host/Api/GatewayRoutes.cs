@@ -58,7 +58,9 @@ public static class GatewayRoutes
         return NoRoute;
     }
 
-    /// <summary>Whether a path is the one an exact row names, segment by segment, where a braced segment takes any one.</summary>
+    /// <summary>
+    /// Whether a path is the one an exact row names, segment by segment, where a braced segment takes any one.
+    /// </summary>
     private static bool IsExactly(string row, string path)
     {
         string[] wanted = row.Split('/');
