@@ -110,6 +110,10 @@ internal static partial class FakeGateway
     [GeneratedRegex("^/api/v1/payments/(?<id>[0-9a-fA-F-]{36})$")]
     private static partial Regex PaymentPath();
 
+    // Payments maps `/{orderId:guid}/action`, so the segment is read as OrderReadPath's is.
+    [GeneratedRegex("^/api/v1/payments/(?<id>[^/]+)/action$")]
+    private static partial Regex PaymentActionPath();
+
     [GeneratedRegex("^/api/v1/privacy/erasure-requests(?:/(?<id>[0-9a-fA-F-]{36})(?<action>/reissue)?)?$")]
     private static partial Regex ErasurePath();
 
@@ -147,6 +151,7 @@ internal static partial class FakeGateway
             ("GET", "/bff/v1/orders") => Authorize(permissions, null, () => FakeHttp.Json(HttpStatusCode.OK, orders.Page())),
             ("GET", _) when orderRead.Success => Authorize(permissions, null, () => OrderRead(orders, orderRead.Groups["id"].Value)),
             (_, var p) when p.StartsWith("/api/v1/inventory/", StringComparison.Ordinal) => Authorize(permissions, "inventory:admin", () => Inventory(orders, request, p)),
+            ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action => Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
             (_, var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) => Authorize(permissions, "payments:admin", () => Payments(request.Method.Method, p)),
             (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
             _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
@@ -232,6 +237,24 @@ internal static partial class FakeGateway
         return method == "GET" && payment.Success && payment.Groups["id"].Value == PlacedOrderId
             ? FakeHttp.Json(HttpStatusCode.OK, Payment)
             : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found");
+    }
+
+    /// <summary>
+    /// ADR-235's action read, which blueprint-backend's <c>PaymentEndpoints</c> answers only for a pending payment's
+    /// own customer, as <c>no-store</c>. The fake's placed order is <see cref="Payment"/>'s recorded <c>Authorised</c>,
+    /// and no fake order holds a pending action, so every Guid gets that endpoint's 404; any other segment gets the
+    /// bare 404 of a path with no route.
+    /// </summary>
+    private static HttpResponseMessage PaymentAction(string segment)
+    {
+        HttpResponseMessage response = FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found");
+
+        if (Guid.TryParse(Uri.UnescapeDataString(segment), out _))
+        {
+            response.Headers.CacheControl = new() { NoStore = true };
+        }
+
+        return response;
     }
 
     /// <summary>
