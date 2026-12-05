@@ -25,6 +25,11 @@ FEED_FILE = "nuget.config"
 SDK_FILE = "global.json"
 SOLUTION_FILE = "BlueprintAdmin.slnx"
 
+# MSBuild reads the nearest Directory.Build.rsp upward from the build, so one
+# at the root that hands MSBuild nothing stops that walk before it reaches a
+# file planted above the checkout. Every other response file is refused.
+ROOT_RESPONSE_FILE = "Directory.Build.rsp"
+
 # NuGet's lock file, and the per-project packages.<name>.lock.json it reads
 # first: either can choose transitive versions the pin file never lists, as
 # the README's restore inputs say.
@@ -293,6 +298,8 @@ def check_other(path: str, data: bytes | str, known: frozenset[str] | None = Non
     a second solution or feed list, an SDK pin naming MSBuild SDKs, or a
     NuGet lock file."""
     base = PurePosixPath(path).name.lower()
+    if path == ROOT_RESPONSE_FILE and _hands_nothing(data):
+        return []
     if base.endswith(".rsp"):
         return [f"{path}: a response file hands MSBuild properties no project shows"]
     if LOCK_FILE.match(base):
@@ -323,6 +330,20 @@ def check_other(path: str, data: bytes | str, known: frozenset[str] | None = Non
         if isinstance(pins, dict) and any(k.lower() == "msbuild-sdks" for k in pins):
             return [f"{path}: msbuild-sdks fetches MSBuild SDKs by a version {PIN_FILE} never sees"]
     return []
+
+
+def _hands_nothing(data: bytes | str) -> bool:
+    """Whether a response file is blank lines and `#` comments alone: printable
+    ASCII and tabs only, split where ReadLine splits, and `#` in the first
+    column, so no character MSBuild and Python read differently decides it."""
+    if isinstance(data, bytes):
+        try:
+            data = data.decode("ascii")
+        except UnicodeDecodeError:
+            return False
+    if any(not (" " <= c <= "~" or c in "\t\r\n") for c in data):
+        return False
+    return all(not line.strip(" \t") or line.startswith("#") for line in re.split(r"\r\n|\r|\n", data))
 
 
 def _is_other(path: str) -> bool:
