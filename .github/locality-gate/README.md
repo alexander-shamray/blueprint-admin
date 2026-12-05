@@ -41,7 +41,7 @@ a tag opened mid-line, a link reference definition's open title, and a decoy
 row the patterns never match, in another case or a block quote, still pass,
 and #783 tracks them. `_unfenced` in `locality_gate.py` says which lines each
 refusal reads. The helper's copy of the HTML-block and spelling refusals is
-blueprint-harness#799's.
+blueprint-harness#799's, and comes here by a harness sync.
 
 ## The map
 
