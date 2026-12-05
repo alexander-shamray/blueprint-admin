@@ -49,10 +49,10 @@ cannot be true of the system described — not pure style taste. Prefer:
    corpus still violates in the same change set.
 6. **A file outside the declared touch set**: each `outside <path>` line of
    `bash .claude/scripts/pr-locality.sh <n>` (`<n>` from
-   `bash .claude/scripts/pr-for-branch.sh`), resolved per
-   `docs/change-locality.md` §3 — a narrower diff, a row widened with its
-   reason, or a different class — never a row widened silently. Where the
-   helper prints nothing or cannot run, say so and skip; never infer a class.
+   `bash .claude/scripts/pr-for-branch.sh`), answered by a narrower diff or
+   a filed fix, as both rows are final once the PR is open (`/pr`, *The
+   class and the touch set*). Where the helper prints nothing or cannot
+   run, say so and skip; never infer a class.
    An `inside` line grants nothing. (why: docs/commands/review-branch.md,
    *What counts as a finding*)
 
