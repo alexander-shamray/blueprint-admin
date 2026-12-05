@@ -157,8 +157,9 @@ script it shows each alert's state beside the runbook's text, read from the
 clone and never copied, with what a cause costs and the tool's deadlines for the
 alert to fire and clear. Cause runs `RUNBOOK --cause`, and Undo runs `RUNBOOK
 --restore`; both are `run-locally.md`'s "Game day" lines, as jobs under the same
-gate as Up and Down. A cause the tool lists as `confirm` takes a second press of
-the button, and one it lists as `typed` takes the runbook's name typed, as the
+gate as Up and Down. Cause arms a cause the tool lists as `confirm`, and the
+Confirm button then shown beside it sends it; one it lists as `typed` takes the
+runbook's name typed, as the
 wipe takes `down -v`. The job's output names the alert a cause or restore
 awaits, from the tool's own lines, and counts down the listing's window for it.
 Against FakePlatform four runbooks are listed and a cause fires its alert in
