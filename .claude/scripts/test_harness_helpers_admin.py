@@ -166,7 +166,8 @@ class AdminStack(unittest.TestCase):
 
     def test_a_root_python_module_is_denied(self):
         # #794: the granted harness-checks.sh runs `-m unittest` from the root, where a written
-        # unittest.py, runpy.py or argparse.py would be imported in place of the standard library.
+        # unittest.py, or a module it imports such as argparse.py, would be imported in place of the
+        # standard library.
         for name in self.SUBJECTS:
             rules = self.disallowed(name)
             with self.subTest(command=name):
