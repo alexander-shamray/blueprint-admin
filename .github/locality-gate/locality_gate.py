@@ -163,6 +163,8 @@ def _unfenced(body: str) -> list[str]:
                 )
             if contained and _opens_comment(line):
                 comment = True
+            # GitHub may have ended a contained fence above this line, so an HTML block start here is one too.
+            html = html or (contained and bool(_HTML_START.match(line)))
             closed = _FENCE_CLOSE.match(line)
             if closed and closed.group(1)[0] == fence[0] and len(closed.group(1)) >= len(fence):
                 fence = ""
