@@ -188,6 +188,30 @@ public sealed class FakeGatewayPolicyTests
             .ShouldBe($"\"{FakeGateway.PlacedOrderId}\"");
     }
 
+    // #982: the action read is `authenticated` at the edge, so a customer with no permission reaches Payments, which
+    // holds no pending action for any fake order and answers the 404 it gives a payment no longer pending, uncached.
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""["payments:admin"]""")]
+    public void A_payment_action_read_reaches_payments_and_is_its_uncached_404(string permissions)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, $"{Origin}/api/v1/payments/{FakeGateway.PlacedOrderId}/action");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt(permissions));
+
+        using HttpResponseMessage response = FakeGateway.Send(request, orders);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Headers.CacheControl!.NoStore.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_payment_action_read_with_no_token_is_401() =>
+        Send("GET", $"/api/v1/payments/{FakeGateway.PlacedOrderId}/action", token: null).ShouldBe(HttpStatusCode.Unauthorized);
+
+    [Fact]
+    public void A_payment_action_read_of_a_segment_that_is_no_guid_is_the_404_of_a_path_with_no_route() =>
+        Send("GET", "/api/v1/payments/nothing/action", Jwt("[]")).ShouldBe(HttpStatusCode.NotFound);
+
     private static string Jwt(string permissions) => TokenServiceTests.Jwt($$"""{"permission":{{permissions}}}""");
 
     private HttpStatusCode Send(string method, string path, string? token)
