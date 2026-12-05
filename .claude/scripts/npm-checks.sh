@@ -20,10 +20,13 @@
 # **It does not, and Copilot was right to say so against PR #13.** A deny stops
 # THIS agent from editing those files. It cannot stop a BRANCH from arriving
 # with them already edited — and /review-branch's whole subject is a branch
-# somebody else wrote. So on an untrusted branch, `npm ci` alone runs any
-# `preinstall`/`postinstall` in the manifest or in any dependency the lockfile
-# names, and every mode below loads configuration that is executed in order to
-# be read. The deny protects the file; nothing here protects the host.
+# somebody else wrote. The tracked `src/Admin.Web/.npmrc` sets
+# `ignore-scripts=true`, so `npm ci` runs no `preinstall`/`postinstall` in the
+# manifest or in any dependency the lockfile names, unless the branch also
+# drops or overrides that line; on an untrusted branch that is one more edit,
+# and then it runs them all. Either way every mode below loads configuration
+# that is executed in order to be read. The deny protects the file; nothing
+# here protects the host.
 #
 # **What actually stands is the trust boundary, not this script.** These modes
 # run on the developer's own machine against a branch the developer is
