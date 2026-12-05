@@ -14,7 +14,7 @@ pick_python || {
 }
 run_py() {
   # A module run takes -P: it puts the working directory, the root, first on sys.path, where a
-  # written unittest.py would shadow the standard library (#794; docs/commands/review-branch.md).
+  # written unittest.py would shadow the standard library (docs/commands/review-branch.md).
   if [ "$1" = -m ]; then $python -P "$@"; else $python "$@"; fi
 }
 
