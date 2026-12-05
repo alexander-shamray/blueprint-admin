@@ -62,10 +62,9 @@ cannot be true of the system described — not pure style taste. Prefer:
    so the helper consumes the cell and only its own two words leave. Each
    `outside` line is a finding, answered by a narrower diff or by filing
    the fix the path needs: once the pull request is open both rows are
-   final, since no helper or grant edits its body
-   (`.claude/commands/pr.md`, *The class and the touch set*). A widened
-   row or a different class is `docs/change-locality.md` §3's answer
-   before it opens, never after. Where the helper prints nothing or
+   final, since no helper or grant edits its body, and a widened row or a
+   different class is an answer only before it opens
+   (`docs/change-locality.md` §3). Where the helper prints nothing or
    cannot run — a `--local` review with no PR yet, or a body carrying
    neither row — say so
    and skip this check rather than inferring a class. **CI also enforces
