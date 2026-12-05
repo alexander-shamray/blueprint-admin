@@ -204,7 +204,7 @@ it.** `/pr` admits the one three-member class backend's contract argues; this
 repository's `docs/change-locality.md` section 3 admits none, so
 `.github/locality-gate/locality_gate.py` refuses the cell. A body naming
 `A+D+E` gets a verdict from the helper and goes red in CI; the class is the
-fault, and two classes, or two pull requests, are the answer.
+fault, and two pull requests are the answer, or two classes before it opens.
 
 **The managed `pr-locality.sh` passes a dependency file under A, B or C, and
 the gate here refuses it.** The helper reads each class's map as a reach only;
@@ -212,14 +212,16 @@ the gate here refuses it.** The helper reads each class's map as a reach only;
 unless the class includes E (#885). A body that changes a project file, the SPA
 manifest, lockfile or any other file E's map names inside the declared class's
 own map, without E, gets a clean verdict from the helper and goes red in CI;
-declaring E is the answer.
+declaring E before the pull request opens is the answer, and after it a
+narrower diff or the change filed.
 
 **The managed `pr-locality.sh` reads a row the gate here refuses as hidden or
 misspelled.** `.github/locality-gate/locality_gate.py`'s `_unfenced` refuses a
 Class or Touch set row after an HTML block start, and one indented, without
 its leading pipe or with a tab beside its label (#783); the helper skips or
 reads them. A body carrying one gets a verdict from the helper and goes red in
-CI; the table at the top of the body, in the house form, is the answer. The
+CI; the table at the top of the body, in the house form when the pull request
+opens, is the answer. The
 helper's half is blueprint-harness#799, and its sync retires this entry.
 
 **A session writes the task list as `.harness/agent-rules.md` says, by no route

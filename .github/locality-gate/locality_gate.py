@@ -449,7 +449,8 @@ def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
             problems.append(
                 f"`{path}` is a dependency or registry file in class E's tree set in "
                 f".github/locality-gate/classes.yml, and class {label} does not include E; "
-                f"docs/change-locality.md section 3: declare E, joined with the other class where both are needed"
+                f"docs/change-locality.md section 3: the Class row is final once the pull request is open, so narrow "
+                f"the diff or file the change, declaring E joined with the other class where both are needed"
             )
         elif not in_e and not any(match(path) for match in allowed):
             problems.append(
