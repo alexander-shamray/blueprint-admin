@@ -141,23 +141,24 @@ cache this event would expose is closed by keeping none, as the pin gate's
 README says.
 
 **The files MSBuild and NuGet load without being asked are denied by name**
-(#311). `Directory.Build.rsp`, `NuGet.Config` in each casing and the solution's
+(#311). `NuGet.Config` in each casing and the solution's
 `before.`/`after.`/plain `.slnx.targets` are untracked, so no listing of tracked
 files reaches them, yet an `Exec` in one runs under the granted `host-checks.sh`
 and the build reports success. The root `nuget.config`, which names the GitHub
 Packages feed the assistant's core restores from (#435), may be tracked and
 stays denied like the rest, so a change to it is the owner's. So are the root
-stoppers, `Directory.Build.targets`, `Directory.Solution.props` and
-`Directory.Solution.targets` (#795): each is an empty project, tracked so that
-MSBuild's walk upward for its name ends at the root, as `Directory.Build.props`
-already ends it for that name. `.harness/config.json` denies them all at the
+stoppers, `Directory.Build.targets`, `Directory.Build.rsp`,
+`Directory.Solution.props` and `Directory.Solution.targets` (#795), each tracked
+so that MSBuild's walk upward for its name ends at the root, as
+`Directory.Build.props` already ends it for that name: the three XML ones are
+empty projects, and the `.rsp` holds comments alone, the one response file the
+pin gate admits. `.harness/config.json` denies them all at the
 root in both spellings and by family at any depth, with `MSBuild.rsp`, any
 `global.json`, `*.csproj.user` and any `obj` tree, where
 a restore that finds nothing changed does not rewrite a planted
-`*.nuget.g.targets`. Above the checkout no deny reaches, yet MSBuild still
-walks past the root for `Directory.Build.rsp`, whose stopper the pin gate
-refuses as it refuses every tracked `.rsp` (#805), and NuGet merges a
-`NuGet.Config` from every directory above the root. Both guards refuse those
+`*.nuget.g.targets`. Above the checkout no deny reaches, and NuGet merges a
+`NuGet.Config` from every directory above the root, which no root file
+stops. Both guards refuse those
 names there, in any directory above a checkout the session stands in
 (`docs/harness-boundaries.md`, *Above a checkout, both guards refuse the names
 a build loads from there*), so what is left above the root is that paragraph's
