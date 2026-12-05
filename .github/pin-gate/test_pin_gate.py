@@ -329,7 +329,7 @@ class OtherRestoreInputs(unittest.TestCase):
                 self.assertTrue(check_other(path, "-p:RestoreSources=https://x"))
 
     def test_only_an_empty_response_file_at_the_root_passes(self) -> None:
-        # #795: it stops MSBuild's upward search at the checkout, and hands MSBuild nothing.
+        # It stops MSBuild's upward search at the checkout, and hands MSBuild nothing.
         for data in ("", "\n", "# Stops the walk upward.\n", b"# bytes\r\n\r\n", "#\t-p:X=1\n"):
             with self.subTest(data=data):
                 self.assertEqual(check_other("Directory.Build.rsp", data), [])
@@ -420,7 +420,7 @@ class TheTree(unittest.TestCase):
             Path("src/B.targets").write_text("<Project />", encoding="utf-8")
             Path("src/notes.md").write_text("VersionOverride", encoding="utf-8")
             Path("global.json").write_text("{}", encoding="utf-8")
-            # #795: the root stopper, comments alone.
+            # The root stopper, comments alone.
             Path("Directory.Build.rsp").write_bytes(b"# Stops the walk upward.\n")
             # R2 of #550: a plain .proj; R1: a project by any other name,
             # which a ProjectReference or an import path reaches.
