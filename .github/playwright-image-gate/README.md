@@ -24,8 +24,10 @@ drive browsers the package does not expect.
   new tag's digest from the registry, for example with `docker buildx
   imagetools inspect mcr.microsoft.com/playwright:v<x.y.z>-noble`.
 - Anything about Dependabot: it bumps `@playwright/test` and not the image, so
-  its pull request turns this gate red until the same pull request moves the
-  image.
+  its pull request turns this gate red. Nothing is pushed to its branch
+  (`docs/commands/deps.md`, *Never a push to its branch*): the image moves in
+  the repair pull request that lands the bump, and Dependabot closes its own
+  once a rebase finds the bump already on `main`.
 
 ## How it runs
 
