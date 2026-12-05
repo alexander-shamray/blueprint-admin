@@ -165,7 +165,7 @@ class AdminStack(unittest.TestCase):
                     self.assertIn(f"Edit(./{target})", rules)
 
     def test_a_root_python_module_is_denied(self):
-        # #794: the granted harness-checks.sh runs `-m unittest` from the root, where a written
+        # The granted harness-checks.sh runs `-m unittest` from the root, where a written
         # unittest.py, or a module it imports such as argparse.py, would be imported in place of the
         # standard library.
         for name in self.SUBJECTS:
@@ -175,7 +175,7 @@ class AdminStack(unittest.TestCase):
                 self.assertIn("Edit(./*.py)", rules)
 
     def test_a_module_run_keeps_a_planted_root_module_off_the_path(self):
-        # The runner's half of #794, run rather than read: harness-checks.sh's own run_py, given a
+        # The runner's half of the same hole, run rather than read: harness-checks.sh's own run_py, given a
         # module run from a directory holding a unittest.py, must import the standard library's.
         text = (SCRIPTS / "harness-checks.sh").read_text(encoding="utf-8")
         body = re.search(r"^run_py\(\) \{\n(.*?)^\}\n", text, re.MULTILINE | re.DOTALL)
