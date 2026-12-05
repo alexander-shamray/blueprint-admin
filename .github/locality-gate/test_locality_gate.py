@@ -217,6 +217,54 @@ class TouchSetGrammar(unittest.TestCase):
         crlf = (table + "\n```\n" + example + "```\n").replace("\n", "\r\n")
         self.assertEqual(read_rows(crlf), (["D"], ["docs/**"]))
 
+    def test_a_row_spelled_another_way_outside_a_fence_is_refused(self) -> None:
+        # GitHub renders an indented or pipeless row as a table row, so a body whose page shows ` | Class | D |`
+        # beside a hidden `| Class | A |` would be judged as A: a row the gate does not read is refused instead.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for row in (" | Class | A |", "   | Touch set | `src/**` |", "Class | A |", "Touch set | `src/**` |",
+                    "|\tClass | A |", "\t| Class | A |"):
+            with self.subTest(row=row), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row is indented, has no leading pipe or has a tab beside "
+                                  "its label, which GitHub may still show as the table$"):
+                read_rows(table + row + "\n")
+
+    def test_a_row_after_an_html_block_start_is_refused(self) -> None:
+        # GitHub folds a `<details>` element away and drops a `<script>` one, markdown inside included and past
+        # blank lines, and where one ends turns on nesting, quoted attributes and inline context a line reader cannot
+        # see. So, as after an HTML comment left open, every row after a start is refused, closed or not.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for name, text in (
+            ("details", "<details>\n| Class | A |\n</details>\n\n" + table),
+            ("indented div", "   <div hidden>\n" + table),
+            ("row lines after the start", "<div>\ntext\n" + table),
+            ("script past a blank line", "<script>\n\n| Class | A |\n</script>\n\n" + table),
+            ("upper-case style", "<STYLE>\n\n" + table + "</STYLE>\n"),
+            ("details past a blank line", "<details>\n\n| Class | A |\n\n</details>\n\n" + table),
+            ("nested details", "<details>\n<details>\n</details>\n\n| Class | A |\n\n</details>\n\n" + table),
+            ("end tag in an attribute", "<div title=\"</div>\">\n\n| Class | A |\n\n</div>\n\n" + table),
+            ("details closed before the table", "<details>\n\nnote\n\n</details>\n\n" + table),
+            ("void element", "<br>\n\n" + table),
+            ("closing tag", "</div>\n\n" + table),
+            ("processing instruction", "<?x\n\n| Class | A |\n?>\n\n" + table),
+            ("declaration", "<!DOCTYPE html>\n" + table),
+            ("cdata", "<![CDATA[\n\n| Class | A |\n]]>\n\n" + table),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row sits after an HTML block start, which GitHub may hide$"):
+                read_rows(text)
+
+    def test_html_that_starts_no_block_before_the_table_hides_nothing(self) -> None:
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for name, text in (
+            ("comment closed on its line", "<!-- note -->\n" + table),
+            ("html after the table", table + "<div>\n"),
+            ("indented four", "    <div>\n\n" + table),
+            ("inline html in prose", "Prose with <b>bold</b>.\n\n" + table),
+            ("a lone angle bracket", "< 3 items\n\n" + table),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(read_rows(text), (["D"], ["docs/**"]))
+
     def test_lines_end_on_a_newline_alone_as_the_helper_reads_them(self) -> None:
         # `str.splitlines` would also end a line on a form feed or a line separator, which neither GitHub nor the
         # helper does, and so read a row the page shows as the tail of a line of prose.
