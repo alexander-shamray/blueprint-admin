@@ -210,7 +210,11 @@ class AdminStack(unittest.TestCase):
     # one planted in the parent is never imported; each is still denied (docs/harness-local.md, Residuals).
     ROOT_STOPPERS = ("Directory.Build.targets", "Directory.Solution.props", "Directory.Solution.targets")
 
-    TRACKED_BY_DESIGN = ("nuget.config",) + ROOT_STOPPERS
+    # The response file under the one name MSBuild walks upward for, at the root and holding comments alone,
+    # so it hands MSBuild nothing; the pin gate admits it and refuses every other `.rsp`.
+    RESPONSE_STOPPER = "Directory.Build.rsp"
+
+    TRACKED_BY_DESIGN = ("nuget.config", RESPONSE_STOPPER) + ROOT_STOPPERS
 
     def test_the_root_stoppers_are_tracked_and_empty(self):
         # Deleting one reopens the search above the checkout and fails no other case.
@@ -224,6 +228,15 @@ class AdminStack(unittest.TestCase):
                 self.assertEqual(len(project), 0)
                 self.assertEqual(project.attrib, {})
                 self.assertEqual((project.text or "").strip(), "")
+
+    def test_the_root_response_stopper_is_tracked_and_holds_comments_alone(self):
+        # Deleting it reopens the search above the checkout for its name and fails no other case.
+        self.assertIn(self.RESPONSE_STOPPER, self.tracked_root_files())
+        text = (SCRIPTS.parent.parent / self.RESPONSE_STOPPER).read_bytes().decode("ascii")
+        self.assertTrue(all(" " <= c <= "~" or c in "\t\r\n" for c in text))
+        for line in re.split(r"\r\n|\r|\n", text):
+            with self.subTest(line=line):
+                self.assertTrue(not line.strip(" \t") or line.startswith("#"))
 
     def _msbuild_rules(self):
         rules = []
