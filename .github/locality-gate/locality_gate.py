@@ -137,13 +137,11 @@ def read_rows(body: str) -> tuple[list[str], list[str]]:
 
 
 def _unfenced(body: str) -> list[str]:
-    """The body's lines outside fenced code blocks, where a quoted row is an example, not the declaration. Lines
-    end on a newline alone, as pr-locality.sh reads them; a lone CR, which ends a line for GitHub only, is refused,
-    and so is a fenced row after a list, block quote or HTML block, since GitHub can end that fence sooner. So is a
-    row or fence line after an HTML comment left open, which GitHub may hide: `_opens_comment` says when one is.
-    Outside a fence, a row after an HTML block start is refused, and so is one spelled in a form the row patterns
-    do not read. These are the hiding forms a line reader can see, not every one: a tag opened mid-line, a link
-    reference definition's open title, and a decoy row the patterns never match still pass."""
+    """The body's lines outside fenced code blocks, where a row is an example; a line ends on a newline alone, as in
+    pr-locality.sh. Refused, since GitHub may show or hide what a line reader reads: a lone CR, a fenced row after a
+    list, block quote or HTML block, a row or fence line after an open comment (`_opens_comment`), and outside a fence
+    a row after an HTML block start or one the row patterns do not read. Not every hiding form is seen: a tag opened
+    mid-line, a link reference definition's open title and a decoy row the patterns never match still pass."""
     body = body.replace("\r\n", "\n")
     if "\r" in body:
         raise InputRefused("the body carries a carriage return that is not part of a CRLF line ending")
