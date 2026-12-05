@@ -75,7 +75,9 @@ or not, and in any class on a path `OWNER_ONLY` in
 
 Notes:
 
-- **A touch set widened mid-work carries its reason beside the token.** A
+- **A touch set widened mid-work carries its reason beside the token**,
+  before the pull request opens; once it is open both rows are final, and a
+  file outside them is narrowed away or its fix filed. A
   file added after the first edit joins the `| Touch set |` row backticked,
   with its reason after the closing backtick, as
   `` `docs/x.md` (added: why) ``: the form `/pr` prescribes, which both

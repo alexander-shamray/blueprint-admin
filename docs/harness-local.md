@@ -256,7 +256,8 @@ The kinds of finding this repository's surface produces, which
 `docs/harness/working-rules.md`, *What counts as a finding*, and the
 `branch-reviewer` profile read here. They are the first four of the list the
 local `.claude/commands/review-branch.md` keeps in its own *What counts as a
-finding*, whose fifth and sixth the working rules already state:
+finding*, whose fifth and sixth the working rules state as their first and
+second, the sixth with both rows final once the pull request is open:
 
 1. **Document ↔ code drift**: samples, pins, type names, provider order,
    endpoints, ports, credentials. The design spec and `README.md` make checkable

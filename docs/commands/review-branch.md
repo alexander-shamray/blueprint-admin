@@ -60,11 +60,12 @@ cannot be true of the system described — not pure style taste. Prefer:
    `outside <path>` line per file. **It never prints the rows**: the set is
    the author's text, and a path grammar cannot keep prose out of a path,
    so the helper consumes the cell and only its own two words leave. Each
-   `outside` line is a finding, and its resolution is a narrower diff, a
-   row widened with its reason beside the token, in the form §3 gives,
-   when the path is inside the class's tree set, or a different class
-   when it is not — never a row widened silently
-   (`docs/change-locality.md` §3). Where the helper prints nothing or
+   `outside` line is a finding, answered by a narrower diff or by filing
+   the fix the path needs: once the pull request is open both rows are
+   final, since no helper or grant edits its body
+   (`.claude/commands/pr.md`, *The class and the touch set*). A widened
+   row or a different class is `docs/change-locality.md` §3's answer
+   before it opens, never after. Where the helper prints nothing or
    cannot run — a `--local` review with no PR yet, or a body carrying
    neither row — say so
    and skip this check rather than inferring a class. **CI also enforces

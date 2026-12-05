@@ -454,12 +454,14 @@ def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
         elif not in_e and not any(match(path) for match in allowed):
             problems.append(
                 f"`{path}` is outside class {label}'s tree set in .github/locality-gate/classes.yml; "
-                f"docs/change-locality.md section 3: the class is wrong, so change the class, not the set"
+                f"docs/change-locality.md section 3: the class is wrong, and the Class row is final once the pull "
+                f"request is open, so narrow the diff or file the change this path needs"
             )
         if not any(match(path) for match in own):
             problems.append(
                 f"`{path}` is outside the declared touch set; docs/change-locality.md section 3: "
-                f"narrow the diff, or add the path to the `| Touch set |` row with its reason beside it"
+                f"the Touch set row is final once the pull request is open, so narrow the diff or file the change "
+                f"this path needs"
             )
     return problems
 
