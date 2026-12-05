@@ -248,6 +248,8 @@ class TouchSetGrammar(unittest.TestCase):
             ("processing instruction", "<?x\n\n| Class | A |\n?>\n\n" + table),
             ("declaration", "<!DOCTYPE html>\n" + table),
             ("cdata", "<![CDATA[\n\n| Class | A |\n]]>\n\n" + table),
+            ("script in a fence after a list",
+             "- note\n\n  ```\n<script>\n```\n| Class | A |\n| Touch set | `src/**` |\n</script>\n"),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
                     InputRefused, "^a Class or Touch set row sits after an HTML block start, which GitHub may hide$"):
