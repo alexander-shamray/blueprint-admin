@@ -49,12 +49,13 @@ jobs:
             echo "$HEAD_SHA is not main's tip ($tip); the run for the tip reports"
             exit 0
           fi
-          # Every open one main-red-open.sh counts, by the owner or this
-          # workflow's bot; red writes on the oldest, green closes them all.
-          all_open=$(gh issue list --state open --label bug --search "in:title \"$TITLE\"" --json number,title,author \
-            --jq 'map(select(.title == env.TITLE and (.author.login == env.OWNER
-              or (.author.login == "app/github-actions" and .author.is_bot)))) | sort_by(.number) | .[].number')
-          open=$(head -n 1 <<<"$all_open")
+          # Green closes every open one of the title; red writes only on the
+          # oldest the owner or the Actions bot opened, as gh-issue-owned.sh admits.
+          rows=$(gh issue list --state open --label bug --search "in:title \"$TITLE\"" --json number,title,author \
+            --jq 'map(select(.title == env.TITLE)) | sort_by(.number)')
+          all_open=$(jq -r '.[].number' <<<"$rows")
+          open=$(jq -r 'map(select(.author.login == env.OWNER or (.author.login == "app/github-actions"
+            and .author.is_bot))) | .[0].number // empty' <<<"$rows")
           case "$CONCLUSION" in
             failure|timed_out|startup_failure|action_required)
               # Each job that did not pass, and its steps that did not, read

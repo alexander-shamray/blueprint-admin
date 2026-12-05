@@ -497,11 +497,13 @@ jobs:
             echo "$GITHUB_SHA is not main's tip ($tip); the run for the tip reports"
             exit 0
           fi
-          # Every open one main-red-open.sh counts, as main-red.yml reads them: green closes them all.
-          all_open=$(gh issue list --state open --label bug --search "in:title \"$TITLE\"" --json number,title,author \
-            --jq 'map(select(.title == env.TITLE and (.author.login == env.OWNER
-              or (.author.login == "app/github-actions" and .author.is_bot)))) | sort_by(.number) | .[].number')
-          open=$(head -n 1 <<<"$all_open")
+          # As main-red.yml reads them: green closes every open one of the title, and red writes only on the
+          # oldest the owner or the Actions bot opened, the authors gh-issue-owned.sh admits.
+          rows=$(gh issue list --state open --label bug --search "in:title \"$TITLE\"" --json number,title,author \
+            --jq 'map(select(.title == env.TITLE)) | sort_by(.number)')
+          all_open=$(jq -r '.[].number' <<<"$rows")
+          open=$(jq -r 'map(select(.author.login == env.OWNER or (.author.login == "app/github-actions"
+            and .author.is_bot))) | .[0].number // empty' <<<"$rows")
           red=$(jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped")
             | "- `\(.key)` (\(.value.result))"' <<<"$NEEDS")
           if [ -z "$red" ]; then
