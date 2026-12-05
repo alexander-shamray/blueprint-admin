@@ -40,6 +40,7 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
+          OWNER: ${{ github.repository_owner }}
           TITLE: main is red
         run: |
           set -euo pipefail
@@ -48,10 +49,11 @@ jobs:
             echo "$HEAD_SHA is not main's tip ($tip); the run for the tip reports"
             exit 0
           fi
-          # Every open one, as a duplicate (search lag, or one by hand) left open
-          # keeps main-red-open.sh reporting red; red writes on the oldest.
-          all_open=$(gh issue list --state open --label bug --search "in:title \"$TITLE\"" --json number,title \
-            --jq 'map(select(.title == env.TITLE)) | sort_by(.number) | .[].number')
+          # Every open one main-red-open.sh counts, by the owner or this
+          # workflow's bot; red writes on the oldest, green closes them all.
+          all_open=$(gh issue list --state open --label bug --search "in:title \"$TITLE\"" --json number,title,author \
+            --jq 'map(select(.title == env.TITLE and (.author.login == env.OWNER
+              or (.author.login == "app/github-actions" and .author.is_bot)))) | sort_by(.number) | .[].number')
           open=$(head -n 1 <<<"$all_open")
           case "$CONCLUSION" in
             failure|timed_out|startup_failure|action_required)
