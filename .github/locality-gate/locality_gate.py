@@ -142,7 +142,8 @@ def _unfenced(body: str) -> list[str]:
     and so is a fenced row after a list, block quote or HTML block, since GitHub can end that fence sooner. So is a
     row or fence line after an HTML comment left open, which GitHub may hide: `_opens_comment` says when one is.
     Outside a fence, a row after an HTML block start is refused, and so is one spelled in a form the row patterns
-    do not read, so the rows read here are the ones the page shows as the table."""
+    do not read. These are the hiding forms a line reader can see, not every one: a tag opened mid-line, a link
+    reference definition's open title, and a decoy row the patterns never match still pass."""
     body = body.replace("\r\n", "\n")
     if "\r" in body:
         raise InputRefused("the body carries a carriage return that is not part of a CRLF line ending")
