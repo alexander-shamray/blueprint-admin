@@ -183,7 +183,9 @@ class AdminStack(unittest.TestCase):
         python = Path(sys.executable).as_posix()
         with tempfile.TemporaryDirectory() as tmp:
             Path(tmp, "unittest.py").write_text('print("PLANTED")\n', encoding="utf-8")
-            script = f"python='{python}'\nrun_py() {{\n{body.group(1)}}}\nrun_py -m unittest --help\n"
+            # run_py expands $python unquoted by design, so a path holding a space goes through a function.
+            shim = f"py_under_test() {{ '{python}' \"$@\"; }}\npython=py_under_test\n"
+            script = f"{shim}run_py() {{\n{body.group(1)}}}\nrun_py -m unittest --help\n"
             out = subprocess.run([BASH, "-c", script], cwd=tmp, capture_output=True, text=True)
         said = out.stdout + out.stderr
         self.assertNotIn("PLANTED", said)
