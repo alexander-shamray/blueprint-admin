@@ -14,6 +14,7 @@ namespace Admin.Host.Tests.Fakes;
 public sealed class FakeGatewayPolicyTests
 {
     private const string Origin = "http://gateway.test";
+    private const string ActionPath = $"/api/v1/payments/{FakeGateway.PlacedOrderId}/action";
 
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 10, 5, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeOrders orders;
@@ -188,14 +189,14 @@ public sealed class FakeGatewayPolicyTests
             .ShouldBe($"\"{FakeGateway.PlacedOrderId}\"");
     }
 
-    // #982: the action read is `authenticated` at the edge, so a customer with no permission reaches Payments, which
-    // holds no pending action for any fake order and answers the 404 it gives a payment no longer pending, uncached.
+    // The action read is `authenticated` at the edge, so a customer with no permission reaches Payments, which holds
+    // no pending action for any fake order and answers the 404 it gives a payment no longer pending, uncached.
     [Theory]
     [InlineData("[]")]
     [InlineData("""["payments:admin"]""")]
     public void A_payment_action_read_reaches_payments_and_is_its_uncached_404(string permissions)
     {
-        using HttpRequestMessage request = new(HttpMethod.Get, $"{Origin}/api/v1/payments/{FakeGateway.PlacedOrderId}/action");
+        using HttpRequestMessage request = new(HttpMethod.Get, Origin + ActionPath);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt(permissions));
 
         using HttpResponseMessage response = FakeGateway.Send(request, orders);
@@ -206,7 +207,7 @@ public sealed class FakeGatewayPolicyTests
 
     [Fact]
     public void A_payment_action_read_with_no_token_is_401() =>
-        Send("GET", $"/api/v1/payments/{FakeGateway.PlacedOrderId}/action", token: null).ShouldBe(HttpStatusCode.Unauthorized);
+        Send("GET", ActionPath, token: null).ShouldBe(HttpStatusCode.Unauthorized);
 
     [Fact]
     public void A_payment_action_read_of_a_segment_that_is_no_guid_is_the_404_of_a_path_with_no_route() =>
