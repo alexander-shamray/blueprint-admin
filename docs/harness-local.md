@@ -215,15 +215,6 @@ own map, without E, gets a clean verdict from the helper and goes red in CI;
 declaring E before the pull request opens is the answer, and after it a
 narrower diff or the change filed.
 
-**The managed `pr-locality.sh` reads a row the gate here refuses as hidden or
-misspelled.** `.github/locality-gate/locality_gate.py`'s `_unfenced` refuses a
-Class or Touch set row after an HTML block start, and one indented, without
-its leading pipe or with a tab beside its label (#783); the helper skips or
-reads them. A body carrying one gets a verdict from the helper and goes red in
-CI; the table at the top of the body, in the house form when the pull request
-opens, is the answer. The
-helper's half is blueprint-harness#799, and its sync retires this entry.
-
 **A session writes the task list as `.harness/agent-rules.md` says, by no route
 of this repository's own.** The file sits outside every checkout;
 `.harness/config.json` `task_list` names it, and a `dispatch_board.py tasks`
