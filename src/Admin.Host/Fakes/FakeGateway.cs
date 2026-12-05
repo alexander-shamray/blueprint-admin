@@ -151,7 +151,8 @@ internal static partial class FakeGateway
             ("GET", "/bff/v1/orders") => Authorize(permissions, null, () => FakeHttp.Json(HttpStatusCode.OK, orders.Page())),
             ("GET", _) when orderRead.Success => Authorize(permissions, null, () => OrderRead(orders, orderRead.Groups["id"].Value)),
             (_, var p) when p.StartsWith("/api/v1/inventory/", StringComparison.Ordinal) => Authorize(permissions, "inventory:admin", () => Inventory(orders, request, p)),
-            ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action => Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
+            ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action =>
+                Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
             (_, var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) => Authorize(permissions, "payments:admin", () => Payments(request.Method.Method, p)),
             (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
             _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
@@ -240,10 +241,9 @@ internal static partial class FakeGateway
     }
 
     /// <summary>
-    /// ADR-235's action read, which blueprint-backend's <c>PaymentEndpoints</c> answers only for a pending payment's
-    /// own customer, as <c>no-store</c>. The fake's placed order is <see cref="Payment"/>'s recorded <c>Authorised</c>,
-    /// and no fake order holds a pending action, so every Guid gets that endpoint's 404; any other segment gets the
-    /// bare 404 of a path with no route.
+    /// ADR-235's action read: blueprint-backend's <c>PaymentEndpoints</c> answers only a pending payment's own payer,
+    /// as <c>no-store</c>. No fake order holds a pending action (<see cref="Payment"/> is <c>Authorised</c>), so
+    /// every Guid gets that endpoint's 404, and any other segment the bare 404 of a path with no route.
     /// </summary>
     private static HttpResponseMessage PaymentAction(string segment)
     {
