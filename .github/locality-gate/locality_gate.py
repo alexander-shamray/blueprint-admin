@@ -55,6 +55,11 @@ _CONTAINER = re.compile(r"^ {0,3}([-+*]|[0-9]{1,9}[.)])([ \t]|$)|^ {0,3}[<>]")
 _ROWISH = re.compile(r"^[ \t]*\|?[ \t]*(Class|Touch set)[ \t]*\|")
 # Any fence-like run, info string or not: after an open HTML comment it is refused, not read.
 _FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# An HTML block start other than a comment, whose own refusal is `_opens_comment`'s: an element, a closing tag, a
+# processing instruction, a CDATA section or a declaration. As an open comment is, it is never closed here: GitHub
+# folds or drops the markdown a `<details>` or `<script>` holds, past blank lines, and where it ends turns on
+# nesting, quoted attributes and inline context a line reader cannot see.
+_HTML_START = re.compile(r"^ {0,3}<(?:[A-Za-z/?]|![A-Za-z\[])")
 _MAP_CLASS = re.compile(r"^([A-E]):\s*$")
 _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
 
@@ -132,16 +137,17 @@ def read_rows(body: str) -> tuple[list[str], list[str]]:
 
 
 def _unfenced(body: str) -> list[str]:
-    """The body's lines outside fenced code blocks, where a quoted row is an example, not the declaration. Lines
-    end on a newline alone, as pr-locality.sh reads them; a lone CR, which ends a line for GitHub only, is refused,
-    and so is a fenced row after a list, block quote or HTML block, since GitHub can end that fence sooner. So is a
-    row or fence line after an HTML comment left open, which GitHub may hide: `_opens_comment` says when one is."""
+    """The body's lines outside fenced code blocks, where a row is an example; a line ends on a newline alone, as in
+    pr-locality.sh. Refused, since GitHub may show or hide what a line reader reads: a lone CR, a fenced row after a
+    list, block quote or HTML block, a row or fence line after an open comment (`_opens_comment`), and outside a fence
+    a row after an HTML block start or one the row patterns do not read. Not every hiding form is seen: a tag opened
+    mid-line, a link reference definition's open title and a decoy row the patterns never match still pass."""
     body = body.replace("\r\n", "\n")
     if "\r" in body:
         raise InputRefused("the body carries a carriage return that is not part of a CRLF line ending")
     lines: list[str] = []
     fence = ""
-    after_container = contained = comment = False
+    after_container = contained = comment = html = False
     for line in body.split("\n"):
         if comment:
             if _ROWISH.match(line) or _FENCE_LINE.match(line):
@@ -166,9 +172,18 @@ def _unfenced(body: str) -> list[str]:
         if opened := _FENCE_OPEN.match(line):
             fence = opened.group(1)
             contained = after_container
-        else:
-            comment = _opens_comment(line)
-            lines.append(line)
+            continue
+        html = html or bool(_HTML_START.match(line))
+        if _ROWISH.match(line):
+            if html:
+                raise InputRefused("a Class or Touch set row sits after an HTML block start, which GitHub may hide")
+            if not (_CLASS_ROW.match(line) or _TOUCH_ROW.match(line)):
+                raise InputRefused(
+                    "a Class or Touch set row is indented, has no leading pipe or has a tab beside its label, "
+                    "which GitHub may still show as the table"
+                )
+        comment = _opens_comment(line)
+        lines.append(line)
     return lines
 
 
