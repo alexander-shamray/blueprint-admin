@@ -40,7 +40,8 @@ case "$1" in
     case "$*" in
       *changedFiles*) printf '%s\n' "$FAKE_CHANGED" ;;
       *baseRefOid*) printf '%s\n' "$FAKE_BASE" ;;
-      *"--json body"*) cat "$FAKE_BODY_FILE" ;;
+      # As the real read's `--jq '.body + "."'` does, so the capture keeps the body's last line ending.
+      *"--json body"*) cat "$FAKE_BODY_FILE"; printf . ;;
     esac ;;
   api)
     case "$*" in
