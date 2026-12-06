@@ -158,7 +158,7 @@ public static partial class FakePlatformScripts
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_exchanges name type --formatter json", 0, [.. FixtureLines("rabbitmq-exchanges.json")])
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_bindings source_name source_kind destination_name destination_kind routing_key --formatter json", 0, [.. FixtureLines("rabbitmq-bindings.json")])
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_permissions --formatter json", 0, [.. FixtureLines("rabbitmq-permissions.json")])
-            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl change_password dead-letter-operator ", 0, "Changing password for user \"dead-letter-operator\" ...")
+            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl change_password dead-letter-operator", 0, "Changing password for user \"dead-letter-operator\" ...")
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl clear_password dead-letter-operator", 0, "Clearing password for user \"dead-letter-operator\" ...")
             .On("py", DeadLetterRecordings.Prefix + "inspect ", 0, DeadLetterRecordings.Inspect)
             .On("py", DeadLetterRecordings.Prefix + "replay ", 0, rest => DeadLetterRecordings.Move(["replay", .. rest]))
