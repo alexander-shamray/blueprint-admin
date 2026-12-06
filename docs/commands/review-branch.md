@@ -337,9 +337,11 @@ outside the enumerated trees" — which is false. `Edit`
 and `Write` are granted here without a path scope; the enumerated trees are a
 DENY list, and a path no rule names is permitted. So an injected finding could
 have written `node_modules/.bin/ng` or `node_modules/@angular/cli/bin/ng.js`
-and the `npm run lint` that follows would have executed it. Both spellings are
-denied now, in every command that holds an editing tool, and
-`test_every_editing_command_denies_the_machinery` covers it.
+and the `npm run lint` that follows would have executed it. Both spellings of
+the root's are denied now, in this command's frontmatter alone, and no test
+holds the pair. The SPA's own tree, `src/Admin.Web/node_modules/`, falls under
+the `src/**` pair, which `test_every_tracked_tree_is_denied_in_both_spellings`
+holds.
 
 What is still true, and is a mitigation rather than the control: `npm ci`
 removes and reinstalls the tree from the lockfile, so a write into it does not

@@ -160,5 +160,6 @@ Never fix findings in this command unless the user asks to apply them after
 the review. That is enforced by the frontmatter's `disallowed-tools`, which
 path-scopes `Edit` away from every tracked tree and root file and denies the
 toolchain's auto-loaded names; a redirection on a granted `Bash` command is a
-residual the hook bounds from the other side. (why:
-docs/commands/review-branch.md, *The frontmatter denies, and what stays open*)
+residual, since the hook reads the settings' denies and never this frontmatter.
+(why: docs/commands/review-branch.md, *The frontmatter denies, and what stays
+open*)
