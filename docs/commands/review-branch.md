@@ -313,10 +313,10 @@ in `.claude/settings.json` holds the path, or when `.harness/config.json` names
 the file under `manifests`; `docs/harness-boundaries.md` owns the rest of what
 it refuses. Reading through `<` is untouched, since reading the machinery is
 what half this command does. The hook never reads this command's frontmatter. So
-a path the frontmatter denies and neither list names, as `global.json` and
-`.npmrc` are, is held by the frontmatter alone, and the hook admits a
-redirection onto it. The two bound one surface from two sides only where a list
-of the hook's names the path too.
+a path the frontmatter denies and no rule of the hook's holds, as the checkout's
+own `global.json` and `.npmrc`, is held by the frontmatter alone, and the hook
+admits a redirection onto it. The two bound one surface from two sides only
+where a rule of the hook's holds the path too.
 
 The residual beside that one, because judging one write is not judging the
 class: a redirection is not the only way a command writes — `tee`, `cp`,
