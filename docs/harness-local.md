@@ -173,22 +173,20 @@ settings allows that hold every turn. A session can therefore edit a script or a
 prompt, as it already can with a spec through `npm test`. No settings deny
 replaces them, since 25 edits in three weeks were ordinary Class E and tooling
 work; review and CI stand. Only `.npmrc`, which no session edited and which
-moves the registry `spa-ci.sh` installs from, is denied, and `package.json`'s
-`scripts` block, which names what `npm-checks.sh` runs, is refused by the edit
-guard as the next paragraph says. `/style-pass` edits
+moves the registry `spa-ci.sh` installs from, is denied; what guards
+`package.json`'s `scripts` block, which names what `npm-checks.sh` runs, is the
+next paragraph's. `/style-pass` edits
 `eslint.config.js` and runs the linter it configures, which is the pass's job.
 Only the local `/review-branch` still denies the executed configs, and
 `test_the_auto_load_surface_is_denied` holds that list.
 
-**The dependency manifests are judged by content, not denied by name.**
-`.harness/config.json` names `Directory.Packages.props` and `package.json` under
-`manifests` and denies neither, so a version change to either is a session's,
-and a change to `package.json`'s `scripts` block, or to the build logic around
-the props file's versions, is refused by the edit guard and by
-`git_argv_guard.py` for a shell write (`docs/harness-boundaries.md`, *Dependency
-manifests*). `test_the_dependency_manifests_are_named_and_not_denied` holds the
-list and the absence of a deny together, so the props file is never left with
-neither guard.
+**No deny names a dependency manifest.** `.claude/settings.json` denies neither
+`Directory.Packages.props` nor `package.json`, so a version change to either is
+a session's. Whatever else a guard refuses in them, and where it reads their
+names from, is `docs/harness-boundaries.md`'s *Dependency manifests* to say, and
+this file restates none of it. `test_no_deny_names_a_dependency_manifest` holds
+the absence of a deny and reads only the settings, so it holds whatever that
+section rules.
 
 **The auto-mode classifier has refused `/ship`'s merge, and no grant in this
 tree answers it** (#613). Under a user-level `"defaultMode": "auto"`,
