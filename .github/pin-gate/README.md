@@ -8,9 +8,8 @@ are refused below.
 Central package management makes that the default and nothing more. A
 project file evaluated after the pin file can set `VersionOverride`, turn
 central management off for itself and take a `Version=`, add a feed, or
-import a file that does any of these (#547). The edit guard keeps the
-unattended commands to the pin file's version data, but not out of a
-`.csproj`, which `/ship` edits; this gate is what refuses the version that
+import a file that does any of these (#547). No deny or guard keeps a session
+out of the pin file or a `.csproj`; this gate is what refuses the version that
 would otherwise reach `main` past a review that did not read for it.
 
 ## What it refuses
@@ -173,10 +172,10 @@ The code the build compiles and the tests run: the residual
 `docs/harness-boundaries.md` already accepts for `src/**`, which asks for a
 review, not a parser. Nor the root `nuget.config`'s feeds, the SDK
 `global.json` pins, each a class E change that the review reads; nor the pin
-file's own versions, which a session may move, since the edit guard judges
-that file by content and admits a `PackageVersion` change
-(`docs/harness-boundaries.md`, *Dependency manifests*), so a moved version is
-the review's to read. Nor a file a build generates rather than tracks.
+file's own versions, which a session may move, since no guard judges that
+file's content (`docs/harness-boundaries.md`, *Dependency manifests*), so a
+moved version is the review's to read. Nor a file a build generates rather
+than tracks.
 
 ## How it runs
 

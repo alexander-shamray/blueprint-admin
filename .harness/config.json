@@ -30,6 +30,5 @@
     ".github/comment-gate/width_baseline_admin.txt",
     ".github/locality-gate/locality_gate.py"
   ],
-  "exclude": [],
-  "manifests": ["Directory.Packages.props", "package.json"]
+  "exclude": []
 }
