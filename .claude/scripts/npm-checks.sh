@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# The local gate for /review-branch and /ship: fixed script names and flags,
-# one mode word from a closed set. It closes the executor, not the manifest
-# (docs/commands/review-branch.md, *The frontmatter denies, and what stays
-# open*); only the trust boundary stands (docs/harness-local.md, *Residuals*),
-# and docs/testing.md owns the e2e run.
+# The /review-branch and /ship gate: fixed names and flags, one mode word. It
+# closes the executor, not the manifest (docs/commands/review-branch.md, *The
+# frontmatter denies, and what stays open*); only the trust boundary stands
+# (docs/harness-local.md, *Residuals*), and docs/testing.md owns the e2e run.
 set -euo pipefail
 
 mode="${1:-all}"
