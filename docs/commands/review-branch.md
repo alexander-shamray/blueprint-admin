@@ -305,19 +305,24 @@ it never sees a `Bash` call at all. Every `Edit(...)` rule in this file is
 therefore defence in depth against a model that reaches for the editing tools,
 not a bound on what this command can write.
 
-**The redirection is closed in the hook (blueprint-frontend#20).** `guard-git-argv.py`
-already parsed redirections in order to strip them, so the targets were in hand
-and what was missing was a rule about them. A redirection that OPENS its target
-is refused when the path names the machinery trees or a toolchain root file;
-reading through `<` is untouched, since reading the machinery is what half this
-command does. The three measured above are refused, and the write no longer
-lands. So the `Edit(...)` rules in this file and the hook now bound the same
-surface from two sides, which is what the paragraph above said they did not.
+**The hook refuses a redirection by its own lists, not by this command's
+(blueprint-frontend#20).** `guard-git-argv.py` already parsed redirections in
+order to strip them, so the targets were in hand and what was missing was a rule
+about them. A redirection that OPENS its target is refused when an `Edit` deny
+in `.claude/settings.json` holds the path, or when `.harness/config.json` names
+the file under `manifests`; `docs/harness-boundaries.md` owns the rest of what
+it refuses. Reading through `<` is untouched, since reading the machinery is
+what half this command does. The hook never reads this command's frontmatter. So
+a path the frontmatter denies and neither list names, as `global.json` and
+`.npmrc` are, is held by the frontmatter alone, and the hook admits a
+redirection onto it. The two bound one surface from two sides only where a list
+of the hook's names the path too.
 
-The residual that replaces it, because closing one is not closing the class: a
-redirection is not the only way a command writes — `tee`, `cp`, `sed -i` and an
-interpreter all do, and none is judged. What made the redirection worth closing
-first is that it rides on a command that is already approved.
+The residual beside that one, because judging one write is not judging the
+class: a redirection is not the only way a command writes — `tee`, `cp`,
+`sed -i` and an interpreter all do, and none is judged. What made the
+redirection worth judging first is that it rides on a command that is already
+approved.
 
 **The verbs are judged too since blueprint-frontend#26**, because under a user-level `auto` mode
 an un-granted `cp` is approved as well; the interpreters and the writers not on
