@@ -138,7 +138,7 @@ jobs:
       - run: npm ci
       # High and critical only, dev dependencies included: the same toolchain runs on a developer's machine beside the
       # realm passwords, and this is where an advisory in it is caught. Dependabot security updates (a repository
-      # setting, #398) open the fix; docs/testing.md says what to do when there is none.
+      # setting) open the fix; docs/testing.md says what to do when there is none.
       - run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm test
