@@ -24,6 +24,7 @@ export const COMPOSE_SERVICES = [
   'payments-migrator',
   'psp-simulator',
   'payments-api',
+  'payments-worker',
   'shipping-migrator',
   'carrier-simulator',
   'shipping-worker',
