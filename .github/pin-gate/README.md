@@ -172,12 +172,11 @@ the rules above refuse every target, and the review reads the rest.
 The code the build compiles and the tests run: the residual
 `docs/harness-boundaries.md` already accepts for `src/**`, which asks for a
 review, not a parser. Nor the root `nuget.config`'s feeds, the SDK
-`global.json` pins, each a class E change denied to every command that edits
-unattended; nor the pin file's own versions, which a session may move, since
-the edit guard judges that file by content and admits a `PackageVersion`
-change (`docs/harness-boundaries.md`, *Dependency manifests*), so a moved
-version is the review's to read. Nor a file a build
-generates rather than tracks.
+`global.json` pins, each a class E change that the review reads; nor the pin
+file's own versions, which a session may move, since the edit guard judges
+that file by content and admits a `PackageVersion` change
+(`docs/harness-boundaries.md`, *Dependency manifests*), so a moved version is
+the review's to read. Nor a file a build generates rather than tracks.
 
 ## How it runs
 
