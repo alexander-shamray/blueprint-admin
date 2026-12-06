@@ -327,14 +327,30 @@ jobs:
             echo "::endgroup::"
           done
 
-  # The harness's own suite. Python 3.12 matches the PreToolUse hooks.
-  # The matrix is the module's own claim: link resolution, case folding and
-  # which primitives exist differ by platform.
+  # The harness's own suite. Python 3.12 matches the PreToolUse hooks; the
+  # matrix is the module's claim, as links, case and primitives differ by
+  # platform. Windows runs it in `--slice` legs of one count, as the harness's
+  # `payload-suites` does; test_harness_helpers_admin.py holds them to slices 1
+  # to N, and `harness-windows` reports the required `harness (windows-latest)`.
   harness:
+    name: >-
+      harness (${{ matrix.os }}${{
+      matrix.slice && format(', slice {0} of {1}', matrix.slice, matrix.slices) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+          - os: macos-latest
+          - os: windows-latest
+            slice: 1
+            slices: 3
+          - os: windows-latest
+            slice: 2
+            slices: 3
+          - os: windows-latest
+            slice: 3
+            slices: 3
     runs-on: ${{ matrix.os }}
     # The issue-form gate below lists the repository's labels; nothing in
     # this job restores a package, so the workflow's packages grant is not
@@ -367,20 +383,24 @@ jobs:
         run: brew install jq
       - name: The suite reads `git ls-files`, so the checkout must be a real one
         run: git rev-parse --is-inside-work-tree
-      # The payload's suite whole, by the shard runner on every leg: the shape
-      # the harness's own `payload-suites` job certifies on all three. Git's
-      # bash on Windows, so one script serves all three.
+      # The payload's suite by the shard runner, in the shape the harness's own
+      # `payload-suites` job certifies: whole on Linux and macOS, a Windows leg
+      # its slice. Git's bash on Windows, so one script serves all three.
       - name: The payload's suite
         if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'
         shell: bash
+        env:
+          SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}
         run: |
           bash --version | head -n 1
-          python .claude/scripts/shard-harness-suite.py
+          python .claude/scripts/shard-harness-suite.py ${SLICE:+--slice "$SLICE"}
       # The roots that runner does not know, as harness-checks.sh runs them;
       # test_harness_helpers_admin.py holds the two lists together. A gate's own
       # workflow is a different subject, the base copy of the gate judged against
-      # the PR body, rather than a duplicate of this.
+      # the PR body, rather than a duplicate of this. Windows's first slice
+      # alone, since they are no part of the runner's list.
       - name: This repository's own suites
+        if: matrix.os != 'windows-latest' || matrix.slice == 1
         shell: bash
         run: |
           set -euo pipefail
@@ -401,6 +421,26 @@ jobs:
           set -o pipefail
           gh label list --repo "$GITHUB_REPOSITORY" --limit 1000 --json name |
             python .github/issue-form-gate/issue_form_gate.py
+
+  # The required `harness (windows-latest)`, which no slice reports, as the
+  # harness's `payload-windows` does: `needs` reads the matrix as one result,
+  # so only every leg green passes it, and a skipped or cancelled leg fails it.
+  # `always()`, since a job its condition skips passes a required check.
+  harness-windows:
+    name: harness (windows-latest)
+    needs: harness
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Every slice passed
+        env:
+          RESULT: ${{ needs.harness.result }}
+        run: |
+          echo "harness: $RESULT"
+          [ "$RESULT" = success ]
 
   # Every gate suite under .github/, in the shape of the harness's `payload-suites`
   # gate step, on a push to main too: a gate's own workflow runs its suite on a
@@ -474,7 +514,7 @@ jobs:
   # other job, this one is rerun with the failed jobs and reports the attempt by
   # main-red.yml's issue and tip rule; pin-gate's TheCiWiring holds `needs`.
   main-red:
-    needs: [host, drift, web, smoke-shard, smoke, commits, harness, gate-suites, workflow-lint]
+    needs: [host, drift, web, smoke-shard, smoke, commits, harness, harness-windows, gate-suites, workflow-lint]
     if: always() && github.event_name == 'push' && github.run_attempt != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
