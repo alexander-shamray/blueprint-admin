@@ -334,8 +334,8 @@ def check_other(path: str, data: bytes | str, known: frozenset[str] | None = Non
 
 def _hands_nothing(data: bytes | str) -> bool:
     """Whether a response file is blank lines and `#` comments alone: printable
-    ASCII only, split where ReadLine splits, and `#` in the first column, so no
-    character MSBuild and Python read differently decides it."""
+    ASCII and tabs only, split where ReadLine splits, and `#` in the first
+    column, so no character MSBuild and Python read differently decides it."""
     if isinstance(data, bytes):
         try:
             data = data.decode("ascii")
