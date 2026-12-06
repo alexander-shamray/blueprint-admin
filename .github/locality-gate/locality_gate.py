@@ -87,9 +87,10 @@ _HTML_ELEMENTS = frozenset(
     "spacer span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title "
     "tr track tt u ul var video wbr xmp".split())
 _VOID = frozenset("area base br col embed hr img input keygen link meta param source track wbr".split())
+# Elements a browser shows the content of. `rp` is not one: a browser that supports ruby hides it.
 _SHOWING = frozenset(
     "a abbr address article aside b bdi bdo big blockquote caption center cite code dd del dfn div dl dt em "
-    "figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd li main mark nav ol p picture pre q rb rp rt "
+    "figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd li main mark nav ol p picture pre q rb rt "
     "rtc ruby s samp section small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul "
     "var".split())
 _HIDING_ATTRIBUTE = re.compile(r"[\s\"'](?:hidden|style)(?=[\s=/>]|$)", re.IGNORECASE)
@@ -333,7 +334,15 @@ def _rowish(line: str) -> bool:
 
 
 def _looks_like_a_label(text: str) -> bool:
-    label = unicodedata.normalize("NFKC", _LABEL_MARKUP.sub("", html.unescape(text))).casefold()
+    # Markup is dropped as the page drops it, but `<Class:>` is an autolink the page shows as its text, and a
+    # reference may spell markup or be one, so the label is judged with markup kept and before decoding as well.
+    unescaped = html.unescape(text)
+    return any(_is_a_label(form) for form in (_LABEL_MARKUP.sub("", unescaped), unescaped,
+                                              _LABEL_MARKUP.sub("", text)))
+
+
+def _is_a_label(text: str) -> bool:
+    label = unicodedata.normalize("NFKC", text).casefold()
     label = "".join(c for c in label if c.isalnum() and c not in _INVISIBLE).translate(_SKELETON)
     return any(len(label) == len(want) and all(a == b or not a.isascii() for a, b in zip(label, want))
                for want in _LABELS)
