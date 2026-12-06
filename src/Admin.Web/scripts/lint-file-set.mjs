@@ -1,6 +1,6 @@
 // The lint file-set check, run by `npm run lint`: the files ESLint lints for the `lintFilePatterns` in angular.json
-// must be the files on disk those patterns name. `overrides` in package.json forces a `minimatch` newer than the one
-// eslint, @eslint/config-array and @typescript-eslint/typescript-estree declare, and a matcher that reads a pattern
+// must be the files on disk those patterns name. A dependency bump can move the `minimatch` eslint,
+// @eslint/config-array and @typescript-eslint/typescript-estree resolve, and a matcher that reads a pattern
 // differently would narrow or widen what `ng lint` reads with every other check green (#706). Usage:
 //
 //   node scripts/lint-file-set.mjs [package directory]
