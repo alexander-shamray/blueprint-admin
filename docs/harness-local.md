@@ -174,8 +174,8 @@ prompt, as it already can with a spec through `npm test`. No settings deny
 replaces them, since 25 edits in three weeks were ordinary Class E and tooling
 work; review and CI stand. Only `.npmrc`, which no session edited and which
 moves the registry `spa-ci.sh` installs from, is denied; what guards
-`package.json`'s `scripts` block, which names what `npm-checks.sh` runs, is the
-next paragraph's. `/style-pass` edits
+`package.json`'s `scripts` block, which names what `npm-checks.sh` runs, is
+`docs/harness-boundaries.md`'s *Dependency manifests* to say. `/style-pass` edits
 `eslint.config.js` and runs the linter it configures, which is the pass's job.
 Only the local `/review-branch` still denies the executed configs, and
 `test_the_auto_load_surface_is_denied` holds that list.
