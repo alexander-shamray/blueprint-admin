@@ -8,9 +8,10 @@ are refused below.
 Central package management makes that the default and nothing more. A
 project file evaluated after the pin file can set `VersionOverride`, turn
 central management off for itself and take a `Version=`, add a feed, or
-import a file that does any of these (#547). No deny or guard keeps a session
-out of the pin file or a `.csproj`; this gate is what refuses the version that
-would otherwise reach `main` past a review that did not read for it.
+import a file that does any of these (#547). No deny in `.claude/settings.json`
+and no guard keeps a session out of the pin file or a `.csproj`; this gate is
+what refuses the version that would otherwise reach `main` past a review that
+did not read for it.
 
 ## What it refuses
 
