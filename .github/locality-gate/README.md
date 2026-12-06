@@ -33,15 +33,21 @@ content.
 
 A row in a fenced example is skipped, but a row GitHub may show or hide
 otherwise is refused where a line reader can see it: in a fence opened after a
-list, block quote or HTML block, after an HTML comment left open, after any
-other HTML block start, or spelled in a form the row patterns do not read,
-indented, without its leading pipe or with a tab beside its label. So is a
-carriage return outside a CRLF ending. These are not every form GitHub hides:
-a tag opened mid-line, a link reference definition's open title, and a decoy
-row the patterns never match, in another case or a block quote, still pass,
-and #783 tracks them. `_unfenced` in `locality_gate.py` says which lines each
-refusal reads. The helper's copy of the HTML-block and spelling refusals is
-blueprint-harness#799's, and comes here by a harness sync.
+list, block quote or HTML block; after an HTML comment, processing
+instruction, declaration or CDATA section left open; after any other HTML
+block start, or a tag opened mid-line that may hold the lines after it; after
+a link reference definition, whose title may run on; and in any spelling GitHub
+could still show as the table, indented, quoted, listed, without its leading
+pipe, with a tab beside its label, marked up, in another case or in look-alike
+letters. So is a carriage return outside a CRLF ending. `_unfenced` in
+`locality_gate.py` says which lines each refusal reads. `pr-locality.sh`, the
+helper `/ship` reads locally, refuses each of these with the same words, and
+its mirror test pins them. The gate refuses a little more than the helper, the
+safe direction: a label it reads only after decoding a character reference,
+folding a non-ASCII look-alike or dropping a tag with a quoted `>`, a hiding
+element the helper's shorter list lacks, and a row after a fence opened after
+a container that holds a line less indented than its opener, where GitHub may
+end that fence and open a new one.
 
 ## The map
 
