@@ -533,7 +533,7 @@ def slice_fault(legs):
 class TheWindowsSlices(unittest.TestCase):
     """Windows runs the payload's suite in slices, and the slices are the suite only where each is of one count, once.
 
-    A slice dropped from the matrix, or two counts in it, passes every leg over tests no leg ran (#987).
+    A slice dropped from the matrix, or two counts in it, passes every leg over tests no leg ran.
     """
 
     def test_the_legs_are_the_three_hosts_and_windows_alone_is_sliced(self):
