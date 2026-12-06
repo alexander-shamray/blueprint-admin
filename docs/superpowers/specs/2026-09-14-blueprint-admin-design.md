@@ -68,7 +68,7 @@ routes are `Gateway.Api/appsettings.json`; health endpoints are mapped by
 | Stop and start the BFF | `... stop web-bff` and `... start web-bff`, backend; only around a projection rebuild |
 | Repair the BFF projection | `dotnet run --project tools/bff-replay`, backend, with the six connections `run-locally.md` sets as `$env:` lines |
 | Rebuild the BFF projection | `dotnet run --project tools/bff-replay -- --reset`, backend, between the stop and the start above. Deletes the projection |
-| Give the dead-letter operator a password, and take it away | `<password> | ... exec -T rabbitmq rabbitmqctl change_password dead-letter-operator`, the password on stdin, and `... clear_password dead-letter-operator`, backend; around every dead-letter run, with a password minted for that run, and the clear once more at each host start |
+| Give the dead-letter operator a password, and take it away | `<password> \| ... exec -T rabbitmq rabbitmqctl change_password dead-letter-operator`, the password on stdin, and `... clear_password dead-letter-operator`, backend; around every dead-letter run, with a password minted for that run, and the clear once more at each host start |
 | Read a parked queue | `py -3.12 tools/dead-letters/dead_letters.py inspect <queue> --limit 20 --json`, backend, with the password in `DEAD_LETTERS_PASSWORD` |
 | Replay or discard a dead letter | `py -3.12 tools/dead-letters/dead_letters.py replay\|discard <queue> --message-id <id>`, backend; a dry run, and with `--execute --record <file> --audit-log <file>` the real run, which takes each message off the queue |
 | Start frontend | `npm start` (`ng serve`, port 5173), frontend |
