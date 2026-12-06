@@ -52,7 +52,8 @@ public sealed partial class StressRunService(
     internal static readonly string Run = Block(
         """
         $ErrorActionPreference = 'Stop'
-        $rows = @(docker compose -f deploy/compose/docker-compose.yml exec -T sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Local_Dev_Pa55w0rd!' -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CONVERT(char(36), ProductId) LIKE '5EED0000-%' AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY Currency, ProductId" | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^[0-9a-f-]{36},[A-Z]{3}$' })
+        $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
+        $rows = @(docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CONVERT(char(36), ProductId) LIKE '5EED0000-%' AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY Currency, ProductId" | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^[0-9a-f-]{36},[A-Z]{3}$' })
         if ($rows.Count -eq 0) { 'products: none usable in ordering.ProductPrices'; exit 1 }
         $cur = ($rows[0] -split ',')[1]
         $ids = ($rows | Where-Object { $_.EndsWith(",$cur") } | ForEach-Object { ($_ -split ',')[0] }) -join ','
