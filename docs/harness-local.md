@@ -140,26 +140,29 @@ nothing of the head; and it files no issue, so the red-main filers' reading of
 cache this event would expose is closed by keeping none, as the pin gate's
 README says.
 
-**The files MSBuild and NuGet load without being asked are denied by name**
-(#311). `NuGet.Config` in each casing and the solution's
-`before.`/`after.`/plain `.slnx.targets` are untracked, so no listing of tracked
-files reaches them, yet an `Exec` in one runs under the granted `host-checks.sh`
-and the build reports success. The root `nuget.config`, which names the GitHub
-Packages feed the assistant's core restores from (#435), may be tracked and
-stays denied like the rest, so a change to it is the owner's. So are the root
+**The files MSBuild and NuGet load without being asked are editable, and the
+pin gate and the review hold them** (#311). The solution's
+`before.`/`after.`/plain `.slnx.targets`, and a `NuGet.Config` in any casing but
+the root's own `nuget.config`, are untracked, so no listing of tracked files
+reaches them, yet an `Exec` in such a `.targets` runs under the granted
+`host-checks.sh` and the build reports success. `.harness/config.json` denied
+an `Edit` of each until its `Edit` denies were dropped
+(blueprint-harness#868, the owner's decision of 2026-12-06), so what a session
+writes there runs as *Code a session writes* above does, and a tracked one
+reaches `main` only past the pin gate, whose README says what it refuses. An
+untracked one reaches no pull request and stays on the machine: a
+`*.csproj.user`, or a `*.nuget.g.targets` planted in an `obj` tree, which a
+restore that finds nothing changed does not rewrite. The root `nuget.config`,
+which names the GitHub Packages feed the assistant's core restores from (#435),
+is tracked, and a change to its feeds is the review's to read. The root
 stoppers, `Directory.Build.targets`, `Directory.Build.rsp`,
-`Directory.Solution.props` and `Directory.Solution.targets` (#795), each tracked
-so that MSBuild's walk upward for its name ends at the root, as
+`Directory.Solution.props` and `Directory.Solution.targets` (#795), are tracked
+so that MSBuild's walk upward for each name ends at the root, as
 `Directory.Build.props` already ends it for that name: the three XML ones are
 empty projects, and the `.rsp` holds comments alone, the one response file the
-pin gate admits. `.harness/config.json` denies them all at the
-root in both spellings and by family at any depth, with `MSBuild.rsp`, any
-`global.json`, `*.csproj.user` and any `obj` tree, where
-a restore that finds nothing changed does not rewrite a planted
-`*.nuget.g.targets`. Above the checkout no deny reaches, and NuGet merges a
-`NuGet.Config` from every directory above the root, which no root file
-stops. Both guards refuse those
-names there, in any directory above a checkout the session stands in
+pin gate admits. NuGet merges a `NuGet.Config` from every directory above the
+root, which no root file stops. Both guards refuse those names there, in any
+directory above a checkout the session stands in
 (`docs/harness-boundaries.md`, *Above a checkout, both guards refuse the names
 a build loads from there*), so what is left above the root is that paragraph's
 to state.
@@ -172,8 +175,9 @@ payload's commands carry none of it, and `npm-checks.sh` and `spa-ci.sh` are
 settings allows that hold every turn. A session can therefore edit a script or a config and run it with no
 prompt, as it already can with a spec through `npm test`. No settings deny
 replaces them, since 25 edits in three weeks were ordinary Class E and tooling
-work; review and CI stand. Only `.npmrc`, which no session edited and which
-moves the registry `spa-ci.sh` installs from, is denied; what guards
+work; review and CI stand. An `.npmrc`, which moves the registry `spa-ci.sh`
+installs from, is editable too (blueprint-harness#868), and its change is class
+E and the review's to read; what guards
 `package.json`'s `scripts` block, which names what `npm-checks.sh` runs, is
 `docs/harness-boundaries.md`'s *Dependency manifests* to say. `/style-pass`
 edits `eslint.config.js` and runs the linter it configures, which is the pass's

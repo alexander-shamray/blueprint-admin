@@ -7,7 +7,6 @@ Run: py -3.12 -m unittest test_harness_helpers_admin, from .claude/scripts.
 Needs bash and git on PATH; needs no network, no Docker, no gh and no SDK.
 """
 
-import importlib.util
 import json
 import os
 import re
@@ -22,7 +21,6 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 SETTINGS = SCRIPTS.parent / "settings.json"
 COMMANDS = SCRIPTS.parent / "commands"
-HOOK = SCRIPTS.parent / "hooks" / "guard-git-argv.py"
 
 BASH = shutil.which("bash")
 GIT = shutil.which("git")
@@ -199,15 +197,8 @@ class AdminStack(unittest.TestCase):
         "after.BlueprintAdmin.slnx.targets",
     )
 
-    MSBUILD_FAMILIES = (
-        "**/Directory.Build.*", "**/Directory.Solution.*", "**/NuGet.Config",
-        "**/nuget.config", "**/NuGet.config", "**/*.slnx.targets",
-        "**/*.csproj.user", "**/obj/**",
-        "**/MSBuild.rsp", "**/msbuild.rsp", "**/global.json",
-    )
-
     # An empty root file under each of these names ends MSBuild's upward search for it at the checkout, so
-    # one planted in the parent is never imported; each is still denied (docs/harness-local.md, Residuals).
+    # one planted in the parent is never imported (docs/harness-local.md, Residuals).
     ROOT_STOPPERS = ("Directory.Build.targets", "Directory.Solution.props", "Directory.Solution.targets")
 
     # The response file under the one name MSBuild walks upward for, at the root and holding comments alone,
@@ -238,18 +229,13 @@ class AdminStack(unittest.TestCase):
             with self.subTest(line=line):
                 self.assertTrue(not line.strip(" \t") or line.startswith("#"))
 
-    def _msbuild_rules(self):
-        rules = []
-        for name in self.MSBUILD_AUTO_IMPORTED:
-            rules += [f"Edit({name})", f"Edit(./{name})"]
-        return rules + [f"Edit({family})" for family in self.MSBUILD_FAMILIES]
-
-    def test_settings_denies_the_msbuild_and_nuget_auto_imports(self):
-        denied = set(json.loads(
-            SETTINGS.read_text(encoding="utf-8"))["permissions"]["deny"])
-        for rule in self._msbuild_rules():
-            with self.subTest(rule=rule):
-                self.assertIn(rule, denied)
+    def test_the_config_adds_no_edit_deny(self):
+        # The owner lifted them on 2026-12-06 (blueprint-harness#868): a file of this repository's own is a session's
+        # to edit, and the pull request's checks and review judge it. The base's denies are the payload's to hold.
+        config = json.loads((SCRIPTS.parent.parent / ".harness" / "config.json").read_text(encoding="utf-8"))
+        denied = config["settings"]["deny"]
+        self.assertIn("Bash(git *--no-index*)", denied)
+        self.assertEqual([], [rule for rule in denied if rule.strip().startswith("Edit")])
 
     # A dependency manifest is never guarded by an Edit deny (docs/harness-boundaries.md, *Dependency
     # manifests*), so a version bump is always the session's. The test reads only the settings, so it holds
@@ -262,44 +248,13 @@ class AdminStack(unittest.TestCase):
                 with self.subTest(rule=rule, manifest=name):
                     self.assertNotIn(name, rule.lower())
 
-    def test_settings_denies_the_files_claude_code_loads_as_instructions(self):
-        # #343: `.claude/rules/**`, `.claude/output-styles/**` and `CLAUDE.local.md` are read
-        # into the session's context unasked. Nothing here writes them. `CLAUDE.md` is NOT in
-        # this list: `/style-pass` and the owner's own sessions edit it by design.
-        denied = set(json.loads(
-            SETTINGS.read_text(encoding="utf-8"))["permissions"]["deny"])
-        for rule in ("Edit(.claude/rules/**)", "Edit(./.claude/rules/**)",
-                     "Edit(.claude/output-styles/**)", "Edit(./.claude/output-styles/**)",
-                     "Edit(CLAUDE.local.md)", "Edit(./CLAUDE.local.md)"):
-            with self.subTest(rule=rule):
-                self.assertIn(rule, denied)
-        # Every deny above is held in both spellings, so the absence is too.
-        for rule in ("Edit(CLAUDE.md)", "Edit(./CLAUDE.md)",
-                     "Edit(.claude/**)", "Edit(./.claude/**)"):
-            with self.subTest(rule=rule):
-                self.assertNotIn(rule, denied)
-
-    def test_the_msbuild_and_nuget_names_are_protected_files_and_untracked(self):
-        # Untracked save TRACKED_BY_DESIGN; protected without exception.
-        # `denied_path` is git_argv_guard.py's once the payload splits the guard
-        # from its hook, and the hook's own before; the test reads whichever holds it.
-        guard = HOOK.parent / "git_argv_guard.py"
-        spec = importlib.util.spec_from_file_location(
-            "guard_git_argv", guard if guard.is_file() else HOOK)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+    def test_the_msbuild_and_nuget_names_are_untracked(self):
+        # Save TRACKED_BY_DESIGN: MSBuild and NuGet load each of these names unasked.
         tracked = self.tracked_root_files()
         for name in self.MSBUILD_AUTO_IMPORTED:
-            with self.subTest(name=name):
-                if name not in self.TRACKED_BY_DESIGN:
+            if name not in self.TRACKED_BY_DESIGN:
+                with self.subTest(name=name):
                     self.assertNotIn(name, tracked)
-                self.assertIsNotNone(module.denied_path(name))
-        for written in ("src/Admin.Host/Directory.Build.targets",
-                        "src/Admin.Host/Admin.Host.csproj.user",
-                        "artifacts/obj/Admin.Host/Admin.Host.csproj.nuget.g.targets"):
-            with self.subTest(written=written):
-                self.assertIsNotNone(module.denied_path(written))
-        self.assertIsNone(module.denied_path("src/Admin.Host/Admin.Host.csproj"))
 
     def test_the_check_runner_helper_takes_no_free_parameter(self):
         # And the helper it was replaced by leaves nothing to steer: the script
