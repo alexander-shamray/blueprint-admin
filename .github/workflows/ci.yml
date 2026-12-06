@@ -435,7 +435,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Every slice passed
+      - name: Every harness leg passed
         env:
           RESULT: ${{ needs.harness.result }}
         run: |
