@@ -74,11 +74,22 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
         if (-not $ok) { exit 1 }
         """);
 
+    /// <summary>
+    /// Owner: run-locally.md, "Load run (k6)", the sqlcmd read the product, restock and run blocks each make word for
+    /// word, held once so no block line runs past the width. It ends on the query's closing quote.
+    /// </summary>
+    private const string ProductRead =
+        "docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql " +
+        "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q " +
+        "\"SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices " +
+        "WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) " +
+        "ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId\"";
+
     /// <summary>Owner: run-locally.md, "Load run (k6)", the product and currency read, which exits 1 when none is usable.</summary>
     internal static readonly string Product = Block(
-        """
+        $$"""
         $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
-        $row = docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId"
+        $row = {{ProductRead}}
         $id, $cur = "$row".Trim() -split ','
         if (-not $cur) { 'product: none usable in ordering.ProductPrices'; exit 1 }
         '--- product ---'; $id; '--- currency ---'; $cur
@@ -86,14 +97,14 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
 
     /// <summary>Owner: run-locally.md, "Load run (k6)", the restock of that product to an absolute count.</summary>
     internal static readonly string Restock = Block(
-        """
+        $$"""
         $ErrorActionPreference = 'Stop'
         $adm = (Invoke-RestMethod http://localhost:8080/realms/master/protocol/openid-connect/token -Method Post -Body @{ grant_type = 'password'; client_id = 'admin-cli'; username = 'admin'; password = 'admin' }).access_token
         $h = @{ Authorization = "Bearer $adm" }; $c = @((Invoke-RestMethod 'http://localhost:8080/admin/realms/commerce/clients?clientId=slo-run' -Headers $h) | Where-Object clientId -eq 'slo-run')[0]
         $secret = (Invoke-RestMethod "http://localhost:8080/admin/realms/commerce/clients/$($c.id)/client-secret" -Headers $h).value
         $jwt = (Invoke-RestMethod http://localhost:8080/realms/commerce/protocol/openid-connect/token -Method Post -Body @{ grant_type = 'client_credentials'; client_id = 'slo-run'; client_secret = $secret }).access_token
         $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
-        $id = ("$(docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId")".Trim() -split ',')[0]
+        $id = ("$({{ProductRead}})".Trim() -split ',')[0]
         Invoke-RestMethod "http://localhost:5000/api/v1/inventory/stock/$id" -Method Put -Headers @{ Authorization = "Bearer $jwt" } -ContentType 'application/json' -Body (@{ onHand = 100000 } | ConvertTo-Json) | Out-Null
         $s = Invoke-RestMethod "http://localhost:5000/api/v1/inventory/stock/$id" -Headers @{ Authorization = "Bearer $jwt" }
         "product: $id"; "available: $($s.available)"; "reserved: $($s.reserved)"
@@ -101,13 +112,13 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
 
     /// <summary>Owner: run-locally.md, "Load run (k6)", the run, which exits with k6's own code.</summary>
     internal static readonly string Run = Block(
-        """
+        $$"""
         $ErrorActionPreference = 'Stop'
         $adm = (Invoke-RestMethod http://localhost:8080/realms/master/protocol/openid-connect/token -Method Post -Body @{ grant_type = 'password'; client_id = 'admin-cli'; username = 'admin'; password = 'admin' }).access_token
         $h = @{ Authorization = "Bearer $adm" }; $c = @((Invoke-RestMethod 'http://localhost:8080/admin/realms/commerce/clients?clientId=slo-run' -Headers $h) | Where-Object clientId -eq 'slo-run')[0]
         $env:CLIENT_SECRET = (Invoke-RestMethod "http://localhost:8080/admin/realms/commerce/clients/$($c.id)/client-secret" -Headers $h).value
         $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
-        $id, $cur = "$(docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId")".Trim() -split ','
+        $id, $cur = "$({{ProductRead}})".Trim() -split ','
         $ErrorActionPreference = 'Continue'
         k6 run --no-color -e BASE_URL=http://localhost:5000 -e PROM_URL=http://localhost:3000/api/datasources/proxy/uid/prometheus -e TOKEN_URL=http://localhost:8080/realms/commerce/protocol/openid-connect/token -e CLIENT_ID=slo-run -e "SLO_PRODUCT_ID=$id" -e "SLO_CURRENCY=$cur" deploy/observability/slo/slo.js
         $code = $LASTEXITCODE; "k6 exit: $code"; exit $code
