@@ -76,7 +76,7 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
 
     /// <summary>
     /// Owner: run-locally.md, "Load run (k6)", the sqlcmd read the product, restock and run blocks each make word for
-    /// word, held once so no block line runs past the width. It ends on the query's closing quote.
+    /// word, held once so the lines that make the read stay inside the width. It ends on the query's closing quote.
     /// </summary>
     private const string ProductRead =
         "docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql " +
