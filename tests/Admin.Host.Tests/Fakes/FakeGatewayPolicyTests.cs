@@ -205,6 +205,13 @@ public sealed class FakeGatewayPolicyTests
         response.Headers.CacheControl!.NoStore.ShouldBeTrue();
     }
 
+    // payments-admin routes GET alone, so a write under /api/v1/payments/ is the gateway's 404, token or none.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""["payments:admin"]""")]
+    public void A_payment_write_is_the_404_of_a_path_with_no_route(string? permissions) =>
+        Send("POST", ActionPath, permissions is null ? null : Jwt(permissions)).ShouldBe(HttpStatusCode.NotFound);
+
     [Fact]
     public void A_payment_action_read_with_no_token_is_401() =>
         Send("GET", ActionPath, token: null).ShouldBe(HttpStatusCode.Unauthorized);

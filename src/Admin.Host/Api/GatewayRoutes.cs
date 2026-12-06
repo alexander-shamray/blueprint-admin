@@ -25,7 +25,7 @@ public static class GatewayRoutes
         ("PUT", "/api/v1/catalog/", "authenticated"),
         (null, "/api/v1/orders/", "authenticated"),
         (null, "/api/v1/inventory/", "inventory:admin"),
-        (null, "/api/v1/payments/", "payments:admin"),
+        ("GET", "/api/v1/payments/", "payments:admin"),
         (null, "/api/v1/privacy/", "privacy:erase"),
         (null, "/bff/v1/", "authenticated"),
     ];

@@ -120,7 +120,7 @@ login, which is why broker inspection goes through `rabbitmqctl`.
 | `POST /api/v1/catalog/{**}` | Catalog | authenticated |
 | `* /api/v1/orders/{**}` | Ordering | authenticated |
 | `* /api/v1/inventory/{**}` | Inventory | `inventory:admin` |
-| `* /api/v1/payments/{**}` | Payments | `payments:admin` |
+| `GET /api/v1/payments/{**}` | Payments | `payments:admin` |
 | `* /api/v1/privacy/{**}` | Privacy | `privacy:erase` |
 | `* /bff/{**}` | Web BFF | authenticated |
 
