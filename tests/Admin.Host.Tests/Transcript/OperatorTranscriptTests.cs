@@ -224,7 +224,8 @@ public sealed class OperatorTranscriptTests
     public void What_a_command_reads_on_stdin_is_piped_in_scrubbed_and_never_shown()
     {
         TranscribingProcessRunner runner = new(new StubRunner(), transcript);
-        ProcessSpec set = new("docker", ["exec", "-T", "rabbitmq", "rabbitmqctl", "change_password", "dead-letter-operator"], "/work/backend")
+        string[] arguments = ["exec", "-T", "rabbitmq", "rabbitmqctl", "change_password", "dead-letter-operator"];
+        ProcessSpec set = new("docker", arguments, "/work/backend")
         {
             StandardInput = "0f3c9a2be41d",
         };
@@ -232,7 +233,8 @@ public sealed class OperatorTranscriptTests
         runner.Start(set);
 
         TranscriptEntry entry = transcript.Read().Entries.ShouldHaveSingleItem();
-        entry.Command.ShouldBe("printf '%s' '<scrubbed>' | docker exec -T rabbitmq rabbitmqctl change_password dead-letter-operator");
+        entry.Command.ShouldBe(
+            "printf '%s' '<scrubbed>' | docker exec -T rabbitmq rabbitmqctl change_password dead-letter-operator");
         set.CommandLine.ShouldNotContain("0f3c9a2be41d");
     }
 
