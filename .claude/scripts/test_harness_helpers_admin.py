@@ -252,8 +252,8 @@ class AdminStack(unittest.TestCase):
                 self.assertIn(rule, denied)
 
     # A dependency manifest is never guarded by an Edit deny (docs/harness-boundaries.md, *Dependency
-    # manifests*): a version bump is the session's, and a pull request is where the rest is read. The test
-    # reads only the settings, so it holds whether or not a guard still reads the config's `manifests`.
+    # manifests*), so a version bump is always the session's. The test reads only the settings, so it holds
+    # whether or not a guard still reads the config's `manifests` to refuse the rest of the file.
     MANIFESTS = ("directory.packages", "package.json")
 
     def test_no_deny_names_a_dependency_manifest(self):
