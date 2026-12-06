@@ -17,10 +17,9 @@ from xml.parsers import expat
 
 PIN_FILE = "Directory.Packages.props"
 
-# The one feed list, the one SDK pin and the one solution; each is class E
-# and denied to every command that edits unattended. Any other copy is
-# refused, so a project enters the build only by the solution or by a
-# ProjectReference.
+# The one feed list, the one SDK pin and the one solution; each is class E.
+# Any other copy is refused, so a project enters the build only by the
+# solution or by a ProjectReference.
 FEED_FILE = "nuget.config"
 SDK_FILE = "global.json"
 SOLUTION_FILE = "BlueprintAdmin.slnx"
