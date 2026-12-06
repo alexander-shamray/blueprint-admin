@@ -218,15 +218,109 @@ class TouchSetGrammar(unittest.TestCase):
         self.assertEqual(read_rows(crlf), (["D"], ["docs/**"]))
 
     def test_a_row_spelled_another_way_outside_a_fence_is_refused(self) -> None:
-        # GitHub renders an indented or pipeless row as a table row, so a body whose page shows ` | Class | D |`
-        # beside a hidden `| Class | A |` would be judged as A: a row the gate does not read is refused instead.
+        # GitHub renders an indented, quoted, listed or pipeless row, or one whose label is marked up or in another
+        # case, as a table row the row patterns never read, so a body whose page shows ` | Class | D |` beside a
+        # hidden `| Class | A |` would be judged as A. pr-locality.sh refuses the same spellings, but for the ones
+        # only this gate reads: a label spelled by a character reference, a non-ASCII letter or a tag with a quoted
+        # `>`, and one before a later pipe than the first unescaped one.
         table = "| Class | D |\n| Touch set | `docs/**` |\n"
         for row in (" | Class | A |", "   | Touch set | `src/**` |", "Class | A |", "Touch set | `src/**` |",
-                    "|\tClass | A |", "\t| Class | A |"):
-            with self.subTest(row=row), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row is indented, has no leading pipe or has a tab beside "
-                                  "its label, which GitHub may still show as the table$"):
-                read_rows(table + row + "\n")
+                    "|\tClass | A |", "\t| Class | A |", "| Touch set\t| `src/**` |", "| class | A |",
+                    "| CLASS | A |", "| Touch Set | `src/**` |", "| Touch  set | `src/**` |", "> | Class | A |",
+                    ">| Class | A |", "> > | Touch set | `src/**` |", "- | Class | A |", "1. | Class | A |",
+                    "| **Class** | A |", "| `Class` | A |", "| _Touch set_ | `src/**` |",
+                    "| Cl&#97;ss | A |", "| &#67;lass | A |", "| <b>Class</b> | A |", "| Class<!-- x --> | A |",
+                    "| Cl\\ass | A |", "| Сlass | A |", "| Ｃｌａｓｓ | A |",
+                    "| Touch set | `src/**` |", "| Cla​ss | A |", "> - | Class | A |",
+                    "| Class: | A |", "| [Class](x) | A |", "| CIass | A |", "| C1ass | A |",
+                    "| Cláss | A |", "| Clㅤass | A |", "| Touch-set | `src/**` |",
+                    "| \\| Class | A |", "| Cl\\|ass | A |", "| Class \\\\| A |", "| Cl\\\\|ass | A |",
+                    "| Cl<span title=\">x\">a</span>ss | A |"):
+            for text in (table + row + "\n", row + "\n\n" + table):
+                with self.subTest(row=row, first=text.startswith(row)), self.assertRaisesRegex(
+                        InputRefused, "^a Class or Touch set row is indented, quoted, listed, marked up, in another "
+                                      "case or in look-alike letters, has no leading pipe or has a tab beside its "
+                                      "label, which GitHub may still show as the table$"):
+                    read_rows(text)
+        # The same spellings inside a fence no container precedes are an example, and are still skipped.
+        self.assertEqual(read_rows("```\n | Class | A |\nClass | A |\n| class | A |\n> | Class | A |\n```\n"
+                                   + table), (["D"], ["docs/**"]))
+
+    def test_a_row_after_a_link_reference_definition_is_refused(self) -> None:
+        # A definition's title may run across lines, hiding the rows inside it, so every row after one is refused.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for name, text in (
+            ("an open title", "[x]: /url \"title\n" + table + "\"\n"),
+            ("a title on the next line", "[x]: /url\n'title\n" + table + "'\n"),
+            ("indented three", "   [x]: /url (title\n" + table + ")\n"),
+            ("in a block quote", "> [x]: /url \"title\n" + table + "\"\n"),
+            ("a label across lines", "[x\ny]: /url \"title\n" + table + "\"\n"),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row sits after a link reference definition, whose title "
+                                  "GitHub may carry past its line$"):
+                read_rows(text)
+        for name, text in (
+            ("a definition after the table", table + "\n[x]: /url \"title\n"),
+            ("a definition in a fence", "```\n[x]: /url \"title\n```\n" + table),
+            ("a link in prose", "See [x](/url \"t\") and [y].\n\n" + table),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(read_rows(text), (["D"], ["docs/**"]))
+
+    def test_a_row_after_a_contained_fence_a_less_indented_line_may_have_ended_is_refused(self) -> None:
+        # A line less indented than a fence opened in a list item ends the list on GitHub, so the next fence line
+        # opens a new fence, which shows the table after it as code; the gate cannot tell the container's indent,
+        # so any row after such a line is refused. pr-locality.sh does not refuse this one yet, the safe direction.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for name, text in (
+            ("list item", "- note\n\n  ```\n  code\n```\n" + table),
+            ("numbered item", "1. note\n\n   ```\n   code\n ```\n" + table),
+            ("content less indented", "- note\n\n  ```\ncode\n  ```\n" + table),
+            ("prose between", "- note\n\n  ~~~\n  code\n~~~\ntext\n\n" + table),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row sits after a fence opened after a list, block quote or "
+                                  "HTML block that holds a line less indented than its opener, where GitHub may end "
+                                  "the fence and open a new one$"):
+                read_rows(text)
+        self.assertEqual(read_rows("- note\n\n  ```\n  code\n\n  ```\n" + table), (["D"], ["docs/**"]))
+
+    def test_a_row_after_a_processing_instruction_declaration_or_cdata_left_open_is_refused(self) -> None:
+        # The HTML parser drops each up to the first `>`, so as after an open comment every row after one is refused,
+        # with the comment's words, which pr-locality.sh refuses it with too.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        hidden = "| Class | A |\n| Touch set | `src/**` |\n"
+        for name, text in (
+            ("a processing instruction", "<?\n" + hidden + "?>\n" + table),
+            ("a processing instruction with a colon", "<?x:y\n\n" + table),
+            ("a declaration", "<!X\n" + hidden + ">\n" + table),
+            ("a lower-case declaration", table + "<!doctype\n" + hidden),
+            ("a cdata section", "<![CDATA[\n" + hidden + "]]>\n" + table),
+            ("opened mid-line", table + "text <? note\n" + hidden + "?>\n"),
+            ("a declaration opened mid-line", table + "text <!X note\n" + hidden + ">\n"),
+            ("a cdata section opened mid-line", table + "text <![CDATA[ note\n" + hidden + "]]>\n"),
+            ("a closer before the opener", "> <?\n" + hidden + "?>\n" + table),
+            # Each opener is judged on its own, even where an earlier or later opener's closer lies past it.
+            ("an open comment after a closed one", "t <? <!-- x >\n" + hidden + "-->\n" + table),
+            ("an open comment before a closed one", "<!-- x <? y >\n" + hidden + "-->\n" + table),
+            ("a fence line inside one", "<?\n```\n?>\n" + table + "```\n" + hidden + "```\n"),
+            ("in a fence GitHub may have ended", "- note\n\n  ```\n<![CDATA[\n```\n" + hidden),
+        ):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row, or a fence line, sits after an HTML comment left "
+                                  "open, which GitHub may hide$"):
+                read_rows(text)
+        # A `>` on the opener's line ends what it drops, and `<!` before a non-letter is no declaration.
+        for name, text in (
+            ("a closed processing instruction", "text <? note ?>\n" + table),
+            ("a closed declaration", "text <!DOCTYPE html>\n" + table),
+            ("a closed cdata section", "text <![CDATA[ note ]]>\n" + table),
+            ("no declaration", "<!1 and <! note\n" + table),
+            ("a marker in a fence", "```\n<?\n```\n" + table),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(read_rows(text), (["D"], ["docs/**"]))
 
     def test_a_row_after_an_html_block_start_is_refused(self) -> None:
         # GitHub folds a `<details>` element away and drops a `<script>` one, markdown inside included and past
@@ -245,13 +339,41 @@ class TouchSetGrammar(unittest.TestCase):
             ("details closed before the table", "<details>\n\nnote\n\n</details>\n\n" + table),
             ("void element", "<br>\n\n" + table),
             ("closing tag", "</div>\n\n" + table),
-            ("processing instruction", "<?x\n\n| Class | A |\n?>\n\n" + table),
-            ("processing instruction with a colon", "<?x:y\n\n" + table),
+            # Closed on their line, so the open-comment refusal is not what refuses them.
+            ("processing instruction", "<?x ?>\n\n" + table),
+            ("processing instruction with a colon", "<?x:y ?>\n\n" + table),
             ("closing tag with a colon", "</x:y>\n\n" + table),
             ("declaration", "<!DOCTYPE html>\n" + table),
-            ("cdata", "<![CDATA[\n\n| Class | A |\n]]>\n\n" + table),
+            ("cdata", "<![CDATA[ x ]]>\n\n" + table),
+            ("an indented row after the start", "<div>\n | Class | D |\n"),
+            ("a colon only in an attribute", "<div title=\"a:b\">\n\n" + table),
             ("script in a fence after a list",
              "- note\n\n  ```\n<script>\n```\n| Class | A |\n| Touch set | `src/**` |\n</script>\n"),
+            # Opened mid-line, a quoted attribute value may run past its line and an element past its paragraph.
+            ("an unclosed double quote", "note <span title=\"\n| Class | A |\n\">x</span>\n\n" + table),
+            ("an unclosed single quote", "note <a title='\n| Class | A |\n'>x</a>\n\n" + table),
+            ("a tag whose end is on a later line", "note <span\n| Class | A |\n>x</span>\n\n" + table),
+            ("details mid-line", "text <details>\n\n| Class | A |\n" + table + "\n</details>\n"),
+            ("script mid-line", "text <SCRIPT>\n\n" + table + "</script>\n"),
+            ("a quote unclosed after a closed tag", "x <b>y</b> <i title=\"z\n" + table),
+            ("a quoted tag counts", "the `<details>` element\n\n" + table),
+            ("mid-line in a fence after a list", "- note\n\n  ```\ntext <details>\n```\n" + table),
+            # Indented four it may continue a paragraph rather than be code, so an open element refuses there too.
+            ("an element left open, indented four", "    <details>\n\n" + table),
+            ("an element hidden by an attribute", "text <span hidden>\n\n" + table),
+            ("an element hidden by a style", "text <div style=\"display:none\">\n\n" + table),
+            ("a hiding element self-closed", "text <details/>\n\n" + table),
+            ("a hidden element self-closed", "text <span hidden/>\n\n" + table),
+            ("an element not known to show", "text <form>\n\n" + table),
+            # Only an exact end tag outside another tag's quotes and outside a comment closes the element.
+            ("a longer end tag", "x <details>y</detailsx>\n\n" + table),
+            ("an end tag in an attribute", "x <details><a title=\"</details>\">z</a>\n\n" + table),
+            ("an end tag in a comment", "x <details><!-- </details> -->\n\n" + table),
+            ("a nested element's end tag", "x <details><details></details>\n\n" + table),
+            # CommonMark may leave a closer as text, which a line reader cannot tell, so none after such marks counts.
+            ("an end tag in a code span", "x <details>`</details>`\n\n" + table),
+            ("an escaped end tag", "x <details>\\</details>\n\n" + table),
+            ("an end tag in a link destination", "x <details>[a](</details>)\n\n" + table),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
                     InputRefused, "^a Class or Touch set row sits after an HTML block start, which GitHub may hide$"):
@@ -267,6 +389,18 @@ class TouchSetGrammar(unittest.TestCase):
             ("a lone angle bracket", "< 3 items\n\n" + table),
             ("an autolink", "<https://github.com/o/r/pull/1>\n\n" + table),
             ("an email autolink", "<someone@example.com>\n\n" + table),
+            ("a void element mid-line", "one <br> two <img src=\"x\" alt=\">\">\n\n" + table),
+            ("a self-closed tag", "one <x-note/> two\n\n" + table),
+            ("a quoted closer in an attribute", "one <span title=\"a>b\">c</span>\n\n" + table),
+            ("an end tag in another case, with a blank", "one <b>two</B >\n\n" + table),
+            ("nested and closed", "one <b>two <b>three</b> four</b>\n\n" + table),
+            # An element GitHub shows the content of hides nothing however long it stays open; a generic type is one.
+            ("a generic type in prose", "Binds `IOptions<RabbitOptions>` and Task<T> for <T>.\n\n" + table),
+            ("a showing element left open", "text <span>open\n\n" + table),
+            ("autolinks mid-line", "See <https://example.com> and <a@b.c>.\n\n" + table),
+            ("a less-than in prose", "a <3 and x < y\n\n" + table),
+            ("an element left open after the table", table + "text <details>\n"),
+            ("an element in a fence", "```\n<details>\n```\n\n" + table),
         ):
             with self.subTest(name=name):
                 self.assertEqual(read_rows(text), (["D"], ["docs/**"]))

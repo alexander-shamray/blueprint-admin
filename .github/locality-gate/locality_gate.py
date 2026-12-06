@@ -7,11 +7,13 @@ What it reads and judges, and how to run it, is `README.md`'s, beside this file.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
 import subprocess
 import sys
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 
@@ -49,18 +51,51 @@ _TOUCH_ROW = re.compile(r"^\| *Touch set *\|(.*)$")
 # CommonMark: a backtick opener's info string holds no backtick, and a closer is the fence alone.
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})")
 _FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
-# A list item, block quote or HTML block start, after which GitHub can end a fence sooner than a line reader does,
-# and a row in any spelling GitHub could render once the fence ends: indented, or without its leading pipe.
+# A list item, block quote or HTML block start, after which GitHub can end a fence sooner than a line reader does.
 _CONTAINER = re.compile(r"^ {0,3}([-+*]|[0-9]{1,9}[.)])([ \t]|$)|^ {0,3}[<>]")
-_ROWISH = re.compile(r"^[ \t]*\|?[ \t]*(Class|Touch set)[ \t]*\|")
+# What may stand before a row's label, in any spelling GitHub could render as either row: indentation, block quote
+# and list markers, and the leading pipe. `_rowish` reads the label after it.
+_ROW_LEAD = re.compile(r"^\s*(?:(?:>|[-+*]|[0-9]{1,9}[.)])\s*)*\|?")
+# Markup the page does not show as the label's letters: comments, tags, and a link's or image's destination.
+_LABEL_MARKUP = re.compile(r"<!--.*?-->|<(?:\"[^\"]*\"|'[^']*'|[^'\">])*>|\]\([^)]*\)|\]\[[^\]]*\]", re.DOTALL)
+# Letters that draw as nothing, and ASCII letters and digits that draw as another: a label's skeleton folds both.
+_INVISIBLE = frozenset("ᅟᅠ⠀ㅤﾠ")
+_SKELETON = str.maketrans("1i0", "llo")
+_LABELS = ("class", "touchset")
 # Any fence-like run, info string or not: after an open HTML comment it is refused, not read.
 _FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+# What CommonMark passes through as raw HTML and GitHub never shows: a comment, which `-->` ends, and a processing
+# instruction, declaration or CDATA section, which the HTML parser drops up to the first `>`.
+_HIDING_OPENER = re.compile(r"<!--|<\?|<!\[CDATA\[|<![A-Za-z]")
 # An HTML block start other than a comment, whose own refusal is `_opens_comment`'s: an element, a closing tag, a
 # processing instruction, a CDATA section or a declaration. As an open comment is, it is never closed here: GitHub
 # folds or drops the markdown a `<details>` or `<script>` holds, past blank lines, and where it ends turns on
 # nesting, quoted attributes and inline context a line reader cannot see. An autolink, whose name holds a `:` or `@`
 # before any space, starts none; an inline tag opening a line of prose is still counted, as GitHub may.
 _HTML_START = re.compile(r"^ {0,3}<(?:(?![^\s<>]*[:@])[A-Za-z]|[/?]|![A-Za-z\[])")
+# A tag opened anywhere on a line, judged by `_opens_element`: its name ends at a blank, `/`, `>` or the line's end,
+# so an autolink such as `<https://x>` is none. An HTML element may hide the lines after it unless it is void or
+# known to show what it holds; a name HTML lacks, as in `IOptions<T>`, is dropped by GitHub and its text kept.
+_TAG_OPEN = re.compile(r"<([A-Za-z][A-Za-z0-9-]*)(?=[ \t/>]|$)")
+_HTML_ELEMENTS = frozenset(
+    "a abbr acronym address applet area article aside audio b base basefont bdi bdo bgsound big blink blockquote "
+    "body br button canvas caption center cite code col colgroup data datalist dd del details dfn dialog dir div dl "
+    "dt em embed fieldset figcaption figure font footer form frame frameset h1 h2 h3 h4 h5 h6 head header hgroup hr "
+    "html i iframe image img input ins isindex kbd keygen label legend li link listing main map mark marquee math "
+    "menu menuitem meta meter multicol nav nextid nobr noembed noframes noscript object ol optgroup option output p "
+    "param picture plaintext pre progress q rb rp rt rtc ruby s samp script search section select slot small source "
+    "spacer span strike strong style sub summary sup svg table tbody td template textarea tfoot th thead time title "
+    "tr track tt u ul var video wbr xmp".split())
+_VOID = frozenset("area base br col embed hr img input keygen link meta param source track wbr".split())
+_SHOWING = frozenset(
+    "a abbr address article aside b bdi bdo big blockquote caption center cite code dd del dfn div dl dt em "
+    "figcaption figure footer h1 h2 h3 h4 h5 h6 header hgroup i ins kbd li main mark nav ol p picture pre q rb rp rt "
+    "rtc ruby s samp section small span strike strong sub summary sup table tbody td tfoot th thead time tr tt u ul "
+    "var".split())
+_HIDING_ATTRIBUTE = re.compile(r"[\s\"'](?:hidden|style)(?=[\s=/>]|$)", re.IGNORECASE)
+# A link reference definition's mark. Its label, destination and title may each run across lines, and it may sit in
+# a container, so any line holding the mark outside a fence counts as one, never closed here.
+_REFERENCE = "]:"
 _MAP_CLASS = re.compile(r"^([A-E]):\s*$")
 _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
 
@@ -141,31 +176,36 @@ def _unfenced(body: str) -> list[str]:
     """The body's lines outside fenced code blocks, where a row is an example; a line ends on a newline alone, as in
     pr-locality.sh. Refused, since GitHub may show or hide what a line reader reads: a lone CR, a fenced row after a
     list, block quote or HTML block, a row or fence line after an open comment (`_opens_comment`), and outside a fence
-    a row after an HTML block start or one the row patterns do not read. Not every hiding form is seen: a tag opened
-    mid-line, a link reference definition's open title and a decoy row the patterns never match still pass."""
+    a row after an HTML block start or a tag left open (`_opens_element`), after a link reference definition, after
+    a contained fence a less-indented line may have ended, or in a spelling the row patterns do not read (`_rowish`)."""
     body = body.replace("\r\n", "\n")
     if "\r" in body:
         raise InputRefused("the body carries a carriage return that is not part of a CRLF line ending")
     lines: list[str] = []
     fence = ""
-    after_container = contained = comment = html = False
+    indent = 0
+    after_container = contained = comment = html = reference = reopened = False
     for line in body.split("\n"):
         if comment:
-            if _ROWISH.match(line) or _FENCE_LINE.match(line):
+            if _rowish(line) or _FENCE_LINE.match(line):
                 raise InputRefused(
                     "a Class or Touch set row, or a fence line, sits after an HTML comment left open, "
                     "which GitHub may hide"
                 )
             continue
         if fence:
-            if contained and _ROWISH.match(line):
+            if contained and _rowish(line):
                 raise InputRefused(
                     "a Class or Touch set row sits in a fenced block after a list, block quote or HTML block"
                 )
+            # GitHub may have ended a contained fence above this line, so what hides the lines after it here does
+            # so as it would outside: a comment-like opener, an HTML block start and a tag left open.
             if contained and _opens_comment(line):
                 comment = True
-            # GitHub may have ended a contained fence above this line, so an HTML block start here is one too.
-            html = html or (contained and bool(_HTML_START.match(line)))
+            html = html or (contained and (bool(_HTML_START.match(line)) or _opens_element(line)))
+            # A line less indented than such a fence's opener may stand outside the container, which then ends there
+            # and leaves the next fence line an opener; whether it does turns on the content indent, unseen here.
+            reopened = reopened or (contained and bool(line.strip()) and len(line) - len(line.lstrip(" ")) < indent)
             closed = _FENCE_CLOSE.match(line)
             if closed and closed.group(1)[0] == fence[0] and len(closed.group(1)) >= len(fence):
                 fence = ""
@@ -173,29 +213,130 @@ def _unfenced(body: str) -> list[str]:
         if _CONTAINER.match(line):
             after_container = True
         if opened := _FENCE_OPEN.match(line):
-            fence = opened.group(1)
-            contained = after_container
+            fence, contained, indent = opened.group(1), after_container, len(line) - len(line.lstrip(" "))
             continue
         html = html or bool(_HTML_START.match(line))
-        if _ROWISH.match(line):
+        reference = reference or _REFERENCE in line
+        if _rowish(line):
             if html:
                 raise InputRefused("a Class or Touch set row sits after an HTML block start, which GitHub may hide")
+            if reference:
+                raise InputRefused(
+                    "a Class or Touch set row sits after a link reference definition, whose title GitHub may carry "
+                    "past its line"
+                )
+            if reopened:
+                raise InputRefused(
+                    "a Class or Touch set row sits after a fence opened after a list, block quote or HTML block that "
+                    "holds a line less indented than its opener, where GitHub may end the fence and open a new one"
+                )
             if not (_CLASS_ROW.match(line) or _TOUCH_ROW.match(line)):
                 raise InputRefused(
-                    "a Class or Touch set row is indented, has no leading pipe or has a tab beside its label, "
-                    "which GitHub may still show as the table"
+                    "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike "
+                    "letters, has no leading pipe or has a tab beside its label, which GitHub may still show as the "
+                    "table"
                 )
         comment = _opens_comment(line)
+        # Past this line, a tag opened mid-line may hold the lines after it.
+        html = html or _opens_element(line)
         lines.append(line)
     return lines
 
 
 def _opens_comment(line: str) -> bool:
-    # A `<!--` with no `-->` after its last one on the line leaves a comment open, and the `-->` may reuse the
-    # opener's own `--`, so `<!-->` and `<!--->` close where they open. An open one is never closed here, since
-    # whether a later `-->` ends it turns on context a line reader cannot see, and a backtick is no code span: a
-    # quoted `<!--` opens one too.
-    return "<!--" in line and "-->" not in "--" + line.rsplit("<!--", 1)[1]
+    """Whether one of the line's `_HIDING_OPENER` matches has no closer after it on the line.
+
+    `-->` may reuse a comment opener's own `--`, so `<!-->` closes where it opens. Every opener is judged, not only
+    the last, and none is ever closed on a later line, since whether a closer ends it there turns on context a line
+    reader cannot see; a backtick is no code span here, so a quoted opener counts too.
+    """
+    return any(
+        line.find("-->" if opener.group() == "<!--" else ">", opener.start() + 2) < 0
+        for opener in _HIDING_OPENER.finditer(line))
+
+
+def _opens_element(line: str) -> bool:
+    """Whether a tag on the line may hold the lines after it on GitHub; like a block start it is never closed here.
+
+    One whose `>` is not on the line outside quotes may carry a quoted attribute value past it, as inline raw HTML
+    allows, and a hiding element, or one with a hiding attribute, with no `</name>` after it may stay open past the
+    paragraph, as `<details>` can. A backtick is no code span here."""
+    for tag in _TAG_OPEN.finditer(line):
+        end = _tag_end(line, tag.end())
+        if end < 0:
+            return True
+        name = tag.group(1).lower()
+        if name in _VOID:
+            continue
+        # HTML ignores the slash of a non-void start tag, so `<details/>` opens one as `<details>` does.
+        hiding = name in _HTML_ELEMENTS - _SHOWING or _HIDING_ATTRIBUTE.search(line, tag.end(), end + 1)
+        if hiding and not _closed_after(line, end + 1, name):
+            return True
+    return False
+
+
+def _tag_end(line: str, start: int) -> int:
+    """The index of the `>` ending the tag whose name ends before `start`, outside quotes, or -1."""
+    quote = ""
+    for at in range(start, len(line)):
+        if quote:
+            quote = "" if line[at] == quote else quote
+        elif line[at] in "\"'":
+            quote = line[at]
+        elif line[at] == ">":
+            return at
+    return -1
+
+
+def _closed_after(line: str, start: int, name: str) -> bool:
+    """Whether the element's own end tag `</name>` follows on the line, nested ones of its name counted, outside
+    another tag's quotes and outside a comment, with no backtick, backslash or `](` before it."""
+    closer = re.compile(rf"</{re.escape(name)}[ \t]*>", re.IGNORECASE)
+    at, depth = start, 1
+    while (at := line.find("<", at)) >= 0:
+        if closer.match(line, at):
+            # A code span, an escape or a link destination may make the closer text, which a line reader cannot tell.
+            if any(mark in line[start:at] for mark in ("`", "\\", "](")):
+                return False
+            depth -= 1
+            if depth == 0:
+                return True
+            at += 1
+            continue
+        if line.startswith("<!--", at):
+            close = line.find("-->", at + 4)
+            if close < 0:
+                return False
+            at = close + 3
+            continue
+        tag = _TAG_OPEN.match(line, at)
+        if tag:
+            end = _tag_end(line, tag.end())
+            if end < 0:
+                return False
+            depth += tag.group(1).lower() == name
+            at = end + 1
+            continue
+        at += 1
+    return False
+
+
+def _rowish(line: str) -> bool:
+    """Whether GitHub could render the line as a Class or Touch set row, in any spelling.
+
+    The label is read as its skeleton: references decoded, markup dropped, forms folded, case ignored, letters and
+    digits alone kept, invisible ones dropped, look-alike ASCII folded. A non-ASCII letter where the row's has an
+    ASCII one counts as a look-alike, failing closed where only a confusables table could tell them apart."""
+    rest = line[_ROW_LEAD.match(line).end():]
+    # Which pipe ends the cell turns on backslash escapes, so the label before each one is judged.
+    return any(_looks_like_a_label(rest[:at]) for at, char in enumerate(rest) if char == "|")
+
+
+def _looks_like_a_label(text: str) -> bool:
+    label = unicodedata.normalize("NFKC", _LABEL_MARKUP.sub("", html.unescape(text))).casefold()
+    label = "".join(c for c in label if c.isalnum() and c not in _INVISIBLE).translate(_SKELETON)
+    return any(len(label) == len(want) and all(a == b or not a.isascii() for a, b in zip(label, want))
+               for want in _LABELS)
 
 
 def _cell(rest: str, row: str) -> str:
