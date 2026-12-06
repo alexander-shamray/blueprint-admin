@@ -33,8 +33,7 @@ From the 2026-10-15 baseline in [`token-usage.md`](token-usage.md):
 ## 2. The sequence
 
 Each step names the issue that carries it. Steps that edit `.claude/**`
-lift the edit deny for their own PR, per `harness-boundaries.md`, and land
-one at a time.
+land one at a time.
 
 ### Step 1 — measure
 
