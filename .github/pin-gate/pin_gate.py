@@ -27,7 +27,7 @@ SOLUTION_FILE = "BlueprintAdmin.slnx"
 
 # MSBuild reads the nearest Directory.Build.rsp upward from the build, so one
 # at the root that hands MSBuild nothing stops that walk before it reaches a
-# file planted above the checkout (#795). Every other response file is refused.
+# file planted above the checkout. Every other response file is refused.
 ROOT_RESPONSE_FILE = "Directory.Build.rsp"
 
 # NuGet's lock file, and the per-project packages.<name>.lock.json it reads
