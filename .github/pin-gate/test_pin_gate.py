@@ -328,6 +328,20 @@ class OtherRestoreInputs(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(check_other(path, "-p:RestoreSources=https://x"))
 
+    def test_only_an_empty_response_file_at_the_root_passes(self) -> None:
+        # #795: it stops MSBuild's upward search at the checkout, and hands MSBuild nothing.
+        for data in ("", "\n", "# Stops the walk upward.\n", b"# bytes\r\n\r\n", "#\t-p:X=1\n"):
+            with self.subTest(data=data):
+                self.assertEqual(check_other("Directory.Build.rsp", data), [])
+        for path, data in (("Directory.Build.rsp", "# comment\n-p:RestoreSources=https://x\n"),
+                           ("Directory.Build.rsp", "-logger:X,C:/x.dll"),
+                           ("Directory.Build.rsp", "\x1f# -p:X=1"), ("Directory.Build.rsp", "# a\u2028-p:X=1"),
+                           ("Directory.Build.rsp", "# a\r-p:X=1"), ("Directory.Build.rsp", "  # indented"),
+                           ("Directory.Build.rsp", b"\xef\xbb\xbf# bom"), ("Directory.Build.rsp", b"# \xff"),
+                           ("directory.build.rsp", ""), ("src/Directory.Build.rsp", ""), ("MSBuild.rsp", "")):
+            with self.subTest(path=path, data=data):
+                self.assertTrue(check_other(path, data))
+
     def test_only_the_one_solution_naming_only_projects_passes(self) -> None:
         good = '<Solution><Folder Name="/src/"><Project Path="src/A/A.csproj" /></Folder></Solution>'
         self.assertEqual(check_other("BlueprintAdmin.slnx", good), [])
@@ -406,6 +420,8 @@ class TheTree(unittest.TestCase):
             Path("src/B.targets").write_text("<Project />", encoding="utf-8")
             Path("src/notes.md").write_text("VersionOverride", encoding="utf-8")
             Path("global.json").write_text("{}", encoding="utf-8")
+            # #795: the root stopper, comments alone.
+            Path("Directory.Build.rsp").write_bytes(b"# Stops the walk upward.\n")
             # R2 of #550: a plain .proj; R1: a project by any other name,
             # which a ProjectReference or an import path reaches.
             Path("dirs.proj").write_text("<Project />", encoding="utf-8")
@@ -428,7 +444,8 @@ class TheTree(unittest.TestCase):
             Path("src/package-lock.json").write_text("{}", encoding="utf-8")
             run("git", "add", ".")
             Path("src/Untracked.csproj").write_text(project('<Import Project="x" />'), encoding="utf-8")
-            self.assertEqual(collect(), ["Admin.Assistant/Admin.Assistant.csproj", PIN_FILE, "dirs.proj",
+            self.assertEqual(collect(), ["Admin.Assistant/Admin.Assistant.csproj", "Directory.Build.rsp",
+                                         PIN_FILE, "dirs.proj",
                                          "global.json", "src/A.csproj",
                                          "src/A.csproj.user", "src/B.targets", "src/lib.xml",
                                          "src/narrow.xml", "src/pi.xml", "src/prefixed.xml",
