@@ -44,7 +44,8 @@ letters. So is a carriage return outside a CRLF ending. `_unfenced` in
 helper `/ship` reads locally, refuses each of these with the same words, and
 its mirror test pins them. The gate refuses a little more than the helper, the
 safe direction: a label it reads only after decoding a character reference,
-folding a non-ASCII look-alike or dropping a tag with a quoted `>`, a hiding
+folding a non-ASCII look-alike, dropping a tag with a quoted `>` or keeping
+the text of an autolink such as `<Class:>`, which the page shows, a hiding
 element the helper's shorter list lacks, and a row after a fence opened after
 a container that holds a line less indented than its opener, where GitHub may
 end that fence and open a new one.

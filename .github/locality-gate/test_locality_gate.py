@@ -235,7 +235,9 @@ class TouchSetGrammar(unittest.TestCase):
                     "| Class: | A |", "| [Class](x) | A |", "| CIass | A |", "| C1ass | A |",
                     "| Cláss | A |", "| Clㅤass | A |", "| Touch-set | `src/**` |",
                     "| \\| Class | A |", "| Cl\\|ass | A |", "| Class \\\\| A |", "| Cl\\\\|ass | A |",
-                    "| Cl<span title=\">x\">a</span>ss | A |"):
+                    "| Cl<span title=\">x\">a</span>ss | A |",
+                    # An autolink the page shows as its text, which dropping it as a tag would read as no label.
+                    "| <Class:> | A |", "| <Cl:ass> | A |", "| <Touch:set> | `src/**` |"):
             for text in (table + row + "\n", row + "\n\n" + table):
                 with self.subTest(row=row, first=text.startswith(row)), self.assertRaisesRegex(
                         InputRefused, "^a Class or Touch set row is indented, quoted, listed, marked up, in another "
@@ -365,6 +367,7 @@ class TouchSetGrammar(unittest.TestCase):
             ("a hiding element self-closed", "text <details/>\n\n" + table),
             ("a hidden element self-closed", "text <span hidden/>\n\n" + table),
             ("an element not known to show", "text <form>\n\n" + table),
+            ("a ruby fallback a browser hides", "text <rp>\n\n" + table),
             # Only an exact end tag outside another tag's quotes and outside a comment closes the element.
             ("a longer end tag", "x <details>y</detailsx>\n\n" + table),
             ("an end tag in an attribute", "x <details><a title=\"</details>\">z</a>\n\n" + table),
