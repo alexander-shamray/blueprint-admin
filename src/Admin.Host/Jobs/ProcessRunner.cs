@@ -223,10 +223,9 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
     }
 
     /// <summary>
-    /// Writes <see cref="ProcessSpec.StandardInput"/> and closes stdin, so a child reading to the end of it is not left
-    /// waiting. Written after the readers start, so a child that answers before it reads cannot fill its output pipe
-    /// and hold the write. A child that exits without reading closes the pipe first; that is said, and its own output
-    /// says why it exited.
+    /// Writes <see cref="ProcessSpec.StandardInput"/>, after the readers start so a full output pipe cannot hold the
+    /// write, and closes stdin so a child reading to its end is not left waiting. A child that exits unread breaks the
+    /// pipe; that is said, and its own output says why.
     /// </summary>
     private static void WriteStandardInput(Process process, Job job)
     {

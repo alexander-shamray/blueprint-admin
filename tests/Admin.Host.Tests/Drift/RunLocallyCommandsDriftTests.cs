@@ -116,7 +116,10 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
                 string input = piped.Groups["input"].Value;
                 string[] command = Tokens(piped.Groups["command"].Value);
 
-                if (!runner.Started.Any(s => s.StandardInput == input && Runs([s.FileName, .. s.Arguments], command, services)))
+                bool fed = runner.Started.Any(
+                    s => s.StandardInput == input && Runs([s.FileName, .. s.Arguments], command, services));
+
+                if (!fed)
                 {
                     unaccounted.Add($"no host command runs it with that value on its stdin: {line}");
                 }
@@ -196,8 +199,9 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
         // line's shape, its verb, flags and their order, which is what the host must not drift from.
         const string Variable = "$env:DEAD_LETTERS_PASSWORD";
         const string Queue = "ordering-catalog-events_error";
-        await compose.ExecListedAsync("rabbitmq", DeadLetterService.SetPasswordArguments, Variable, TestContext.Current.CancellationToken);
-        await compose.ExecListedAsync("rabbitmq", DeadLetterService.ClearPasswordArguments, null, TestContext.Current.CancellationToken);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await compose.ExecListedAsync("rabbitmq", DeadLetterService.SetPasswordArguments, Variable, token);
+        await compose.ExecListedAsync("rabbitmq", DeadLetterService.ClearPasswordArguments, null, token);
         runner.Start(DeadLetterService.InspectSpec(Queue, 5, Paths, Variable));
 
         foreach (DeadLetterVerb verb in Enum.GetValues<DeadLetterVerb>())
@@ -316,7 +320,7 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
     [GeneratedRegex(@"^(docker|dotnet|npm|node|git|py|Get-NetTCPConnection|Get-Content|curl\.exe|&) ")]
     private static partial Regex Command();
 
-    /// <summary>A variable's value piped to a command, which reads it on stdin: the dead-letter password's set.</summary>
+    /// <summary>A variable's value piped to a command that reads it on stdin: the dead-letter password's set.</summary>
     [GeneratedRegex(@"^(?<input>\$env:\w+) \| (?<command>(?:docker|py) .+)$")]
     private static partial Regex Piped();
 

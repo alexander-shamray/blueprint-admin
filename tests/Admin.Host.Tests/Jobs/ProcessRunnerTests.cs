@@ -50,7 +50,9 @@ public sealed class ProcessRunnerTests
     {
         // The child reads stdin to its end, so it exits only once the host has closed it; the brackets show the text
         // arrived as it was given, with no byte-order mark before it and no line ending after.
-        ProcessSpec spec = new("node", ["-e", "let s = ''; process.stdin.on('data', d => s += d).on('end', () => console.log('[' + s + ']'))"], Environment.CurrentDirectory)
+        const string Echo =
+            "let s = ''; process.stdin.on('data', d => s += d).on('end', () => console.log('[' + s + ']'))";
+        ProcessSpec spec = new("node", ["-e", Echo], Environment.CurrentDirectory)
         {
             StandardInput = "0f3c9a2be41d",
         };

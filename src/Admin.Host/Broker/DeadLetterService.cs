@@ -72,9 +72,8 @@ public sealed partial class DeadLetterService(
     public static bool IsMessageId(string id) => MessageIdShape().IsMatch(id);
 
     /// <summary>
-    /// <c>change_password</c> with the password left out, so <c>rabbitmqctl</c> reads it from stdin, which <c>exec -T</c>
-    /// forwards: the tool's README, "The credential". On the argv any process on the machine could read it while the
-    /// command ran.
+    /// <c>change_password</c> with no password, so <c>rabbitmqctl</c> reads it from the stdin <c>exec -T</c> forwards
+    /// (the tool's README, "The credential"): on the argv, any process on the machine could read it.
     /// </summary>
     public static readonly string[] SetPasswordArguments = ["rabbitmqctl", "change_password", Operator];
 
@@ -222,7 +221,8 @@ public sealed partial class DeadLetterService(
 
         try
         {
-            job.Append(OutputStream.Stdout, $"$ printf '%s' '{FixtureScrubber.Scrubbed}' | docker compose exec -T rabbitmq {string.Join(' ', SetPasswordArguments)}");
+            string set = $"printf '%s' '{FixtureScrubber.Scrubbed}' | docker compose exec -T rabbitmq";
+            job.Append(OutputStream.Stdout, $"$ {set} {string.Join(' ', SetPasswordArguments)}");
 
             if ((await SetAsync(password, CancellationToken.None)).Error is { } refused)
             {
