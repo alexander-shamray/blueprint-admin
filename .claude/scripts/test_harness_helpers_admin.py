@@ -487,8 +487,95 @@ class TheLocalRunIsSelective(unittest.TestCase):
         # Inside its named step, and uncommented.
         step = re.search(r"(?ms)^      - name: The payload's suite\n(.*?)(?=^      - |\Z)", ci)
         self.assertIsNotNone(step)
-        self.assertRegex(step.group(1), r"(?m)^          python \.claude/scripts/shard-harness-suite\.py$")
+        self.assertRegex(step.group(1),
+                         r'(?m)^          python \.claude/scripts/shard-harness-suite\.py \$\{SLICE:\+--slice "\$SLICE"\}$')
+        self.assertIn("SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}",
+                      step.group(1))
         self.assertNotIn("--selective", ci)
+
+
+def ci_code():
+    """ci.yml without its comment lines, so a commented-out leg or step no longer counts."""
+    text = (SCRIPTS.parent.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+def harness_legs(code):
+    """Each `harness` leg as the matrix's `include` lists it, keys and values as written."""
+    job = code.split("\n  harness:\n", 1)[1].split("\n  harness-windows:\n", 1)[0]
+    block = job.split("        include:\n", 1)[1].split("\n    runs-on:", 1)[0]
+    legs = []
+    for line in block.splitlines():
+        entry = re.fullmatch(r"          (?:(- )|  )(\w+): (\S+)", line)
+        if entry is None:
+            continue
+        if entry.group(1):
+            legs.append({})
+        legs[-1][entry.group(2)] = entry.group(3)
+    return legs
+
+
+def slice_fault(legs):
+    """Why the Windows legs are not slices 1 to N of one N above 1, or None."""
+    sliced = [leg for leg in legs if leg.get("os") == "windows-latest"]
+    counts = {leg.get("slices") for leg in sliced}
+    if len(counts) != 1 or None in counts:
+        return f"the Windows legs name the counts {sorted(map(str, counts))}, not one"
+    count = int(counts.pop())
+    if count < 2:
+        return f"a count of {count} is no slicing"
+    found = sorted(int(leg["slice"]) for leg in sliced if "slice" in leg)
+    if len(found) != len(sliced) or found != list(range(1, count + 1)):
+        return f"the Windows legs are slices {found}, not 1 to {count} each once"
+    return None
+
+
+class TheWindowsSlices(unittest.TestCase):
+    """Windows runs the payload's suite in slices, and the slices are the suite only where each is of one count, once.
+
+    A slice dropped from the matrix, or two counts in it, passes every leg over tests no leg ran (#987).
+    """
+
+    def test_the_legs_are_the_three_hosts_and_windows_alone_is_sliced(self):
+        legs = harness_legs(ci_code())
+        self.assertEqual(["macos-latest", "ubuntu-latest"], sorted(leg["os"] for leg in legs if "slice" not in leg))
+        self.assertEqual({"windows-latest"}, {leg["os"] for leg in legs if "slice" in leg})
+
+    def test_the_windows_slices_are_one_to_their_count_each_once(self):
+        self.assertIsNone(slice_fault(harness_legs(ci_code())))
+
+    def test_the_slice_reading_sees_a_slice_dropped_or_a_second_count(self):
+        # The case's subject is what the check reads: a matrix cut short or miscounted must fault.
+        whole = [{"os": "ubuntu-latest"}, {"os": "macos-latest"}]
+        self.assertIsNotNone(slice_fault(whole + [{"os": "windows-latest", "slice": "1", "slices": "3"},
+                                                  {"os": "windows-latest", "slice": "2", "slices": "3"}]))
+        self.assertIsNotNone(slice_fault(whole + [{"os": "windows-latest", "slice": "1", "slices": "2"},
+                                                  {"os": "windows-latest", "slice": "2", "slices": "3"},
+                                                  {"os": "windows-latest", "slice": "3", "slices": "3"}]))
+        self.assertIsNotNone(slice_fault(whole + [{"os": "windows-latest"}]))
+        self.assertIsNone(slice_fault(whole + [{"os": "windows-latest", "slice": "2", "slices": "2"},
+                                               {"os": "windows-latest", "slice": "1", "slices": "2"}]))
+
+    def test_a_leg_with_no_slice_reports_the_name_its_required_check_always_had(self):
+        # The ruleset matches a check by its name, so a whole leg renamed by its matrix waits forever for the old one.
+        job = ci_code().split("\n  harness:\n", 1)[1]
+        name = " ".join(re.search(r"^    name: >-\n((?:      .+\n)+)", job, re.MULTILINE).group(1).split())
+        self.assertEqual("harness (${{ matrix.os }}${{ matrix.slice && format(', slice {0} of {1}', "
+                         "matrix.slice, matrix.slices) || '' }})", name)
+
+    def test_the_windows_context_is_green_only_on_every_leg_green(self):
+        code = ci_code()
+        job = code.split("\n  harness-windows:\n", 1)[1].split("\n  gate-suites:", 1)[0]
+        self.assertIn("    name: harness (windows-latest)\n", job)
+        self.assertIn("    needs: harness\n", job)
+        # Skipped by its condition, a job passes a required check, so it runs on a cancelled run too and reads it.
+        self.assertIn("    if: always()\n", job)
+        self.assertIn("RESULT: ${{ needs.harness.result }}", job)
+        self.assertIn('[ "$RESULT" = success ]', job)
+
+    def test_this_repository_s_own_suites_run_on_one_windows_slice(self):
+        step = ci_code().split("- name: This repository's own suites\n", 1)[1].split("\n      - ", 1)[0]
+        self.assertIn("if: matrix.os != 'windows-latest' || matrix.slice == 1\n", step)
 
 
 class EachCheckScriptRecordsItsTime(unittest.TestCase):
