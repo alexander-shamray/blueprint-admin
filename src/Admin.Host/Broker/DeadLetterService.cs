@@ -222,7 +222,7 @@ public sealed partial class DeadLetterService(
 
         try
         {
-            job.Append(OutputStream.Stdout, $"$ printf '%s' {FixtureScrubber.Scrubbed} | docker compose exec -T rabbitmq {string.Join(' ', SetPasswordArguments)}");
+            job.Append(OutputStream.Stdout, $"$ printf '%s' '{FixtureScrubber.Scrubbed}' | docker compose exec -T rabbitmq {string.Join(' ', SetPasswordArguments)}");
 
             if ((await SetAsync(password, CancellationToken.None)).Error is { } refused)
             {
