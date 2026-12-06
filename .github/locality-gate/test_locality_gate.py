@@ -256,11 +256,20 @@ class TouchSetGrammar(unittest.TestCase):
         # either script that merely has a label's length is another table's cell. A letter neither list names, of
         # those scripts or another, still counts as a look-alike, failing closed.
         table = "| Class | D |\n| Touch set | `docs/**` |\n"
-        for row in ("| Файлы | x |", "| Описание | x |", "| Слово | x |", "| Κλάση | x |", "| Ετικέτες | x |"):
+        # Сбаѕѕ differs from the label only by б, so it passes only while `_DRAWS_AS_NONE` names б.
+        for row in ("| Файлы | x |", "| Описание | x |", "| Слово | x |", "| Κλάση | x |", "| Ετικέτες | x |",
+                    "| Сбаѕѕ | x |"):
             with self.subTest(row=row):
                 self.assertEqual(read_rows(table + row + "\n"), (["D"], ["docs/**"]))
-        for row in ("| Ꮯlass | A |", "| Ццццц | x |", "| σσσσσ | x |", "| Toμch set | x |", "| Cλass | A |"):
-            with self.subTest(row=row), self.assertRaises(InputRefused):
+        # A mark lengthens no label: neither an iota subscript, which case folding makes a second letter, nor a
+        # standalone ypogegrammeni. п and г draw as ū and ī in the Serbian italic forms.
+        for row in ("| Ꮯlass | A |", "| Ццццц | x |", "| σσσσσ | x |", "| Toμch set | x |", "| Cλass | A |",
+                    "| Clᾳss | A |", "| Toucῃ set | x |", "| Clasͅs | A |", "| Toпch set | x |",
+                    "| Clгss | A |"):
+            with self.subTest(row=row), self.assertRaisesRegex(
+                    InputRefused, "^a Class or Touch set row is indented, quoted, listed, marked up, in another case "
+                                  "or in look-alike letters, has no leading pipe or has a tab beside its label, "
+                                  "which GitHub may still show as the table$"):
                 read_rows(table + row + "\n")
 
     def test_a_row_after_a_link_reference_definition_is_refused(self) -> None:

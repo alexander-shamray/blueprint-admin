@@ -62,13 +62,14 @@ _LABEL_MARKUP = re.compile(r"<!--.*?-->|<(?:\"[^\"]*\"|'[^']*'|[^'\">])*>|\]\([^
 _INVISIBLE = frozenset("ᅟᅠ⠀ㅤﾠ")
 _SKELETON = str.maketrans("1i0", "llo")
 _LABELS = ("class", "touchset")
-# Cyrillic and Greek letters, case folded and stripped of their marks: those that draw as one label letter, upright
-# or italic, read as that letter, and those that draw as none, upright or italic, as no letter. Every other letter,
-# of these scripts (σ, which NFKC makes of the lunate sigma, ц, и, й, л, у, δ, θ, λ, μ and ν among them) or of any
-# other, still counts as a look-alike of any, failing closed.
+# Cyrillic and Greek letters, stripped of their marks and case folded (`_fold`): those that draw as one label
+# letter, upright or italic, read as that letter, and those that draw as none, upright or italic and in the Serbian
+# and Macedonian italic forms too, as no letter. Every other letter, of these scripts (σ, which NFKC and case
+# folding make of the lunate sigma, ц, и, й, л, у, г, п, δ, θ, λ, μ and ν among them) or of any other, still counts
+# as a look-alike of any, failing closed.
 _CONFUSABLE = {"с": "c", "ӏ": "l", "і": "l", "а": "a", "ѕ": "s", "т": "t", "о": "o", "һ": "h", "н": "h", "е": "e",
                "ι": "l", "α": "a", "τ": "t", "ο": "o", "υ": "u", "η": "h", "ε": "e"}
-_DRAWS_AS_NONE = frozenset("бвгджзкмпрфхчшщъыьюя" "βγζκξπρφχψω")
+_DRAWS_AS_NONE = frozenset("бвджзкмрфхчшщъыьюя" "βγζκξπρφχψω")
 _COVERED = ("CYRILLIC ", "GREEK ")
 # Any fence-like run, info string or not: after an open HTML comment it is refused, not read.
 _FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -350,9 +351,19 @@ def _looks_like_a_label(text: str) -> bool:
 
 
 def _is_a_label(text: str) -> bool:
-    label = unicodedata.normalize("NFKC", text).casefold()
+    label = "".join(map(_fold, unicodedata.normalize("NFKC", text)))
     label = "".join(c for c in label if c.isalnum() and c not in _INVISIBLE).translate(_SKELETON)
     return any(len(label) == len(want) and all(map(_draws_as, label, want)) for want in _LABELS)
+
+
+def _fold(char: str) -> str:
+    # A mark draws no letter of its own, and a covered letter is folded from its base, so neither a ypogegrammeni,
+    # which case folding makes an ι, nor a Greek letter whose fold is two letters lengthens the label.
+    if unicodedata.combining(char):
+        return ""
+    if unicodedata.name(char, "").startswith(_COVERED):
+        return unicodedata.normalize("NFD", char)[0].casefold()
+    return char.casefold()
 
 
 def _draws_as(letter: str, want: str) -> bool:
@@ -360,10 +371,9 @@ def _draws_as(letter: str, want: str) -> bool:
         return letter == want
     if not unicodedata.name(letter, "").startswith(_COVERED):
         return True
-    base = unicodedata.normalize("NFD", letter)[0]
-    if base in _CONFUSABLE:
-        return _CONFUSABLE[base] == want
-    return base not in _DRAWS_AS_NONE
+    if letter in _CONFUSABLE:
+        return _CONFUSABLE[letter] == want
+    return letter not in _DRAWS_AS_NONE
 
 
 def _cell(rest: str, row: str) -> str:
