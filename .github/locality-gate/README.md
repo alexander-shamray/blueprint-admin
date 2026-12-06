@@ -43,14 +43,26 @@ letters. So is a carriage return outside a CRLF ending. `_unfenced` in
 `locality_gate.py` says which lines each refusal reads. `pr-locality.sh`, the
 helper `/ship` reads locally, refuses each of these with the same words, and
 its mirror test pins them. The gate refuses a little more than the helper, the
-safe direction: a label it reads only after decoding a character reference,
-folding a non-ASCII look-alike, dropping a tag with a quoted `>` or keeping
-the text of an autolink such as `<Class:>`, which the page shows, a hiding
-element the helper's shorter list lacks, and a row after a fence opened after
-a container that holds a line less indented than its opener, where GitHub may
-end that fence and open a new one. It passes one label the helper refuses: a
-tag holding an unbalanced quote, as in `| Cl<x">ass | A |`, which the helper
-drops through its first `>` and the gate keeps, as GitHub shows it.
+safe direction, so each of these reads clean locally and goes red in CI:
+
+- a label it reads only after decoding a character reference, folding a
+  non-ASCII look-alike, dropping a tag with a quoted `>` or ending the cell at
+  a pipe a backslash escapes;
+- a hiding element the helper's shorter list lacks, or one written with a
+  closing slash, `<details/>`, which HTML reads as open;
+- a mid-line tag or a `]:` mark inside a code span, which the helper passes over
+  and the gate reads as it reads one outside;
+- a row in a fence after a line that opens with `<` and starts no HTML block, an
+  autolink, a lone `<` or a comment closed on its line, which the gate counts as
+  a container;
+- a row after a fence opened after a container that holds a line less indented
+  than its opener, where GitHub may end that fence and open a new one.
+
+It passes two bodies the helper refuses. One is a label with a tag holding an
+unbalanced quote, as in `| Cl<x">ass | A |`, which the helper drops through its
+first `>` and the gate keeps, as GitHub shows it. The other is a row after a
+hiding element whose end tag follows a square bracket, `<details>[x]</details>`,
+which the helper counts as left open.
 
 ## The map
 
