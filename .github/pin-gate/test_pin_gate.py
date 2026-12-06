@@ -328,7 +328,7 @@ class OtherRestoreInputs(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(check_other(path, "-p:RestoreSources=https://x"))
 
-    def test_only_an_empty_response_file_at_the_root_passes(self) -> None:
+    def test_only_a_root_response_file_of_comments_alone_passes(self) -> None:
         # It stops MSBuild's upward search at the checkout, and hands MSBuild nothing.
         for data in ("", "\n", "# Stops the walk upward.\n", b"# bytes\r\n\r\n", "#\t-p:X=1\n"):
             with self.subTest(data=data):
@@ -336,6 +336,7 @@ class OtherRestoreInputs(unittest.TestCase):
         for path, data in (("Directory.Build.rsp", "# comment\n-p:RestoreSources=https://x\n"),
                            ("Directory.Build.rsp", "-logger:X,C:/x.dll"),
                            ("Directory.Build.rsp", "\x1f# -p:X=1"), ("Directory.Build.rsp", "# a\u2028-p:X=1"),
+                           ("Directory.Build.rsp", "# a\x0b-p:X=1"),
                            ("Directory.Build.rsp", "# a\r-p:X=1"), ("Directory.Build.rsp", "  # indented"),
                            ("Directory.Build.rsp", b"\xef\xbb\xbf# bom"), ("Directory.Build.rsp", b"# \xff"),
                            ("directory.build.rsp", ""), ("src/Directory.Build.rsp", ""), ("MSBuild.rsp", "")):
