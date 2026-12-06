@@ -129,12 +129,14 @@ runner*, owns where), and exit as their checks did whatever the record does.
 `py -3.12 .claude/scripts/harness_timings.py report` prints p50, p90 and the
 maximum per script and mode.
 
-The `harness` job in `ci.yml` is the matrix: the shard runner on Linux, macOS
-and Windows, as the harness's own `payload-suites` job runs it; then the same
-five roots on each. On a pull
+The `harness` job in `ci.yml` is the matrix, in the shape of the harness's own
+`payload-suites` job: the shard runner runs the whole suite on Linux and macOS,
+and one `--slice` part of it on each Windows leg; then the same five roots on
+Linux, macOS and Windows's first slice. Its `harness-windows` job reports the
+required `harness (windows-latest)`, green only when every leg passed. On a pull
 request `harness-legs.py` decides whether the Windows and macOS legs run the
 payload's suite at all (`docs/harness-boundaries.md`, *The harness legs
-decision*); the five roots run on every leg either way. The local files under
+decision*); the five roots run either way. The local files under
 `.claude/` are `.harness/config.json`'s `local` list; everything else there is
 the payload's, changed in `blueprint-harness`.
 
