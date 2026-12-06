@@ -35,6 +35,14 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     /// </summary>
     public IReadOnlySet<string> Secrets { get; init; } = new HashSet<string>();
 
+    /// <summary>
+    /// Text written to the child's stdin, which is then closed, or null to leave stdin as the host's. For a value no
+    /// argument may carry, since any process on the machine reads another's argv: the dead-letter operator's password,
+    /// which <c>rabbitmqctl change_password</c> reads from stdin when the argv leaves it out. Never shown: neither
+    /// <see cref="CommandLine"/> nor the transcript prints it.
+    /// </summary>
+    public string? StandardInput { get; init; }
+
     /// <summary>A word as it may be shown: <see cref="Fakes.FixtureScrubber.Scrubbed"/> for one of <see cref="Secrets"/>.</summary>
     public string Shown(string word) => Secrets.Contains(word) ? Fakes.FixtureScrubber.Scrubbed : word;
 }
