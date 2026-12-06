@@ -294,16 +294,16 @@ one. `-P` rather than `-I`: it removes the one `sys.path` entry the hole needs
 and leaves the rest of the run's environment as it was. The harness suite
 asserts both.
 
-**A redirection on any granted `Bash` command still writes what these refuse,
-and that is a residual rather than a closed boundary.** Measured against this
-repository's own hook, not reasoned about: `ls > .claude/settings.json` and
-`wc -l README.md > package.json` are both admitted, and so is
-`git log --oneline > package.json` — `guard-git-argv.py` strips redirections in
-order to judge the argv and never refuses the write one performs, and
+**Before blueprint-frontend#20, a redirection on any granted `Bash` command
+wrote what these refuse.** Measured against this repository's own hook as it
+then stood, not reasoned about: `ls > .claude/settings.json` and
+`wc -l README.md > package.json` were both admitted, and so was
+`git log --oneline > package.json` — `guard-git-argv.py` stripped redirections
+in order to judge the argv and never refused the write one performed, and
 `guard-edit-target.py` is registered on `Edit|Write|NotebookEdit|MultiEdit`, so
-it never sees a `Bash` call at all. Every `Edit(...)` rule in this file is
+it never sees a `Bash` call at all. Every `Edit(...)` rule in this file was
 therefore defence in depth against a model that reaches for the editing tools,
-not a bound on what this command can write.
+not a bound on what this command could write.
 
 **The hook refuses a redirection by its own lists, not by this command's
 (blueprint-frontend#20).** `guard-git-argv.py` already parsed redirections in
