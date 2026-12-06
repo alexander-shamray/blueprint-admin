@@ -320,9 +320,9 @@ where a rule of the hook's holds the path too.
 
 The residual beside that one, because judging one write is not judging the
 class: a redirection is not the only way a command writes — `tee`, `cp`,
-`sed -i` and an interpreter all do, and none is judged. What made the
-redirection worth judging first is that it rides on a command that is already
-approved.
+`sed -i` and an interpreter all do, and blueprint-frontend#20 judged none of
+them. What made the redirection worth judging first is that it rides on a
+command that is already approved.
 
 **The verbs are judged too since blueprint-frontend#26**, because under a user-level `auto` mode
 an un-granted `cp` is approved as well; the interpreters and the writers not on
