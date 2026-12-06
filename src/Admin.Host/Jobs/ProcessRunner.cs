@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 
 namespace Admin.Host.Jobs;
 
@@ -67,7 +68,14 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
+            RedirectStandardInput = spec.StandardInput is not null,
         };
+
+        if (spec.StandardInput is not null)
+        {
+            // No byte-order mark: the child reads the text as it is, and a BOM would lead the dead-letter password.
+            info.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
 
         foreach (string argument in spec.Arguments)
         {
@@ -126,6 +134,7 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
         // already running, keeps the ordering deterministic.
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+        WriteStandardInput(process, job);
 
         _ = CompleteWhenExitedAsync(tracked);
 
@@ -210,6 +219,30 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
             }
 
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Writes <see cref="ProcessSpec.StandardInput"/> and closes stdin, so a child reading to the end of it is not left
+    /// waiting. Written after the readers start, so a child that answers before it reads cannot fill its output pipe
+    /// and hold the write. A child that exits without reading closes the pipe first; that is said, and its own output
+    /// says why it exited.
+    /// </summary>
+    private static void WriteStandardInput(Process process, Job job)
+    {
+        if (job.Spec.StandardInput is not { } input)
+        {
+            return;
+        }
+
+        try
+        {
+            process.StandardInput.Write(input);
+            process.StandardInput.Close();
+        }
+        catch (IOException ex)
+        {
+            job.Append(OutputStream.Stderr, $"Could not write to the process's stdin: {ex.Message}");
         }
     }
 

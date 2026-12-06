@@ -46,6 +46,25 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public async Task Text_in_the_spec_reaches_the_child_on_stdin_whole_and_stays_out_of_the_argv()
+    {
+        // The child reads stdin to its end, so it exits only once the host has closed it; the brackets show the text
+        // arrived as it was given, with no byte-order mark before it and no line ending after.
+        ProcessSpec spec = new("node", ["-e", "let s = ''; process.stdin.on('data', d => s += d).on('end', () => console.log('[' + s + ']'))"], Environment.CurrentDirectory)
+        {
+            StandardInput = "0f3c9a2be41d",
+        };
+
+        Job job = Runner.Start(spec);
+        int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        exit.ShouldBe(0);
+        job.Since(-1).Select(l => l.Text).ShouldBe(["[0f3c9a2be41d]"]);
+        spec.Arguments.ShouldNotContain(a => a.Contains("0f3c9a2be41d"));
+        spec.CommandLine.ShouldNotContain("0f3c9a2be41d");
+    }
+
+    [Fact]
     public async Task Stop_kills_a_long_running_process()
     {
         ProcessSpec spec = new("node", ["-e", "setInterval(() => console.log('tick'), 50)"], Environment.CurrentDirectory);

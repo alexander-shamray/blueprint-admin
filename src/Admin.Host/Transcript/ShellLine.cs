@@ -20,10 +20,12 @@ public static partial class ShellLine
     /// the host runs passes one. The variables the child is given come first, as bash takes them, each value
     /// scrubbed and quoted like a word: the line a person types to do by hand what the host did. A word or a variable's
     /// value that is one of <see cref="ProcessSpec.Secrets"/> is scrubbed outright, as a token is, since no pattern
-    /// would catch it.
+    /// would catch it. What the child was given on stdin is piped in by <c>printf</c>, always scrubbed, since stdin is
+    /// where a value goes that must not be seen (<see cref="ProcessSpec.StandardInput"/>).
     /// </summary>
     public static string Command(ProcessSpec spec) =>
-        string.Join(' ', (spec.Environment ?? new Dictionary<string, string>()).Select(v => $"{v.Key}={Secret(spec, v.Value)}")
+        (spec.StandardInput is null ? "" : $"printf '%s' {Quote(FixtureScrubber.Scrubbed)} | ")
+        + string.Join(' ', (spec.Environment ?? new Dictionary<string, string>()).Select(v => $"{v.Key}={Secret(spec, v.Value)}")
             .Concat(new[] { spec.FileName }.Concat(spec.Arguments).Select(w => Secret(spec, w))));
 
     private static string Secret(ProcessSpec spec, string word) => spec.Secrets.Contains(word) ? Quote(FixtureScrubber.Scrubbed) : Word(word);
