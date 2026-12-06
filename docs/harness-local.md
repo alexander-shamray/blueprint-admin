@@ -89,11 +89,12 @@ which the grant admits.
 wider residual `docs/harness-boundaries.md` gives a target that tracks it holds
 here (*The approval of `.mcp.json`'s servers belongs to a directory, so the
 fork carries it*): any branch, once the owner checks it out, runs the
-`command`, `args` or `env` it gave a server under the by-name approval, and
-`Edit(.mcp.json)` stops only this session's own edits, never a checkout. What
-the locality gate refuses of a change to it: `.mcp.json` in every class, so a
-change reaches `main` only by a pull request that first changes the gate, and
-nothing guards a branch checked out before its pull request is judged.
+`command`, `args` or `env` it gave a server under the by-name approval. No deny
+names the file, so a session may edit it as well (*What bounds a session now*
+there). What the locality gate refuses of a change to it: `.mcp.json` in every
+class, by `OWNER_ONLY`, so a change reaches `main` only by a pull request that
+first changes the gate, and nothing guards a branch checked out before its pull
+request is judged.
 
 **The locality gate reads the pull request's own ignore rules** (#799).
 `gates.yml` runs it in the pull request's checkout, so a path force-added
