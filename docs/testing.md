@@ -44,8 +44,9 @@ no `node_modules`; the first check fails on a missing `ng`.
 `.i18n-check/`, then `scripts/check-translations.mjs`, which fails when
 `src/locale/messages.en-US.json` is not what the templates say or a shipped
 translation lacks a message. After changing a string, `npm run i18n:extract`
-and translate what it adds, in the terms `src/locale/GLOSSARY.md` keeps. The `@angular-eslint/template/i18n` rule runs on
-the templates `eslint.config.js` lists as translated.
+and translate what it adds, in the terms `src/locale/GLOSSARY.md` keeps. The
+`@angular-eslint/template/i18n` rule runs on the templates `eslint.config.js`
+lists as translated.
 
 It then runs `npm run overrides:check`: `scripts/overrides.test.mjs`, then
 `scripts/check-overrides.mjs`, which fails when an `overrides` entry in
@@ -99,12 +100,12 @@ a new golden file: copied here, the C# test fails one it does not pin, but
 by hand.
 
 Most of FakePlatform's fixtures are recordings; `FixtureRecordings` names
-which, and why each of the rest is written by hand. To re-record, bring the stack up,
-run `dotnet run --project src/Admin.Host -- --Admin:Record=true`, and open
-Stack, Broker and API. Then send some traffic and open the Stack strip and a
-trace, so that the golden signals and Grafana's datasources are read. Open
-Mail and each message on it once an order has run, so the sink's list, every
-message and its headers are read; the Mail e2e spec counts that order's
+which, and why each of the rest is written by hand. To re-record, bring the
+stack up, run `dotnet run --project src/Admin.Host -- --Admin:Record=true`,
+and open Stack, Broker and API. Then send some traffic and open the Stack strip
+and a trace, so that the golden signals and Grafana's datasources are read.
+Open Mail and each message on it once an order has run, so the sink's list,
+every message and its headers are read; the Mail e2e spec counts that order's
 messages, so it moves with the recording. Review
 the diff under `src/Admin.Host/Fakes/fixtures`, since a test or a spec that
 pinned the old answer moves with it.
