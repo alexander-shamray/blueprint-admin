@@ -259,7 +259,7 @@ class TouchSetGrammar(unittest.TestCase):
         for row in ("| Файлы | x |", "| Описание | x |", "| Слово | x |", "| Κλάση | x |", "| Ετικέτες | x |"):
             with self.subTest(row=row):
                 self.assertEqual(read_rows(table + row + "\n"), (["D"], ["docs/**"]))
-        for row in ("| Ꮯlass | A |", "| Ццццц | x |", "| σσσσσ | x |"):
+        for row in ("| Ꮯlass | A |", "| Ццццц | x |", "| σσσσσ | x |", "| Toμch set | x |", "| Cλass | A |"):
             with self.subTest(row=row), self.assertRaises(InputRefused):
                 read_rows(table + row + "\n")
 

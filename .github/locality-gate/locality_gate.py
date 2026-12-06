@@ -64,11 +64,11 @@ _SKELETON = str.maketrans("1i0", "llo")
 _LABELS = ("class", "touchset")
 # Cyrillic and Greek letters, case folded and stripped of their marks: those that draw as one label letter, upright
 # or italic, read as that letter, and those that draw as none, upright or italic, as no letter. Every other letter,
-# of these scripts (σ, which NFKC makes of the lunate sigma, ц, и and й among them) or of any other, still counts
-# as a look-alike of any, failing closed.
+# of these scripts (σ, which NFKC makes of the lunate sigma, ц, и, й, л, у, δ, θ, λ, μ and ν among them) or of any
+# other, still counts as a look-alike of any, failing closed.
 _CONFUSABLE = {"с": "c", "ӏ": "l", "і": "l", "а": "a", "ѕ": "s", "т": "t", "о": "o", "һ": "h", "н": "h", "е": "e",
                "ι": "l", "α": "a", "τ": "t", "ο": "o", "υ": "u", "η": "h", "ε": "e"}
-_DRAWS_AS_NONE = frozenset("бвгджзклмпруфхчшщъыьюя" "βγδζθκλμνξπρφχψω")
+_DRAWS_AS_NONE = frozenset("бвгджзкмпрфхчшщъыьюя" "βγζκξπρφχψω")
 _COVERED = ("CYRILLIC ", "GREEK ")
 # Any fence-like run, info string or not: after an open HTML comment it is refused, not read.
 _FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
