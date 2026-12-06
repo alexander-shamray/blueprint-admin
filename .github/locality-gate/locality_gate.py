@@ -62,6 +62,14 @@ _LABEL_MARKUP = re.compile(r"<!--.*?-->|<(?:\"[^\"]*\"|'[^']*'|[^'\">])*>|\]\([^
 _INVISIBLE = frozenset("ᅟᅠ⠀ㅤﾠ")
 _SKELETON = str.maketrans("1i0", "llo")
 _LABELS = ("class", "touchset")
+# Cyrillic and Greek letters, case folded and stripped of their marks: those that draw as one label letter, upright
+# or italic, read as that letter, and those that draw as none, upright or italic, as no letter. Every other letter,
+# of these scripts (σ, which NFKC makes of the lunate sigma, ц, и and й among them) or of any other, still counts
+# as a look-alike of any, failing closed.
+_CONFUSABLE = {"с": "c", "ӏ": "l", "і": "l", "а": "a", "ѕ": "s", "т": "t", "о": "o", "һ": "h", "н": "h", "е": "e",
+               "ι": "l", "α": "a", "τ": "t", "ο": "o", "υ": "u", "η": "h", "ε": "e"}
+_DRAWS_AS_NONE = frozenset("бвгджзклмпруфхчшщъыьюя" "βγδζθκλμνξπρφχψω")
+_COVERED = ("CYRILLIC ", "GREEK ")
 # Any fence-like run, info string or not: after an open HTML comment it is refused, not read.
 _FENCE_LINE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 # What CommonMark passes through as raw HTML and GitHub never shows: a comment, which `-->` ends, and a processing
@@ -325,8 +333,9 @@ def _rowish(line: str) -> bool:
     """Whether GitHub could render the line as a Class or Touch set row, in any spelling.
 
     The label is read as its skeleton: references decoded, markup dropped, forms folded, case ignored, letters and
-    digits alone kept, invisible ones dropped, look-alike ASCII folded. A non-ASCII letter where the row's has an
-    ASCII one counts as a look-alike, failing closed where only a confusables table could tell them apart."""
+    digits alone kept, invisible ones dropped, look-alike ASCII folded. A Cyrillic or Greek letter counts as the
+    row's where `_CONFUSABLE` draws it so, and as no letter in `_DRAWS_AS_NONE`; any other non-ASCII letter counts
+    as a look-alike, failing closed."""
     rest = line[_ROW_LEAD.match(line).end():]
     # Which pipe ends the cell turns on backslash escapes, so the label before each one is judged.
     return any(_looks_like_a_label(rest[:at]) for at, char in enumerate(rest) if char == "|")
@@ -343,8 +352,18 @@ def _looks_like_a_label(text: str) -> bool:
 def _is_a_label(text: str) -> bool:
     label = unicodedata.normalize("NFKC", text).casefold()
     label = "".join(c for c in label if c.isalnum() and c not in _INVISIBLE).translate(_SKELETON)
-    return any(len(label) == len(want) and all(a == b or not a.isascii() for a, b in zip(label, want))
-               for want in _LABELS)
+    return any(len(label) == len(want) and all(map(_draws_as, label, want)) for want in _LABELS)
+
+
+def _draws_as(letter: str, want: str) -> bool:
+    if letter.isascii():
+        return letter == want
+    if not unicodedata.name(letter, "").startswith(_COVERED):
+        return True
+    base = unicodedata.normalize("NFD", letter)[0]
+    if base in _CONFUSABLE:
+        return _CONFUSABLE[base] == want
+    return base not in _DRAWS_AS_NONE
 
 
 def _cell(rest: str, row: str) -> str:

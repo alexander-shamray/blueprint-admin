@@ -230,7 +230,10 @@ class TouchSetGrammar(unittest.TestCase):
                     ">| Class | A |", "> > | Touch set | `src/**` |", "- | Class | A |", "1. | Class | A |",
                     "| **Class** | A |", "| `Class` | A |", "| _Touch set_ | `src/**` |",
                     "| Cl&#97;ss | A |", "| &#67;lass | A |", "| <b>Class</b> | A |", "| Class<!-- x --> | A |",
-                    "| Cl\\ass | A |", "| Сlass | A |", "| Ｃｌａｓｓ | A |",
+                    "| Cl\\ass | A |", "| Сlass | A |", "| Ｃｌａｓｓ | A |", "| Τouch set | `src/**` |",
+                    "| Тоuсh ѕеt | `src/**` |", "| СӀаѕѕ | A |", "| Ϲlαss | A |", "| Touϲһ set | `src/**` |",
+                    "| Clάss | A |", "| ΤΟUCH SЁT | `src/**` |", "| Tσuch set | `src/**` |",
+                    "| Тоцch set | `src/**` |", "| *Тоиch set* | `src/**` |",
                     "| Touch set | `src/**` |", "| Cla​ss | A |", "> - | Class | A |",
                     "| Class: | A |", "| [Class](x) | A |", "| CIass | A |", "| C1ass | A |",
                     "| Cláss | A |", "| Clㅤass | A |", "| Touch-set | `src/**` |",
@@ -247,6 +250,18 @@ class TouchSetGrammar(unittest.TestCase):
         # The same spellings inside a fence no container precedes are an example, and are still skipped.
         self.assertEqual(read_rows("```\n | Class | A |\nClass | A |\n| class | A |\n> | Class | A |\n```\n"
                                    + table), (["D"], ["docs/**"]))
+
+    def test_a_cell_in_another_script_of_a_label_s_length_is_no_row(self) -> None:
+        # A Cyrillic or Greek letter listed as drawing as one label letter, or as none, is read so, so a word in
+        # either script that merely has a label's length is another table's cell. A letter neither list names, of
+        # those scripts or another, still counts as a look-alike, failing closed.
+        table = "| Class | D |\n| Touch set | `docs/**` |\n"
+        for row in ("| Файлы | x |", "| Описание | x |", "| Слово | x |", "| Κλάση | x |", "| Ετικέτες | x |"):
+            with self.subTest(row=row):
+                self.assertEqual(read_rows(table + row + "\n"), (["D"], ["docs/**"]))
+        for row in ("| Ꮯlass | A |", "| Ццццц | x |", "| σσσσσ | x |"):
+            with self.subTest(row=row), self.assertRaises(InputRefused):
+                read_rows(table + row + "\n")
 
     def test_a_row_after_a_link_reference_definition_is_refused(self) -> None:
         # A definition's title may run across lines, hiding the rows inside it, so every row after one is refused.
