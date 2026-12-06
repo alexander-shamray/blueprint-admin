@@ -226,7 +226,9 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
     {
         ProcessSpec spec = LoadRunService.Spec(LoadRunService.Product, Paths, "Other_Pa55!");
 
-        spec.Arguments[^1].ShouldContain($"-P $env:{LoadRunService.SqlPasswordVariable}");
+        spec.Arguments[^1].ShouldContain($"$env:SQLCMDPASSWORD = $env:{LoadRunService.SqlPasswordVariable}");
+        spec.Arguments[^1].ShouldContain("exec -T -e SQLCMDPASSWORD sql");
+        spec.Arguments[^1].ShouldNotContain(" -P ");
         spec.Arguments[^1].ShouldNotContain(LoadRunService.RunLocallySqlPassword);
         spec.Arguments[^1].ShouldNotContain("Other_Pa55!");
         spec.Environment.ShouldNotBeNull().ShouldHaveSingleItem()

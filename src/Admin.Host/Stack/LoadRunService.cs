@@ -77,7 +77,8 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
     /// <summary>Owner: run-locally.md, "Load run (k6)", the product and currency read, which exits 1 when none is usable.</summary>
     internal static readonly string Product = Block(
         """
-        $row = docker compose -f deploy/compose/docker-compose.yml exec -T sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Local_Dev_Pa55w0rd!' -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId"
+        $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
+        $row = docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId"
         $id, $cur = "$row".Trim() -split ','
         if (-not $cur) { 'product: none usable in ordering.ProductPrices'; exit 1 }
         '--- product ---'; $id; '--- currency ---'; $cur
@@ -91,7 +92,8 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
         $h = @{ Authorization = "Bearer $adm" }; $c = @((Invoke-RestMethod 'http://localhost:8080/admin/realms/commerce/clients?clientId=slo-run' -Headers $h) | Where-Object clientId -eq 'slo-run')[0]
         $secret = (Invoke-RestMethod "http://localhost:8080/admin/realms/commerce/clients/$($c.id)/client-secret" -Headers $h).value
         $jwt = (Invoke-RestMethod http://localhost:8080/realms/commerce/protocol/openid-connect/token -Method Post -Body @{ grant_type = 'client_credentials'; client_id = 'slo-run'; client_secret = $secret }).access_token
-        $id = ("$(docker compose -f deploy/compose/docker-compose.yml exec -T sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Local_Dev_Pa55w0rd!' -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId")".Trim() -split ',')[0]
+        $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
+        $id = ("$(docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId")".Trim() -split ',')[0]
         Invoke-RestMethod "http://localhost:5000/api/v1/inventory/stock/$id" -Method Put -Headers @{ Authorization = "Bearer $jwt" } -ContentType 'application/json' -Body (@{ onHand = 100000 } | ConvertTo-Json) | Out-Null
         $s = Invoke-RestMethod "http://localhost:5000/api/v1/inventory/stock/$id" -Headers @{ Authorization = "Bearer $jwt" }
         "product: $id"; "available: $($s.available)"; "reserved: $($s.reserved)"
@@ -104,7 +106,8 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
         $adm = (Invoke-RestMethod http://localhost:8080/realms/master/protocol/openid-connect/token -Method Post -Body @{ grant_type = 'password'; client_id = 'admin-cli'; username = 'admin'; password = 'admin' }).access_token
         $h = @{ Authorization = "Bearer $adm" }; $c = @((Invoke-RestMethod 'http://localhost:8080/admin/realms/commerce/clients?clientId=slo-run' -Headers $h) | Where-Object clientId -eq 'slo-run')[0]
         $env:CLIENT_SECRET = (Invoke-RestMethod "http://localhost:8080/admin/realms/commerce/clients/$($c.id)/client-secret" -Headers $h).value
-        $id, $cur = "$(docker compose -f deploy/compose/docker-compose.yml exec -T sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Local_Dev_Pa55w0rd!' -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId")".Trim() -split ','
+        $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
+        $id, $cur = "$(docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT TOP 1 LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY CASE WHEN CONVERT(char(36), ProductId) LIKE '5EED0000-%' THEN 0 ELSE 1 END, ProductId")".Trim() -split ','
         $ErrorActionPreference = 'Continue'
         k6 run --no-color -e BASE_URL=http://localhost:5000 -e PROM_URL=http://localhost:3000/api/datasources/proxy/uid/prometheus -e TOKEN_URL=http://localhost:8080/realms/commerce/protocol/openid-connect/token -e CLIENT_ID=slo-run -e "SLO_PRODUCT_ID=$id" -e "SLO_CURRENCY=$cur" deploy/observability/slo/slo.js
         $code = $LASTEXITCODE; "k6 exit: $code"; exit $code
@@ -223,7 +226,8 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
     /// <summary>
     /// One block run whole, from the backend clone, as run-locally.md's PowerShell blocks are. Another
     /// <c>SQL_PASSWORD</c> reaches the block as <see cref="SqlPasswordVariable"/>, never in it, so the host's command
-    /// line, job list and transcript do not hold it; the <c>docker</c> the block runs still takes it as an argument.
+    /// line, job list and transcript do not hold it; the block hands it on to <c>docker</c> by name, as
+    /// <c>SQLCMDPASSWORD</c>, so no argv carries it.
     /// </summary>
     public static ProcessSpec Spec(string block, RepoPaths paths, string? sqlPassword = null)
     {
