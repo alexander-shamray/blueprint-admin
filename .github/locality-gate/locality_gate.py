@@ -334,9 +334,7 @@ def _rowish(line: str) -> bool:
     """Whether GitHub could render the line as a Class or Touch set row, in any spelling.
 
     The label is read as its skeleton: references decoded, markup dropped, forms folded, case ignored, letters and
-    digits alone kept, invisible ones dropped, look-alike ASCII folded. A Cyrillic or Greek letter counts as the
-    row's where `_CONFUSABLE` draws it so, and as no letter in `_DRAWS_AS_NONE`; any other non-ASCII letter counts
-    as a look-alike, failing closed."""
+    digits alone kept, invisible ones dropped, look-alike ASCII folded, and other letters read by `_draws_as`."""
     rest = line[_ROW_LEAD.match(line).end():]
     # Which pipe ends the cell turns on backslash escapes, so the label before each one is judged.
     return any(_looks_like_a_label(rest[:at]) for at, char in enumerate(rest) if char == "|")
