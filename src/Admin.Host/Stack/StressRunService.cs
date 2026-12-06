@@ -48,12 +48,24 @@ public sealed partial class StressRunService(
     /// <summary>Owner: run-locally.md, "Stress run (k6)": "Leave the stack idle for a minute afterwards".</summary>
     public static readonly TimeSpan Settle = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// Owner: run-locally.md, "Stress run (k6)", the run block's sqlcmd read of the seeded products, each row trimmed,
+    /// word for word, held apart so no block line runs past the width.
+    /// </summary>
+    private const string ProductsRead =
+        "docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql " +
+        "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q " +
+        "\"SET NOCOUNT ON; SELECT LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices " +
+        "WHERE IsAvailable = 1 AND CONVERT(char(36), ProductId) LIKE '5EED0000-%' " +
+        "AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY Currency, ProductId\" " +
+        "| ForEach-Object { \"$_\".Trim() }";
+
     /// <summary>Owner: run-locally.md, "Stress run (k6)", the run, which exits with k6's own code after the summary is written.</summary>
     internal static readonly string Run = Block(
-        """
+        $$"""
         $ErrorActionPreference = 'Stop'
         $env:SQLCMDPASSWORD = 'Local_Dev_Pa55w0rd!'
-        $rows = @(docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d Ordering -h -1 -W -s ',' -Q "SET NOCOUNT ON; SELECT LOWER(CONVERT(char(36), ProductId)), Currency FROM ordering.ProductPrices WHERE IsAvailable = 1 AND CONVERT(char(36), ProductId) LIKE '5EED0000-%' AND CAST(ROUND(Amount * 100, 0) AS bigint) % 100 NOT IN (1, 2, 5, 9) ORDER BY Currency, ProductId" | ForEach-Object { "$_".Trim() } | Where-Object { $_ -match '^[0-9a-f-]{36},[A-Z]{3}$' })
+        $rows = @({{ProductsRead}} | Where-Object { $_ -match '^[0-9a-f-]{36},[A-Z]{3}$' })
         if ($rows.Count -eq 0) { 'products: none usable in ordering.ProductPrices'; exit 1 }
         $cur = ($rows[0] -split ',')[1]
         $ids = ($rows | Where-Object { $_.EndsWith(",$cur") } | ForEach-Object { ($_ -split ',')[0] }) -join ','
