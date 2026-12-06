@@ -249,8 +249,7 @@ def _opens_comment(line: str) -> bool:
 
     `-->` may reuse a comment opener's own `--`, so `<!-->` closes where it opens. Every opener is judged, not only
     the last, and none is ever closed on a later line, since whether a closer ends it there turns on context a line
-    reader cannot see; a backtick is no code span here, so a quoted opener counts too.
-    """
+    reader cannot see; a backtick is no code span here, so a quoted opener counts too."""
     return any(
         line.find("-->" if opener.group() == "<!--" else ">", opener.start() + 2) < 0
         for opener in _HIDING_OPENER.finditer(line))
