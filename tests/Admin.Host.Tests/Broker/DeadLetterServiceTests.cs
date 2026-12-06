@@ -14,7 +14,7 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
 
     private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Exec = $"compose -f {Paths.ComposeFile} exec -T rabbitmq rabbitmqctl ";
-    private static readonly string SetPassword = Exec + "change_password dead-letter-operator ";
+    private static readonly string SetPassword = Exec + "change_password dead-letter-operator";
     private static readonly string ClearPassword = Exec + "clear_password dead-letter-operator";
 
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 10, 15, 12, 0, 0, TimeSpan.Zero));
@@ -60,8 +60,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
 
         IReadOnlyList<ProcessSpec> started = runner.Started;
         started.Select(s => s.FileName).ShouldBe(["docker", "py", "docker"]);
-        string password = started[0].Arguments[^1];
+        // The set takes the password on stdin, so no process list shows it; the clear needs none.
+        string password = started[0].StandardInput.ShouldNotBeNull();
         password.Length.ShouldBe(32);
+        started[0].Arguments.ShouldNotContain(password);
+        started[2].StandardInput.ShouldBeNull();
         started[1].Arguments.ShouldBe(["-3.12", DeadLetterService.Tool, "inspect", Queue, "--limit", "20", "--json"]);
         started[1].WorkingDirectory.ShouldBe(Paths.BackendDir);
         started[1].Environment!["DEAD_LETTERS_PASSWORD"].ShouldBe(password);
@@ -69,9 +72,9 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         started[1].Arguments.ShouldNotContain(password);
         string.Join(' ', started[2].Arguments).ShouldEndWith("clear_password dead-letter-operator");
 
-        // The operator caused all three, so each is listed for the job list and the transcript, the password scrubbed.
+        // The operator caused all three, so each is listed for the job list and the transcript, the password unseen.
         started.ShouldAllBe(s => s.Listed);
-        started[0].CommandLine.ShouldEndWith("change_password dead-letter-operator <scrubbed>");
+        started[0].CommandLine.ShouldEndWith("change_password dead-letter-operator");
         started[0].CommandLine.ShouldNotContain(password);
     }
 
@@ -98,7 +101,7 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         await service.InspectAsync(Queue, TestContext.Current.CancellationToken);
         await service.InspectAsync(Queue, TestContext.Current.CancellationToken);
 
-        string[] passwords = [.. runner.Started.Where(s => s.Arguments.Contains("change_password")).Select(s => s.Arguments[^1])];
+        string[] passwords = [.. runner.Started.Where(s => s.Arguments.Contains("change_password")).Select(s => s.StandardInput!)];
         passwords.Length.ShouldBe(2);
         passwords[0].ShouldNotBe(passwords[1]);
     }
@@ -153,10 +156,10 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         ProcessSpec tool = runner.Started.Single(s => s.FileName == "py");
         tool.Arguments.ShouldBe(["-3.12", DeadLetterService.Tool, "replay", Queue, "--message-id", DeadLetterRecordings.FaultedId]);
         string[] output = [.. job.Since(-1).Select(l => l.Text)];
-        output[0].ShouldBe("$ docker compose exec rabbitmq rabbitmqctl change_password dead-letter-operator <scrubbed>");
+        output[0].ShouldBe("$ $env:DEAD_LETTERS_PASSWORD | docker compose exec -T rabbitmq rabbitmqctl change_password dead-letter-operator");
         output.ShouldContain(l => l.StartsWith("would-replay", StringComparison.Ordinal) && l.Contains("-> ordering-catalog-events"));
         output[^1].ShouldBe("$ docker compose exec rabbitmq rabbitmqctl clear_password dead-letter-operator");
-        string password = runner.Started[0].Arguments[^1];
+        string password = runner.Started[0].StandardInput!;
         output.ShouldNotContain(l => l.Contains(password));
         Directory.Exists(recordDir).ShouldBeFalse();
     }

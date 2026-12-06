@@ -68,11 +68,12 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
         CompleteAsync(Exec(service, args), $"docker compose exec {service}", cancellationToken);
 
     /// <summary>
-    /// An exec the operator caused, not a read a screen polls: listed, so the job list and the transcript keep it, with
-    /// each of <paramref name="secrets"/> shown scrubbed (<see cref="ProcessSpec.Secrets"/>).
+    /// An exec the operator caused, not a read a screen polls: listed, so the job list and the transcript keep it.
+    /// <paramref name="standardInput"/>, when given, reaches the command through <c>-T</c>'s stdin, never its argv
+    /// (<see cref="ProcessSpec.StandardInput"/>).
     /// </summary>
-    public Task<CommandOutput> ExecListedAsync(string service, string[] args, IReadOnlySet<string> secrets, CancellationToken cancellationToken) =>
-        CompleteAsync(runner.Start(Spec(["exec", "-T", service, .. args]) with { Secrets = secrets }), $"docker compose exec {service}", cancellationToken);
+    public Task<CommandOutput> ExecListedAsync(string service, string[] args, string? standardInput, CancellationToken cancellationToken) =>
+        CompleteAsync(runner.Start(Spec(["exec", "-T", service, .. args]) with { StandardInput = standardInput }), $"docker compose exec {service}", cancellationToken);
 
     /// <summary>The resolved Compose model, which owns every published port and service environment.</summary>
     public Task<CommandOutput> ConfigAsync(CancellationToken cancellationToken) =>

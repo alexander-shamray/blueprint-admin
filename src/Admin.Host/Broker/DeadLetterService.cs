@@ -71,7 +71,12 @@ public sealed partial class DeadLetterService(
     /// <summary>A message id the tool can be handed as an argument: no leading dash, so it can never read as a flag.</summary>
     public static bool IsMessageId(string id) => MessageIdShape().IsMatch(id);
 
-    public static string[] SetPasswordArguments(string password) => ["rabbitmqctl", "change_password", Operator, password];
+    /// <summary>
+    /// <c>change_password</c> with the password left out, so <c>rabbitmqctl</c> reads it from stdin, which <c>exec -T</c>
+    /// forwards: the tool's README, "The credential". On the argv any process on the machine could read it while the
+    /// command ran.
+    /// </summary>
+    public static readonly string[] SetPasswordArguments = ["rabbitmqctl", "change_password", Operator];
 
     /// <summary><c>inspect</c> with <c>--json</c>, the contract the tool's README fixes for this console.</summary>
     public static ProcessSpec InspectSpec(string queue, int limit, RepoPaths paths, string password) =>
@@ -140,7 +145,7 @@ public sealed partial class DeadLetterService(
     }
 
     private Task<CommandOutput> SetAsync(string password, CancellationToken cancellationToken) =>
-        compose.ExecListedAsync("rabbitmq", SetPasswordArguments(password), Secret(password), cancellationToken);
+        compose.ExecListedAsync("rabbitmq", SetPasswordArguments, password, cancellationToken);
 
     /// <summary>
     /// Clears the operator's password once at host start, so a host that died between a run's set and its clear
@@ -166,7 +171,7 @@ public sealed partial class DeadLetterService(
 
     /// <summary>Never cancelled: a clear abandoned with its caller's request would leave the account with a password.</summary>
     private Task<CommandOutput> ClearAsync() =>
-        compose.ExecListedAsync("rabbitmq", ClearPasswordArguments, new HashSet<string>(), CancellationToken.None);
+        compose.ExecListedAsync("rabbitmq", ClearPasswordArguments, null, CancellationToken.None);
 
     /// <summary>
     /// Starts a replay or discard as one listed job; null while another run holds the operator. The job carries the
@@ -217,7 +222,7 @@ public sealed partial class DeadLetterService(
 
         try
         {
-            job.Append(OutputStream.Stdout, $"$ docker compose exec rabbitmq rabbitmqctl change_password {Operator} {FixtureScrubber.Scrubbed}");
+            job.Append(OutputStream.Stdout, $"$ $env:{PasswordVariable} | docker compose exec -T rabbitmq {string.Join(' ', SetPasswordArguments)}");
 
             if ((await SetAsync(password, CancellationToken.None)).Error is { } refused)
             {

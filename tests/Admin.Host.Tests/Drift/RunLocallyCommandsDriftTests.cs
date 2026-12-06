@@ -110,7 +110,18 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
                 continue;
             }
 
-            if (Command().IsMatch(line))
+            if (Piped().Match(line) is { Success: true } piped)
+            {
+                // The value goes to the command's stdin, not its argv: the host's spec carries it as StandardInput.
+                string input = piped.Groups["input"].Value;
+                string[] command = Tokens(piped.Groups["command"].Value);
+
+                if (!runner.Started.Any(s => s.StandardInput == input && Runs([s.FileName, .. s.Arguments], command, services)))
+                {
+                    unaccounted.Add($"no host command runs it with that value on its stdin: {line}");
+                }
+            }
+            else if (Command().IsMatch(line))
             {
                 if (!host.Any(h => h.Contains(line) || Runs(h, Tokens(line), services)))
                 {
@@ -185,8 +196,8 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
         // line's shape, its verb, flags and their order, which is what the host must not drift from.
         const string Variable = "$env:DEAD_LETTERS_PASSWORD";
         const string Queue = "ordering-catalog-events_error";
-        await compose.ExecListedAsync("rabbitmq", DeadLetterService.SetPasswordArguments(Variable), new HashSet<string>(), TestContext.Current.CancellationToken);
-        await compose.ExecListedAsync("rabbitmq", DeadLetterService.ClearPasswordArguments, new HashSet<string>(), TestContext.Current.CancellationToken);
+        await compose.ExecListedAsync("rabbitmq", DeadLetterService.SetPasswordArguments, Variable, TestContext.Current.CancellationToken);
+        await compose.ExecListedAsync("rabbitmq", DeadLetterService.ClearPasswordArguments, null, TestContext.Current.CancellationToken);
         runner.Start(DeadLetterService.InspectSpec(Queue, 5, Paths, Variable));
 
         foreach (DeadLetterVerb verb in Enum.GetValues<DeadLetterVerb>())
@@ -304,6 +315,10 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
 
     [GeneratedRegex(@"^(docker|dotnet|npm|node|git|py|Get-NetTCPConnection|Get-Content|curl\.exe|&) ")]
     private static partial Regex Command();
+
+    /// <summary>A variable's value piped to a command, which reads it on stdin: the dead-letter password's set.</summary>
+    [GeneratedRegex(@"^(?<input>\$env:\w+) \| (?<command>(?:docker|py) .+)$")]
+    private static partial Regex Piped();
 
     [GeneratedRegex(@"https?://[^\s""'/]+[^\s""']*")]
     private static partial Regex Url();
