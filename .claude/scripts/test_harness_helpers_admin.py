@@ -230,8 +230,8 @@ class AdminStack(unittest.TestCase):
                 self.assertTrue(not line.strip(" \t") or line.startswith("#"))
 
     def test_the_config_adds_no_edit_deny(self):
-        # The owner lifted them on 2026-12-06 (blueprint-harness#868): a file of this repository's own is a session's
-        # to edit, and the pull request's checks and review judge it. The base's denies are the payload's to hold.
+        # A file of this repository's own is a session's to edit, and the pull request's checks and review judge it
+        # (docs/harness-local.md, Residuals). The base's denies are the payload's to hold.
         config = json.loads((SCRIPTS.parent.parent / ".harness" / "config.json").read_text(encoding="utf-8"))
         denied = config["settings"]["deny"]
         self.assertIn("Bash(git *--no-index*)", denied)
