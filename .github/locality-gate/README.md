@@ -48,7 +48,9 @@ folding a non-ASCII look-alike, dropping a tag with a quoted `>` or keeping
 the text of an autolink such as `<Class:>`, which the page shows, a hiding
 element the helper's shorter list lacks, and a row after a fence opened after
 a container that holds a line less indented than its opener, where GitHub may
-end that fence and open a new one.
+end that fence and open a new one. It passes one label the helper refuses: a
+tag holding an unbalanced quote, as in `| Cl<x">ass | A |`, which the helper
+drops through its first `>` and the gate keeps, as GitHub shows it.
 
 ## The map
 
