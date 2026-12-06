@@ -101,7 +101,8 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         await service.InspectAsync(Queue, TestContext.Current.CancellationToken);
         await service.InspectAsync(Queue, TestContext.Current.CancellationToken);
 
-        string[] passwords = [.. runner.Started.Where(s => s.Arguments.Contains("change_password")).Select(s => s.StandardInput!)];
+        string[] passwords =
+            [.. runner.Started.Where(s => s.Arguments.Contains("change_password")).Select(s => s.StandardInput!)];
         passwords.Length.ShouldBe(2);
         passwords[0].ShouldNotBe(passwords[1]);
     }
@@ -156,7 +157,9 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         ProcessSpec tool = runner.Started.Single(s => s.FileName == "py");
         tool.Arguments.ShouldBe(["-3.12", DeadLetterService.Tool, "replay", Queue, "--message-id", DeadLetterRecordings.FaultedId]);
         string[] output = [.. job.Since(-1).Select(l => l.Text)];
-        output[0].ShouldBe("$ printf '%s' '<scrubbed>' | docker compose exec -T rabbitmq rabbitmqctl change_password dead-letter-operator");
+        output[0].ShouldBe(
+            "$ printf '%s' '<scrubbed>' | docker compose exec -T rabbitmq "
+            + "rabbitmqctl change_password dead-letter-operator");
         output.ShouldContain(l => l.StartsWith("would-replay", StringComparison.Ordinal) && l.Contains("-> ordering-catalog-events"));
         output[^1].ShouldBe("$ docker compose exec rabbitmq rabbitmqctl clear_password dead-letter-operator");
         string password = runner.Started[0].StandardInput!;

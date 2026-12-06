@@ -36,10 +36,9 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     public IReadOnlySet<string> Secrets { get; init; } = new HashSet<string>();
 
     /// <summary>
-    /// Text written to the child's stdin, which is then closed, or null to leave stdin as the host's. For a value no
-    /// argument may carry, since any process on the machine reads another's argv: the dead-letter operator's password,
-    /// which <c>rabbitmqctl change_password</c> reads from stdin when the argv leaves it out. Never shown: neither
-    /// <see cref="CommandLine"/> nor the transcript prints it.
+    /// Text written to the child's stdin, then closed; null leaves the host's. For a value no argument may carry, as
+    /// any process can read another's argv: the dead-letter password (<c>Broker/DeadLetterService.cs</c>). Neither
+    /// <see cref="CommandLine"/> nor the transcript shows it.
     /// </summary>
     public string? StandardInput { get; init; }
 
