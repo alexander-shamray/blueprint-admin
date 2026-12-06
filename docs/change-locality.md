@@ -102,7 +102,7 @@ One worktree and one branch per agent, via `/branch`.
 | one Host area under `src/Admin.Host/<area>/**` | never two agents on `Jobs/` or `Config/` at once |
 | one SPA feature under `src/Admin.Web/src/app/features/<name>/**` | |
 | `src/Admin.Web/src/app/core/**` or `shared/**` | one agent only |
-| `.claude/**` | one agent only: `settings.json` self-locks |
+| `.claude/**` | one agent only: `settings.json` is rendered whole, so two changes to it conflict |
 
 Repo-wide mutexes (one agent at a time):
 
