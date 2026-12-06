@@ -148,6 +148,7 @@ internal static class WorkstationRecordings
               ]
             },
             "payments-migrator": {},
+            "payments-worker": {},
             "privacy-api": {
               "ports": [
                 {
