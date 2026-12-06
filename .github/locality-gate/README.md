@@ -66,8 +66,9 @@ It passes some bodies the helper refuses, among them:
   shows it;
 - a row after a hiding element opened mid-line whose end tag follows a square
   bracket, `<details>[x]</details>`, which the helper counts as left open;
-- a row after a mid-line void element with a `style` or `hidden` attribute, such
-  as an `<img>`, for which the helper looks for an end tag;
+- a row after a mid-line void element with a `style` or `hidden` attribute and
+  no closing slash, such as an `<img>`, for which the helper looks for an end
+  tag;
 - a row with a tab after its closing pipe.
 
 ## The map
