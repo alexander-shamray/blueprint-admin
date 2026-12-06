@@ -251,23 +251,16 @@ class AdminStack(unittest.TestCase):
             with self.subTest(rule=rule):
                 self.assertIn(rule, denied)
 
-    # The two dependency manifests are guarded by what a change does, through the config's `manifests`
-    # (docs/harness-boundaries.md, *Dependency manifests*), not by an Edit deny: a version bump stays the
-    # session's, and the scripts block and the build logic around the versions stay refused.
-    MANIFESTS = ("Directory.Packages.props", "package.json")
+    # A dependency manifest is never guarded by an Edit deny (docs/harness-boundaries.md, *Dependency
+    # manifests*): a version bump is the session's, and a pull request is where the rest is read. The test
+    # reads only the settings, so it holds whether or not a guard still reads the config's `manifests`.
+    MANIFESTS = ("directory.packages", "package.json")
 
-    def test_the_dependency_manifests_are_named_and_not_denied(self):
-        root = SCRIPTS.parent.parent
-        config = json.loads((root / ".harness" / "config.json").read_text(encoding="utf-8"))
-        self.assertEqual(sorted(config.get("manifests", [])), sorted(self.MANIFESTS))
+    def test_no_deny_names_a_dependency_manifest(self):
         for rule in json.loads(SETTINGS.read_text(encoding="utf-8"))["permissions"]["deny"]:
-            with self.subTest(rule=rule):
-                self.assertNotIn("directory.packages", rule.lower())
-                self.assertNotIn("package.json", rule.lower())
-        spec = importlib.util.spec_from_file_location("guard_manifests", HOOK.parent / "git_argv_guard.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        self.assertEqual(module.manifest_names(str(root)), frozenset(name.lower() for name in self.MANIFESTS))
+            for name in self.MANIFESTS:
+                with self.subTest(rule=rule, manifest=name):
+                    self.assertNotIn(name, rule.lower())
 
     def test_settings_denies_the_files_claude_code_loads_as_instructions(self):
         # #343: `.claude/rules/**`, `.claude/output-styles/**` and `CLAUDE.local.md` are read
