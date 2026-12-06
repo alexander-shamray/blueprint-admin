@@ -57,9 +57,9 @@ lockfile in the same commit.
 `npm run lint:files` follows it: `scripts/lint-file-set.test.mjs`, then
 `scripts/lint-file-set.mjs`, which fails when the files ESLint lints for
 `lintFilePatterns` in `angular.json` differ from the files on disk those
-patterns name. The `minimatch` override forces a newer matcher than eslint
-declares; a matcher reading a pattern differently would narrow or widen
-what `ng lint` reads with every other check green. A new `lintFilePatterns`
+patterns name. A Dependabot bump can move the `minimatch` eslint resolves; a
+matcher reading a pattern differently would narrow or widen what `ng lint`
+reads with every other check green. A new `lintFilePatterns`
 shape the script does not read is refused, and extended there.
 
 CI's `web` job also runs `npm audit --audit-level=high` after `npm ci`, dev
