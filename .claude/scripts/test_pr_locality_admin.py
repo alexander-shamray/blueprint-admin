@@ -202,6 +202,20 @@ class TheRefusalsMirrorTheGate(Case):
          "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
         ("a lone carriage return", body().replace("| Touch set", "\r| Touch set"),
          "the body carries a carriage return that is not part of a CRLF line ending"),
+        ("a row after a processing instruction left open", "<?x\n" + body(),
+         "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
+        ("a row after an HTML block start", "<details>\n\n" + body(),
+         "a Class or Touch set row sits after an HTML block start, which GitHub may hide"),
+        ("a row after a tag opened mid-line", "text <details>\n\n" + body(),
+         "a Class or Touch set row sits after an HTML block start, which GitHub may hide"),
+        ("a row after a link reference definition", "[x]: /url \"title\n" + body(),
+         "a Class or Touch set row sits after a link reference definition, whose title GitHub may carry past its line"),
+        ("an indented row", body().replace("| Class", " | Class"),
+         "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike letters, "
+         "has no leading pipe or has a tab beside its label, which GitHub may still show as the table"),
+        ("a row without its leading pipe", body().replace("| Touch set", "Touch set"),
+         "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike letters, "
+         "has no leading pipe or has a tab beside its label, which GitHub may still show as the table"),
     )
 
     def test_each_body_refusal_is_in_the_shell_copy_and_the_gate(self):
