@@ -50,7 +50,7 @@ public sealed partial class StressRunService(
 
     /// <summary>
     /// Owner: run-locally.md, "Stress run (k6)", the run block's sqlcmd read of the seeded products, each row trimmed,
-    /// word for word, held apart so no block line runs past the width.
+    /// word for word, held apart so the lines that make the read stay inside the width.
     /// </summary>
     private const string ProductsRead =
         "docker compose -f deploy/compose/docker-compose.yml exec -T -e SQLCMDPASSWORD sql " +
