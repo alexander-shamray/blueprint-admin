@@ -221,6 +221,22 @@ public sealed class OperatorTranscriptTests
     }
 
     [Fact]
+    public void What_a_command_reads_on_stdin_is_piped_in_scrubbed_and_never_shown()
+    {
+        TranscribingProcessRunner runner = new(new StubRunner(), transcript);
+        ProcessSpec set = new("docker", ["exec", "-T", "rabbitmq", "rabbitmqctl", "change_password", "dead-letter-operator"], "/work/backend")
+        {
+            StandardInput = "0f3c9a2be41d",
+        };
+
+        runner.Start(set);
+
+        TranscriptEntry entry = transcript.Read().Entries.ShouldHaveSingleItem();
+        entry.Command.ShouldBe("printf '%s' '<scrubbed>' | docker exec -T rabbitmq rabbitmqctl change_password dead-letter-operator");
+        set.CommandLine.ShouldNotContain("0f3c9a2be41d");
+    }
+
+    [Fact]
     public void Past_its_capacity_the_oldest_entry_goes_and_is_counted()
     {
         for (int i = 0; i < OperatorTranscript.Capacity + 3; i++)
