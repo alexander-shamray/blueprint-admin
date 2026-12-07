@@ -319,13 +319,13 @@ kind of thing.
 `PUT`, export and import also answer 409 while the saved file is a newer
 console's (§6.3), and write nothing.
 
-The SPA saves on change, debounced (about 1 s after the last drag or edit),
-and says when a save failed. Nothing is saved while a drag is in progress, and
-a drag whose widget or grid goes away has ended.
-
 Nothing can be edited until the first `GET /api/workspace` is answered or has
 failed: the answer replaces the whole document, so no page is shown and none
 can be added before it.
+
+The SPA saves on change, debounced (about 1 s after the last drag or edit),
+and says when a save failed. Nothing is saved while a drag is in progress, and
+a drag whose widget or grid goes away has ended.
 
 A page being hidden or left waits for neither: a pending save goes at once, as
 the workspace the last finished drag or edit left. Every save small enough for
