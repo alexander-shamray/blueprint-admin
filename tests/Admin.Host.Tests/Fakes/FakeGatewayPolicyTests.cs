@@ -279,6 +279,16 @@ public sealed class FakeGatewayPolicyTests
         problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ShouldBe(members.Split(','));
     }
 
+    [Fact]
+    public async Task A_refund_of_the_empty_order_id_is_a_400_naming_it()
+    {
+        (HttpStatusCode status, JsonElement problem) = await Refund("{}", $"/api/v1/payments/{Guid.Empty}/refunds");
+
+        status.ShouldBe(HttpStatusCode.BadRequest);
+        problem.GetProperty("errors").EnumerateObject().Select(e => e.Name)
+            .ShouldBe(["OrderId", "RefundId", "Currency", "Reason"]);
+    }
+
     [Theory]
     [InlineData(FakeRefunds.MaxReasonLength, HttpStatusCode.UnprocessableEntity)]
     [InlineData(FakeRefunds.MaxReasonLength + 1, HttpStatusCode.BadRequest)]
@@ -309,9 +319,9 @@ public sealed class FakeGatewayPolicyTests
         problem.GetProperty("code").GetString().ShouldBe("request.unreadable");
     }
 
-    private async Task<(HttpStatusCode Status, JsonElement Problem)> Refund(string body)
+    private async Task<(HttpStatusCode Status, JsonElement Problem)> Refund(string body, string path = RefundPath)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, Origin + RefundPath)
+        using HttpRequestMessage request = new(HttpMethod.Post, Origin + path)
         {
             Content = new StringContent(body),
         };

@@ -45,14 +45,14 @@ internal static class FakeRefunds
         """;
 
     /// <summary>The body is a string already in memory on this path, so the read does not wait on anything.</summary>
-    public static HttpResponseMessage Answer(HttpRequestMessage request)
+    public static HttpResponseMessage Answer(Guid orderId, HttpRequestMessage request)
     {
         if (Read(request.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? "") is not { } refund)
         {
             return FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, Unreadable);
         }
 
-        Dictionary<string, string[]> errors = Validate(refund);
+        Dictionary<string, string[]> errors = Validate(orderId, refund);
 
         return errors.Count == 0
             ? FakeGateway.Rule(NothingCapturedCode, NothingCapturedDetail)
@@ -78,9 +78,14 @@ internal static class FakeRefunds
         }
     }
 
-    private static Dictionary<string, string[]> Validate(Body refund)
+    private static Dictionary<string, string[]> Validate(Guid orderId, Body refund)
     {
         Dictionary<string, string[]> errors = [];
+
+        if (orderId == Guid.Empty)
+        {
+            errors["OrderId"] = ["'Order Id' must not be empty."];
+        }
 
         if (refund.RefundId == Guid.Empty)
         {
