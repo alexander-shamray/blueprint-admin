@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import textwrap
 import unittest
@@ -530,6 +531,16 @@ def step(block: str, text: str) -> str:
     return "".join(kept)
 
 
+def find_bash() -> str | None:
+    # Git for Windows' bash first: a bare `bash` on a Windows PATH can be WSL's.
+    if sys.platform == "win32" and shutil.which("git"):
+        top = Path(shutil.which("git")).resolve().parent.parent
+        for candidate in (top / "bin" / "bash.exe", top.parent / "bin" / "bash.exe"):
+            if candidate.is_file():
+                return str(candidate)
+    return shutil.which("bash")
+
+
 class TheStepSlice(unittest.TestCase):
     """`step()` reads what a judge or gate step holds, the surface TheCiWiring's cases judge."""
 
@@ -705,7 +716,7 @@ sleep() { echo "$1" >> slept; }
 
         A read maps a leg's operating system to its conclusion. The step's own shell runs, `gh` and `sleep` aside.
         """
-        bash = shutil.which("bash")
+        bash = find_bash()
         self.assertIsNotNone(bash, "bash is required: the step under test is bash")
         body = step(job("report", "pin-gate.yml"), "Post each leg's verdict").split("        run: |\n", 1)[1]
         with tempfile.TemporaryDirectory() as scratch:
