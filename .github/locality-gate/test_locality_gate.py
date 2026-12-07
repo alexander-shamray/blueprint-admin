@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Negative cases: a defect the gate must find, an input it must refuse, or one it must pass.
-The last blocks read what ships here: the map, the ignore rules, and gates.yml for its absent concurrency group.
+The last blocks read what ships here: the map, the policy, the ignore rules, and gates.yml for its absent concurrency group.
     py -3.12 -m unittest discover -s .github/locality-gate
 """
 
@@ -17,17 +17,33 @@ from pathlib import Path
 import locality_gate
 from locality_gate import (
     InputRefused,
+    Policy,
     arriving,
-    check,
-    check_ignored,
     ignored_paths,
     matcher,
     read_map,
-    read_rows,
+    read_policy,
 )
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+
+# The shipped policy, which is what every case but the policy's own is judged by.
+POLICY_TEXT = (HERE / "policy.yml").read_text(encoding="utf-8")
+POLICY = read_policy(POLICY_TEXT)
+
+
+def read_rows(text: str) -> tuple[list[str], list[str]]:
+    return locality_gate.read_rows(text, admit_ade=POLICY.admit_ade)
+
+
+def check(data: dict, class_map: dict[str, list[str]]) -> list[str]:
+    return locality_gate.check(data, class_map, POLICY)
+
+
+def check_ignored(data: dict, root: Path) -> list[str]:
+    return locality_gate.check_ignored(data, root, POLICY)
+
 
 # A small map with the shape of the shipped one. Two classes are enough for
 # every case below that is about the gate rather than about the map.
@@ -458,11 +474,17 @@ class TouchSetGrammar(unittest.TestCase):
             read_rows(body("A+A", "`docs/**`"))
 
     def test_three_classes_are_refused(self) -> None:
-        # A+D+E too, which the managed pr-locality.sh reads: section 3 here
-        # admits no three-member class.
+        # A+D+E too, which the shipped policy does not admit: section 3 here has no three-member class.
         for cell in ("A+B+C", "A+D+E"):
             with self.subTest(cell=cell), self.assertRaisesRegex(InputRefused, "Class row is not a class"):
                 read_rows(body(cell, "`docs/**`"))
+
+    def test_a_policy_that_admits_a_d_e_admits_that_class_alone(self) -> None:
+        members, _ = locality_gate.read_rows(body("A+D+E", "`docs/**`"), admit_ade=True)
+        self.assertEqual(members, ["A", "D", "E"])
+        for cell in ("A+B+C", "E+D+A", "A+D+E+B"):
+            with self.subTest(cell=cell), self.assertRaisesRegex(InputRefused, "Class row is not a class"):
+                locality_gate.read_rows(body(cell, "`docs/**`"), admit_ade=True)
 
     def test_an_empty_touch_set_is_refused(self) -> None:
         with self.assertRaisesRegex(InputRefused, "Touch set row is empty"):
@@ -837,7 +859,8 @@ class Verdicts(unittest.TestCase):
 class Main(unittest.TestCase):
     """The exit codes, because the workflow reads nothing else."""
 
-    def run_main(self, payload_text: str, map_text: str = MAP, *extra: str) -> tuple[int, str, str]:
+    def run_main(self, payload_text: str, map_text: str = MAP, *extra: str,
+                 policy_text: str | None = POLICY_TEXT) -> tuple[int, str, str]:
         import io
         import tempfile
         from contextlib import redirect_stderr, redirect_stdout
@@ -845,6 +868,8 @@ class Main(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             map_path = Path(directory) / "classes.yml"
             map_path.write_text(map_text, encoding="utf-8")
+            if policy_text is not None:
+                (Path(directory) / "policy.yml").write_text(policy_text, encoding="utf-8")
             payload_path = Path(directory) / "payload.json"
             payload_path.write_text(payload_text, encoding="utf-8")
             # A scratch repository by default, so the verdict never depends on where the suite runs from.
@@ -880,10 +905,69 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("classes.yml", err)
 
+    def test_a_missing_or_refused_policy_exits_two(self) -> None:
+        # The policy beside the map is the one read, as CI's base copies sit; without it nothing is the owner's.
+        import json
+        for policy_text in (None, "nonsense\n", ""):
+            with self.subTest(policy=policy_text):
+                code, _, err = self.run_main(json.dumps(payload(["src/Services/Catalog/X.cs"])),
+                                             policy_text=policy_text)
+                self.assertEqual(code, 2)
+                self.assertIn("policy", err)
+
+    def test_the_policy_beside_the_map_judges(self) -> None:
+        import json
+        mine = "admit_ade: true\nowner_only:\n  'docs/held.md': 'it''s held'\n"
+        held = json.dumps(payload(["docs/Held.md"], class_cell="A+D+E", touch_cell="`docs/**`"))
+        code, _, err = self.run_main(held, policy_text=mine)
+        self.assertEqual(code, 1)
+        self.assertIn("`docs/Held.md` is the owner's, and no class admits it: it's held.", err)
+        code, _, err = self.run_main(held)
+        self.assertEqual(code, 2)
+        self.assertIn("Class row is not a class", err)
+
     def test_input_that_is_not_json_exits_two(self) -> None:
         code, _, err = self.run_main("{not json")
         self.assertEqual(code, 2)
         self.assertIn("not JSON", err)
+
+
+class PolicyGrammar(unittest.TestCase):
+    """`pr-locality.sh` reads the same file; its own refusals are `test_pr_helpers.py`'s subject."""
+
+    OWNER = "owner_only:\n  '.mcp.json': 'x'\n"
+
+    def test_a_policy_reads_with_its_paths_folded_and_its_quotes_undoubled(self) -> None:
+        text = "# c\n\nowner_only:\n  '.MCP.json': 'the owner''s'\n  # c\n  'a/(b)+@c.md': 'y'\nadmit_ade: true\n"
+        wanted = Policy(True, {".mcp.json": "the owner's", "a/(b)+@c.md": "y"})
+        self.assertEqual(read_policy(text), wanted)
+        self.assertEqual(read_policy(text.replace("\n", "\r\n")), wanted)
+
+    def test_a_policy_outside_the_grammar_is_refused(self) -> None:
+        item = "  '.mcp.json': 'x'\n"
+        for text, phrase in (
+            ("admit_ade: no\n" + self.OWNER, "policy.yml has a line outside its grammar"),
+            ("admit_ade: true\nadmit_ade: false\n" + self.OWNER, "policy.yml sets admit_ade twice"),
+            (item, "policy.yml has a line outside its grammar"),
+            (self.OWNER + "admit_ade: true\n" + item, "policy.yml has a line outside its grammar"),
+            ("owner_only:\n  .mcp.json: x\n", "policy.yml has a line outside its grammar"),
+            ("owner_only:\n  '.mcp.json': ''\n", "policy.yml has a line outside its grammar"),
+            ("owner_only:\n  '.mcp.json': 'a'b'\n", "policy.yml has a line outside its grammar"),
+            ("owner_only:\n  'a b.json': 'x'\n", "policy.yml has an owner_only path that is not a plain path"),
+            ("owner_only:\n  '../x.json': 'x'\n", "policy.yml has an owner_only path that is not a plain path"),
+            ("owner_only:\n  'docs/*.md': 'x'\n", "policy.yml has an owner_only path that is not a plain path"),
+            (self.OWNER + self.OWNER, "policy.yml lists owner_only twice"),
+            (self.OWNER + "  '.MCP.json': 'y'\n", "policy.yml names an owner_only path twice"),
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(InputRefused, phrase):
+                read_policy(text)
+
+    def test_a_policy_missing_a_key_or_a_path_is_refused(self) -> None:
+        for text, phrase in ((self.OWNER, "does not set admit_ade"),
+                             ("admit_ade: false\n", "names no owner_only path"),
+                             ("admit_ade: false\nowner_only:\n", "names no owner_only path")):
+            with self.subTest(text=text), self.assertRaisesRegex(InputRefused, phrase):
+                read_policy(text)
 
 
 def git(root: Path, *args: str) -> None:
@@ -1121,7 +1205,8 @@ class TheShippedMap(unittest.TestCase):
             self.assertTrue(any("does not include E" in p for p in problems), path)
 
     def test_this_gate_is_a_class_d_change(self) -> None:
-        files = [".github/locality-gate/classes.yml", ".github/locality-gate/locality_gate.py",
+        files = [".github/locality-gate/classes.yml", ".github/locality-gate/policy.yml",
+                 ".github/locality-gate/locality_gate.py",
                  ".github/workflows/ci.yml", "docs/change-locality.md", "CLAUDE.md",
                  ".gitattributes"]
         touch = ("`.github/locality-gate/**`, `.github/workflows/ci.yml`, `docs/**`, "
@@ -1133,7 +1218,7 @@ class TheShippedMap(unittest.TestCase):
                        if matcher(token)(".mcp.json"))
         self.assertEqual(named, [])
         admitted = sorted(f"{klass}: {path}" for klass, tokens in self.map.items()
-                          for path in locality_gate.OWNER_ONLY
+                          for path in POLICY.owner_only
                           if "owner's" not in "".join(check(payload([path], class_cell=klass,
                                                                     touch_cell=f"`{path}`"), self.map)))
         self.assertEqual(admitted, [])
@@ -1145,6 +1230,17 @@ class TheShippedMap(unittest.TestCase):
     def test_the_contract_cites_this_file_rather_than_restating_it(self) -> None:
         contract = (ROOT / "docs" / "change-locality.md").read_text(encoding="utf-8")
         self.assertIn(".github/locality-gate/classes.yml", contract)
+
+    def test_the_shipped_policy_holds_both_owner_paths_and_no_three_member_class(self) -> None:
+        self.assertFalse(POLICY.admit_ade)
+        self.assertEqual(set(POLICY.owner_only), {".mcp.json", ".claude/settings.local.json"})
+
+    def test_the_gate_names_the_policy_so_gates_yml_refuses_a_base_without_it(self) -> None:
+        # gates.yml reads the base gate's text for the file's name to tell a gate that needs the policy from one
+        # that does not, so a gate that spelled it otherwise would run beside a base with none.
+        workflow = (ROOT / ".github" / "workflows" / "gates.yml").read_text(encoding="utf-8")
+        self.assertIn("grep -q 'policy\\.yml' \"$dest/locality_gate.py\"", workflow)
+        self.assertIn('"policy.yml"', (HERE / "locality_gate.py").read_text(encoding="utf-8"))
 
 
 def concurrency_keys(workflow: str) -> list[str]:

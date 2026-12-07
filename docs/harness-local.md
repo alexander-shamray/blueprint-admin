@@ -92,16 +92,17 @@ fork carries it*): any branch, once the owner checks it out, runs the
 `command`, `args` or `env` it gave a server under the by-name approval. No deny
 in `.claude/settings.json` names the file, so a session may edit it as well
 (*What bounds a session now* there). What the locality gate refuses of a change
-to it: `.mcp.json` in every class, by `OWNER_ONLY`, so a change reaches `main`
-only by a pull request that first changes the gate, and nothing guards a branch
-checked out before its pull request is judged.
+to it: `.mcp.json` in every class, by `owner_only` in
+`.github/locality-gate/policy.yml`, so a change reaches `main` only by a pull
+request that first changes the policy, and nothing guards a branch checked out
+before its pull request is judged.
 
 **The locality gate reads the pull request's own ignore rules** (#799).
 `gates.yml` runs it in the pull request's checkout, so a path force-added
 beside a `.gitignore` edit that un-ignores it passes the ignored-path check.
-What holds is `OWNER_ONLY`, code the base copy carries, which refuses
-`.claude/settings.local.json` and `.mcp.json` in every class whatever the
-ignore rules say; any other ignored path, un-ignored in the same pull request,
+What holds is `owner_only` in `.github/locality-gate/policy.yml`, read from the
+base commit, which refuses `.claude/settings.local.json` and `.mcp.json` in
+every class whatever the ignore rules say; any other ignored path, un-ignored in the same pull request,
 is the review's to read.
 
 **Code a session writes runs unjudged through a granted check helper, and only
@@ -203,13 +204,6 @@ throughout, so trust was not the remedy; the owner added an `autoMode.allow`
 entry on 2026-11-01, #615 then landed unrefused and #613 closed. One landing is
 not a proof, so a new refusal stays `/ship`'s stop with the owner's line, and
 reopens #613.
-
-**The managed `pr-locality.sh` reads class `A+D+E`, and the gate here refuses
-it.** `/pr` admits the one three-member class backend's contract argues; this
-repository's `docs/change-locality.md` section 3 admits none, so
-`.github/locality-gate/locality_gate.py` refuses the cell. A body naming
-`A+D+E` gets a verdict from the helper and goes red in CI; the class is the
-fault, and two pull requests are the answer, or two classes before it opens.
 
 **The managed `pr-locality.sh` passes a dependency file under A, B or C, and
 the gate here refuses it.** The helper reads each class's map as a reach only;

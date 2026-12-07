@@ -1,0 +1,24 @@
+# What this repository's locality gate holds beyond its class map, held once.
+#
+# locality_gate.py and .claude/scripts/pr-locality.sh both read this file, by
+# one grammar that refuses anything else: a comment or blank line;
+# `admit_ade: true` or `admit_ade: false`, once; `owner_only:`, once, and
+# under it, one a line, two spaces, a single-quoted plain path, a colon, a
+# space and a single-quoted reason, a quote inside it doubled. The gate
+# requires both keys and at least one path.
+#
+# CI takes this file from the base commit with the gate and the map, so a pull
+# request is judged by the policy it would change.
+
+# Whether the one three-member class, A+D+E, is a class here. It is
+# blueprint-backend's, for a service's own work, and docs/change-locality.md
+# section 3 admits none.
+admit_ade: false
+
+# Paths no class admits, each with why, compared case-folded because the
+# Windows checkouts that read them open `.MCP.json` as `.mcp.json`. The
+# ignored-path check reads the pull request's own .gitignore, which the same
+# pull request can edit; this list is the base commit's, which it cannot.
+owner_only:
+  '.mcp.json': 'Claude Code approves its MCP servers by name, so a branch that changes it runs its own command under the existing approval (#797); the owner lands it by a pull request that first changes this policy'
+  '.claude/settings.local.json': 'Claude Code loads it as the checkout''s own settings, so a tracked copy reaches every clone and fork with grants and hooks no settings render controls (#799); it is never tracked'
