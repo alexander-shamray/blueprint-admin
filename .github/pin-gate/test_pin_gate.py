@@ -8,8 +8,10 @@ import contextlib
 import io
 import os
 import re
+import shutil
 import subprocess
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -677,6 +679,85 @@ class TheEnforcingWorkflow(unittest.TestCase):
         self.assertIn("success) state=success;", report)
         self.assertIn("failure) state=failure;", report)
         self.assertIn("*) state=error;", report)
+
+    # The jobs API's answers come from files, one a read, the last repeated; a post and a sleep are written down.
+    STUBS = r"""
+gh() {
+  case "$*" in
+    *"/jobs?"*)
+      echo read >> reads
+      n=$(wc -l < reads | tr -d ' ')
+      while [ ! -f "answer-$n" ]; do n=$((n - 1)); done
+      cat "answer-$n" ;;
+    *"/statuses/"*)
+      for arg in "$@"; do
+        case "$arg" in state=*|context=*|description=*) printf '%s\n' "$arg" >> posted ;; esac
+      done ;;
+    *) echo "unexpected: gh $*" >&2; return 1 ;;
+  esac
+}
+sleep() { echo "$1" >> slept; }
+"""
+    PASSED = ["state=success", "description=the default branch's judges passed the head"]
+
+    def verdicts(self, *reads: dict[str, str]) -> tuple[dict[str, list[str]], list[int]]:
+        """What the report step posts for each context, and its sleeps, when the jobs API answers `reads` in turn.
+
+        A read maps a leg's operating system to its conclusion. The step's own shell runs, `gh` and `sleep` aside.
+        """
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash, "bash is required: the step under test is bash")
+        body = step(job("report", "pin-gate.yml"), "Post each leg's verdict").split("        run: |\n", 1)[1]
+        with tempfile.TemporaryDirectory() as scratch:
+            where = Path(scratch)
+            (where / "step.sh").write_bytes((self.STUBS + textwrap.dedent(body)).encode())
+            for n, read in enumerate(reads, 1):
+                # The report job is listed beside the legs, and has no conclusion while it runs.
+                rows = [("pending", "success"), *((f"judge ({leg})", end) for leg, end in read.items()),
+                        ("report", "none")]
+                (where / f"answer-{n}").write_bytes("".join(f"{name}\t{end}\n" for name, end in rows).encode())
+            env = os.environ | {"REPO": "o/r", "HEAD_SHA": "0" * 40, "RUN_ID": "1", "RUN_ATTEMPT": "1", "RUN_URL": "u"}
+            done = subprocess.run([bash, "step.sh"], cwd=where, env=env, capture_output=True, encoding="utf-8",
+                                  check=False)
+            self.assertEqual(0, done.returncode, done.stderr)
+            lines = (where / "posted").read_text(encoding="utf-8").splitlines()
+            slept = where / "slept"
+            sleeps = [int(line) for line in slept.read_text(encoding="utf-8").split()] if slept.exists() else []
+        posts = [lines[at:at + 3] for at in range(0, len(lines), 3)]
+        self.assertEqual(["context=pin-gate (ubuntu-latest)", "context=pin-gate (windows-latest)"],
+                         [context for _, context, _ in posts])
+        return {context.removeprefix("context="): [state, text] for state, context, text in posts}, sleeps
+
+    def test_a_leg_whose_conclusion_is_not_recorded_yet_is_read_again(self) -> None:
+        # `needs:` says every leg has ended, but the jobs API can still hold no conclusion for one.
+        late = {"ubuntu-latest": "success", "windows-latest": "none"}
+        posted, sleeps = self.verdicts(late, late, {"ubuntu-latest": "success", "windows-latest": "success"})
+        self.assertEqual({"pin-gate (ubuntu-latest)": self.PASSED, "pin-gate (windows-latest)": self.PASSED}, posted)
+        self.assertEqual(2, len(sleeps))
+
+    def test_a_leg_whose_conclusion_never_comes_is_an_error_inside_the_jobs_timeout(self) -> None:
+        posted, sleeps = self.verdicts({"ubuntu-latest": "success", "windows-latest": "none"})
+        self.assertEqual({"pin-gate (ubuntu-latest)": self.PASSED,
+                          "pin-gate (windows-latest)": ["state=error", "description=the leg did not finish: none"]},
+                         posted)
+        timeout = re.search(r"^    timeout-minutes: (\d+)$", job("report", "pin-gate.yml"), re.MULTILINE)
+        self.assertIsNotNone(timeout)
+        self.assertGreater(sum(sleeps), 0)
+        self.assertLess(sum(sleeps), int(timeout.group(1)) * 60 / 2)
+
+    def test_a_recorded_conclusion_is_posted_at_the_first_read(self) -> None:
+        posted, sleeps = self.verdicts({"ubuntu-latest": "failure", "windows-latest": "cancelled"})
+        self.assertEqual(
+            {"pin-gate (ubuntu-latest)": ["state=failure",
+                                          "description=a judge refused the head, or its build failed"],
+             "pin-gate (windows-latest)": ["state=error", "description=the leg did not finish: cancelled"]}, posted)
+        self.assertEqual([], sleeps)
+
+    def test_a_leg_the_run_does_not_list_is_an_error_at_the_first_read(self) -> None:
+        posted, sleeps = self.verdicts({"ubuntu-latest": "success"})
+        self.assertEqual(["state=error", "description=the leg did not finish: no such job"],
+                         posted["pin-gate (windows-latest)"])
+        self.assertEqual([], sleeps)
 
     def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
         refusal = self.TEXT.index('if [ "$HEAD_REPO" != "$REPO" ]; then')
