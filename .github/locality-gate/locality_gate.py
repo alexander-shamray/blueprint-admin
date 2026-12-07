@@ -15,24 +15,13 @@ import subprocess
 import sys
 import unicodedata
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_MAP = Path(__file__).resolve().parent / "classes.yml"
+POLICY_NAME = "policy.yml"
 
 CLASSES = "ABCDE"
-
-# Paths no class admits, each with why, compared case-folded because the
-# Windows checkouts that read them open `.MCP.json` as `.mcp.json`. The
-# ignored-path check reads the pull request's own .gitignore, which the same
-# pull request can edit; this list is code, so the base copy CI runs holds it.
-OWNER_ONLY = {
-    ".mcp.json": "Claude Code approves its MCP servers by name, so a branch that changes it runs its own "
-                 "command under the existing approval (#797); the owner lands it by a pull request that "
-                 "first changes this gate",
-    ".claude/settings.local.json": "Claude Code loads it as the checkout's own settings, so a tracked copy "
-                                   "reaches every clone and fork with grants and hooks no settings render "
-                                   "controls (#799); it is never tracked",
-}
 
 # A touch-set token: path, glob characters, and the two extra characters
 # git permits in a name (`@`, `+`). Same set pr-locality.sh admits.
@@ -110,6 +99,9 @@ _HIDING_ATTRIBUTE = re.compile(r"[\s\"'](?:hidden|style)(?=[\s=/>]|$)", re.IGNOR
 _REFERENCE = "]:"
 _MAP_CLASS = re.compile(r"^([A-E]):\s*$")
 _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
+_POLICY_ADE = re.compile(r"^admit_ade: (true|false)\s*$")
+_POLICY_OWNER = re.compile(r"^owner_only:\s*$")
+_POLICY_ITEM = re.compile(r"^  '([^']+)': '((?:[^']|'')+)'\s*$")
 
 
 class InputRefused(Exception):
@@ -155,10 +147,61 @@ def read_map(text: str) -> dict[str, list[str]]:
 
 
 # --------------------------------------------------------------------------
+# the policy
+# --------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Policy:
+    """What `policy.yml` holds: whether `A+D+E` is a class, and the owner's paths, case-folded, each with why."""
+
+    admit_ade: bool
+    owner_only: dict[str, str]
+
+
+def read_policy(text: str) -> Policy:
+    """The policy, from the one shape `policy.yml` may take, which `pr-locality.sh` reads by the same grammar.
+
+    Both keys are required here, though the helper reads a missing one as a target that has none: a gate whose
+    owner's list went missing would pass every path the list exists to refuse."""
+    admit: bool | None = None
+    owner: dict[str, str] | None = None
+    in_owner = False
+    for number, raw in enumerate(text.splitlines(), start=1):
+        line = raw.rstrip()
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        ade = _POLICY_ADE.match(line)
+        if ade:
+            if admit is not None:
+                raise InputRefused("policy.yml sets admit_ade twice")
+            admit, in_owner = ade.group(1) == "true", False
+            continue
+        if _POLICY_OWNER.match(line):
+            if owner is not None:
+                raise InputRefused("policy.yml lists owner_only twice")
+            owner, in_owner = {}, True
+            continue
+        item = _POLICY_ITEM.match(line)
+        if not item or not in_owner or owner is None:
+            raise InputRefused(f"policy.yml has a line outside its grammar (line {number})")
+        path, segments = item.group(1), item.group(1).split("/")
+        if not _PLAIN_PATH.match(path) or any(segment in ("", ".", "..") for segment in segments):
+            raise InputRefused(f"policy.yml has an owner_only path that is not a plain path (line {number})")
+        if path.lower() in owner:
+            raise InputRefused(f"policy.yml names an owner_only path twice (line {number})")
+        owner[path.lower()] = item.group(2).replace("''", "'")
+    if admit is None:
+        raise InputRefused("policy.yml does not set admit_ade")
+    if not owner:
+        raise InputRefused("policy.yml names no owner_only path")
+    return Policy(admit, owner)
+
+
+# --------------------------------------------------------------------------
 # the rows
 # --------------------------------------------------------------------------
 
-def read_rows(body: str) -> tuple[list[str], list[str]]:
+def read_rows(body: str, *, admit_ade: bool) -> tuple[list[str], list[str]]:
     """The class members and the touch-set tokens the body declares.
 
     Exactly one row of each. The refusal messages name the row and never its
@@ -181,7 +224,7 @@ def read_rows(body: str) -> tuple[list[str], list[str]]:
             "the body carries no `| Touch set |` row; docs/change-locality.md section 5 asks "
             "the PR body to name the class and the touch set"
         )
-    return _read_class(class_rows[0]), _read_touch_set(touch_rows[0])
+    return _read_class(class_rows[0], admit_ade), _read_touch_set(touch_rows[0])
 
 
 def _unfenced(body: str) -> list[str]:
@@ -389,9 +432,9 @@ def _cell(rest: str, row: str) -> str:
     return cell
 
 
-def _read_class(rest: str) -> list[str]:
+def _read_class(rest: str, admit_ade: bool) -> list[str]:
     cell = _cell(rest, "Class")
-    if not re.fullmatch(r"[A-E](\+[A-E])?", cell):
+    if not re.fullmatch(r"[A-E](\+[A-E])?", cell) and not (admit_ade and cell == "A+D+E"):
         raise InputRefused("the Class row is not a class: one letter A-E, or two distinct letters joined by `+`")
     members = cell.split("+")
     if len(set(members)) != len(members):
@@ -580,13 +623,13 @@ def _names(entry: object) -> list[str]:
     raise InputRefused("a changed path is not a plain path, so the run is refused rather than judged short")
 
 
-def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
+def check(payload: dict, class_map: dict[str, list[str]], policy: Policy) -> list[str]:
     """Every problem with the diff against both sets; empty when it passes."""
     if not isinstance(payload.get("body"), str):
         raise InputRefused("the payload carries no `body`")
     if not isinstance(payload.get("files"), list):
         raise InputRefused("the payload carries no `files` list")
-    members, declared = read_rows(payload["body"])
+    members, declared = read_rows(payload["body"], admit_ade=policy.admit_ade)
     entries = payload["files"]
     if not entries:
         raise InputRefused("the pull request has no changed files, which is an empty subject rather than a pass")
@@ -615,14 +658,14 @@ def check(payload: dict, class_map: dict[str, list[str]]) -> list[str]:
     own = [matcher(token) for token in declared]
     # Class E's set is a fence as well as a reach: A, B and C reach the trees
     # that hold the project files and the SPA's manifest, lockfile and .npmrc.
-    # Case-folded as OWNER_ONLY is, since NuGet and npm on a Windows checkout
+    # Case-folded as the owner's paths are, since NuGet and npm on a Windows checkout
     # read `NuGet.Config` or `.NPMRC` as the file the map names.
     dependency = [matcher(token.lower()) for token in class_map["E"]]
     label = "+".join(members)
     problems = []
     for path in paths:
-        if path.lower() in OWNER_ONLY:
-            problems.append(f"`{path}` is the owner's, and no class admits it: {OWNER_ONLY[path.lower()]}. "
+        if path.lower() in policy.owner_only:
+            problems.append(f"`{path}` is the owner's, and no class admits it: {policy.owner_only[path.lower()]}. "
                             f"Leave it out")
             continue
         in_e = any(match(path.lower()) for match in dependency)
@@ -685,11 +728,12 @@ def ignored_paths(paths: list[str], root: Path) -> set[str]:
     return {path for path in result.stdout.split("\0") if path}
 
 
-def check_ignored(payload: dict, root: Path) -> list[str]:
+def check_ignored(payload: dict, root: Path, policy: Policy) -> list[str]:
     """Every path the diff leaves in the tree that the ignore rules match case-folded; empty when there is none.
 
-    An `OWNER_ONLY` path is left to `check`, whose refusal un-ignoring does not lift."""
-    excluded = ignored_paths([path for path in arriving(payload["files"]) if path.lower() not in OWNER_ONLY], root)
+    An owner's path is left to `check`, whose refusal un-ignoring does not lift."""
+    asked = [path for path in arriving(payload["files"]) if path.lower() not in policy.owner_only]
+    excluded = ignored_paths(asked, root)
     return [
         f"`{path}` matches this checkout's ignore rules read case-folded, as a Windows checkout reads them; "
         f"leave it out, or un-ignore it in .gitignore in the same pull request"
@@ -702,7 +746,8 @@ def main(argv: list[str]) -> int:
     parser.add_argument("payload", nargs="?", type=argparse.FileType(encoding="utf-8"), default=sys.stdin,
                         help="JSON with `number`, `body` and `files`; stdin by default")
     parser.add_argument("--map", type=Path, default=DEFAULT_MAP,
-                        help="the class -> tree-set map; classes.yml beside this file by default")
+                        help="the class -> tree-set map, read with the policy.yml beside it; classes.yml beside "
+                             "this file by default")
     parser.add_argument("--root", type=Path, default=Path.cwd(),
                         help="a directory in the checkout whose .gitignore judges the diff; the current one by default")
     args = parser.parse_args(argv[1:])
@@ -718,13 +763,14 @@ def main(argv: list[str]) -> int:
 
     try:
         class_map = read_map(args.map.read_text(encoding="utf-8"))
-        problems = check(payload, class_map)
-        problems += check_ignored(payload, args.root)
+        policy = read_policy((args.map.parent / POLICY_NAME).read_text(encoding="utf-8"))
+        problems = check(payload, class_map, policy)
+        problems += check_ignored(payload, args.root, policy)
     except InputRefused as refusal:
         print(f"locality-gate: refused: {refusal}", file=sys.stderr)
         return 2
     except OSError as error:
-        print(f"locality-gate: cannot read classes.yml: {error}", file=sys.stderr)
+        print(f"locality-gate: cannot read the map or the policy: {error}", file=sys.stderr)
         return 2
 
     number = payload.get("number", "?")
@@ -734,7 +780,7 @@ def main(argv: list[str]) -> int:
             print(f"  - {problem}", file=sys.stderr)
         return 1
 
-    members, _ = read_rows(payload["body"])
+    members, _ = read_rows(payload["body"], admit_ade=policy.admit_ade)
     print(
         f"locality-gate: every changed path in PR #{number} is inside class {'+'.join(members)}'s "
         f"tree set and inside the declared touch set."

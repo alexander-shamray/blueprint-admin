@@ -160,6 +160,34 @@ class TheVerdict(Case):
         self.assertIn("the files endpoint returned 1 names against changedFiles 3", result.stderr)
 
 
+class ThePolicyMirrorsTheGate(Case):
+    """What `.github/locality-gate/policy.yml` holds, read by the helper as the gate reads it (#833): an owner's path
+    and an ignored one are outside every class, and the three-member class is none here. The gate's half is
+    `.github/locality-gate/test_locality_gate.py`'s subject."""
+
+    def test_an_owner_only_path_is_outside_whatever_the_rows_admit(self):
+        files = (".mcp.json", ".MCP.json", ".claude/settings.local.json")
+        result = self.run_helper(body("D", "`.mcp.json`, `.MCP.json`, `.claude/**`"), files=files)
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["class D", *(f"outside-class {path}" for path in files)], result.stdout.splitlines())
+
+    def test_an_ignored_path_is_outside_whatever_the_rows_admit(self):
+        # Under docs/, which class D reaches, so the root .gitignore's bytecode rule alone refuses it.
+        result = self.run_helper(body("D", "`docs/**`"), files=("docs/a.md", "docs/__pycache__/x.pyc"))
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            ["class D", "inside docs/a.md", "outside-class docs/__pycache__/x.pyc"], result.stdout.splitlines())
+
+    def test_the_three_member_class_backend_admits_is_refused(self):
+        result = self.run_helper(body("A+D+E", "`docs/**`"))
+
+        self.assertEqual(3, result.returncode, result.stdout)
+        self.assertIn("the Class row is not a class", result.stderr)
+        self.assertEqual("", result.stdout)
+
+
 class TheRefusalsMirrorTheGate(Case):
     """(case, class cell, touch cell, phrase). The phrase is in both copies, or this fails."""
 
