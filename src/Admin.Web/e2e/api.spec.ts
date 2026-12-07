@@ -162,7 +162,7 @@ test('inventory stock and an order payment read as demo, and are refused for bro
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('.response .status')).toHaveText('403');
 
-  await page.locator('button.op', { hasText: 'GetPayment' }).click();
+  await page.locator('button.op', { hasText: /GetPayment\b/ }).click();
   await page.getByLabel('Path orderId').fill('0199a1b2-0000-7000-8000-000000000002');
   await page.getByLabel('Identity').selectOption('user:demo');
   await page.getByRole('button', { name: 'Send' }).click();
