@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { Locator, Page, Request } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { openPalette } from './palette';
+import { resetPage } from './reset-page';
 import { join } from 'node:path';
 import { SCREENS } from '../src/app/screens';
 
@@ -146,30 +147,37 @@ async function runAMinute(page: Page): Promise<void> {
   await page.evaluate(() => fetch('/api/config').then((r) => r.status));
 }
 
-test('the Platform map polls nothing until its auto-refresh is switched on in its settings', async ({ page }) => {
-  const reads = readsOf(page, (url) => url.endsWith('/api/platform/map'));
-  await page.clock.install();
-  await page.goto('/map');
-  await expect(page.locator('section.service').first()).toBeVisible();
-  const first = await reads.settled();
-  await runAMinute(page);
-  expect(reads.sent()).toBe(first);
+test.describe('the Platform map, configured', () => {
+  // After it, whether it passed, failed or timed out: its retry expects the map not to poll.
+  test.afterEach(async ({ page }) => {
+    await resetPage(page, 'map');
+  });
 
-  await page.getByRole('button', { name: 'Edit layout' }).click();
-  await page.getByRole('button', { name: 'Configure Platform map' }).click();
-  await page.getByRole('menuitem', { name: 'Edit settings…' }).click();
-  const settings = page.getByRole('form', { name: 'Settings of Platform map' });
-  await settings.getByLabel('Refresh every 5 s').check();
-  await settings.getByRole('button', { name: 'Apply' }).click();
+  test('the Platform map polls nothing until its auto-refresh is switched on in its settings', async ({ page }) => {
+    const reads = readsOf(page, (url) => url.endsWith('/api/platform/map'));
+    await page.clock.install();
+    await page.goto('/map');
+    await expect(page.locator('section.service').first()).toBeVisible();
+    const first = await reads.settled();
+    await runAMinute(page);
+    expect(reads.sent()).toBe(first);
 
-  // The same clock drives the poll once it is on, so the minute above was one a poll would have filled. A tick is
-  // skipped while a read is out, so each pass moves the clock again rather than counting on one jump.
-  await expect
-    .poll(async () => {
-      await runAMinute(page);
-      return reads.sent();
-    })
-    .toBeGreaterThan(first + 1);
+    await page.getByRole('button', { name: 'Edit layout' }).click();
+    await page.getByRole('button', { name: 'Configure Platform map' }).click();
+    await page.getByRole('menuitem', { name: 'Edit settings…' }).click();
+    const settings = page.getByRole('form', { name: 'Settings of Platform map' });
+    await settings.getByLabel('Refresh every 5 s').check();
+    await settings.getByRole('button', { name: 'Apply' }).click();
+
+    // The same clock drives the poll once it is on, so the minute above was one a poll would have filled. A tick is
+    // skipped while a read is out, so each pass moves the clock again rather than counting on one jump.
+    await expect
+      .poll(async () => {
+        await runAMinute(page);
+        return reads.sent();
+      })
+      .toBeGreaterThan(first + 1);
+  });
 });
 
 test('the built-in Broker page renders its six widgets, none polling until switched on', async ({ page }) => {

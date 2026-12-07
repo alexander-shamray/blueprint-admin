@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import { resetPage } from './reset-page';
 
 // The fake logs -f output (src/Admin.Host/Fakes/FakePlatformScripts.cs) by Compose
 // service: gateway 3, catalog-api 4, ordering-api 3, web-bff 1, rabbitmq 1. The fake
@@ -16,35 +17,14 @@ async function showServices(page: Page, services: string): Promise<void> {
   await page.getByRole('button', { name: 'Done' }).click();
 }
 
-/**
- * The fake host keeps one workspace for the whole run, and Logs is read by later tests (workspace.spec.ts reads its
- * title): the page is put back as shipped, pass or fail, once any save in flight has landed.
- */
-async function resetLogs(page: Page): Promise<void> {
-  await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
-  // Asked of the host, not of the page, which draws the shipped Logs until its own read of the workspace is answered.
-  const saved = (await (await page.request.get('/api/workspace')).json()) as {
-    pages: { id: string; widgets: unknown[] | null }[];
-  };
-  if (saved.pages.find((p) => p.id === 'logs')?.widgets === null) {
-    return;
-  }
-
-  await page.goto('/logs');
-  await page.getByRole('button', { name: 'Page actions' }).click();
-  // Disabled until that read is answered; the click waits for it.
-  await page.getByRole('menuitem', { name: 'Reset page' }).click();
-  await expect(page.locator('gridster-item .ws-head .ws-title')).toHaveText('Logs');
-  await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
-}
-
 async function jobState(page: Page, id: string): Promise<string> {
   return ((await (await page.request.get(`/api/jobs/${id}`)).json()) as { summary: { state: string } }).summary.state;
 }
 
-// After each, whether it passed, failed or timed out, and reported apart from the test's own error.
+// After each, whether it passed, failed or timed out, and reported apart from the test's own error: workspace.spec.ts
+// reads Logs' title.
 test.afterEach(async ({ page }) => {
-  await resetLogs(page);
+  await resetPage(page, 'logs');
 });
 
 test('following logs streams the configured services and highlights a correlation id', async ({ page }) => {
