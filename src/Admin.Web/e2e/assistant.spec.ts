@@ -16,17 +16,20 @@ async function ask(page: Page, question: string): Promise<void> {
  * The fake host keeps one workspace for the whole run, and Stack is read by later tests (workspace.spec.ts counts its
  * widgets): a widget a test adds to Stack is taken off again, pass or fail, once any save in flight has landed.
  */
-async function takeOffStack(page: Page, title: string): Promise<void> {
+async function takeOffStack(page: Page, type: string, title: string): Promise<void> {
   await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
-  await page.goto('/stack');
-  // Count only once the workspace has drawn Stack: before it has, every widget reads as absent.
-  await expect(page.locator('gridster-item').first()).toBeVisible();
-  const added = page.getByRole('article', { name: title, exact: true });
-  if ((await added.count()) === 0) {
+  // Asked of the host, not of the page, which draws the shipped Stack until its own read of the workspace is answered.
+  const saved = (await (await page.request.get('/api/workspace')).json()) as {
+    pages: { id: string; widgets: { type: string }[] | null }[];
+  };
+  if (!saved.pages.find((p) => p.id === 'stack')?.widgets?.some((w) => w.type === type)) {
     return;
   }
 
+  await page.goto('/stack');
+  const added = page.getByRole('article', { name: title, exact: true });
   await page.getByRole('button', { name: 'Edit layout' }).click();
+  // Not there until that read is answered; the click waits for it.
   await page.getByRole('button', { name: `Remove ${title}` }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(added).toHaveCount(0);
@@ -137,8 +140,8 @@ test('asked where a widget lives, it opens the page that holds it and outlines t
 test.describe('a widget added to Stack', () => {
   // After each, whether it passed, failed or timed out, and reported apart from the test's own error.
   test.afterEach(async ({ page }) => {
-    await takeOffStack(page, 'Note');
-    await takeOffStack(page, 'Assistant');
+    await takeOffStack(page, 'note', 'Note');
+    await takeOffStack(page, 'assistant', 'Assistant');
   });
 
   test("a widget the assistant proposes is added by the operator's click and by nothing else", async ({ page }) => {
