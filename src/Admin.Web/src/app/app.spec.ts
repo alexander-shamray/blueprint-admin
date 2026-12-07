@@ -7,6 +7,7 @@ import { App } from './app';
 import { AssistantService } from './assistant/assistant-service';
 import { SCREENS } from './screens';
 import { defaultWorkspace } from './workspace/built-in-pages';
+import { WorkspaceService } from './workspace/workspace-service';
 
 describe('App', () => {
   it('shows the backend directory from the host config', async () => {
@@ -65,25 +66,34 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.hint')).toBeFalsy();
   });
 
-  // #1058: the answer replaces the document, and a page added before it with it.
+  // #1058: the answer replaces the document, and an edit made before it with it.
   it.each([
     { read: 'answered', flush: (r: TestRequest) => r.flush(defaultWorkspace(), { headers: { ETag: '"e1"' } }) },
     { read: 'refused', flush: (r: TestRequest) => r.flush(null, { status: 500, statusText: 'Server Error' }) },
-  ])('offers New page only once the read of the saved workspace is $read', async ({ flush }) => {
+  ])('offers what edits the workspace only once the read of the saved one is $read', ({ flush }) => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     const fixture = TestBed.createComponent(App);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.inject(WorkspaceService).open('stack');
+    TestBed.inject(AssistantService).status.set({ enabled: true, provider: 'fake', model: 'scripted', reason: null });
     fixture.detectChanges();
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.new-page')!;
+    const newPage = element.querySelector<HTMLButtonElement>('.new-page')!;
 
-    expect(button.disabled).toBe(true);
+    expect(newPage.disabled).toBe(true);
+    expect(element.querySelector('.edit-layout')).toBeNull();
+    expect(element.querySelector('[aria-label="Page actions"]')).toBeNull();
+    expect(element.querySelector('app-assistant-panel')).toBeNull();
 
     flush(TestBed.inject(HttpTestingController).expectOne('/api/workspace'));
-    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(button.disabled).toBe(false);
+    expect(newPage.disabled).toBe(false);
+    expect(element.querySelector('.edit-layout')).not.toBeNull();
+    expect(element.querySelector('[aria-label="Page actions"]')).not.toBeNull();
+    expect(element.querySelector('app-assistant-panel')).not.toBeNull();
   });
 
   it('offers the Assistant widget type in the picker only while the assistant is on (AI assistant design §9.1)', () => {

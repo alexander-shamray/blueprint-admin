@@ -1,6 +1,7 @@
 <mat-toolbar class="bar">
   <strong class="title" i18n="the console's name, kept as written in every language">blueprint-admin</strong>
-  @if (workspace.currentPage(); as page) {
+  <!-- Nothing that edits the workspace is offered before its first read is answered, which would undo the edit (§6.2). -->
+  @if (workspace.loaded() ? workspace.currentPage() : null; as page) {
     @if (workspace.editing()) {
       <input
         class="page-title edit"
@@ -252,7 +253,7 @@
   <mat-sidenav-content>
     <main><router-outlet /></main>
   </mat-sidenav-content>
-  @if (assistant.enabled()) {
+  @if (assistant.enabled() && workspace.loaded()) {
     <mat-sidenav position="end" mode="side" class="assistant-side" [opened]="assistant.panelOpen()" disableClose>
       <app-assistant-panel />
     </mat-sidenav>
