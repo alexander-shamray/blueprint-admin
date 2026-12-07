@@ -21,6 +21,7 @@ public sealed partial class RefundDriftTests
 
         Rule().Matches(validator).Select(m => m.Groups[1].Value)
             .ShouldBe(["OrderId", "RefundId", "Currency", "Amount", "Reason"]);
+        validator.ShouldContain("RuleFor(c => c.OrderId).NotEmpty();");
         validator.ShouldContain("RuleFor(c => c.RefundId).NotEmpty();");
         validator.ShouldContain(".When(c => RefundPaymentRules.IsCurrency(c.Currency))");
         Message().Matches(validator).Select(m => m.Groups[1].Value)
