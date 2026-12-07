@@ -75,7 +75,7 @@ export class WorkspacePage implements OnDestroy {
 
   /**
    * The page once the saved workspace is read: the read replaces the whole document, so what a widget saved before it
-   * would be lost (§6.2). The page is the open one from the start all the same, which is what `open` is told.
+   * would be lost (§6.2). A built-in page is the open one from the start all the same.
    */
   readonly shown = computed(() => (this.workspace.loaded() ? this.page() : null));
 
