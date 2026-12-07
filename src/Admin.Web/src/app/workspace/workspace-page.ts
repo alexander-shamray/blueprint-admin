@@ -67,7 +67,12 @@ export class WorkspacePage implements OnDestroy {
   });
   private readonly pageId = toSignal(this.route.paramMap.pipe(map((p) => p.get('pageId'))), { initialValue: null });
 
+  /**
+   * The page the route names, and none until the saved workspace is read: the read replaces the whole document, so an
+   * edit made before it, from the shell's page actions or from a widget, would be lost (§6.2).
+   */
   readonly page = computed(() => {
+    if (!this.workspace.loaded()) return null;
     const builtIn = this.builtIn();
     const id = this.pageId();
     return this.workspace.pages().find((p) => (builtIn ? p.builtIn === builtIn : p.id === id)) ?? null;

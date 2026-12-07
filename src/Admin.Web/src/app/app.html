@@ -230,7 +230,7 @@
         }
       </mat-nav-list>
     </nav>
-    <button mat-button type="button" class="new-page" (click)="newPage()">
+    <button mat-button type="button" class="new-page" [disabled]="!workspace.loaded()" (click)="newPage()">
       <mat-icon aria-hidden="true">add</mat-icon> <ng-container i18n>New page</ng-container>
     </button>
     @if (workspace.hiddenPages().length > 0) {

@@ -18,7 +18,7 @@ async function ask(page: Page, question: string): Promise<void> {
  */
 async function takeOffStack(page: Page, type: string, title: string): Promise<void> {
   await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
-  // Asked of the host, not of the page, which draws the shipped Stack until its own read of the workspace is answered.
+  // Asked of the host, not of the page, which shows no widget until its own read of the workspace is answered.
   const saved = (await (await page.request.get('/api/workspace')).json()) as {
     pages: { id: string; widgets: { type: string }[] | null }[];
   };

@@ -1,11 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { App } from './app';
 import { AssistantService } from './assistant/assistant-service';
 import { SCREENS } from './screens';
+import { defaultWorkspace } from './workspace/built-in-pages';
 
 describe('App', () => {
   it('shows the backend directory from the host config', async () => {
@@ -62,6 +63,27 @@ describe('App', () => {
     expect(nav.length).toBe(SCREENS.length);
     expect(fixture.nativeElement.querySelector('router-outlet')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.hint')).toBeFalsy();
+  });
+
+  // #1058: the answer replaces the document, and a page added before it with it.
+  it.each([
+    { read: 'answered', flush: (r: TestRequest) => r.flush(defaultWorkspace(), { headers: { ETag: '"e1"' } }) },
+    { read: 'refused', flush: (r: TestRequest) => r.flush(null, { status: 500, statusText: 'Server Error' }) },
+  ])('offers New page only once the read of the saved workspace is $read', async ({ flush }) => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.new-page')!;
+
+    expect(button.disabled).toBe(true);
+
+    flush(TestBed.inject(HttpTestingController).expectOne('/api/workspace'));
+    await fixture.whenStable();
+
+    expect(button.disabled).toBe(false);
   });
 
   it('offers the Assistant widget type in the picker only while the assistant is on (AI assistant design §9.1)', () => {
