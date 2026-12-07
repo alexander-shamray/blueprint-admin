@@ -114,8 +114,9 @@ login, which is why broker inspection goes through `rabbitmqctl`.
 
 ### 2.3 Routes the gateway exposes
 
-Each route's method, path and edge policy is a row of `GatewayRoutes.Routes`
-in `src/Admin.Host/Api/GatewayRoutes.cs`, which the drift gate holds to the
+`GatewayRoutes.Routes` in `src/Admin.Host/Api/GatewayRoutes.cs` gives the edge
+policy of every method and path the gateway routes, a narrower route with the
+same policy falling under its prefix's row, and the drift gate holds it to the
 gateway's own configuration both ways. The segment after `/api/v1/` names the
 service a route reaches, and `/bff/` reaches the Web BFF. An operation a
 service's document lists that no row admits is shown with the policy
