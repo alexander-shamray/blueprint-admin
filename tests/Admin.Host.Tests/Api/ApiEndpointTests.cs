@@ -57,7 +57,8 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
             "catalog:PublishProduct", "catalog:GetProducts", "catalog:ChangePrice", "catalog:WithdrawProduct",
             "catalog:GetOwnProducts", "catalog:GetProduct", "ordering:PlaceOrder", "ordering:CancelOrder", "ordering:GetOrderSagaState",
             "inventory:SetOnHand", "inventory:GetStock", "inventory:GetReservation", "inventory:ReleaseReservation",
-            "inventory:ReinstateReservation", "payments:GetPayment",
+            "inventory:ReinstateReservation", "payments:ReceivePaymentNotification", "payments:GetPayment",
+            "payments:RefundPayment", "payments:GetPaymentAction",
             "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
             "bff:Quote", "bff:ListOrders", "bff:GetOrder", "bff:IssueProductImageUpload", "bff:GetSavedAddress", "bff:PutSavedAddress",
             "edge:GetProductImage", "health:gateway", "health:catalog", "health:ordering", "health:bff", "health:inventory",
@@ -75,7 +76,7 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
         HttpResponseMessage response = await client.PostAsync("/api/catalog/reload", null, Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("operations").GetArrayLength().ShouldBe(36);
+        (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("operations").GetArrayLength().ShouldBe(39);
     }
 
     [Fact]

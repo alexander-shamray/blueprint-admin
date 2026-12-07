@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 test('the api screen lists operations and sends as each identity', async ({ page }) => {
   await page.goto('/requests');
 
-  await expect(page.locator('button.op')).toHaveCount(36);
+  await expect(page.locator('button.op')).toHaveCount(39);
 
   await page.locator('button.op', { hasText: 'GetProducts' }).click();
   await page.getByLabel('Identity').selectOption('anonymous');
@@ -190,7 +190,7 @@ test('a reload names what moved in a document since its baseline, with the actio
   page,
 }) => {
   await page.goto('/requests');
-  await expect(page.locator('button.op')).toHaveCount(36);
+  await expect(page.locator('button.op')).toHaveCount(39);
 
   await page.getByRole('button', { name: 'Reload' }).click();
   const changes = page.locator('.contract-changes');
