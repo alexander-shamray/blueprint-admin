@@ -102,8 +102,8 @@ before its pull request is judged.
 beside a `.gitignore` edit that un-ignores it passes the ignored-path check.
 What holds is `owner_only` in `.github/locality-gate/policy.yml`, read from the
 base commit, which refuses `.claude/settings.local.json` and `.mcp.json` in
-every class whatever the ignore rules say; any other ignored path, un-ignored in the same pull request,
-is the review's to read.
+every class whatever the ignore rules say; any other ignored path, un-ignored
+in the same pull request, is the review's to read.
 
 **Code a session writes runs unjudged through a granted check helper, and only
 the trust boundary stands** (#310). `/ship` can write `src/**`, `tests/**` and

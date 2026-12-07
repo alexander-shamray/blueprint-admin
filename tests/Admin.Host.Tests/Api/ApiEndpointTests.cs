@@ -76,7 +76,8 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
         HttpResponseMessage response = await client.PostAsync("/api/catalog/reload", null, Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("operations").GetArrayLength().ShouldBe(39);
+        JsonElement view = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+        view.GetProperty("operations").GetArrayLength().ShouldBe(39);
     }
 
     [Fact]

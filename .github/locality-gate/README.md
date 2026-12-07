@@ -93,12 +93,17 @@ which must accept and refuse the same tokens.
 `policy.yml` beside the map holds what this repository's gate decides beyond
 it: whether the three-member class `A+D+E` is a class, and the paths no class
 admits (#833). The gate and `pr-locality.sh` read the one file, so the local
-verdict and CI's cannot differ on either. Its header states its grammar, and a
-policy outside it refuses the run. The gate also refuses a policy that is
-missing, or that lacks either key or names no path, which the helper, shared
-with targets that have no policy, reads as nothing held. `gates.yml` takes the
-file from the base commit with the gate and the map, and refuses a base whose
-gate names it and does not carry it.
+verdict and CI's cannot differ on either.
+
+A policy outside its grammar refuses the run. Besides comments and blank lines
+it holds `admit_ade: true` or `admit_ade: false`, once, and `owner_only:`,
+once, with its paths under it, one a line: two spaces, a single-quoted plain
+path, a colon, a space and a single-quoted reason, where a quote is doubled.
+
+The gate also refuses a policy that is missing, or that lacks either key or
+names no path, which the helper, shared with targets that have no policy,
+reads as nothing held. `gates.yml` takes the file from the base commit with the
+gate and the map, and refuses a base whose gate names it and does not carry it.
 
 ## The changed paths
 

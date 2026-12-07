@@ -161,7 +161,7 @@ class TheVerdict(Case):
 
 
 class ThePolicyMirrorsTheGate(Case):
-    """What `.github/locality-gate/policy.yml` holds, read by the helper as the gate reads it (#833): an owner's path
+    """What `.github/locality-gate/policy.yml` holds, read by the helper as the gate reads it: an owner's path
     and an ignored one are outside every class, and the three-member class is none here. The gate's half is
     `.github/locality-gate/test_locality_gate.py`'s subject."""
 
