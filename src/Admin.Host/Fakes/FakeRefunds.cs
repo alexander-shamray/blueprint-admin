@@ -17,6 +17,11 @@ internal static class FakeRefunds
     internal const string AmountMessage = "An amount is above nothing and whole in its currency's minor units.";
     internal const string ReasonMessage = "A reason is a short printable code.";
 
+    /// <summary>What <c>BadHttpRequestExceptionHandler</c> answers for a body the endpoint cannot bind.</summary>
+    internal const string UnreadableCode = "request.unreadable";
+    internal const string UnreadableDetail =
+        "The request could not be read as this endpoint expects it, so nothing was done.";
+
     /// <summary><c>ProviderLimits.MaxReasonLength</c>.</summary>
     internal const int MaxReasonLength = 100;
 
@@ -38,10 +43,9 @@ internal static class FakeRefunds
         [4] = ["CLF", "UYW"],
     };
 
-    private const string Unreadable = """
+    private const string Unreadable = $$"""
         {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,
-        "detail":"The request could not be read as this endpoint expects it, so nothing was done.",
-        "code":"request.unreadable"}
+        "detail":"{{UnreadableDetail}}","code":"{{UnreadableCode}}"}
         """;
 
     /// <summary>The body is a string already in memory on this path, so the read does not wait on anything.</summary>
