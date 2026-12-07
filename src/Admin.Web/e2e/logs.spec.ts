@@ -22,19 +22,19 @@ async function showServices(page: Page, services: string): Promise<void> {
  */
 async function resetLogs(page: Page): Promise<void> {
   await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
-  await page.goto('/logs');
-  // Read only once the workspace has drawn Logs: before it has, there is no page to reset.
-  const title = page.locator('gridster-item .ws-head .ws-title');
-  await expect(title).toBeVisible();
-  await page.getByRole('button', { name: 'Page actions' }).click();
-  const reset = page.getByRole('menuitem', { name: 'Reset page' });
-  // Disabled while the page is as shipped: the test ended before it saved any services.
-  if (await reset.isDisabled()) {
+  // Asked of the host, not of the page, which draws the shipped Logs until its own read of the workspace is answered.
+  const saved = (await (await page.request.get('/api/workspace')).json()) as {
+    pages: { id: string; widgets: unknown[] | null }[];
+  };
+  if (saved.pages.find((p) => p.id === 'logs')?.widgets === null) {
     return;
   }
 
-  await reset.click();
-  await expect(title).toHaveText('Logs');
+  await page.goto('/logs');
+  await page.getByRole('button', { name: 'Page actions' }).click();
+  // Disabled until that read is answered; the click waits for it.
+  await page.getByRole('menuitem', { name: 'Reset page' }).click();
+  await expect(page.locator('gridster-item .ws-head .ws-title')).toHaveText('Logs');
   await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
 }
 
