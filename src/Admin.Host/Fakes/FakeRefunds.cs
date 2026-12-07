@@ -5,10 +5,9 @@ using System.Text.Json;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// ADR-258's refund as Payments answers it. No fake payment is captured, so a refund the validator passes is refused by
-/// blueprint-backend's <c>RefundErrors.NothingCaptured</c>. The rules are its <c>RefundPaymentValidator</c>'s, and the
-/// 400 bodies were recorded from that route, without the members that name one request: its <c>instance</c>, its
-/// trace and the <c>pointer</c> to a member that could not be read.
+/// ADR-258's refund, judged by blueprint-backend's <c>RefundPaymentValidator</c>. No fake payment is captured, so one
+/// that passes is refused by <c>RefundErrors.NothingCaptured</c>. The 400 bodies are that route's own, without what
+/// names one request: its <c>instance</c>, its trace and the <c>pointer</c> to an unreadable member.
 /// </summary>
 internal static class FakeRefunds
 {
