@@ -88,6 +88,18 @@ and CI fetches its own payload, `changedFiles` and the files endpoint included,
 rather than the helper's field set, so the grammar has two implementations,
 which must accept and refuse the same tokens.
 
+## The policy
+
+`policy.yml` beside the map holds what this repository's gate decides beyond
+it: whether the three-member class `A+D+E` is a class, and the paths no class
+admits (#833). The gate and `pr-locality.sh` read the one file, so the local
+verdict and CI's cannot differ on either. Its header states its grammar, and a
+policy outside it refuses the run. The gate also refuses a policy that is
+missing, or that lacks either key or names no path, which the helper, shared
+with targets that have no policy, reads as nothing held. `gates.yml` takes the
+file from the base commit with the gate and the map, and refuses a base whose
+gate names it and does not carry it.
+
 ## The changed paths
 
 The touch-set cell is never printed, because a PR author is not a trusted
@@ -114,11 +126,11 @@ run rather than reading as "none ignored". A `removed` entry leaves nothing in
 the tree, so it is not judged.
 
 The ignore rules are the checkout's, so a pull request that also un-ignores the
-path passes that check. So the paths `OWNER_ONLY` in `locality_gate.py` names,
+path passes that check. So the paths `owner_only` in `policy.yml` names,
 `.claude/settings.local.json` and `.mcp.json` (#797), are refused in every
 class whatever the ignore rules say, each for the reason it carries there; the
-gate's code is taken from the base commit, so the same pull request cannot
-lift that.
+policy is taken from the base commit, so the same pull request cannot lift
+that.
 `docs/harness-local.md` *Residuals* states what this leaves open.
 
 ## Running it

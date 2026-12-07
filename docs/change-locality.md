@@ -54,15 +54,17 @@ restatement.
 Name the class and the touch set before editing. A change that needs two
 classes names both (`C+E`, `A+D`) and its touch set is the union. None takes
 three: the `A+D+E` that `/pr` admits is backend's, for a service's own work,
-and this repository has no service, so the gate refuses it.
+and this repository has no service, so `admit_ade` in
+[`.github/locality-gate/policy.yml`](../.github/locality-gate/policy.yml)
+leaves it out, and the gate and `pr-locality.sh` both refuse it.
 
 **CI reads both rows.** The `gates` job in `.github/workflows/gates.yml`
 judges the change, and the workflow posts the verdict as `locality-gate`,
 which fails a PR on a path outside the class map or the declared touch set,
 on a path class E's set names under a class that does not include E, on a path
 it leaves in the tree that its own `.gitignore` matches, force-added
-or not, and in any class on a path `OWNER_ONLY` in
-`.github/locality-gate/locality_gate.py` names, with its reason.
+or not, and in any class on a path `owner_only` in
+`.github/locality-gate/policy.yml` names, with its reason.
 `/review-branch` and `/ship` also run `bash .claude/scripts/pr-locality.sh`.
 
 | Class | Examples | May touch | Never touches |
