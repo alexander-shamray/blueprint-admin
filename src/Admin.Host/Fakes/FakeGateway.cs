@@ -157,8 +157,8 @@ internal static partial class FakeGateway
             ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action =>
                 Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
             ("POST", var p) when PaymentRefundPath().Match(p) is { Success: true } refund
-                && Guid.TryParse(Uri.UnescapeDataString(refund.Groups["id"].Value), out _) =>
-                Authorize(permissions, "payments:admin", () => FakeRefunds.Answer(request)),
+                && Guid.TryParse(Uri.UnescapeDataString(refund.Groups["id"].Value), out Guid refunded) =>
+                Authorize(permissions, "payments:admin", () => FakeRefunds.Answer(refunded, request)),
             ("GET", var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) =>
                 Authorize(permissions, "payments:admin", () => Payments(p)),
             (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
