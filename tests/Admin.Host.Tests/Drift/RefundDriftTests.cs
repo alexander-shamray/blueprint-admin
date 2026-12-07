@@ -76,6 +76,15 @@ public sealed partial class RefundDriftTests
         errors.ShouldContain($"\"{FakeRefunds.NothingCapturedDetail}\"");
     }
 
+    [Fact]
+    public void The_answer_to_a_body_the_endpoint_cannot_read_is_the_backends()
+    {
+        string handler = Backend.Read("src", "BuildingBlocks", "Common.Web", "BadHttpRequestExceptionHandler.cs");
+
+        handler.ShouldContain($"Detail = \"{FakeRefunds.UnreadableDetail}\"");
+        handler.ShouldContain($"[\"code\"] = \"{FakeRefunds.UnreadableCode}\"");
+    }
+
     /// <summary>An operation Payments maps and its recorded document lacks asks for a new recording.</summary>
     [Fact]
     public void The_recorded_payments_document_lists_every_operation_payments_maps()
