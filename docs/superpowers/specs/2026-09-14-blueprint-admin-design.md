@@ -121,6 +121,7 @@ login, which is why broker inspection goes through `rabbitmqctl`.
 | `* /api/v1/orders/{**}` | Ordering | authenticated |
 | `* /api/v1/inventory/{**}` | Inventory | `inventory:admin` |
 | `GET /api/v1/payments/{**}` | Payments | `payments:admin` |
+| `POST /api/v1/payments/{orderId:guid}/refunds` | Payments | `payments:admin` |
 | `* /api/v1/privacy/{**}` | Privacy | `privacy:erase` |
 | `* /bff/{**}` | Web BFF | authenticated |
 
