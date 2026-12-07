@@ -93,7 +93,7 @@ which must accept and refuse the same tokens.
 `policy.yml` beside the map holds what this repository's gate decides beyond
 it: whether the three-member class `A+D+E` is a class, and the paths no class
 admits (#833). `pr-locality.sh` reads the checkout's copy and CI the base
-commit's, so the two agree on both unless the branch changes the policy.
+commit's, so the two agree on both wherever those copies are the same.
 
 A policy outside its grammar refuses the run. Besides comments and blank lines
 it holds `admit_ade: true` or `admit_ade: false`, once, and `owner_only:`,
