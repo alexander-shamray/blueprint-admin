@@ -1,4 +1,10 @@
 import { expect, test } from './fixtures';
+import { resetPage } from './reset-page';
+
+// After each, whether it passed, failed or timed out: one switches the Permissions widget's auto-refresh on.
+test.afterEach(async ({ page }) => {
+  await resetPage(page, 'broker');
+});
 
 // The BFF projection panel against the fake platform's recordings of run-locally.md's lines: the repair finds every
 // row already in the BFF's inbox, and the rebuild stops the BFF, replays the 24 events, starts it, and sees the queue empty.
