@@ -232,16 +232,23 @@ public sealed class FakeGatewayPolicyTests
     [InlineData(null)]
     [InlineData("""["payments:admin"]""")]
     public void A_refund_of_a_segment_that_is_no_guid_is_the_404_of_a_path_with_no_route(string? permissions) =>
-        Send("POST", "/api/v1/payments/nothing/refunds", permissions is null ? null : Jwt(permissions)).ShouldBe(HttpStatusCode.NotFound);
+        Send("POST", "/api/v1/payments/nothing/refunds", permissions is null ? null : Jwt(permissions))
+            .ShouldBe(HttpStatusCode.NotFound);
 
     // No fake payment is captured, so Payments refuses every well-formed refund by its rule, and one with no id by its
     // validator.
     [Theory]
-    [InlineData("""{"refundId":"0199b0c4-2f6e-7c11-8a4d-6e1f3a5b7c9d","amount":12.50,"currency":"EUR","reason":"goods_returned"}""", HttpStatusCode.UnprocessableEntity, "payment.refund.nothing_captured")]
+    [InlineData(
+        """{"refundId":"0199b0c4-2f6e-7c11-8a4d-6e1f3a5b7c9d","amount":12.50,"currency":"EUR","reason":"returned"}""",
+        HttpStatusCode.UnprocessableEntity,
+        "payment.refund.nothing_captured")]
     [InlineData("{}", HttpStatusCode.BadRequest, "RefundId")]
     public async Task A_refund_reaches_payments_which_refuses_it(string body, HttpStatusCode expected, string named)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, Origin + RefundPath) { Content = new StringContent(body) };
+        using HttpRequestMessage request = new(HttpMethod.Post, Origin + RefundPath)
+        {
+            Content = new StringContent(body),
+        };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt("""["payments:admin"]"""));
 
         using HttpResponseMessage response = FakeGateway.Send(request, orders);
