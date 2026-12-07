@@ -197,7 +197,9 @@ Its verdicts, `pin-gate (ubuntu-latest)` and `pin-gate (windows-latest)`, are
 commit statuses on the head: pending when the run starts, then each leg's own
 conclusion, where only a pass passes. A `workflow_run` workflow's own check
 runs land on the default branch's commit, not the head, so the legs are named
-`judge (…)` and a last job posts the statuses. They hold the merge, since
+`judge (…)` and a last job posts the statuses. The jobs API can hold no
+conclusion yet for a leg that has just ended, so that job reads it again over
+a bounded wait before it posts an error. The statuses hold the merge, since
 `main`'s ruleset requires them (#962). It does not hold the restore: `ci.yml`'s
 jobs restore in parallel, as they already build and run the pull request's own
 code, which is the residual above.
