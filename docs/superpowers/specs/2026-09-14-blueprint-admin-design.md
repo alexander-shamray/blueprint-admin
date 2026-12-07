@@ -114,16 +114,13 @@ login, which is why broker inspection goes through `rabbitmqctl`.
 
 ### 2.3 Routes the gateway exposes
 
-| Method and path | Upstream | Edge policy |
-|---|---|---|
-| `GET /api/v1/catalog/{**}` | Catalog | anonymous, rate limit `anonymous` |
-| `POST /api/v1/catalog/{**}` | Catalog | authenticated |
-| `* /api/v1/orders/{**}` | Ordering | authenticated |
-| `* /api/v1/inventory/{**}` | Inventory | `inventory:admin` |
-| `GET /api/v1/payments/{**}` | Payments | `payments:admin` |
-| `POST /api/v1/payments/{orderId:guid}/refunds` | Payments | `payments:admin` |
-| `* /api/v1/privacy/{**}` | Privacy | `privacy:erase` |
-| `* /bff/{**}` | Web BFF | authenticated |
+Each route's method, path and edge policy is a row of `GatewayRoutes.Routes`
+in `src/Admin.Host/Api/GatewayRoutes.cs`, which the drift gate holds to the
+gateway's own configuration both ways. The segment after `/api/v1/` names the
+service a route reaches, and `/bff/` reaches the Web BFF. An operation a
+service's document lists that no row admits is shown with the policy
+`no gateway route`, as Payments' provider notification is: its provider calls
+it, and the gateway forwards nothing to it.
 
 The gateway strips `/api` or `/bff` before forwarding. Catalog, Ordering,
 Inventory, Payments and Privacy publish OpenAPI; the gateway and BFF do not. The
