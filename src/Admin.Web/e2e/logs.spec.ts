@@ -16,9 +16,36 @@ async function showServices(page: Page, services: string): Promise<void> {
   await page.getByRole('button', { name: 'Done' }).click();
 }
 
+/**
+ * The fake host keeps one workspace for the whole run, and Logs is read by later tests (workspace.spec.ts reads its
+ * title): the page is put back as shipped, pass or fail, once any save in flight has landed.
+ */
+async function resetLogs(page: Page): Promise<void> {
+  await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
+  await page.goto('/logs');
+  // Read only once the workspace has drawn Logs: before it has, there is no page to reset.
+  const title = page.locator('gridster-item .ws-head .ws-title');
+  await expect(title).toBeVisible();
+  await page.getByRole('button', { name: 'Page actions' }).click();
+  const reset = page.getByRole('menuitem', { name: 'Reset page' });
+  // Disabled while the page is as shipped: the test ended before it saved any services.
+  if (await reset.isDisabled()) {
+    return;
+  }
+
+  await reset.click();
+  await expect(title).toHaveText('Logs');
+  await expect(page.locator('.save-state')).toHaveCount(0, { timeout: 10_000 });
+}
+
 async function jobState(page: Page, id: string): Promise<string> {
   return ((await (await page.request.get(`/api/jobs/${id}`)).json()) as { summary: { state: string } }).summary.state;
 }
+
+// After each, whether it passed, failed or timed out, and reported apart from the test's own error.
+test.afterEach(async ({ page }) => {
+  await resetLogs(page);
+});
 
 test('following logs streams the configured services and highlights a correlation id', async ({ page }) => {
   await page.goto('/logs');
