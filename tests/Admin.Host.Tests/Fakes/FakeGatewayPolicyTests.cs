@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using Admin.Host.Fakes;
 using Admin.Host.Tests.Identity;
 using Microsoft.Extensions.Time.Testing;
@@ -16,6 +17,8 @@ public sealed class FakeGatewayPolicyTests
     private const string Origin = "http://gateway.test";
     private const string ActionPath = $"/api/v1/payments/{FakeGateway.PlacedOrderId}/action";
     private const string RefundPath = $"/api/v1/payments/{FakeGateway.PlacedOrderId}/refunds";
+    private const string RefundGuid = "0199b0c4-2f6e-7c11-8a4d-6e1f3a5b7c9d";
+    private const string RefundId = $"\"refundId\":\"{RefundGuid}\"";
 
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 10, 5, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeOrders orders;
@@ -235,15 +238,78 @@ public sealed class FakeGatewayPolicyTests
         Send("POST", "/api/v1/payments/nothing/refunds", permissions is null ? null : Jwt(permissions))
             .ShouldBe(HttpStatusCode.NotFound);
 
-    // No fake payment is captured, so Payments refuses every well-formed refund by its rule, and one with no id by its
-    // validator.
+    // No fake payment is captured, so Payments refuses every refund its validator passes by its rule.
     [Theory]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"goods_returned"}""")]
+    [InlineData($$"""{"REFUNDID":"{{RefundGuid}}","amount":"12.50","currency":"EUR","reason":"goods returned"}""")]
+    [InlineData($$"""{{{RefundId}},"amount":12,"currency":"JPY","reason":"x"}""")]
+    [InlineData($$"""{{{RefundId}},"amount":1.125,"currency":"KWD","reason":"x"}""")]
+    public async Task A_refund_the_validator_passes_is_refused_as_nothing_is_captured(string body)
+    {
+        (HttpStatusCode status, JsonElement problem) = await Refund(body);
+
+        status.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        problem.GetProperty("code").GetString().ShouldBe("payment.refund.nothing_captured");
+    }
+
+    // The members are those Payments' own route named when it was sent each body.
+    [Theory]
+    [InlineData("{}", "RefundId,Currency,Reason")]
+    [InlineData("""{"amount":12.50,"currency":"EUR","reason":"x"}""", "RefundId")]
     [InlineData(
-        """{"refundId":"0199b0c4-2f6e-7c11-8a4d-6e1f3a5b7c9d","amount":12.50,"currency":"EUR","reason":"returned"}""",
-        HttpStatusCode.UnprocessableEntity,
-        "payment.refund.nothing_captured")]
-    [InlineData("{}", HttpStatusCode.BadRequest, "RefundId")]
-    public async Task A_refund_reaches_payments_which_refuses_it(string body, HttpStatusCode expected, string named)
+        """{"refundId":"00000000-0000-0000-0000-000000000000","amount":12.50,"currency":"EUR","reason":"x"}""",
+        "RefundId")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"eur","reason":"x"}""", "Currency")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EURO","reason":"x"}""", "Currency")]
+    [InlineData($$"""{{{RefundId}},"amount":0,"currency":"EUR","reason":"x"}""", "Amount")]
+    [InlineData($$"""{{{RefundId}},"amount":-1,"currency":"EUR","reason":"x"}""", "Amount")]
+    [InlineData($$"""{{{RefundId}},"currency":"EUR","reason":"x"}""", "Amount")]
+    [InlineData($$"""{{{RefundId}},"amount":12.505,"currency":"EUR","reason":"x"}""", "Amount")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"JPY","reason":"x"}""", "Amount")]
+    [InlineData($$"""{{{RefundId}},"amount":1e15,"currency":"EUR","reason":"x"}""", "Amount")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":" "}""", "Reason")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":null}""", "Reason")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"a\nb"}""", "Reason")]
+    [InlineData($$"""{{{RefundId}},"amount":0,"currency":"eur","reason":""}""", "Currency,Reason")]
+    public async Task A_refund_the_validator_refuses_is_a_400_naming_each_member(string body, string members)
+    {
+        (HttpStatusCode status, JsonElement problem) = await Refund(body);
+
+        status.ShouldBe(HttpStatusCode.BadRequest);
+        problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ShouldBe(members.Split(','));
+    }
+
+    [Theory]
+    [InlineData(FakeRefunds.MaxReasonLength, HttpStatusCode.UnprocessableEntity)]
+    [InlineData(FakeRefunds.MaxReasonLength + 1, HttpStatusCode.BadRequest)]
+    public async Task A_refund_reason_is_bounded_where_payments_bounds_it(int length, HttpStatusCode expected)
+    {
+        string reason = new('x', length);
+
+        (HttpStatusCode status, _) = await Refund(
+            $$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"{{reason}}"}""");
+
+        status.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("not json")]
+    [InlineData("""{"refundId":"nope","amount":12.50,"currency":"EUR","reason":"x"}""")]
+    [InlineData($$"""{{{RefundId}},"amount":"abc","currency":"EUR","reason":"x"}""")]
+    [InlineData($$"""{{{RefundId}},"amount":1e30,"currency":"EUR","reason":"x"}""")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":5,"reason":"x"}""")]
+    public async Task A_refund_body_the_endpoint_cannot_read_is_a_400_before_the_validator(string body)
+    {
+        (HttpStatusCode status, JsonElement problem) = await Refund(body);
+
+        status.ShouldBe(HttpStatusCode.BadRequest);
+        problem.GetProperty("code").GetString().ShouldBe("request.unreadable");
+    }
+
+    private async Task<(HttpStatusCode Status, JsonElement Problem)> Refund(string body)
     {
         using HttpRequestMessage request = new(HttpMethod.Post, Origin + RefundPath)
         {
@@ -252,9 +318,10 @@ public sealed class FakeGatewayPolicyTests
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt("""["payments:admin"]"""));
 
         using HttpResponseMessage response = FakeGateway.Send(request, orders);
+        using JsonDocument problem = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
-        response.StatusCode.ShouldBe(expected);
-        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain(named);
+        return (response.StatusCode, problem.RootElement.Clone());
     }
 
     private static string Jwt(string permissions) => TokenServiceTests.Jwt($$"""{"permission":{{permissions}}}""");
