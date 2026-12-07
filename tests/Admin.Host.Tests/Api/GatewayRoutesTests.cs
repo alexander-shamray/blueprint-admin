@@ -26,6 +26,11 @@ public sealed class GatewayRoutesTests
     [InlineData("GET", "/api/v1/payments/7f1c0000-0000-0000-0000-000000000001", "payments:admin")]
     [InlineData("GET", "/api/v1/payments/7f1c0000-0000-0000-0000-000000000001/action/more", "payments:admin")]
     [InlineData("GET", "/api/v1/payments//action", "payments:admin")]
+    [InlineData("POST", "/api/v1/payments/7f1c0000-0000-0000-0000-000000000001/refunds", "payments:admin")]
+    [InlineData("POST", "/api/v1/payments/{orderId}/refunds", "payments:admin")]
+    [InlineData("POST", "/api/v1/payments/nothing/refunds", GatewayRoutes.NoRoute)]
+    [InlineData("POST", "/api/v1/payments/7f1c0000-0000-0000-0000-000000000001/refunds/more", GatewayRoutes.NoRoute)]
+    [InlineData("PUT", "/api/v1/payments/7f1c0000-0000-0000-0000-000000000001/refunds", GatewayRoutes.NoRoute)]
     [InlineData("POST", "/bff/v1/checkout/quote", "authenticated")]
     [InlineData("GET", "/api/v1/unknown", GatewayRoutes.NoRoute)]
     [InlineData("GET", "/api/v1/catalogue", GatewayRoutes.NoRoute)]
@@ -39,6 +44,7 @@ public sealed class GatewayRoutesTests
     [InlineData("/bff/v1/{**catch-all}", "/bff/v1/")]
     [InlineData("/api/v1/catalog/products/mine", "/api/v1/catalog/products/mine")]
     [InlineData("/api/v1/payments/{orderId}/action", "/api/v1/payments/{orderId}/action")]
+    [InlineData("/api/v1/payments/{orderId:guid}/refunds", "/api/v1/payments/{orderId:guid}/refunds")]
     public void A_route_path_is_cut_at_its_catch_all_or_kept_whole_when_it_has_none(string routePath, string prefix)
     {
         GatewayRoutes.PrefixOf(routePath).ShouldBe(prefix);

@@ -114,6 +114,9 @@ internal static partial class FakeGateway
     [GeneratedRegex("^/api/v1/payments/(?<id>[^/]+)/action$")]
     private static partial Regex PaymentActionPath();
 
+    [GeneratedRegex("^/api/v1/payments/(?<id>[^/]+)/refunds$")]
+    private static partial Regex PaymentRefundPath();
+
     [GeneratedRegex("^/api/v1/privacy/erasure-requests(?:/(?<id>[0-9a-fA-F-]{36})(?<action>/reissue)?)?$")]
     private static partial Regex ErasurePath();
 
@@ -153,6 +156,8 @@ internal static partial class FakeGateway
             (_, var p) when p.StartsWith("/api/v1/inventory/", StringComparison.Ordinal) => Authorize(permissions, "inventory:admin", () => Inventory(orders, request, p)),
             ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action =>
                 Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
+            ("POST", var p) when PaymentRefundPath().Match(p) is { Success: true } refund && Guid.TryParse(Uri.UnescapeDataString(refund.Groups["id"].Value), out _) =>
+                Authorize(permissions, "payments:admin", () => Refund(request)),
             ("GET", var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) =>
                 Authorize(permissions, "payments:admin", () => Payments(p)),
             (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
@@ -257,6 +262,16 @@ internal static partial class FakeGateway
 
         return response;
     }
+
+    /// <summary>
+    /// ADR-258's refund. No fake payment is captured (<see cref="Payment"/> is <c>Authorised</c>), so a body with a
+    /// refund id is refused by blueprint-backend's <c>RefundErrors.NothingCaptured</c>. Of <c>RefundPaymentValidator</c>'s
+    /// rules the fake reads that id's alone.
+    /// </summary>
+    private static HttpResponseMessage Refund(HttpRequestMessage request) =>
+        Body(request)?.Get("refundId") is { ValueKind: JsonValueKind.String } id && Guid.TryParse(id.GetString(), out Guid refundId) && refundId != Guid.Empty
+            ? Rule("payment.refund.nothing_captured", "The order has no captured payment to refund.")
+            : FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"RefundId":["'Refund Id' must not be empty."]}}""");
 
     /// <summary>
     /// The gateway's policy is passed first, so the route is the BFF's to match: a segment that is no Guid gets the

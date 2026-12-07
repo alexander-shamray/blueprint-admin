@@ -14,12 +14,13 @@ public static class GatewayRoutes
 
     // Method null is "any method". A prefix ends in '/' (a catch-all route) so /api/v1/catalogue does not match
     // /api/v1/catalog; a path with no trailing '/' is a route with no catch-all and matches only itself, a segment in
-    // braces standing for any one segment. The first row that matches wins, so an exact path sits above the prefix it
-    // would otherwise fall under.
+    // braces standing for any one segment, or for a Guid where it says ':guid'. The first row that matches wins, so an
+    // exact path sits above the prefix it would otherwise fall under.
     internal static readonly (string? Method, string Prefix, string Policy)[] Routes =
     [
         ("GET", "/api/v1/catalog/products/mine", "authenticated"),
         ("GET", "/api/v1/payments/{orderId}/action", "authenticated"),
+        ("POST", "/api/v1/payments/{orderId:guid}/refunds", "payments:admin"),
         ("GET", "/api/v1/catalog/", "anonymous"),
         ("POST", "/api/v1/catalog/", "authenticated"),
         ("PUT", "/api/v1/catalog/", "authenticated"),
@@ -59,7 +60,8 @@ public static class GatewayRoutes
     }
 
     /// <summary>
-    /// Whether a path is the one an exact row names, segment by segment, where a braced segment takes any one.
+    /// Whether a path is the one an exact row names, segment by segment, where a braced segment takes any one its
+    /// constraint allows.
     /// </summary>
     private static bool IsExactly(string row, string path)
     {
@@ -67,7 +69,13 @@ public static class GatewayRoutes
         string[] given = path.TrimEnd('/').Split('/');
 
         return wanted.Length == given.Length && wanted.Zip(given).All(pair => pair.First.StartsWith('{')
-            ? pair.Second.Length > 0
+            ? Takes(pair.First, pair.Second)
             : string.Equals(pair.First, pair.Second, StringComparison.OrdinalIgnoreCase));
     }
+
+    /// <summary>An OpenAPI path's own parameter, <c>{orderId}</c>, stands for a value the constraint allows.</summary>
+    private static bool Takes(string parameter, string segment) =>
+        parameter.EndsWith(":guid}", StringComparison.Ordinal)
+            ? segment.StartsWith('{') || Guid.TryParse(Uri.UnescapeDataString(segment), out _)
+            : segment.Length > 0;
 }
