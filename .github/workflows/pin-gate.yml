@@ -177,8 +177,18 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
-          legs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | [.name, (.conclusion // "none")] | @tsv')
+          # `needs:` says every leg has ended, but the jobs API can still hold
+          # no conclusion for one, so a leg that reads `none` is read again.
+          reads=12
+          for ((read = 1; read <= reads; read++)); do
+            legs=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | [.name, (.conclusion // "none")] | @tsv')
+            printf 'read %s of %s:\n%s\n' "$read" "$reads" "$legs"
+            if ((read == reads)) || ! grep -q $'^judge (.*)\tnone$' <<< "$legs"; then
+              break
+            fi
+            sleep 10
+          done
           for os in ubuntu-latest windows-latest; do
             conclusion=$(printf '%s\n' "$legs" | awk -F'\t' -v name="judge ($os)" '$1 == name { print $2 }')
             case "$conclusion" in
