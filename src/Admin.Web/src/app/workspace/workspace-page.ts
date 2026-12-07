@@ -16,7 +16,7 @@ import { WidgetInstance } from './workspace-types';
   selector: 'app-workspace-page',
   imports: [WorkspaceGrid, RouterLink],
   template: `
-    @if (page(); as p) {
+    @if (shown(); as p) {
       @if (widgets().length === 0) {
         <p class="empty"
           ><ng-container i18n>This page has no widgets yet: choose</ng-container>&ngsp;<strong i18n>Add widget</strong
@@ -67,16 +67,17 @@ export class WorkspacePage implements OnDestroy {
   });
   private readonly pageId = toSignal(this.route.paramMap.pipe(map((p) => p.get('pageId'))), { initialValue: null });
 
-  /**
-   * The page the route names, and none until the saved workspace is read: the read replaces the whole document, so an
-   * edit made before it, from the shell's page actions or from a widget, would be lost (§6.2).
-   */
   readonly page = computed(() => {
-    if (!this.workspace.loaded()) return null;
     const builtIn = this.builtIn();
     const id = this.pageId();
     return this.workspace.pages().find((p) => (builtIn ? p.builtIn === builtIn : p.id === id)) ?? null;
   });
+
+  /**
+   * The page once the saved workspace is read: the read replaces the whole document, so what a widget saved before it
+   * would be lost (§6.2). The page is the open one from the start all the same, which is what `open` is told.
+   */
+  readonly shown = computed(() => (this.workspace.loaded() ? this.page() : null));
 
   readonly widgets = computed<WidgetInstance[]>(() => {
     const page = this.page();

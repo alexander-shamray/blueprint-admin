@@ -23,7 +23,7 @@ describe('WorkspacePage', () => {
   });
 
   // #1058: the answer replaces the document, so an edit made on a page shown before it would be lost.
-  it('shows no page, and opens none, until the saved workspace is read', async () => {
+  it('shows no widget until the saved workspace is read, though its page is the open one', async () => {
     TestBed.overrideProvider(ActivatedRoute, {
       useValue: { data: of({ builtIn: 'mail' }), paramMap: of(convertToParamMap({})) },
     });
@@ -35,7 +35,7 @@ describe('WorkspacePage', () => {
 
     expect(element.querySelector('app-workspace-grid')).toBeNull();
     expect(element.textContent).not.toContain('There is no page here.');
-    expect(workspace.currentPage()).toBeNull();
+    expect(workspace.currentPageId()).toBe('mail');
 
     const saved = defaultWorkspace();
     saved.pages = saved.pages.map((p) => (p.id === 'mail' ? { ...p, widgets: [] } : p));
@@ -45,6 +45,5 @@ describe('WorkspacePage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('app-workspace-grid')).not.toBeNull();
-    expect(workspace.currentPage()?.id).toBe('mail');
   });
 });
