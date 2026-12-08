@@ -208,11 +208,11 @@ reopens #613.
 **The managed `pr-locality.sh` passes a dependency file under A, B or C, and
 the gate here refuses it.** The helper reads each class's map as a reach only;
 `.github/locality-gate/locality_gate.py` also refuses a path class E's map names
-unless the class includes E (#885). A body that changes a project file, the SPA
-manifest, lockfile or any other file E's map names inside the declared class's
-own map, without E, gets a clean verdict from the helper and goes red in CI;
-declaring E before the pull request opens is the answer, and after it a
-narrower diff or the change filed.
+unless the class includes E (#885) or the path is in its `HARNESS_PIN`. A body
+that changes a project file, the SPA manifest, lockfile or any other file that
+fence covers inside the declared class's own map, without E, gets a clean
+verdict from the helper and goes red in CI; declaring E before the pull request
+opens is the answer, and after it a narrower diff or the change filed.
 
 **A session writes the task list as `.harness/agent-rules.md` says, by no route
 of this repository's own.** The file sits outside every checkout;
