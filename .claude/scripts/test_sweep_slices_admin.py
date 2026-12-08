@@ -13,9 +13,10 @@ SCOPE = "@alexander-shamray/"
 
 def registry_of(name, entry):
     """Where a lockfile entry may come from: the owner's scope from GitHub Packages alone, the rest from npm's."""
-    package = entry.get("name", name.rpartition("node_modules/")[2])
-    if isinstance(package, str) and package.startswith(SCOPE):
-        return f"https://npm.pkg.github.com/download/{package}/"
+    # The path is what the SPA imports and `name` what an alias installs: the scope in either is the owner's.
+    for package in (name.rpartition("node_modules/")[2], entry.get("name")):
+        if isinstance(package, str) and package.startswith(SCOPE):
+            return f"https://npm.pkg.github.com/download/{package}/"
     return "https://registry.npmjs.org/"
 
 
@@ -85,6 +86,8 @@ class TheLockfile(unittest.TestCase):
             (theirs, {"resolved": f"{github}@alexander-shamray/a/1.0.0/abc"}, False),
             (theirs, {"name": "@alexander-shamray/a", "resolved": f"{github}@alexander-shamray/a/1.0.0/abc"}, True),
             (theirs, {"name": "@alexander-shamray/a", "resolved": f"{npm}b/-/b-1.0.0.tgz"}, False),
+            (ours, {"name": "b", "resolved": f"{npm}b/-/b-1.0.0.tgz"}, False),
+            (ours, {"name": None, "resolved": f"{npm}b/-/b-1.0.0.tgz"}, False),
         ]
         for name, entry, kept in cases:
             with self.subTest(name=name, entry=entry):
