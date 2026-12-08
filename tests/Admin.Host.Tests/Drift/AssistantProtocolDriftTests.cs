@@ -5,10 +5,9 @@ using Shouldly;
 namespace Admin.Host.Tests.Drift;
 
 /// <summary>
-/// The SPA's copy of the assistant protocol's golden files (<c>protocol.spec.ts</c> reads them) against their owner, the
-/// <c>Common.Assistant</c> package's under <c>src/BuildingBlocks/Common.Assistant/Protocol/golden/</c>, both ways. A
-/// changed golden file on the backend's main fails here before a package carrying it is pinned; the host's
-/// <see cref="ProtocolGoldenTests"/> hold the same copy to the version that is.
+/// The golden files <c>protocol.spec.ts</c> reads against their owner's on the backend's main, both ways, so a change
+/// there fails here before a package carrying it is pinned; <see cref="ProtocolGoldenTests"/> hold the same copy to the
+/// version that is.
 /// </summary>
 public sealed class AssistantProtocolDriftTests
 {
@@ -33,5 +32,10 @@ public sealed class AssistantProtocolDriftTests
     }
 
     private static string[] Names(string directory) =>
-        [.. Directory.GetFiles(directory, "*.json").Select(Path.GetFileName).OfType<string>().Order(StringComparer.Ordinal)];
+        [
+            .. Directory.GetFiles(directory, "*.json")
+                .Select(Path.GetFileName)
+                .OfType<string>()
+                .Order(StringComparer.Ordinal),
+        ];
 }

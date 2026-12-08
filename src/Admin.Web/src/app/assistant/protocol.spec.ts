@@ -23,10 +23,9 @@ import statusEnabled from './golden/status-enabled.json';
 import statusOff from './golden/status-off.json';
 
 /**
- * The package's types held to the protocol's owner (AI assistant design §14, "Protocol"): each golden file the C#
- * records are tested against equals a value typed here, so a field the two sides disagree on fails one of the two.
- * The files are the copy under `./golden/`, which the host's tests hold to the pinned package and the drift job to its
- * owner.
+ * The package's types held to the protocol's owner (AI assistant design §14, "Protocol"): each golden file equals a
+ * value typed here, so a field the two disagree on fails. The host's tests hold the files under `./golden/` to the
+ * pinned `Common.Assistant`, and the drift job to its source.
  */
 describe('the assistant protocol', () => {
   const tool = {
