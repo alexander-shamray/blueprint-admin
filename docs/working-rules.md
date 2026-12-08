@@ -78,7 +78,10 @@ has stay here.
   which builds the commits the landing replayed onto a `main` their pull
   request was never tested against. The gates *CI* names run on pull requests
   alone, and so does the `locality-gate` check `gates.yml` posts, and here
-  that gap is accepted: landing does not change what they judge.
+  that gap is accepted: landing does not change what they judge, but for
+  `duplication-gate`, which counts the whole tree
+  ([its README](../.github/duplication-gate/README.md), *What it does not
+  claim*).
 - **A red `main` is an issue because of
   [`main-red.yml`](../.github/workflows/main-red.yml)**, which reruns the
   failed jobs of a red first attempt of `ci` on `main`'s tip once, writing it
