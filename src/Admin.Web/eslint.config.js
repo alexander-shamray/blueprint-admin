@@ -19,6 +19,27 @@ const TRANSLATED_TEMPLATES = [
   'src/app/workspace/widgets/**/*.ts/*.html',
 ];
 
+// The files `max-lines` does not bind. An entry goes when its file is split, and none is added: a new file over the
+// limit is split instead.
+const OVER_MAX_LINES = [
+  'e2e/scenario.spec.ts',
+  'e2e/workspace.spec.ts',
+  'src/app/assistant/assistant-client.spec.ts',
+  'src/app/assistant/assistant-panel.spec.ts',
+  'src/app/core/host/host-types.ts',
+  'src/app/features/api/api-widgets.spec.ts',
+  'src/app/features/api/widgets/api-request-widget.ts',
+  'src/app/features/scenario/scenario-run.spec.ts',
+  'src/app/features/scenario/scenario-run.ts',
+  'src/app/features/scenario/scenario-runner.ts',
+  'src/app/features/scenario/scenario-widgets.spec.ts',
+  'src/app/features/stack/stack-widgets.spec.ts',
+  'src/app/shared/output-pane/output-pane.spec.ts',
+  'src/app/shared/output-pane/output-pane.ts',
+  'src/app/workspace/widgets.ts',
+  'src/app/workspace/workspace-service.spec.ts',
+];
+
 module.exports = defineConfig([
   {
     files: ['**/*.ts'],
@@ -46,7 +67,12 @@ module.exports = defineConfig([
           style: 'kebab-case',
         },
       ],
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
     },
+  },
+  {
+    files: OVER_MAX_LINES,
+    rules: { 'max-lines': 'off' },
   },
   {
     // A spec runs under the Content-Security-Policy check only through e2e/fixtures.ts's `test` (#868): one taken from
