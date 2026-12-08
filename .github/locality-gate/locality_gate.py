@@ -102,7 +102,8 @@ _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
 _POLICY_ADE = re.compile(r"^admit_ade: (true|false)\s*$")
 _POLICY_OWNER = re.compile(r"^owner_only:\s*$")
 _POLICY_ITEM = re.compile(r"^  '([^']+)': '((?:[^']|'')+)'\s*$")
-# Class D's, outside class E's fence: a harness sync writes them, and `harness-drift` refuses any other change to them.
+# Class D's, outside class E's fence: a harness sync writes them, and once one has, `harness-drift` refuses any other
+# change to them.
 HARNESS_PIN = (".github/duplication-gate/package.json", ".github/duplication-gate/package-lock.json")
 
 
