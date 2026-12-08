@@ -102,6 +102,8 @@ _MAP_ITEM = re.compile(r"^  - '([^']+)'\s*$")
 _POLICY_ADE = re.compile(r"^admit_ade: (true|false)\s*$")
 _POLICY_OWNER = re.compile(r"^owner_only:\s*$")
 _POLICY_ITEM = re.compile(r"^  '([^']+)': '((?:[^']|'')+)'\s*$")
+# Class D's, outside class E's fence: a harness sync writes them, and `harness-drift` refuses any other change to them.
+HARNESS_PIN = (".github/duplication-gate/package.json", ".github/duplication-gate/package-lock.json")
 
 
 class InputRefused(Exception):
@@ -656,7 +658,7 @@ def check(payload: dict, class_map: dict[str, list[str]], policy: Policy) -> lis
 
     allowed = [matcher(token) for member in members for token in class_map[member]]
     own = [matcher(token) for token in declared]
-    # Class E's set is a fence as well as a reach: A, B and C reach the trees
+    # Class E's set, HARNESS_PIN aside, is a fence as well as a reach: A, B and C reach the trees
     # that hold the project files and the SPA's manifest, lockfile and .npmrc.
     # Case-folded as the owner's paths are, since NuGet and npm on a Windows checkout
     # read `NuGet.Config` or `.NPMRC` as the file the map names.
@@ -668,7 +670,7 @@ def check(payload: dict, class_map: dict[str, list[str]], policy: Policy) -> lis
             problems.append(f"`{path}` is the owner's, and no class admits it: {policy.owner_only[path.lower()]}. "
                             f"Leave it out")
             continue
-        in_e = any(match(path.lower()) for match in dependency)
+        in_e = path not in HARNESS_PIN and any(match(path.lower()) for match in dependency)
         if in_e and "E" not in members:
             problems.append(
                 f"`{path}` is a dependency or registry file in class E's tree set in "

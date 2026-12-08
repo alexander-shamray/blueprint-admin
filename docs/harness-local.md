@@ -233,14 +233,15 @@ found when a finding names its file and the same fault, and hold the count at no
 fewer than the baseline that file records. A cut that loses a finding is not a
 saving (`docs/token-plan.md`, §3).
 
-**The lockfile leaves the sweep's helper.** This repository's own
+**The lockfiles leave the sweep's helper.** This repository's own
 `sweep-slices.sh` counted `src/Admin.Web/package-lock.json` as generated and
 read it mechanically. The payload's helper reads no lockfile, so
-`.harness/sweep-rows.tsv` gives it a `samples` row, which counts a file with no
-fence unread, and `TheLockfile` in `.claude/scripts/test_sweep_slices_admin.py`
-holds the two promises instead: every `resolved` on the npm registry over https,
-and a sha512 on every entry that is not a link, bundled or the root. A sweep run
-no longer refuses on a fault; the `harness` job does.
+`.harness/sweep-rows.tsv` gives it, and the duplication gate's, a `samples` row,
+which counts a file with no fence unread, and `TheLockfile` in
+`.claude/scripts/test_sweep_slices_admin.py` holds every tracked lockfile to the
+two promises instead: every `resolved` on the npm registry over https, and a
+sha512 on every entry that is not a link, bundled or the root. A sweep run no
+longer refuses on a fault; the `harness` job does.
 
 ## Review examples
 

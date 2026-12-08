@@ -68,7 +68,8 @@ D:
 
 # E -- dependency graph. Exact pins on both toolchains, the solution, the
 # SDK, the SPA lockfile with its manifest, and where NuGet and npm restore
-# from. Also a fence: a path here is refused under a class that lacks E.
+# from. Also a fence: a path here is refused under a class that lacks E, but
+# for a harness sync's npm pin (HARNESS_PIN in locality_gate.py).
 E:
   - 'Directory.Packages.props'
   - 'Directory.Build.props'

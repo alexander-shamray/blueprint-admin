@@ -1,4 +1,4 @@
-"""The sweeps' partition over this repository's tree, and the lockfile's two promises the payload's helper does not read."""
+"""The sweeps' partition over this repository's tree, and the lockfiles' two promises the payload's helper does not read."""
 
 import json
 import unittest
@@ -40,17 +40,21 @@ def lockfile_faults(text):
 
 
 class TheLockfile(unittest.TestCase):
-    """A sweep counts the lockfile and does not read it (`.harness/sweep-rows.tsv`), so these two promises are read here."""
+    """A sweep counts a lockfile and does not read it (`.harness/sweep-rows.tsv`), so these two promises are read here."""
 
     GOOD = {"resolved": "https://registry.npmjs.org/a/-/a-1.0.0.tgz", "integrity": "sha512-AAAA"}
 
     def faults(self, **entry):
         return lockfile_faults(json.dumps({"lockfileVersion": 3, "packages": {"": {}, "node_modules/a": entry}}))
 
-    def test_the_tracked_lockfile_keeps_both_promises(self):
-        text = (Path(REPO) / LOCKFILE).read_text(encoding="utf-8")
-        self.assertGreater(len(json.loads(text)["packages"]), 100, "the walk found almost nothing")
-        self.assertEqual([], lockfile_faults(text))
+    def test_every_tracked_lockfile_keeps_both_promises(self):
+        tracked = git(REPO, "ls-files -- ':(glob)**/package-lock.json'").splitlines()
+        self.assertIn(LOCKFILE, tracked)
+        for path in tracked:
+            with self.subTest(path=path):
+                text = (Path(REPO) / path).read_text(encoding="utf-8")
+                self.assertGreater(len(json.loads(text)["packages"]), 100, "the walk found almost nothing")
+                self.assertEqual([], lockfile_faults(text))
 
     def test_an_entry_with_both_promises_has_no_fault(self):
         self.assertEqual([], self.faults(**self.GOOD))
