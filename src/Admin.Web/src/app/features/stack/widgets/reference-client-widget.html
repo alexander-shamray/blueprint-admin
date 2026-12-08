@@ -72,32 +72,14 @@
       <p class="error" i18n>The host did not answer for the device reads: {{ de }}</p>
     }
     @if (deviceReads(); as d) {
-      <table class="device-reads">
-        <thead>
-          <tr><th scope="col" i18n>Read</th><th scope="col" i18n>Verdict</th><th scope="col" i18n>What it said</th></tr>
-        </thead>
-        <tbody>
-          @for (c of d.checks; track c.name) {
-            <tr [class]="'state-' + c.state">
-              <th class="name" scope="row">{{ c.name }}</th>
-              <td class="state">
-                @switch (c.state) {
-                  @case ('Ok') {
-                    <ng-container i18n>ok</ng-container>
-                  }
-                  @case ('Problem') {
-                    <ng-container i18n>problem</ng-container>
-                  }
-                  @default {
-                    <ng-container i18n>could not tell</ng-container>
-                  }
-                }
-              </td>
-              <td class="detail">{{ c.detail }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+      <app-checks-table
+        [kind]="'device-reads'"
+        [checks]="d.checks"
+        i18n-checked
+        checked="Read"
+        i18n-said
+        said="What it said"
+      />
     } @else if (deviceReading()) {
       <p class="device-reading" i18n>Reading the emulator, the gateway and the realm…</p>
     }
