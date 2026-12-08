@@ -79,7 +79,8 @@ has stay here.
   request was never tested against. The gates *CI* names run on pull requests
   alone, and so does the `locality-gate` check `gates.yml` posts, and here
   that gap is accepted: landing does not change what they judge, but for
-  `duplication-gate`, which counts the whole tree
+  `duplication-gate`, which counts each slice of its baseline whole and not
+  the lines a pull request adds
   ([its README](../.github/duplication-gate/README.md), *What it does not
   claim*).
 - **A red `main` is an issue because of
