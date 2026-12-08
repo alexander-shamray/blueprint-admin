@@ -1,3 +1,14 @@
+import {
+  AssistantClient,
+  AssistantConversation,
+  AssistantStatus,
+  CatalogueEntry,
+  ClientToolRegistry,
+  ConversationState,
+  EMPTY_CONVERSATION,
+  IdStore,
+  OpenConversation,
+} from '@alexander-shamray/blueprint-assistant';
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, LOCALE_ID, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -8,16 +19,7 @@ import { builtInScreensHolding, builtInWidgets, widgetsOf } from '../workspace/b
 import { WIDGETS } from '../workspace/widgets';
 import { RunningWork } from '../workspace/running-work';
 import { WorkspaceService } from '../workspace/workspace-service';
-import {
-  AssistantClient,
-  AssistantConversation,
-  ConversationState,
-  EMPTY_CONVERSATION,
-  IdStore,
-} from './assistant-client';
-import { ClientToolRegistry } from './client-tools';
 import { highlightWidget } from './highlight';
-import { AssistantStatus, CatalogueEntry, OpenConversation } from './protocol';
 import { CORRELATION_ID, findWidgetType, registerWorkspaceTools } from './workspace-tools';
 
 /** Where the tab keeps its conversation's id, so a reload (a language switch among them) resumes it (§5.5). */
@@ -131,7 +133,8 @@ export class AssistantService {
   private readonly host = inject(HostClient);
   private readonly traceFollow = inject(TraceFollow);
   private readonly runningWork = inject(RunningWork);
-  private readonly client = new AssistantClient();
+  /** Over `fetch` and the browser's EventSource, not the package's `HttpClient` transport: the host has no login. */
+  private readonly client = new AssistantClient('/api/assistant', (input, init) => fetch(input, init));
   private readonly tools = new ClientToolRegistry();
   private readonly conversation: AssistantConversation;
   /** Where the running turn was asked from: the running-work indicator links back to it. */

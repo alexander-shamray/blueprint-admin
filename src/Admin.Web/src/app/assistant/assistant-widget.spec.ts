@@ -1,9 +1,9 @@
+import { AssistantStatus } from '@alexander-shamray/blueprint-assistant';
 import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AssistantPanel, STATUS_REASON_TEXT } from './assistant-panel';
 import { AssistantService } from './assistant-service';
 import { AssistantWidget } from './assistant-widget';
-import { AssistantStatus } from './protocol';
 
 // A panel stand-in: its own spec covers the conversation, this one covers what the widget makes of the assistant.
 @Component({ selector: 'app-assistant-panel', template: '<p class="panel">{{ embedded() }}</p>' })

@@ -1,7 +1,7 @@
+import { ClientToolRegistry, ToolOutcome, viewTool } from '@alexander-shamray/blueprint-assistant';
 import { SCREENS } from '../screens';
 import { WIDGETS, WidgetType, widgetType } from '../workspace/widgets';
 import { Page, WidgetInstance } from '../workspace/workspace-types';
-import { ClientToolRegistry, ToolOutcome, viewTool } from './client-tools';
 
 /** What the workspace tools need of the console, so the tools themselves are plain functions a spec can drive. */
 export interface WorkspaceToolsHost {
