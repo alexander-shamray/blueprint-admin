@@ -76,7 +76,8 @@ tools/token-usage/         Transcript report for the token plan
 | What a Tempo span is | `SpanRecogniser.Table` in `SpanRecogniser.cs` |
 | OS (tree kill, job object, `npm.cmd`) | `ProcessRunner.cs`, `WindowsJobObject.cs`, `ExecutableResolver.cs` |
 | The assistant's core, its protocol and its Anthropic adapter | blueprint-backend's `Common.Assistant` and `Common.Assistant.Anthropic` packages (`src/BuildingBlocks/` there), at the versions `Directory.Packages.props` pins; restored through `nuget.config` |
-| The assistant's protocol, mirrored (copied, cited) | `src/Admin.Web/src/app/assistant/protocol.ts`, with the owner's golden files copied to `golden/` beside it |
+| The assistant's browser client, the protocol's TypeScript types with it | blueprint-frontend's `@alexander-shamray/blueprint-assistant` package, at the version `src/Admin.Web/package.json` pins; restored through `src/Admin.Web/.npmrc` |
+| The assistant protocol's golden files (copied, cited) | `src/Admin.Web/src/app/assistant/golden/`, which `protocol.spec.ts` holds the package's types to |
 | Assistant on or off, and the `Admin:Assistant` keys | `AssistantOptions` in `src/Admin.Host/Assistant/AssistantOptions.cs` |
 | The assistant's limits and their defaults | `AssistantLimits` in the `Common.Assistant` package |
 | What the Anthropic provider sends, the default model and effort, and how its stream is read | `RequestBuilder`, `AnthropicSettings` and `StreamMapper` in the `Common.Assistant.Anthropic` package |

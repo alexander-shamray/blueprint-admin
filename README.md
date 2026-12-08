@@ -16,14 +16,16 @@ Docker Desktop, the .NET SDK pinned in `global.json`, the Node version in
     ../blueprint-backend    alexander-shamray/blueprint-backend
     ../blueprint-frontend   alexander-shamray/blueprint-frontend
 
-A restore also needs `GITHUB_PACKAGES_TOKEN`, a GitHub token with
-`read:packages`: the assistant's core is blueprint-backend's package on
-GitHub Packages, which asks for a token even for a public package
-(`nuget.config`). Every build, script and agent session the shell starts
-inherits the variable, so make it a classic personal access token with
-`read:packages` alone, not the GitHub CLI's `gh auth token`, which is your
-login's token with `repo` and often `workflow` too. The design spec's
-Prerequisites row is the owner.
+A NuGet restore and the console's `npm ci` also need `GITHUB_PACKAGES_TOKEN`,
+a GitHub token with `read:packages`: the assistant's core is
+blueprint-backend's package on GitHub Packages and its browser client
+blueprint-frontend's, and the registry asks for a token even for a public
+package (`nuget.config`, `src/Admin.Web/.npmrc`). A `403` that says the token
+"does not match expected scopes" is a token without it. Every build, script
+and agent session the shell starts inherits the variable, so make it a classic
+personal access token with `read:packages` alone, not the GitHub CLI's
+`gh auth token`, which is your login's token with `repo` and often `workflow`
+too. The design spec's Prerequisites row is the owner.
 
 Other locations: set `Admin:BackendDir` and `Admin:FrontendDir` (see
 `src/Admin.Host/Config/AdminOptions.cs`) on the command line
