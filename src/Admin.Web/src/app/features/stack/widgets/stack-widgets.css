@@ -71,42 +71,23 @@ tr.exited td {
   align-items: center;
   margin: 0 0 0.5rem;
 }
-table.doctor th {
+table.checks th {
   text-align: left;
 }
-table.doctor th.name {
+table.checks th.name {
   font-weight: normal;
 }
-table.doctor td.state {
+table.checks td.state {
   font-weight: 600;
   white-space: nowrap;
 }
-table.doctor tr.state-Ok td.state {
+table.checks tr.state-Ok td.state {
   color: var(--app-ok);
 }
-table.doctor tr.state-Problem td.state {
+table.checks tr.state-Problem td.state {
   color: var(--app-error);
 }
-table.doctor tr.state-Unknown td.state {
-  color: var(--app-muted);
-}
-table.device-reads th {
-  text-align: left;
-}
-table.device-reads th.name {
-  font-weight: normal;
-}
-table.device-reads td.state {
-  font-weight: 600;
-  white-space: nowrap;
-}
-table.device-reads tr.state-Ok td.state {
-  color: var(--app-ok);
-}
-table.device-reads tr.state-Problem td.state {
-  color: var(--app-error);
-}
-table.device-reads tr.state-Unknown td.state {
+table.checks tr.state-Unknown td.state {
   color: var(--app-muted);
 }
 .lease {

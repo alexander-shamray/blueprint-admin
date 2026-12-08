@@ -6,6 +6,7 @@ import { hostErrorText } from '../../../core/host/host-error';
 import { DoctorView, JobSummary } from '../../../core/host/host-types';
 import { injectPageJob } from '../../../workspace/page-jobs';
 import { StackFeed } from '../stack-feed';
+import { ChecksTable } from './checks-table';
 
 /**
  * The reference client (spec §5.4): `npm start` and its stop, and the device lane's build with its three reads. The
@@ -13,6 +14,7 @@ import { StackFeed } from '../stack-feed';
  */
 @Component({
   selector: 'app-reference-client-widget',
+  imports: [ChecksTable],
   templateUrl: './reference-client-widget.html',
   styleUrl: './stack-widgets.css',
   preserveWhitespaces: true,

@@ -6,35 +6,14 @@
     <p class="error" i18n>The host did not answer for the workstation: {{ e }}</p>
   }
   @if (doctor(); as d) {
-    <table class="doctor">
-      <thead>
-        <tr
-          ><th scope="col" i18n>Check</th><th scope="col" i18n>Verdict</th
-          ><th scope="col" i18n>What the reads said</th></tr
-        >
-      </thead>
-      <tbody>
-        @for (c of d.checks; track c.name) {
-          <tr [class]="'state-' + c.state">
-            <th class="name" scope="row">{{ c.name }}</th>
-            <td class="state">
-              @switch (c.state) {
-                @case ('Ok') {
-                  <ng-container i18n>ok</ng-container>
-                }
-                @case ('Problem') {
-                  <ng-container i18n>problem</ng-container>
-                }
-                @default {
-                  <ng-container i18n>could not tell</ng-container>
-                }
-              }
-            </td>
-            <td class="detail">{{ c.detail }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
+    <app-checks-table
+      [kind]="'doctor'"
+      [checks]="d.checks"
+      i18n-checked
+      checked="Check"
+      i18n-said
+      said="What the reads said"
+    />
   } @else if (reading()) {
     <p class="doctor-reading" i18n>Reading the workstation…</p>
   }
