@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  margin-bottom: 1rem;
+}
+form {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+input {
+  min-width: 22rem;
+  font-family: inherit;
+}
+.following {
+  color: var(--app-muted);
+  font-size: 0.85em;
+}
