@@ -37,7 +37,7 @@
         "src/Admin.Web/src/**/*-testing.ts",
         "src/Admin.Web/scripts/**/*.test.mjs"
       ],
-      "duplicated_lines": 427
+      "duplicated_lines": 361
     }
   }
 }
