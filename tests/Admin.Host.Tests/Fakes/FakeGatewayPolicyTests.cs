@@ -49,7 +49,7 @@ public sealed class FakeGatewayPolicyTests
         (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("order.already_shipped");
     }
 
-    // #268: every recorded problem body is typed as the platform types it, not as plain JSON.
+    // Every recorded problem body is typed as the platform types it, not as plain JSON.
     [Fact]
     public async Task An_order_read_the_bff_holds_no_row_for_is_typed_as_a_problem()
     {

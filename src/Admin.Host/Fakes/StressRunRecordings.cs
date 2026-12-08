@@ -4,15 +4,9 @@ using System.Text.RegularExpressions;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// What run-locally.md's "Stress run (k6)" blocks print in FakePlatform mode. <b>Written by hand, not recorded</b>: a live run
-/// takes a rebuild and seventeen minutes, and none has been recorded here yet. The shapes are the backend's: k6's banner and its
-/// once-a-second <c>running (…), NNN/MMM VUs, …</c> and <c>journey [ … ]</c> lines as k6 v2.2.0 prints them when its output is
-/// not a terminal (probed on 2026-10-27 with a ramping-vus script of the same shape), <c>handleSummary()</c>'s line from
-/// <c>stress.js</c>, the sampler's last line from <c>sample.mjs</c>, and the <c>Knee:</c> and <c>Summary:</c> lines of
-/// <c>summarise.mjs</c>. The staircase is the one the run's <c>STRESS_PROFILE</c> names, each step cut to <see cref="RampTicks"/> and
-/// <see cref="HoldTicks"/> lines. Each level has its break (<see cref="Plan"/>), and the run ends as the stop rule says: at the
-/// break under <c>knee</c> with 108, past the last step under <c>errors</c> with 99, and <c>xhigh</c> on the generator, which
-/// cannot hold its users. Exact text is not a contract.
+/// What run-locally.md's "Stress run (k6)" blocks print in FakePlatform mode, written by hand and not recorded: a live
+/// run takes a rebuild and seventeen minutes. The shapes are those of k6 v2.2.0 and of the backend's <c>stress.js</c>,
+/// <c>sample.mjs</c> and <c>summarise.mjs</c>. The exact text is not a contract.
 /// </summary>
 internal static partial class StressRunRecordings
 {

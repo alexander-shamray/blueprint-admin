@@ -50,7 +50,7 @@ public sealed class FrontendInstallTests : IDisposable
     [Fact]
     public void A_version_that_differs_and_a_package_that_is_absent_make_it_stale_and_are_named()
     {
-        // The workstation of #369: core at 22.1.6 against a lock at 22.2.3, and a package added since the last npm ci.
+        // A stale install: core at 22.1.6 against a lock at 22.2.3, and a package added since the last npm ci.
         Write(
             Lock(("node_modules/@angular/core", "22.2.3", null), ("node_modules/@angular/service-worker", "22.2.3", null), ("node_modules/rxjs", "7.8.2", null)),
             Lock(("node_modules/@angular/core", "22.1.6", null), ("node_modules/rxjs", "7.8.2", null)));

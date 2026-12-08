@@ -21,7 +21,7 @@ public sealed class FakeStackTests
         stack.Loaded.ShouldBeFalse();
     }
 
-    // #261: a Playwright rerun on a reused host met the last run's load; the load-run test ends on a Down for that.
+    // A Playwright rerun on a reused host would meet the last run's load; the load-run test ends on a Down for that.
     [Fact]
     public void A_down_ends_the_load_inside_the_window()
     {

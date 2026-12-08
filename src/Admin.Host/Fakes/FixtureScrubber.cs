@@ -3,24 +3,18 @@ using System.Text.RegularExpressions;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// What never reaches a fixture: a JWT, a bearer credential, an <c>Authorization</c> header's value or every value of its array, a token
-/// response's token fields, a bare token or API key, and a password or client secret in a JSON body or a form. Every recorded byte passes
-/// through <see cref="Scrub"/> before it is written, and FixtureGateTests runs <see cref="Findings"/> over every
-/// file under <c>Fakes/</c>, so a fixture is clean exactly when scrubbing would leave it unchanged. Each rule
-/// skips a value already scrubbed, which is what makes that equivalence hold.
-/// <para>
-/// Free text cannot say where a secret ends, and no parser changes that, so these shapes still leave part of one
-/// behind, each chosen over mangling what is not a secret (#153): a URL password of digits and then <c>/</c>, <c>?</c>,
-/// <c>#</c>, a bracket, a comma or an angle reads as a port; a bare form or connection-string value holding a double
-/// quote keeps what follows it; an unterminated quote takes the run only to <c>;</c>, <c>&amp;</c> or whitespace; and a
-/// quoted value closed by a quote and then a space and other characters reads as an opening quote. A test pins each of
-/// the first three.
-/// </para>
+/// What never reaches a fixture. Each rule names a credential's shape and skips one already scrubbed, so a fixture is
+/// clean exactly when <see cref="Scrub"/> would leave it unchanged. Every recorded byte passes through it before it is
+/// written, and FixtureGateTests runs <see cref="Findings"/> over every file under <c>Fakes/</c>.
 /// </summary>
 public static partial class FixtureScrubber
 {
     public const string Scrubbed = "<scrubbed>";
 
+    // Free text cannot say where a secret ends, so these shapes keep part of one rather than mangle what is not: a URL
+    // password of digits and then a delimiter reads as a port; a bare form value holding a double quote keeps what
+    // follows it; an unterminated quote takes the run only to a semicolon, an ampersand or whitespace. A test pins each
+    // of the three. A quoted value closed by a quote, then a space and other characters, reads as an opening quote.
     private static readonly (string Name, Func<string, string> Apply)[] Rules =
     [
         ("a JWT", text => Jwt().Replace(text, Scrubbed)),

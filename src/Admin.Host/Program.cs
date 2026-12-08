@@ -29,7 +29,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder.Configuration.AddAdminSources(args);
 
 // Last, so it beats every source above: preferHostingUrls pinned false keeps
-// the code's loopback listener over any hosting url configuration names (#620);
+// the code's loopback listener over any hosting url configuration names;
 // LoopbackBind says why the other keys it pins are only best effort.
 builder.Configuration.AddInMemoryCollection(LoopbackBind.PinnedHostingKeys);
 builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminOptions.Section));
@@ -395,7 +395,7 @@ if (spaFiles is not null)
 await app.StartAsync();
 
 // The bind as Kestrel made it, not as configured: an address off loopback stops
-// the host before it serves on it any longer than the start took (#620).
+// the host before it serves on it any longer than the start took.
 IReadOnlyList<string> wide = LoopbackBind.NonLoopback(app.Urls);
 if (wide.Count > 0)
 {

@@ -9,7 +9,7 @@ using Shouldly;
 namespace Admin.Host.Tests.Assistant;
 
 /// <summary>
-/// The admin's redactor and its one exemption (AI assistant design §10, #465): a realm user still on the password the
+/// The admin's redactor and its one exemption (AI assistant design §10): a realm user still on the password the
 /// realm export publishes for it is not a secret, so its name survives; any other password is redacted as given.
 /// </summary>
 public sealed class AdminRedactorTests(AdminHostFactory factory) : IClassFixture<AdminHostFactory>, IDisposable

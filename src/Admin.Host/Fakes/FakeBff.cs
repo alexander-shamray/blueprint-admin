@@ -7,16 +7,9 @@ using Admin.Host.Config;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// The BFF itself, for a request sent to <see cref="AdminOptions.BffUrl"/> rather than through the gateway. Recorded from
-/// the live service on 2026-10-18 (run-locally.md, "Call the BFF directly (no gateway)"; #136): the BFF validates the
-/// bearer token itself, so a request with none is a 401 carrying <c>WWW-Authenticate: Bearer</c>; a path it does not
-/// serve is a 404 problem; and an order read answers the body the gateway's <c>/bff/v1</c> route forwards byte for byte.
-/// The gateway's <c>web-bff</c> route only strips <c>/bff</c> (<see cref="Api.GatewayRoutes"/>), so each <c>/v1</c> path
-/// is answered as <see cref="FakeGateway"/> answers its <c>/bff</c> twin. Every answer carries the BFF's own
-/// <c>X-Correlation-Id</c>, the caller's when it sent one, and every problem body a <c>correlationId</c> of that value.
-/// Left out of the recording: a problem's <c>instance</c> and <c>traceId</c> members and its RFC 9110 section anchor,
-/// which the fakes' shared problem shape omits on every host, and the gateway path's <c>Vary</c> header, which the
-/// direct one did not carry anyway.
+/// The BFF itself, for a request sent to <see cref="AdminOptions.BffUrl"/> rather than through the gateway, as recorded
+/// live on 2026-10-18 (run-locally.md, "Call the BFF directly (no gateway)"). A problem's <c>instance</c>,
+/// <c>traceId</c> and RFC section anchor are left out, as the fakes' shared problem shape omits them on every host.
 /// </summary>
 internal static class FakeBff
 {
@@ -43,6 +36,7 @@ internal static class FakeBff
         return await WithCorrelationId(response, correlationId, cancellationToken);
     }
 
+    /// <summary>The BFF validates the bearer token itself, so a request with none is its own 401.</summary>
     private static HttpResponseMessage Unauthorized()
     {
         HttpResponseMessage response = FakeHttp.Problem(HttpStatusCode.Unauthorized, "Unauthorized");
@@ -51,7 +45,10 @@ internal static class FakeBff
         return response;
     }
 
-    /// <summary>The gateway's answer for the same path under <c>/bff</c>; the request is put back as it came.</summary>
+    /// <summary>
+    /// The gateway's answer for the same path under <c>/bff</c>, a prefix its route only strips
+    /// (<see cref="Api.GatewayRoutes"/>); the request is put back as it came.
+    /// </summary>
     private static HttpResponseMessage AsGatewayTwin(HttpRequestMessage request, FakeOrders orders, AdminOptions options)
     {
         Uri direct = request.RequestUri!;

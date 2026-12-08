@@ -110,11 +110,10 @@ public sealed class Ipv4FirstConnectTests
 
         IReadOnlyList<Reachability> result = await probe.ProbeAsync(TestContext.Current.CancellationToken);
 
-        // The probe's deadline is two seconds and an IPv6 fallback on Windows costs about that (#371), so
-        // without the fix the targets land at the deadline and read down: the Up assertion is what fails
-        // there. A fallback that finished just under the deadline would pass it, but no wall-clock bound sits
-        // beside it: one failed on a loaded runner with a correct probe (#420). On a runner that refuses ::1
-        // at once the assertion cannot tell the two orders apart, which is what the ordering test above is for.
+        // The probe's deadline is two seconds and an IPv6 fallback on Windows costs about that, so without the
+        // IPv4-first order the targets read down. A fallback just under the deadline would pass, but a wall-clock
+        // bound beside this would fail a correct probe on a loaded runner. On a runner that refuses ::1 at once the
+        // assertion cannot tell the two orders apart, which is what the ordering test above is for.
         result.ShouldAllBe(r => r.Up);
     }
 
