@@ -57,7 +57,10 @@ public sealed class DriftCoverageTests
         ["src/Admin.Web/src/app/features/erasure/erasure-run.ts"] = typeof(LiteralDriftTests),
         ["src/Admin.Web/src/app/features/logs/compose-services.ts"] = typeof(ComposeDriftTests),
         ["src/Admin.Web/src/app/features/runbooks/game-day-lines.ts"] = typeof(GameDayDriftTests),
+        ["src/Admin.Web/src/app/features/scenario/scenario-image.ts"] = typeof(ObjectStoreDriftTests),
         ["src/Admin.Web/src/app/features/scenario/scenario-run.ts"] = typeof(LiteralDriftTests),
+        ["src/Admin.Web/src/app/features/scenario/scenario-saga.ts"] = typeof(LiteralDriftTests),
+        ["src/Admin.Web/src/app/features/scenario/scenario-verdicts.ts"] = typeof(LiteralDriftTests),
     };
 
     /// <summary>

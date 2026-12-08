@@ -200,9 +200,9 @@ public sealed partial class LiteralDriftTests
         view.ShouldContain("string CurrentState,");
         view.ShouldContain("DateTimeOffset StartedAt,");
         view.ShouldContain("string? CancelReason)");
-        ScenarioRun().ShouldContain("typeof o['currentState'] !== 'string' || typeof o['startedAt'] !== 'string'");
-        ScenarioRun().ShouldContain("const reason = o['cancelReason'];");
-        ScenarioRun().ShouldContain("saga: 'ordering:GetOrderSagaState'");
+        Scenario("saga").ShouldContain("typeof o['currentState'] !== 'string' || typeof o['startedAt'] !== 'string'");
+        Scenario("saga").ShouldContain("const reason = o['cancelReason'];");
+        Scenario("run").ShouldContain("saga: 'ordering:GetOrderSagaState'");
     }
 
     /// <summary>
@@ -239,7 +239,7 @@ public sealed partial class LiteralDriftTests
         }
 
         List<(string?, string[], string[])> copied = [.. Regex.Matches(
-                ScenarioRun(),
+                Scenario("saga"),
                 @"\[(?<state>null|'[A-Za-z]+'), \[(?<rest>[^\]]*)\], \[(?<ahead>[^\]]*)\]\],")
             .Select(m => (
                 m.Groups["state"].Value == "null" ? null : m.Groups["state"].Value.Trim('\''),
@@ -278,7 +278,7 @@ public sealed partial class LiteralDriftTests
         string[] declared = [.. ConstantValue().Matches(outcomes).Select(m => m.Groups["value"].Value)];
 
         declared.ShouldNotBeEmpty("CancelOutcomes no longer declares string constants this test can read");
-        ArrayLiteral(ScenarioRun(), "CANCELLATIONS").ShouldBe(declared, ignoreOrder: true);
+        ArrayLiteral(Scenario("verdicts"), "CANCELLATIONS").ShouldBe(declared, ignoreOrder: true);
     }
 
     /// <summary>
@@ -294,7 +294,7 @@ public sealed partial class LiteralDriftTests
 
         constants.ShouldNotBeEmpty("TemplateKeys no longer declares string constants this test can read");
 
-        string[] table = ArrayLiteral(ScenarioRun(), "MAIL_EVENTS");
+        string[] table = ArrayLiteral(Scenario("verdicts"), "MAIL_EVENTS");
         string[] templates = [.. table.Select(e => e.Split('=')[0])];
         templates.ShouldBe(constants.Keys, ignoreOrder: true);
 
@@ -320,7 +320,7 @@ public sealed partial class LiteralDriftTests
 
         string[] members = [.. TimelineMember().Matches(record.Groups["members"].Value).Select(m => m.Groups[1].Value.ToLowerInvariant())];
 
-        ArrayLiteral(ScenarioRun(), "TIMELINE_STEPS").ShouldBe(members);
+        ArrayLiteral(Scenario("verdicts"), "TIMELINE_STEPS").ShouldBe(members);
     }
 
     /// <summary>
@@ -337,8 +337,8 @@ public sealed partial class LiteralDriftTests
         detail.Groups["members"].Value.ShouldContain("string Status,");
         detail.Groups["members"].Value.ShouldContain("OrderTimeline Timeline,");
         detail.Groups["members"].Value.ShouldContain("DateTimeOffset AsOf,");
-        ScenarioRun().ShouldContain("typeof o['status'] !== 'string' || typeof o['asOf'] !== 'string'");
-        ScenarioRun().ShouldContain("const t = o['timeline'];");
+        Scenario("verdicts").ShouldContain("typeof o['status'] !== 'string' || typeof o['asOf'] !== 'string'");
+        Scenario("verdicts").ShouldContain("const t = o['timeline'];");
     }
 
     [Fact]
@@ -371,7 +371,7 @@ public sealed partial class LiteralDriftTests
 
         hop.ShouldContain("public static readonly TimeSpan FulfilmentTick");
         hop.ShouldContain("public static readonly TimeSpan TrackingPollInterval");
-        ScenarioRun().ShouldContain("`CarrierHop.FulfilmentTick`, `CarrierHop.TrackingPollInterval`");
+        Scenario("run").ShouldContain("`CarrierHop.FulfilmentTick`, `CarrierHop.TrackingPollInterval`");
     }
 
     [Fact]
@@ -463,8 +463,10 @@ public sealed partial class LiteralDriftTests
 
     private static JsonDocument RealmExport() => JsonDocument.Parse(Backend.Read("deploy", "compose", "keycloak", "realm-export.json"));
 
-    private static string ScenarioRun() =>
-        File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Web", "src", "app", "features", "scenario", "scenario-run.ts"));
+    /// <summary>The SPA's <c>scenario-PART.ts</c>.</summary>
+    private static string Scenario(string part) =>
+        File.ReadAllText(Path.Combine(
+            Backend.AdminRoot, "src", "Admin.Web", "src", "app", "features", "scenario", $"scenario-{part}.ts"));
 
     /// <summary>The single-quoted strings of a TypeScript <c>const NAME … = [ … ];</c>, in order.</summary>
     private static string[] ArrayLiteral(string source, string name)
