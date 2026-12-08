@@ -111,14 +111,15 @@ Three further asks shape the design more than the first version does:
 - FakePlatform is first-class: the assistant works with no credential and no
   network against the fake provider, and the Playwright smoke covers the panel.
 - Exact pins only; each version at least two weeks old when pinned; the
-  lockfile in the same commit. The backend's own assistant packages (§13)
-  are exempt from the age rule. They are first-party, built and reviewed in
-  a repository the operator owns, and the rule guards against third-party
-  releases, so a core fix would gain nothing from waiting two weeks.
+  lockfile in the same commit. The assistant's own packages (§13),
+  `blueprint-backend`'s and `blueprint-frontend`'s, are exempt from the age
+  rule. They are first-party, built and reviewed in repositories the operator
+  owns, and the rule guards against third-party releases, so a fix in one
+  would gain nothing from waiting two weeks.
   Warnings stop the build; no `#pragma`.
 - Angular 22 standalone, zoneless, signals, `inject()` at field level.
 - Every fact keeps one owner: the protocol's owner is the core's C# types,
-  the TypeScript mirror cites them, and a shared golden file pins the JSON
+  the browser client's types follow them, and a shared golden file pins the JSON
   both sides read and write (§14). The owner sits in this repository until
   blueprint-backend#1346 publishes the core, and in `blueprint-backend`
   from then on (§13).
@@ -128,7 +129,7 @@ Three further asks shape the design more than the first version does:
 ```
 Browser (any client)                   Host (any host)                         Provider
 ─────────────────────                  ──────────────────────────              ─────────────
-assistant-client.ts  ──POST/GET /api──► endpoints (Admin.Host/Assistant)
+blueprint-assistant  ──POST/GET /api──► endpoints (Admin.Host/Assistant)
  · protocol types                        │
  · SSE reader                            ▼
  · client-tool registry ◄─client_tool─  AssistantSession (Common.Assistant)  ──► IAssistantProvider
@@ -145,7 +146,8 @@ assistant-panel (Angular)                · history (append-only)               
 | Anthropic adapter | blueprint-backend's `Common.Assistant.Anthropic` package; `src/Admin.Assistant.Anthropic/` until phase 6 | the core and the official `Anthropic` NuGet package |
 | Host wiring | `src/Admin.Host/Assistant/` | endpoints, options, the admin's tool sources, the redactor |
 | Fake provider | `src/Admin.Host/Fakes/FakeAssistantProvider.cs` and its scripts | the core |
-| Browser client | `src/Admin.Web/src/app/assistant/` — `protocol.ts`, `assistant-client.ts` and `client-tools.ts` import nothing from Angular; `assistant-panel.ts` is the Angular view | `/api/assistant` only |
+| Browser client | blueprint-frontend's `@alexander-shamray/blueprint-assistant` package: the protocol's types, the client and the client-tool registry (§13) | the base path its user gives it |
+| Console's side of it | `src/Admin.Web/src/app/assistant/` — `assistant-service.ts` holds the conversation and registers the client tools; `assistant-panel.ts` is the Angular view | `/api/assistant` only |
 
 The core's names avoid the admin's vocabulary on purpose: it says "client",
 "catalogue" and "tool source", never "screen", "widget" or "stack". The
@@ -742,7 +744,7 @@ live where both the console and the platform can use it. The operator chose
 | Piece | Lives in | How others get it |
 |---|---|---|
 | Core and Anthropic adapter, and the protocol: its C# types and §14's golden JSON files | this repository until blueprint-backend#1346 publishes it, then `blueprint-backend` as building blocks | NuGet packages from GitHub Packages, pinned exactly |
-| Browser client (`protocol.ts`, `assistant-client.ts`, and `client-tools.ts`'s registry mechanism, not the tools it registers) | each Angular client keeps its own, until *The browser client becomes a package* below | copied, cited and drift-checked against the backend's golden files, as `GatewayRoutes` and `PlatformQueues` already are |
+| Browser client (the protocol's types, the client and the client-tool registry, not the tools it registers) | `blueprint-frontend`; a copy in each Angular client until #1068 | an npm package from GitHub Packages, pinned exactly; its types held to the backend's golden files here |
 | Tool sources, redactor, catalogue, client tools, panel, fake provider | each host and each client | not shared |
 
 The reasons for this split:
@@ -784,37 +786,24 @@ at once. A core change the console needs in that window goes to the
 backend. From then on, a change to the core is a backend PR and a version
 bump here, as the spec's rule against editing a sibling requires.
 
-**The browser client becomes a package (amended by #1068).** The reason
-above against an npm package was the publishing path it would add.
+**The browser client is a package (amended by #1068).** The reason above
+against an npm package was the publishing path it would add.
 `blueprint-frontend` has since built that path for a second client and
-publishes its copy as `@alexander-shamray/blueprint-assistant`, so the console
-is to depend on it and delete `protocol.ts`, `assistant-client.ts`,
-`client-tools.ts` and `assistant-testing.ts`, with the client's spec. The
-golden files and `protocol.spec.ts` stay, the spec reading the package's
-types: they hold those types to the `Common.Assistant` version this host runs,
-which the package knows nothing of.
+publishes the browser client as `@alexander-shamray/blueprint-assistant`, so
+the console depends on it and keeps no copy. A change the console needs in it
+is a `blueprint-frontend` PR and a version bump here, as with the core. Three
+things follow:
 
-Until then the console keeps its copy, for one reason: the first published
-version would lose behaviour the console has. A reload whose read fails says
-nothing, a start over during the first message leaves a conversation on the
-host, a Stop that reached no host reads as a failed read, and a Stop that
-fails twice alike is not shown anew. The change is the package's
-(alexander-shamray/blueprint-frontend#837), since nothing in a sibling is
-edited from here, and wrapping the package to put them back would keep a
-second client. Once a version with them is published, the move needs:
-
-- the package and its peer `@alexander-shamray/blueprint-core`, pinned exactly;
-  the peer comes for a transport over `HttpClient` the console does not use,
-  since its host has no login and the client takes `fetch` and an
-  `EventSource` instead;
-- the `@alexander-shamray` scope's registry in `src/Admin.Web/.npmrc`, its
-  token read from `GITHUB_PACKAGES_TOKEN` as `nuget.config` reads it;
-- that token on each `npm ci` of the SPA in `.github/workflows/`, an npm
-  registry in `.github/dependabot.yml`, and Read for this repository on both
-  packages, which the owner grants.
-
-It costs a token for every `npm ci` of the SPA, which needs none today, and an
-Angular major that moves only once the package has moved.
+- **The golden files and `protocol.spec.ts` stay**, the spec reading the
+  package's types: they hold those types to the `Common.Assistant` version this
+  host runs, which the package knows nothing of.
+- **The console passes the client `fetch` and takes the browser's
+  `EventSource`**, since its host has no login. The package's transport over
+  `HttpClient` is not used, and its peer `@alexander-shamray/blueprint-core`
+  is installed for that transport alone.
+- **`npm ci` of the SPA needs `GITHUB_PACKAGES_TOKEN`**, which
+  `src/Admin.Web/.npmrc` reads as `nuget.config` does, and an Angular major
+  moves only once the package has moved.
 
 **The web client's side**:
 
@@ -849,11 +838,15 @@ not this note's.
   route is `404`, and no provider or SDK client is resolved from the
   container.
 - **Protocol**: one golden JSON file per event and body, read by a host test
-  and a Vitest spec, so the C# owner and the TypeScript mirror cannot drift.
-- **SPA (Vitest)**: the client parses events, runs a client tool and posts its
-  result, resumes; after a reload it redraws from the conversation read and
-  follows from its `lastEventId`; the panel streams, shows a refusal,
-  cancels, holds no timer when hidden; every registry entry has `help`.
+  and a Vitest spec, so the C# owner and the browser client's types cannot
+  drift.
+- **Browser client (Vitest, in `blueprint-frontend` beside the package since
+  #1068)**: it parses events, runs a client tool and posts its result,
+  resumes; after a reload it redraws from the conversation read and follows
+  from its `lastEventId`.
+- **SPA (Vitest)**: the panel streams, shows a refusal, cancels, holds no
+  timer when hidden; the client tools the console registers; every registry
+  entry has `help`.
 - **Languages**: the language rule and the turn's context ride in the latest
   user message, and a locale change leaves the prefix byte-identical.
   Every code a client receives has a translated message in every shipped

@@ -1,3 +1,4 @@
+import { AssistantStatus, ClientToolRegistry } from '@alexander-shamray/blueprint-assistant';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -15,8 +16,6 @@ import {
   PANEL_PINNED_KEY,
   catalogue,
 } from './assistant-service';
-import { ClientToolRegistry } from './client-tools';
-import { AssistantStatus } from './protocol';
 
 const anthropic: AssistantStatus = { enabled: true, provider: 'anthropic', model: 'claude-opus-5-5', reason: null };
 
