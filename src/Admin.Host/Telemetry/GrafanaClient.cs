@@ -116,9 +116,9 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
         foreach (JsonElement stream in root.GetProperty("data").GetProperty("result").EnumerateArray())
         {
             JsonElement labels = stream.GetProperty("stream");
-            string service = labels.TryGetProperty("service_name", out JsonElement serviceElement) ? serviceElement.GetString() ?? "" : "";
-            string? level = labels.TryGetProperty("severity_text", out JsonElement levelElement) ? levelElement.GetString() : null;
-            string? traceId = labels.TryGetProperty("trace_id", out JsonElement traceIdElement) ? traceIdElement.GetString() : null;
+            string service = StringIn(labels, "service_name") ?? "";
+            string? level = StringIn(labels, "severity_text");
+            string? traceId = StringIn(labels, "trace_id");
 
             foreach (JsonElement value in stream.GetProperty("values").EnumerateArray())
             {
@@ -195,12 +195,10 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
 
         foreach (JsonElement series in root.GetProperty("data").GetProperty("result").EnumerateArray())
         {
-            JsonElement metric = series.GetProperty("metric");
-            string service = metric.TryGetProperty("service_name", out JsonElement serviceElement) ? serviceElement.GetString() ?? "" : "";
+            string service = StringIn(series.GetProperty("metric"), "service_name") ?? "";
             string? text = series.GetProperty("value")[1].GetString();
-            double? value = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed)
-                ? parsed
-                : null;
+            bool isNumber = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed);
+            double? value = isNumber && double.IsFinite(parsed) ? parsed : null;
 
             samples.Add(new PrometheusSample(service, value));
         }
@@ -209,10 +207,8 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     }
 
     /// <summary>
-    /// The alerting rules Prometheus loaded, through the same datasource proxy: its documented
-    /// <c>/api/v1/rules?type=alert</c>. These are Prometheus's rules, not Grafana-managed ones, so Grafana's own
-    /// alerting API would list none of them (backend#502). A Prometheus that loaded nothing answers an empty list, which
-    /// is a reachable state and not the same as one that did not answer.
+    /// The alerting rules Prometheus loaded: its own, which Grafana's alerting API does not list. One that
+    /// loaded none answers an empty list, which is reachable and not the same as no answer.
     /// </summary>
     public async Task<RulesResult> RulesAsync(CancellationToken cancellationToken)
     {
@@ -256,7 +252,10 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     }
 
     private static string? StringIn(JsonElement rule, string map, string key) =>
-        rule.TryGetProperty(map, out JsonElement values) && values.TryGetProperty(key, out JsonElement value) ? value.GetString() : null;
+        rule.TryGetProperty(map, out JsonElement values) ? StringIn(values, key) : null;
+
+    private static string? StringIn(JsonElement values, string key) =>
+        values.TryGetProperty(key, out JsonElement value) ? value.GetString() : null;
 
     /// <summary>One read of a datasource through Grafana's proxy: the answer, or the reason there is none.</summary>
     private async Task<(T? Answer, string? Error)> ProxyAsync<T>(
