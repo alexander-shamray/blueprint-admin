@@ -8,6 +8,15 @@ from test_sweep_slices import REPO, Sweep, git, listed, parse, run_bash, setUpMo
 
 BUDGET = 240000
 LOCKFILE = "src/Admin.Web/package-lock.json"
+SCOPE = "@alexander-shamray/"
+
+
+def registry_of(name, entry):
+    """Where a lockfile entry may come from: the owner's scope from GitHub Packages alone, the rest from npm's."""
+    package = entry.get("name", name.rpartition("node_modules/")[2])
+    if isinstance(package, str) and package.startswith(SCOPE):
+        return f"https://npm.pkg.github.com/download/{package}/"
+    return "https://registry.npmjs.org/"
 
 
 def lockfile_faults(text):
@@ -31,7 +40,7 @@ def lockfile_faults(text):
         if name == "" or entry.get("link") is True:
             continue
         resolved = entry.get("resolved")
-        if "resolved" in entry and not (isinstance(resolved, str) and resolved.startswith("https://registry.npmjs.org/")):
+        if "resolved" in entry and not (isinstance(resolved, str) and resolved.startswith(registry_of(name, entry))):
             faults.append(f"resolved off the registry: {name}")
         integrity = entry.get("integrity")
         if not (isinstance(integrity, str) and integrity.startswith("sha512-")) and entry.get("inBundle") is not True:
@@ -63,6 +72,25 @@ class TheLockfile(unittest.TestCase):
     def test_an_off_registry_url_is_a_fault(self):
         faults = self.faults(**{**self.GOOD, "resolved": "https://example.test/a.tgz"})
         self.assertEqual(["resolved off the registry: node_modules/a"], faults)
+
+    def test_the_owners_scope_comes_from_github_packages_and_nothing_else_does(self):
+        npm, github = "https://registry.npmjs.org/", "https://npm.pkg.github.com/download/"
+        ours, theirs = "node_modules/@alexander-shamray/a", "node_modules/b"
+        cases = [
+            (ours, {"resolved": f"{github}@alexander-shamray/a/1.0.0/abc"}, True),
+            (f"{theirs}/{ours}", {"resolved": f"{github}@alexander-shamray/a/1.0.0/abc"}, True),
+            (ours, {"resolved": f"{npm}@alexander-shamray/a/-/a-1.0.0.tgz"}, False),
+            (ours, {"resolved": f"{github}@alexander-shamray/other/1.0.0/abc"}, False),
+            (ours, {"resolved": f"{github}@somebody/a/1.0.0/abc"}, False),
+            (theirs, {"resolved": f"{github}@alexander-shamray/a/1.0.0/abc"}, False),
+            (theirs, {"name": "@alexander-shamray/a", "resolved": f"{github}@alexander-shamray/a/1.0.0/abc"}, True),
+            (theirs, {"name": "@alexander-shamray/a", "resolved": f"{npm}b/-/b-1.0.0.tgz"}, False),
+        ]
+        for name, entry, kept in cases:
+            with self.subTest(name=name, entry=entry):
+                entry = {**entry, "integrity": "sha512-AAAA"}
+                faults = lockfile_faults(json.dumps({"lockfileVersion": 3, "packages": {"": {}, name: entry}}))
+                self.assertEqual([] if kept else [f"resolved off the registry: {name}"], faults)
 
     def test_a_missing_or_weak_integrity_is_a_fault(self):
         for integrity in ({"integrity": "sha1-AAAA"}, {"integrity": None}):
