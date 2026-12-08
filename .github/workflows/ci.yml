@@ -5,13 +5,10 @@ on:
     branches: [main]
   pull_request:
 
-# The host restores the assistant's core from blueprint-backend's packages on
-# GitHub Packages (nuget.config), which asks for a token even for a public
-# package. The job's own token reads them, because both packages grant this
-# repository Read under Manage Actions access; no secret is stored. It is
-# handed, as GITHUB_PACKAGES_TOKEN, only to the steps that restore, the SPA's
-# `npm ci` among them, for blueprint-frontend's packages on the same registry
-# (AI assistant design §13).
+# The assistant's packages are on GitHub Packages (nuget.config, AI assistant
+# design §13), which asks for a token even for a public one. The job's own reads
+# them, since each grants this repository Read under Manage Actions access, and
+# only the steps that restore get it, as GITHUB_PACKAGES_TOKEN.
 permissions:
   contents: read
   packages: read
