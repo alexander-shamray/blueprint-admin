@@ -5,7 +5,7 @@ using Shouldly;
 namespace Admin.Host.Tests.Drift;
 
 /// <summary>
-/// The SPA's copy of the assistant protocol's golden files (<c>protocol.ts</c> cites them) against their owner, the
+/// The SPA's copy of the assistant protocol's golden files (<c>protocol.spec.ts</c> reads them) against their owner, the
 /// <c>Common.Assistant</c> package's under <c>src/BuildingBlocks/Common.Assistant/Protocol/golden/</c>, both ways. A
 /// changed golden file on the backend's main fails here before a package carrying it is pinned; the host's
 /// <see cref="ProtocolGoldenTests"/> hold the same copy to the version that is.

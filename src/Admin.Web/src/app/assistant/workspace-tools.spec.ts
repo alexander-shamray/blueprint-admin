@@ -1,6 +1,6 @@
+import { ClientToolRegistry } from '@alexander-shamray/blueprint-assistant';
 import { builtInWidgets } from '../workspace/built-in-pages';
 import { Page, WidgetInstance } from '../workspace/workspace-types';
-import { ClientToolRegistry } from './client-tools';
 import { WorkspaceToolsHost, findPage, findWidget, findWidgetType, registerWorkspaceTools } from './workspace-tools';
 
 const page = (

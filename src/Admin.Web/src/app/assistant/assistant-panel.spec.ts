@@ -1,11 +1,16 @@
+import {
+  AssistantStatus,
+  ConversationState,
+  EMPTY_CONVERSATION,
+  STATUS_REASONS,
+  TURN_END_REASONS,
+} from '@alexander-shamray/blueprint-assistant';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { routes } from '../app.routes';
-import { EMPTY_CONVERSATION, ConversationState } from './assistant-client';
 import { AssistantPanel, END_REASON_TEXT, STATUS_REASON_TEXT, toolLabel } from './assistant-panel';
 import { AssistantService } from './assistant-service';
-import { AssistantStatus, STATUS_REASONS, TURN_END_REASONS } from './protocol';
 
 function stub() {
   const added = signal<string[]>([]);
@@ -57,6 +62,16 @@ describe('AssistantPanel', () => {
       'The answer was not stopped: the host broke',
     );
     expect([...element.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Stop')).toBe(true);
+  });
+
+  it('says in an alert that the conversation could not be read', async () => {
+    const assistant = stub();
+    assistant.state.set({ ...EMPTY_CONVERSATION, problem: { code: 'unreachable', detail: 'the host broke' } });
+    const { element } = await render(assistant);
+
+    expect(element.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+      'The console could not read the conversation: the host broke',
+    );
   });
 
   it('names the provider the questions go to', async () => {
