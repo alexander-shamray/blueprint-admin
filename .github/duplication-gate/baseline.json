@@ -1,0 +1,43 @@
+{
+  "slices": {
+    "host": {
+      "files": [
+        "src/Admin.Host/**/*.cs",
+        "src/Admin.Mcp/**/*.cs"
+      ],
+      "duplicated_lines": 10
+    },
+    "host-tests": {
+      "files": [
+        "tests/**/*.cs"
+      ],
+      "duplicated_lines": 171
+    },
+    "web": {
+      "files": [
+        "src/Admin.Web/**/*.ts",
+        "src/Admin.Web/**/*.html",
+        "src/Admin.Web/**/*.css",
+        "src/Admin.Web/**/*.scss",
+        "src/Admin.Web/**/*.js",
+        "src/Admin.Web/**/*.mjs"
+      ],
+      "except": [
+        "src/Admin.Web/e2e/**",
+        "src/Admin.Web/**/*.spec.ts",
+        "src/Admin.Web/**/*-testing.ts",
+        "src/Admin.Web/**/*.test.mjs"
+      ],
+      "duplicated_lines": 25
+    },
+    "web-tests": {
+      "files": [
+        "src/Admin.Web/e2e/**/*.ts",
+        "src/Admin.Web/src/**/*.spec.ts",
+        "src/Admin.Web/src/**/*-testing.ts",
+        "src/Admin.Web/scripts/**/*.test.mjs"
+      ],
+      "duplicated_lines": 427
+    }
+  }
+}
