@@ -97,7 +97,7 @@ public sealed partial class WorkstationDoctor(
     }
 
     /// <summary>
-    /// Whether <c>npm start</c> will compile (#369): a <c>node_modules</c> left from an older lock fails <c>ng serve</c> with
+    /// Whether <c>npm start</c> will compile: a <c>node_modules</c> left from an older lock fails <c>ng serve</c> with
     /// errors that read as a broken frontend <c>main</c>. The reading is <see cref="FrontendInstall"/>'s, the same one Start
     /// is refused on; a lock that could not be compared is Unknown, never a guess.
     /// </summary>

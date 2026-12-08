@@ -3,11 +3,9 @@ using Admin.Host.Jobs;
 namespace Admin.Host.Frontend;
 
 /// <summary>
-/// The reference client as the Stack screen sees it: the last <c>npm start</c>
-/// job, running or exited, the last device build beside it, and whether the clone's <c>node_modules</c> is usable:
-/// <see cref="FrontendStatus.InstallProblem"/> says why not, and is null while it is (#369).
-/// Whether port 5173 answers is the <c>client</c> entry of the stack's
-/// reachability, not repeated here.
+/// The reference client as the Stack screen sees it: the last <c>npm start</c> job, running or exited, the last device
+/// build, and why the clone's <c>node_modules</c> is not usable, null while it is. Whether port 5173 answers is the
+/// <c>client</c> entry of the stack's reachability, not repeated here.
 /// </summary>
 public sealed record FrontendStatus(JobSummary? Job, bool Installed, JobSummary? DeviceJob, string? InstallProblem = null);
 

@@ -30,14 +30,9 @@ public sealed record InstallReading(InstallState State, string Detail)
 public delegate InstallReading InstallReader(string frontendDir);
 
 /// <summary>
-/// Whether the frontend clone's <c>node_modules</c> is the one its <c>package-lock.json</c> describes (#369).
-/// <c>Start</c> used to check that the directory existed, and an install left from an older lock passed: <c>ng serve</c>
-/// then failed with dozens of compile errors that read as a broken frontend <c>main</c>. npm writes
-/// <c>node_modules/.package-lock.json</c> beside what it installs, in the lock file's own shape, so the two are
-/// compared by the version of every package: a file's age is not the question, because a checkout touches the lock
-/// without changing it. A package the lock lists that the install lacks is a difference unless the lock marks it
-/// optional (a platform's own binaries); an installed package the lock does not list is not, because npm may keep
-/// extraneous ones. The console never runs <c>npm ci</c> itself (spec §2.1); this only makes the reason visible.
+/// Whether the clone's <c>node_modules</c> is the one its <c>package-lock.json</c> describes (spec §5.3). One left from
+/// an older lock fails <c>ng serve</c> with errors that read as a broken frontend <c>main</c>. Versions are compared,
+/// not the files' age, because a checkout touches the lock without changing it.
 /// </summary>
 public static class FrontendInstall
 {
