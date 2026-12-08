@@ -747,7 +747,8 @@ export function tallyMail(view: MailListView, orderId: string): MailTally[] {
   return [...tallies.values()];
 }
 
-export type MailVerdict =
+/** What one read shows of a step that polls: what it waits for, not yet, or a reason that waiting cannot change. */
+export type PollVerdict =
   { kind: 'reached'; detail: string } | { kind: 'waiting'; detail: string } | { kind: 'failed'; reason: string };
 
 /**
@@ -756,7 +757,7 @@ export type MailVerdict =
  * message for an event the script does not expect fails the step too. Missing ones are waited out, since the send worker is
  * asynchronous. A sink that cannot be read fails it: it never reads as a run that sent nothing.
  */
-export function mailVerdict(view: MailListView, orderId: string, expected: readonly string[]): MailVerdict {
+export function mailVerdict(view: MailListView, orderId: string, expected: readonly string[]): PollVerdict {
   if (!view.reachable) {
     return {
       kind: 'failed',
@@ -797,9 +798,6 @@ export function mailVerdict(view: MailListView, orderId: string, expected: reado
   return { kind: 'reached', detail: $localize`One message for each event the order raised: ${said}:said:.` };
 }
 
-export type ReviewVerdict =
-  { kind: 'reached'; detail: string } | { kind: 'waiting'; detail: string } | { kind: 'failed'; reason: string };
-
 /**
  * Whether Ordering has logged the order as flagged for review for `reason` (run-locally.md: `Order <id> flagged for review:
  * <reason>.`, found in Loki by the order id). The host reads Loki by the order's own id, so the lines are this order's;
@@ -807,7 +805,7 @@ export type ReviewVerdict =
  * failure on its own: an order may be flagged more than once, so it is said and the wait goes on. Only a Loki that could
  * not be asked fails the step, because then nothing can be judged.
  */
-export function reviewVerdict(view: ReviewFlagView, reason: string, placedAt: number): ReviewVerdict {
+export function reviewVerdict(view: ReviewFlagView, reason: string, placedAt: number): PollVerdict {
   if (!view.reachable) {
     return {
       kind: 'failed',
@@ -838,16 +836,13 @@ export function reviewVerdict(view: ReviewFlagView, reason: string, placedAt: nu
   };
 }
 
-export type ReservationVerdict =
-  { kind: 'reached'; detail: string } | { kind: 'waiting'; detail: string } | { kind: 'failed'; reason: string };
-
 /**
  * Whether Inventory holds the stock for the order (run-locally.md: the reservation read, `status: Reserved`). A 404 is the
  * reservation not yet made, and another status is the reservation not yet done with (`Pending`) or already past it; both are
  * said and waited out until the cap. Anything else, a 401, a 403 or a 5xx, or a 200 that is not a reservation, ends the step as the
  * platform answered it, since waiting cannot change it.
  */
-export function reservationVerdict(status: number, body: string): ReservationVerdict {
+export function reservationVerdict(status: number, body: string): PollVerdict {
   if (status === 404) {
     return {
       kind: 'waiting',
@@ -878,9 +873,6 @@ export function reservationVerdict(status: number, body: string): ReservationVer
   return { kind: 'waiting', detail: $localize`Last read: the reservation is ${seen}:state:, not Reserved yet.` };
 }
 
-export type CarrierVerdict =
-  { kind: 'reached'; detail: string } | { kind: 'waiting'; detail: string } | { kind: 'failed'; reason: string };
-
 /**
  * What the simulator's log must show of an order placed since `since` (ms), by the outcome its code scripts (run-locally.md):
  * `refused` one booking answered 422; `down` repeated bookings, each 503; `slow` repeated bookings of one shipment, each
@@ -893,7 +885,7 @@ export function carrierVerdict(
   bookings: readonly CarrierEntry[],
   polls: readonly CarrierEntry[],
   since: number,
-): CarrierVerdict {
+): PollVerdict {
   const mine = bookings.filter((b) => b.at >= since).sort((a, b) => a.at - b.at);
   if (mine.length === 0) {
     return { kind: 'waiting', detail: $localize`The carrier has not been asked to book this order yet.` };
