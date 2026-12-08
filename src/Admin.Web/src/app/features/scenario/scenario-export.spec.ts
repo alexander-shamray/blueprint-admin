@@ -1,6 +1,6 @@
 import { BrokerQueue, QueuesView, TraceView } from '../../core/host/host-types';
 import { BODY_LIMIT, ExportInput, MAIL_OMITTED, buildExport } from './scenario-export';
-import { StepView } from './scenario-runner';
+import { StepView } from './scenario-calls';
 
 function step(partial: Partial<StepView> & { key: StepView['key'] }): StepView {
   return {
