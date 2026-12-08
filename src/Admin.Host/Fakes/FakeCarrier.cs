@@ -16,7 +16,7 @@ internal static partial class FakeCarrier
 {
     public static HttpResponseMessage Find(HttpRequestMessage request, FakeOrders orders)
     {
-        JsonElement? body = Body(request);
+        JsonElement? body = FakeHttp.Body(request);
         string method = body?.Get("Methods") is { ValueKind: JsonValueKind.Array } methods && methods.GetArrayLength() > 0 ? methods[0].GetString() ?? "" : "";
         string path = Pattern(body, "Path");
         string content = Pattern(body, "Body");
@@ -39,28 +39,6 @@ internal static partial class FakeCarrier
             && matchers[0].Get("Pattern") is { ValueKind: JsonValueKind.String } pattern
             ? pattern.GetString() ?? ""
             : "";
-
-    private static JsonElement? Body(HttpRequestMessage request)
-    {
-        if (request.Content is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            using JsonDocument document = JsonDocument.Parse(request.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-
-            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static JsonElement? Get(this JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value) ? value : null;
 
     [GeneratedRegex(@"^/v1/shipments/crr_(?<code>SIM-[A-Z]+)(-(?<order>[^/]+))?/events$")]
     private static partial Regex FeedPath();

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Mime;
 using System.Text;
+using System.Text.Json;
 using Admin.Host.Config;
 
 namespace Admin.Host.Fakes;
@@ -82,4 +83,32 @@ internal static class FakeHttp
                 Encoding.UTF8,
                 MediaTypeNames.Application.ProblemJson),
         };
+
+    /// <summary>
+    /// The request's JSON object, or null where there is none or it is not one. The body is a string already in memory
+    /// on this path, so the read does not wait on anything.
+    /// </summary>
+    public static JsonElement? Body(HttpRequestMessage request)
+    {
+        if (request.Content is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            string body = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            using JsonDocument document = JsonDocument.Parse(body);
+
+            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>One member of an object, or null where the element is not an object or lacks it.</summary>
+    public static JsonElement? Get(this JsonElement element, string name) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value) ? value : null;
 }
