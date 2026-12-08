@@ -37,8 +37,10 @@ a named exception in its test, citing the issue that removes it.
 ## SPA
 
 Commands run in `src/Admin.Web`. `bash .claude/scripts/npm-checks.sh` `cd`s
-there. `npm ci` from the lockfile, never `npm install`. A fresh worktree has
-no `node_modules`; the first check fails on a missing `ng`.
+there. `npm ci` from the lockfile, never `npm install`; it needs
+`GITHUB_PACKAGES_TOKEN` for the assistant's browser client (README,
+*Prerequisites*). A fresh worktree has no `node_modules`; the first check
+fails on a missing `ng`.
 
 `npm run lint` also runs `npm run i18n:check`: `ng extract-i18n` into
 `.i18n-check/`, then `scripts/check-translations.mjs`, which fails when
@@ -89,7 +91,7 @@ The assistant's protocol is pinned by golden JSON files its owner,
 blueprint-backend's `Common.Assistant` package, keeps under
 `src/BuildingBlocks/Common.Assistant/Protocol/golden/`. They are copied to
 `src/Admin.Web/src/app/assistant/golden/`, and three tests hold the copy:
-`protocol.spec.ts` the TypeScript mirror to it, the host's
+`protocol.spec.ts` the browser client package's types to it, the host's
 `ProtocolGoldenTests` the pinned package's records to it, and the drift
 job's `AssistantProtocolDriftTests` it to the pinned backend commit. So a
 field changed on one side alone fails, and a golden file the backend changes
@@ -97,7 +99,7 @@ fails the drift job, on the pull request that bumps the pin, before a
 package carrying it is pinned. A new body or event is
 a new golden file: copied here, the C# test fails one it does not pin, but
 `protocol.spec.ts` imports each file by name, so the new one is added there
-by hand.
+by hand. The client's own tests are blueprint-frontend's, beside the package.
 
 Most of FakePlatform's fixtures are recordings; `FixtureRecordings` names
 which, and why each of the rest is written by hand. To re-record, bring the
