@@ -26,6 +26,7 @@ import {
   REVIEW_POLL_MS,
   REVIEW_WATCH_MS,
   CarrierEntry,
+  PollVerdict,
   SagaRead,
   SagaWord,
   SCRIPTS,
@@ -533,41 +534,20 @@ export class ScenarioRunner {
     const since = this.placedAt;
     const waiting = $localize`Waiting for the carrier simulator's log to show ${carrier.code}:code:: reading it every ${CARRIER_POLL_MS / 1000}:poll: s for up to ${CARRIER_WATCH_MS / 1000}:cap: s, from when the order was placed.`;
     this.patch(key, { state: 'running', request: `${bookings.method} ${bookings.url}`, detail: waiting });
+    const late = (last: string) => $localize`Not shown after ${CARRIER_WATCH_MS / 1000}:cap: s. ${last}:last:`;
 
-    const deadline = Date.now() + CARRIER_WATCH_MS;
-
-    for (;;) {
+    return this.poll(key, { every: CARRIER_POLL_MS, cap: CARRIER_WATCH_MS, waiting, late }, async () => {
       const found = await this.findInCarrierLog(key, bookings, bookingBody);
-      // A Cancel while a read was in flight ends the step without another read or wait; the later wait cannot see it.
-      if (found === null || this.cancelled) return false;
+      // A Cancel while a read was in flight ends the step without another read.
+      if (found === null || this.cancelled) return null;
       let feed: CarrierEntry[] = [];
       if (carrier.outcome === 'strange' && polls) {
         const read = await this.findInCarrierLog(key, polls, withFeedOrder(polls.exampleBody ?? '', orderId));
-        if (read === null || this.cancelled) return false;
+        if (read === null) return null;
         feed = read;
       }
-
-      const v = carrierVerdict(carrier.outcome, found, feed, since);
-      if (v.kind === 'reached') {
-        this.patch(key, { state: 'ok', detail: v.detail });
-        return true;
-      }
-      if (v.kind === 'failed') {
-        this.patch(key, { state: 'failed', detail: v.reason });
-        return false;
-      }
-      if (Date.now() >= deadline) {
-        this.patch(key, {
-          state: 'failed',
-          detail: $localize`Not shown after ${CARRIER_WATCH_MS / 1000}:cap: s. ${v.detail}:last:`,
-        });
-        return false;
-      }
-      this.patch(key, { detail: `${waiting} ${v.detail}` });
-
-      await firstValueFrom(timer(CARRIER_POLL_MS).pipe(takeUntil(this.stopped)), { defaultValue: undefined });
-      if (this.cancelled) return false;
-    }
+      return carrierVerdict(carrier.outcome, found, feed, since);
+    });
   }
 
   /**
@@ -583,42 +563,18 @@ export class ScenarioRunner {
     const key: StepKey = 'flagged';
     const waiting = $localize`Waiting for Ordering to log the order as flagged for review as ${review.reason}:reason:: reading it every ${REVIEW_POLL_MS / 1000}:poll: s for up to ${REVIEW_WATCH_MS / 1000}:cap: s.`;
     this.patch(key, { state: 'running', request: `GET /api/review/${orderId}`, detail: waiting });
+    const late = (last: string) => $localize`Not logged after ${REVIEW_WATCH_MS / 1000}:cap: s. ${last}:last:`;
 
-    const deadline = Date.now() + REVIEW_WATCH_MS;
-
-    for (;;) {
+    return this.poll(key, { every: REVIEW_POLL_MS, cap: REVIEW_WATCH_MS, waiting, late }, async () => {
       let view: ReviewFlagView;
       try {
         view = await firstValueFrom(this.host.reviewFlags(orderId));
       } catch (e: unknown) {
-        if (this.cancelled) return false;
-        this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
-        return false;
+        if (!this.cancelled) this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
+        return null;
       }
-      // A Cancel while the read was in flight ends the step without another wait.
-      if (this.cancelled) return false;
-
-      const v = reviewVerdict(view, review.reason, this.placedAt);
-      if (v.kind === 'reached') {
-        this.patch(key, { state: 'ok', detail: v.detail });
-        return true;
-      }
-      if (v.kind === 'failed') {
-        this.patch(key, { state: 'failed', detail: v.reason });
-        return false;
-      }
-      if (Date.now() >= deadline) {
-        this.patch(key, {
-          state: 'failed',
-          detail: $localize`Not logged after ${REVIEW_WATCH_MS / 1000}:cap: s. ${v.detail}:last:`,
-        });
-        return false;
-      }
-      this.patch(key, { detail: `${waiting} ${v.detail}` });
-
-      await firstValueFrom(timer(REVIEW_POLL_MS).pipe(takeUntil(this.stopped)), { defaultValue: undefined });
-      if (this.cancelled) return false;
-    }
+      return reviewVerdict(view, review.reason, this.placedAt);
+    });
   }
 
   /**
@@ -635,42 +591,18 @@ export class ScenarioRunner {
     const key: StepKey = 'mail';
     const waiting = $localize`Waiting for the send worker to mail the order's events: reading the mail sink every ${DRAIN_POLL_MS / 1000}:poll: s for up to ${DRAIN_WATCH_MS / 1000}:cap: s.`;
     this.patch(key, { state: 'running', request: 'GET /api/mail/messages', detail: waiting });
+    const late = (last: string) => $localize`Not all sent after ${DRAIN_WATCH_MS / 1000}:cap: s. ${last}:last:`;
 
-    const deadline = Date.now() + DRAIN_WATCH_MS;
-
-    for (;;) {
+    return this.poll(key, { every: DRAIN_POLL_MS, cap: DRAIN_WATCH_MS, waiting, late }, async () => {
       let view: MailListView;
       try {
         view = await firstValueFrom(this.host.mailMessages());
       } catch (e: unknown) {
-        if (this.cancelled) return false;
-        this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
-        return false;
+        if (!this.cancelled) this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
+        return null;
       }
-      // A Cancel while the read was in flight ends the step without another wait.
-      if (this.cancelled) return false;
-
-      const v = mailVerdict(view, orderId, expected);
-      if (v.kind === 'reached') {
-        this.patch(key, { state: 'ok', detail: v.detail });
-        return true;
-      }
-      if (v.kind === 'failed') {
-        this.patch(key, { state: 'failed', detail: v.reason });
-        return false;
-      }
-      if (Date.now() >= deadline) {
-        this.patch(key, {
-          state: 'failed',
-          detail: $localize`Not all sent after ${DRAIN_WATCH_MS / 1000}:cap: s. ${v.detail}:last:`,
-        });
-        return false;
-      }
-      this.patch(key, { detail: `${waiting} ${v.detail}` });
-
-      await firstValueFrom(timer(DRAIN_POLL_MS).pipe(takeUntil(this.stopped)), { defaultValue: undefined });
-      if (this.cancelled) return false;
-    }
+      return mailVerdict(view, orderId, expected);
+    });
   }
 
   /**
@@ -686,18 +618,35 @@ export class ScenarioRunner {
     const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'orderId']: orderId }, {});
     const waiting = $localize`Waiting for Inventory to reserve the stock: reading the reservation every ${RESERVATION_POLL_MS / 1000}:poll: s for up to ${RESERVATION_WATCH_MS / 1000}:cap: s.`;
     this.patch(key, { state: 'running', correlationId, request: `${read.method} ${url}`, detail: waiting });
-
-    const deadline = Date.now() + RESERVATION_WATCH_MS;
+    const late = (last: string) => $localize`Not reserved after ${RESERVATION_WATCH_MS / 1000}:cap: s. ${last}:last:`;
     let sentUnderId = false;
 
-    for (;;) {
+    return this.poll(key, { every: RESERVATION_POLL_MS, cap: RESERVATION_WATCH_MS, waiting, late }, async () => {
       const result = await this.exchange(key, read.method, url, '', identity, correlationId, sentUnderId);
-      // A Cancel while the read was in flight ends the step without another wait.
-      if (result === null || this.cancelled) return false;
+      if (result === null || this.cancelled) return null;
       sentUnderId = true;
-
-      const v = reservationVerdict(result.status, result.body);
       this.patch(key, { status: result.status, body: result.body });
+      return reservationVerdict(result.status, result.body);
+    });
+  }
+
+  /**
+   * Reads every `every` ms until the verdict is reached or failed, or `cap` ms have passed, saying after each read what it
+   * last saw. `read` resolves to null once it has recorded a failure on the step, or on a Cancel: the poll then ends with no
+   * mark of its own.
+   */
+  private async poll(
+    key: StepKey,
+    { every, cap, waiting, late }: { every: number; cap: number; waiting: string; late: (last: string) => string },
+    read: () => Promise<PollVerdict | null>,
+  ): Promise<boolean> {
+    const deadline = Date.now() + cap;
+
+    for (;;) {
+      const v = await read();
+      // A Cancel while the read was in flight ends the step without another wait.
+      if (v === null || this.cancelled) return false;
+
       if (v.kind === 'reached') {
         this.patch(key, { state: 'ok', detail: v.detail });
         return true;
@@ -707,15 +656,12 @@ export class ScenarioRunner {
         return false;
       }
       if (Date.now() >= deadline) {
-        this.patch(key, {
-          state: 'failed',
-          detail: $localize`Not reserved after ${RESERVATION_WATCH_MS / 1000}:cap: s. ${v.detail}:last:`,
-        });
+        this.patch(key, { state: 'failed', detail: late(v.detail) });
         return false;
       }
       this.patch(key, { detail: `${waiting} ${v.detail}` });
 
-      await firstValueFrom(timer(RESERVATION_POLL_MS).pipe(takeUntil(this.stopped)), { defaultValue: undefined });
+      await firstValueFrom(timer(every).pipe(takeUntil(this.stopped)), { defaultValue: undefined });
       if (this.cancelled) return false;
     }
   }
