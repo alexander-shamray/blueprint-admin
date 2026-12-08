@@ -1,5 +1,5 @@
 import { QueuesView, TraceView } from '../../core/host/host-types';
-import { SagaStrip, pairingText, sagaText } from './scenario-run';
+import { SagaStrip, pairingText, sagaText } from './scenario-saga';
 import type { StepView } from './scenario-runner';
 
 /** The most characters of one step's body the document carries; the Scenario page has the rest. */

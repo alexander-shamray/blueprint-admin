@@ -1,6 +1,6 @@
 import { Component, inject, input } from '@angular/core';
 import { ScenarioRunner } from '../scenario-runner';
-import { pairingText, sagaText } from '../scenario-run';
+import { pairingText, sagaText } from '../scenario-saga';
 
 /**
  * The Saga strip widget (widget-workspace spec §5.2, spec §5.13): the order's state as the run's watches last read it,

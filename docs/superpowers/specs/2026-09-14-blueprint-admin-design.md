@@ -1101,7 +1101,7 @@ not when it entered its state (backend#1093 asks for that column), so "last chan
 is the platform's stamp for the buyer's side and, for the saga's, when the console
 first saw it in that state, labelled as the console's clock. Which pairs agree is
 §9.6's table in blueprint-backend `09-messaging.md`, *Reading the saga's state*,
-copied as `SAGA_PAIRS` in `scenario-run.ts` and read against the document by a
+copied as `SAGA_PAIRS` in `scenario-saga.ts` and read against the document by a
 drift test: a pair in a row's own column *agrees*; one in its *ahead* column is the
 buyer's status running ahead of the saga until it has consumed the same event
 (*ahead*, said as that, with the stuck-saga runbook as the next read if it stays);
