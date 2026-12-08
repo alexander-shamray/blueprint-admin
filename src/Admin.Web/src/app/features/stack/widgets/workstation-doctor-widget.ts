@@ -2,6 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { HostClient } from '../../../core/host/host-client';
 import { hostErrorText } from '../../../core/host/host-error';
 import { DoctorView } from '../../../core/host/host-types';
+import { ChecksTable } from './checks-table';
 
 /**
  * The workstation doctor (spec §5.3): read once when the widget opens and again on request, not polled. Its reads are
@@ -9,11 +10,9 @@ import { DoctorView } from '../../../core/host/host-types';
  */
 @Component({
   selector: 'app-workstation-doctor-widget',
+  imports: [ChecksTable],
   templateUrl: './workstation-doctor-widget.html',
   styleUrl: './stack-widgets.css',
-  // Angular strips whitespace-only text nodes between adjacent <td>s by default, which runs the cells' text
-  // together; the specs assert on whitespace-collapsed row text.
-  preserveWhitespaces: true,
 })
 export class WorkstationDoctorWidget {
   private readonly host = inject(HostClient);
