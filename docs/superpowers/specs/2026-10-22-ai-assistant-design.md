@@ -797,11 +797,11 @@ which the package knows nothing of.
 Until then the console keeps its copy, for one reason: the first published
 version would lose behaviour the console has. A reload whose read fails says
 nothing, a start over during the first message leaves a conversation on the
-host, and a Stop that reached no host reads as a failed read. The change is
-the package's (alexander-shamray/blueprint-frontend#837), since nothing in a
-sibling is edited from here, and wrapping the package to put the three back
-would keep a second client. Once a version with them is published, the move
-needs:
+host, a Stop that reached no host reads as a failed read, and a Stop that
+fails twice alike is not shown anew. The change is the package's
+(alexander-shamray/blueprint-frontend#837), since nothing in a sibling is
+edited from here, and wrapping the package to put them back would keep a
+second client. Once a version with them is published, the move needs:
 
 - the package and its peer `@alexander-shamray/blueprint-core`, pinned exactly;
   the peer comes for a transport over `HttpClient` the console does not use,
