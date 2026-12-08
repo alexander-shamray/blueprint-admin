@@ -4,14 +4,10 @@
 # pull request.
 version: 2
 
-# The assistant's core and adapter restore from blueprint-backend's packages on
-# GitHub Packages (nuget.config's blueprint-backend source), which asks for a
-# token even for a public package. Dependabot runs outside the workflows, so
-# the job token ci.yml hands the restore never reaches it, and GitHub Packages
-# takes only a personal access token here. PACKAGES_READ_TOKEN is a Dependabot
-# secret holding a classic token with read:packages and nothing else. The same
-# token reads blueprint-frontend's npm packages. Its `scope` makes Dependabot
-# write its own .npmrc, since it cannot expand the variable ours would name.
+# GitHub Packages asks for a token even for a public package, and takes only a
+# personal one from Dependabot: PACKAGES_READ_TOKEN, a Dependabot secret holding
+# a classic token with read:packages alone. The npm registry's `scope` makes
+# Dependabot write its own .npmrc, as a committed one may name no variable.
 registries:
   blueprint-backend:
     type: nuget-feed
