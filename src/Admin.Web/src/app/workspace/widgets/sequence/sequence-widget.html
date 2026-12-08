@@ -1,37 +1,6 @@
-<section class="actions">
-  <form (ngSubmit)="submit()">
-    <input
-      name="correlationId"
-      i18n-aria-label
-      aria-label="Correlation id"
-      i18n-placeholder
-      placeholder="correlation id"
-      [ngModel]="correlationId()"
-      (ngModelChange)="correlationId.set($event)"
-    />
-    <label>
-      <ng-container i18n>Window</ng-container>
-      <select
-        name="window"
-        i18n-aria-label
-        aria-label="Window"
-        [ngModel]="shownWindow()"
-        (ngModelChange)="window.set($event)"
-      >
-        @for (w of windows; track w) {
-          <option [value]="w">{{ w }}</option>
-        }
-      </select>
-    </label>
-    <button class="draw" type="submit" [disabled]="loading()" i18n>Draw</button>
-    <button class="reload" type="button" [disabled]="loading() || !canReload()" (click)="reload()" i18n>
-      Reload
-    </button>
-    @if (following()) {
-      <span class="following" i18n>Follows the last Trace link</span>
-    }
-  </form>
-</section>
+<app-trace-form [load]="this">
+  <button class="draw" type="submit" [disabled]="loading()" i18n>Draw</button>
+</app-trace-form>
 
 @if (error(); as e) {
   <p class="error" role="alert">{{ e }}</p>
