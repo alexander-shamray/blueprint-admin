@@ -27,8 +27,8 @@ toolchains on a Windows checkout read the names.
 
 The duplication gate's `package.json` and `package-lock.json`, `HARNESS_PIN` in
 the gate, are outside the fence and class D's. A harness sync writes them, its
-body always says D, and `harness-drift` refuses any other change to them. Any
-other manifest under `.github/` still needs E.
+body always says D, and once one has, `harness-drift` refuses any other change
+to them. Any other manifest under `.github/` still needs E.
 
 The body carries exactly one row of each, or the run is refused with exit 2
 rather than judged. Half the metadata makes half the gate impossible, so a
