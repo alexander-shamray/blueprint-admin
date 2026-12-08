@@ -31,62 +31,45 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
             return new DatasourceUids(lokiUid, tempoUid, prometheusUid);
         }
 
-        AdminOptions o = options.Value;
-        string url = $"{o.GrafanaUrl.TrimEnd('/')}/api/datasources";
+        (DatasourceUids? found, string? error) = await GetAsync(
+            "api/datasources",
+            (status, _) => $"Grafana answered {status} for its datasource list.",
+            ReadUids,
+            cancellationToken);
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        lokiUid ??= found?.Loki;
+        tempoUid ??= found?.Tempo;
+        prometheusUid ??= found?.Prometheus;
+
+        return Cached(error);
+    }
+
+    private static DatasourceUids ReadUids(JsonElement root)
+    {
+        string? loki = null;
+        string? tempo = null;
+        string? prometheus = null;
+
+        foreach (JsonElement entry in root.EnumerateArray())
         {
-            return Cached($"Admin:GrafanaUrl '{o.GrafanaUrl}' is not an absolute http(s) URL.");
-        }
+            string? type = entry.GetProperty("type").GetString();
+            string? uid = entry.GetProperty("uid").GetString();
 
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(CallTimeout);
-
-        try
-        {
-            using HttpResponseMessage response = await http.GetAsync(uri, timeout.Token);
-            string body = await response.Content.ReadAsStringAsync(timeout.Token);
-
-            if (!response.IsSuccessStatusCode)
+            switch (type)
             {
-                return Cached($"Grafana answered {(int)response.StatusCode} for its datasource list.");
+                case "loki":
+                    loki = uid;
+                    break;
+                case "tempo":
+                    tempo = uid;
+                    break;
+                case "prometheus":
+                    prometheus = uid;
+                    break;
             }
-
-            using JsonDocument document = JsonDocument.Parse(body);
-
-            string? loki = null;
-            string? tempo = null;
-            string? prometheus = null;
-
-            foreach (JsonElement entry in document.RootElement.EnumerateArray())
-            {
-                string? type = entry.GetProperty("type").GetString();
-                string? uid = entry.GetProperty("uid").GetString();
-
-                switch (type)
-                {
-                    case "loki":
-                        loki = uid;
-                        break;
-                    case "tempo":
-                        tempo = uid;
-                        break;
-                    case "prometheus":
-                        prometheus = uid;
-                        break;
-                }
-            }
-
-            lokiUid ??= loki;
-            tempoUid ??= tempo;
-            prometheusUid ??= prometheus;
-
-            return Cached(null);
         }
-        catch (Exception e) when (IsUnreachable(e, cancellationToken))
-        {
-            return Cached(e.Message);
-        }
+
+        return new DatasourceUids(loki, tempo, prometheus);
     }
 
     private DatasourceUids Cached(string? error) => new(lokiUid, tempoUid, prometheusUid, error);
@@ -113,61 +96,39 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// </summary>
     public async Task<LokiResult> QueryAsync(string logQl, DateTimeOffset from, DateTimeOffset to, int limit, CancellationToken cancellationToken)
     {
-        (string? loki, string? error) = await UidAsync(u => u.Loki, cancellationToken);
-
-        if (loki is null)
-        {
-            return new LokiResult(false, error ?? "Grafana has no Loki datasource.", []);
-        }
-
-        AdminOptions o = options.Value;
         long start = from.ToUnixTimeMilliseconds() * 1_000_000L;
         long end = to.ToUnixTimeMilliseconds() * 1_000_000L;
-        string url = $"{o.GrafanaUrl.TrimEnd('/')}/api/datasources/proxy/uid/{loki}/loki/api/v1/query_range" +
-            $"?query={Uri.EscapeDataString(logQl)}&start={start}&end={end}&limit={limit}";
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        (List<LokiLine>? lines, string? error) = await ProxyAsync(
+            "Loki",
+            u => u.Loki,
+            $"loki/api/v1/query_range?query={Uri.EscapeDataString(logQl)}&start={start}&end={end}&limit={limit}",
+            ReadLines,
+            cancellationToken);
+
+        return new LokiResult(lines is not null, error, lines ?? []);
+    }
+
+    private static List<LokiLine> ReadLines(JsonElement root)
+    {
+        List<LokiLine> lines = [];
+
+        foreach (JsonElement stream in root.GetProperty("data").GetProperty("result").EnumerateArray())
         {
-            return new LokiResult(false, $"Admin:GrafanaUrl '{o.GrafanaUrl}' is not an absolute http(s) URL.", []);
-        }
+            JsonElement labels = stream.GetProperty("stream");
+            string service = labels.TryGetProperty("service_name", out JsonElement serviceElement) ? serviceElement.GetString() ?? "" : "";
+            string? level = labels.TryGetProperty("severity_text", out JsonElement levelElement) ? levelElement.GetString() : null;
+            string? traceId = labels.TryGetProperty("trace_id", out JsonElement traceIdElement) ? traceIdElement.GetString() : null;
 
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(CallTimeout);
-
-        try
-        {
-            using HttpResponseMessage response = await http.GetAsync(uri, timeout.Token);
-            string body = await response.Content.ReadAsStringAsync(timeout.Token);
-
-            if (!response.IsSuccessStatusCode)
+            foreach (JsonElement value in stream.GetProperty("values").EnumerateArray())
             {
-                return new LokiResult(false, $"Loki answered {(int)response.StatusCode}: {body}", []);
+                long ns = long.Parse(value[0].GetString()!, CultureInfo.InvariantCulture);
+                string message = value[1].GetString() ?? "";
+                lines.Add(new LokiLine(At(ns), service, level, message, traceId));
             }
-
-            using JsonDocument document = JsonDocument.Parse(body);
-            List<LokiLine> lines = [];
-
-            foreach (JsonElement stream in document.RootElement.GetProperty("data").GetProperty("result").EnumerateArray())
-            {
-                JsonElement labels = stream.GetProperty("stream");
-                string service = labels.TryGetProperty("service_name", out JsonElement serviceElement) ? serviceElement.GetString() ?? "" : "";
-                string? level = labels.TryGetProperty("severity_text", out JsonElement levelElement) ? levelElement.GetString() : null;
-                string? traceId = labels.TryGetProperty("trace_id", out JsonElement traceIdElement) ? traceIdElement.GetString() : null;
-
-                foreach (JsonElement value in stream.GetProperty("values").EnumerateArray())
-                {
-                    long ns = long.Parse(value[0].GetString()!, CultureInfo.InvariantCulture);
-                    string message = value[1].GetString() ?? "";
-                    lines.Add(new LokiLine(At(ns), service, level, message, traceId));
-                }
-            }
-
-            return new LokiResult(true, null, lines);
         }
-        catch (Exception e) when (IsUnreachable(e, cancellationToken))
-        {
-            return new LokiResult(false, e.Message, []);
-        }
+
+        return lines;
     }
 
     /// <summary>
@@ -176,61 +137,39 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// </summary>
     public async Task<TempoResult> TraceAsync(string traceIdHex, CancellationToken cancellationToken)
     {
-        (string? tempo, string? error) = await UidAsync(u => u.Tempo, cancellationToken);
+        (List<TempoSpan>? spans, string? error) = await ProxyAsync(
+            "Tempo",
+            u => u.Tempo,
+            $"api/traces/{Uri.EscapeDataString(traceIdHex)}",
+            ReadSpans,
+            cancellationToken);
 
-        if (tempo is null)
+        return new TempoResult(spans is not null, error, spans ?? []);
+    }
+
+    private static List<TempoSpan> ReadSpans(JsonElement root)
+    {
+        List<TempoSpan> spans = [];
+
+        foreach (JsonElement batch in root.GetProperty("batches").EnumerateArray())
         {
-            return new TempoResult(false, error ?? "Grafana has no Tempo datasource.", []);
-        }
+            string service = ServiceNameOf(batch);
 
-        AdminOptions o = options.Value;
-        string url = $"{o.GrafanaUrl.TrimEnd('/')}/api/datasources/proxy/uid/{tempo}/api/traces/{Uri.EscapeDataString(traceIdHex)}";
-
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return new TempoResult(false, $"Admin:GrafanaUrl '{o.GrafanaUrl}' is not an absolute http(s) URL.", []);
-        }
-
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(CallTimeout);
-
-        try
-        {
-            using HttpResponseMessage response = await http.GetAsync(uri, timeout.Token);
-            string body = await response.Content.ReadAsStringAsync(timeout.Token);
-
-            if (!response.IsSuccessStatusCode)
+            foreach (JsonElement scopeSpan in batch.GetProperty("scopeSpans").EnumerateArray())
             {
-                return new TempoResult(false, $"Tempo answered {(int)response.StatusCode}: {body}", []);
-            }
-
-            using JsonDocument document = JsonDocument.Parse(body);
-            List<TempoSpan> spans = [];
-
-            foreach (JsonElement batch in document.RootElement.GetProperty("batches").EnumerateArray())
-            {
-                string service = ServiceNameOf(batch);
-
-                foreach (JsonElement scopeSpan in batch.GetProperty("scopeSpans").EnumerateArray())
+                foreach (JsonElement span in scopeSpan.GetProperty("spans").EnumerateArray())
                 {
-                    foreach (JsonElement span in scopeSpan.GetProperty("spans").EnumerateArray())
-                    {
-                        TempoSpan? parsed = ParseSpan(span, service);
+                    TempoSpan? parsed = ParseSpan(span, service);
 
-                        if (parsed is not null)
-                        {
-                            spans.Add(parsed);
-                        }
+                    if (parsed is not null)
+                    {
+                        spans.Add(parsed);
                     }
                 }
             }
+        }
 
-            return new TempoResult(true, null, spans);
-        }
-        catch (Exception e) when (IsUnreachable(e, cancellationToken))
-        {
-            return new TempoResult(false, e.Message, []);
-        }
+        return spans;
     }
 
     /// <summary>
@@ -240,56 +179,33 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// </summary>
     public async Task<PrometheusResult> InstantQueryAsync(string promQl, CancellationToken cancellationToken)
     {
-        (string? prometheus, string? error) = await UidAsync(u => u.Prometheus, cancellationToken);
+        (List<PrometheusSample>? samples, string? error) = await ProxyAsync(
+            "Prometheus",
+            u => u.Prometheus,
+            $"api/v1/query?query={Uri.EscapeDataString(promQl)}",
+            ReadSamples,
+            cancellationToken);
 
-        if (prometheus is null)
+        return new PrometheusResult(samples is not null, error, samples ?? []);
+    }
+
+    private static List<PrometheusSample> ReadSamples(JsonElement root)
+    {
+        List<PrometheusSample> samples = [];
+
+        foreach (JsonElement series in root.GetProperty("data").GetProperty("result").EnumerateArray())
         {
-            return new PrometheusResult(false, error ?? "Grafana has no Prometheus datasource.", []);
+            JsonElement metric = series.GetProperty("metric");
+            string service = metric.TryGetProperty("service_name", out JsonElement serviceElement) ? serviceElement.GetString() ?? "" : "";
+            string? text = series.GetProperty("value")[1].GetString();
+            double? value = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed)
+                ? parsed
+                : null;
+
+            samples.Add(new PrometheusSample(service, value));
         }
 
-        AdminOptions o = options.Value;
-        string url = $"{o.GrafanaUrl.TrimEnd('/')}/api/datasources/proxy/uid/{prometheus}/api/v1/query" +
-            $"?query={Uri.EscapeDataString(promQl)}";
-
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            return new PrometheusResult(false, $"Admin:GrafanaUrl '{o.GrafanaUrl}' is not an absolute http(s) URL.", []);
-        }
-
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(CallTimeout);
-
-        try
-        {
-            using HttpResponseMessage response = await http.GetAsync(uri, timeout.Token);
-            string body = await response.Content.ReadAsStringAsync(timeout.Token);
-
-            if (!response.IsSuccessStatusCode)
-            {
-                return new PrometheusResult(false, $"Prometheus answered {(int)response.StatusCode}: {body}", []);
-            }
-
-            using JsonDocument document = JsonDocument.Parse(body);
-            List<PrometheusSample> samples = [];
-
-            foreach (JsonElement series in document.RootElement.GetProperty("data").GetProperty("result").EnumerateArray())
-            {
-                JsonElement metric = series.GetProperty("metric");
-                string service = metric.TryGetProperty("service_name", out JsonElement serviceElement) ? serviceElement.GetString() ?? "" : "";
-                string? text = series.GetProperty("value")[1].GetString();
-                double? value = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed)
-                    ? parsed
-                    : null;
-
-                samples.Add(new PrometheusSample(service, value));
-            }
-
-            return new PrometheusResult(true, null, samples);
-        }
-        catch (Exception e) when (IsUnreachable(e, cancellationToken))
-        {
-            return new PrometheusResult(false, e.Message, []);
-        }
+        return samples;
     }
 
     /// <summary>
@@ -300,19 +216,89 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// </summary>
     public async Task<RulesResult> RulesAsync(CancellationToken cancellationToken)
     {
-        (string? prometheus, string? error) = await UidAsync(u => u.Prometheus, cancellationToken);
+        (List<AlertRule>? rules, string? error) = await ProxyAsync(
+            "Prometheus",
+            u => u.Prometheus,
+            "api/v1/rules?type=alert",
+            ReadRules,
+            cancellationToken);
 
-        if (prometheus is null)
+        return new RulesResult(rules is not null, error, rules ?? []);
+    }
+
+    private static List<AlertRule> ReadRules(JsonElement root)
+    {
+        List<AlertRule> rules = [];
+
+        foreach (JsonElement group in root.GetProperty("data").GetProperty("groups").EnumerateArray())
         {
-            return new RulesResult(false, error ?? "Grafana has no Prometheus datasource.", []);
+            string groupName = group.GetProperty("name").GetString() ?? "";
+
+            foreach (JsonElement rule in group.GetProperty("rules").EnumerateArray())
+            {
+                if (rule.GetProperty("type").GetString() != "alerting")
+                {
+                    continue;
+                }
+
+                rules.Add(new AlertRule(
+                    rule.GetProperty("name").GetString() ?? "",
+                    groupName,
+                    rule.GetProperty("state").GetString() ?? "",
+                    rule.GetProperty("health").GetString() ?? "",
+                    StringIn(rule, "labels", "severity"),
+                    StringIn(rule, "annotations", "summary"),
+                    rule.TryGetProperty("alerts", out JsonElement alerts) ? alerts.GetArrayLength() : 0));
+            }
         }
 
-        AdminOptions o = options.Value;
-        string url = $"{o.GrafanaUrl.TrimEnd('/')}/api/datasources/proxy/uid/{prometheus}/api/v1/rules?type=alert";
+        return rules;
+    }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+    private static string? StringIn(JsonElement rule, string map, string key) =>
+        rule.TryGetProperty(map, out JsonElement values) && values.TryGetProperty(key, out JsonElement value) ? value.GetString() : null;
+
+    /// <summary>One read of a datasource through Grafana's proxy: the answer, or the reason there is none.</summary>
+    private async Task<(T? Answer, string? Error)> ProxyAsync<T>(
+        string datasource,
+        Func<DatasourceUids, string?> pick,
+        string path,
+        Func<JsonElement, T> read,
+        CancellationToken cancellationToken)
+        where T : class
+    {
+        (string? uid, string? error) = await UidAsync(pick, cancellationToken);
+
+        if (uid is null)
         {
-            return new RulesResult(false, $"Admin:GrafanaUrl '{o.GrafanaUrl}' is not an absolute http(s) URL.", []);
+            return (null, error ?? $"Grafana has no {datasource} datasource.");
+        }
+
+        return await GetAsync(
+            $"api/datasources/proxy/uid/{uid}/{path}",
+            (status, body) => $"{datasource} answered {status}: {body}",
+            read,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// GETs <paramref name="path"/> under <c>Admin:GrafanaUrl</c>. <paramref name="read"/> runs inside
+    /// the catch, so an answer of the wrong shape is an error too, and it must return nothing that
+    /// still reads the document, which is disposed here.
+    /// </summary>
+    private async Task<(T? Answer, string? Error)> GetAsync<T>(
+        string path,
+        Func<int, string, string> refusal,
+        Func<JsonElement, T> read,
+        CancellationToken cancellationToken)
+        where T : class
+    {
+        string grafana = options.Value.GrafanaUrl;
+
+        if (!Uri.TryCreate($"{grafana.TrimEnd('/')}/{path}", UriKind.Absolute, out Uri? uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return (null, $"Admin:GrafanaUrl '{grafana}' is not an absolute http(s) URL.");
         }
 
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -325,44 +311,18 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
 
             if (!response.IsSuccessStatusCode)
             {
-                return new RulesResult(false, $"Prometheus answered {(int)response.StatusCode}: {body}", []);
+                return (null, refusal((int)response.StatusCode, body));
             }
 
             using JsonDocument document = JsonDocument.Parse(body);
-            List<AlertRule> rules = [];
 
-            foreach (JsonElement group in document.RootElement.GetProperty("data").GetProperty("groups").EnumerateArray())
-            {
-                string groupName = group.GetProperty("name").GetString() ?? "";
-
-                foreach (JsonElement rule in group.GetProperty("rules").EnumerateArray())
-                {
-                    if (rule.GetProperty("type").GetString() != "alerting")
-                    {
-                        continue;
-                    }
-
-                    rules.Add(new AlertRule(
-                        rule.GetProperty("name").GetString() ?? "",
-                        groupName,
-                        rule.GetProperty("state").GetString() ?? "",
-                        rule.GetProperty("health").GetString() ?? "",
-                        StringIn(rule, "labels", "severity"),
-                        StringIn(rule, "annotations", "summary"),
-                        rule.TryGetProperty("alerts", out JsonElement alerts) ? alerts.GetArrayLength() : 0));
-                }
-            }
-
-            return new RulesResult(true, null, rules);
+            return (read(document.RootElement), null);
         }
         catch (Exception e) when (IsUnreachable(e, cancellationToken))
         {
-            return new RulesResult(false, e.Message, []);
+            return (null, e.Message);
         }
     }
-
-    private static string? StringIn(JsonElement rule, string map, string key) =>
-        rule.TryGetProperty(map, out JsonElement values) && values.TryGetProperty(key, out JsonElement value) ? value.GetString() : null;
 
     /// <summary>
     /// Every failure this client can turn into a <c>Reachable: false</c> state rather than throw to
