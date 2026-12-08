@@ -9,7 +9,9 @@ on:
 # GitHub Packages (nuget.config), which asks for a token even for a public
 # package. The job's own token reads them, because both packages grant this
 # repository Read under Manage Actions access; no secret is stored. It is
-# handed, as GITHUB_PACKAGES_TOKEN, only to the steps that restore.
+# handed, as GITHUB_PACKAGES_TOKEN, only to the steps that restore, the SPA's
+# `npm ci` among them, for blueprint-frontend's packages on the same registry
+# (AI assistant design §13).
 permissions:
   contents: read
   packages: read
@@ -136,6 +138,8 @@ jobs:
           npm install -g "$pm"
           npm --version
       - run: npm ci
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # High and critical only, dev dependencies included: the same toolchain runs on a developer's machine beside the
       # realm passwords, and this is where an advisory in it is caught. Dependabot security updates (a repository
       # setting) open the fix; docs/testing.md says what to do when there is none.
@@ -184,6 +188,8 @@ jobs:
           npm --version
       - run: npm ci
         working-directory: src/Admin.Web
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run build
         working-directory: src/Admin.Web
       - run: npm run e2e -- --shard=${{ matrix.shard }}/3

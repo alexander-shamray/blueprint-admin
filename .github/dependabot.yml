@@ -9,16 +9,25 @@ version: 2
 # token even for a public package. Dependabot runs outside the workflows, so
 # the job token ci.yml hands the restore never reaches it, and GitHub Packages
 # takes only a personal access token here. PACKAGES_READ_TOKEN is a Dependabot
-# secret holding a classic token with read:packages and nothing else.
+# secret holding a classic token with read:packages and nothing else. The same
+# token reads blueprint-frontend's npm packages. Its `scope` makes Dependabot
+# write its own .npmrc, since it cannot expand the variable ours would name.
 registries:
   blueprint-backend:
     type: nuget-feed
     url: https://nuget.pkg.github.com/alexander-shamray/index.json
     token: ${{secrets.PACKAGES_READ_TOKEN}}
+  blueprint-frontend:
+    type: npm-registry
+    url: https://npm.pkg.github.com
+    scope: '@alexander-shamray'
+    token: ${{secrets.PACKAGES_READ_TOKEN}}
 
 updates:
   - package-ecosystem: npm
     directory: /src/Admin.Web
+    registries:
+      - blueprint-frontend
     schedule:
       interval: weekly
     groups:
@@ -27,6 +36,11 @@ updates:
         patterns:
           - '@angular/*'
           - '@angular-devkit/*'
+      # The assistant names core as a peer at exactly its own version.
+      blueprint:
+        applies-to: version-updates
+        patterns:
+          - '@alexander-shamray/*'
 
   # Directory.Packages.props is the central pin file; Dependabot reads it from
   # the root. Each group takes minor and patch only, so a major still arrives
