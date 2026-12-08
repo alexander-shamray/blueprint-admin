@@ -19,16 +19,23 @@ import { DRAIN_POLL_MS, DRAIN_WATCH_MS, UUID } from '../api/api-client';
 import { TraceRead, buildExport } from './scenario-export';
 import { buildUrl, withFreshCommandId } from '../api/request-builder';
 import {
+  idFrom,
+  hasField,
+  hasShippingPostalCode,
+  withCarrierCode,
+  withFeedOrder,
+  withField,
+  withProductId,
+  withShippingPostalCode,
+} from './scenario-bodies';
+import { imageFault, thumbnailFrom, uploadFrom } from './scenario-image';
+import {
   CARRIER_POLL_MS,
   CARRIER_WATCH_MS,
   RESERVATION_POLL_MS,
   RESERVATION_WATCH_MS,
   REVIEW_POLL_MS,
   REVIEW_WATCH_MS,
-  CarrierEntry,
-  PollVerdict,
-  SagaRead,
-  SagaWord,
   SCRIPTS,
   SCRIPT_KEYS,
   STEP_TITLES,
@@ -38,31 +45,23 @@ import {
   StepKey,
   WATCHING_FOR,
   WatchKey,
+  resolveOperations,
+  stepCorrelationId,
+} from './scenario-run';
+import { SagaRead, SagaWord, sagaStrip, sagaWord } from './scenario-saga';
+import {
+  CarrierEntry,
+  PollVerdict,
   carrierEntries,
   carrierVerdict,
-  idFrom,
-  imageFault,
   orderRead,
   reservationVerdict,
-  resolveOperations,
-  sagaStrip,
-  sagaWord,
   reviewVerdict,
   secondsBetween,
-  stepCorrelationId,
-  thumbnailFrom,
-  uploadFrom,
   verdict,
-  hasField,
-  hasShippingPostalCode,
   mailVerdict,
   isAlreadyShipped,
-  withCarrierCode,
-  withFeedOrder,
-  withField,
-  withProductId,
-  withShippingPostalCode,
-} from './scenario-run';
+} from './scenario-verdicts';
 
 export type StepState = 'pending' | 'running' | 'ok' | 'failed' | 'skipped';
 

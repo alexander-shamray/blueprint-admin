@@ -1,45 +1,41 @@
 import { ApiCatalogView, ApiOperation, MailListView, ReviewFlagView } from '../../core/host/host-types';
 import {
-  CarrierEntry,
-  OrderRead,
-  SCENARIO_OPERATIONS,
-  SCRIPTS,
-  SagaRead,
-  SagaWord,
-  STALL_AFTER_MS,
-  carrierEntries,
-  carrierVerdict,
-  headerOf,
   idFrom,
   hasShippingPostalCode,
-  imageFault,
-  isAlreadyShipped,
-  isWatch,
-  mailEvent,
-  mailVerdict,
-  orderRead,
-  pairing,
-  pairingText,
-  reservationVerdict,
-  resolveOperations,
-  reviewVerdict,
-  roleOf,
-  sagaStrip,
-  sagaText,
-  sagaWord,
-  secondsBetween,
-  tallyMail,
-  stepCorrelationId,
-  thumbnailFrom,
-  uploadFrom,
-  verdict,
   hasField,
   withCarrierCode,
   withFeedOrder,
   withField,
   withProductId,
   withShippingPostalCode,
-} from './scenario-run';
+} from './scenario-bodies';
+import { headerOf, imageFault, thumbnailFrom, uploadFrom } from './scenario-image';
+import { SCENARIO_OPERATIONS, SCRIPTS, isWatch, resolveOperations, roleOf, stepCorrelationId } from './scenario-run';
+import {
+  SagaRead,
+  SagaWord,
+  STALL_AFTER_MS,
+  pairing,
+  pairingText,
+  sagaStrip,
+  sagaText,
+  sagaWord,
+} from './scenario-saga';
+import {
+  CarrierEntry,
+  OrderRead,
+  carrierEntries,
+  carrierVerdict,
+  isAlreadyShipped,
+  mailEvent,
+  mailVerdict,
+  orderRead,
+  reservationVerdict,
+  reviewVerdict,
+  secondsBetween,
+  tallyMail,
+  verdict,
+} from './scenario-verdicts';
 
 function op(id: string, available = true): ApiOperation {
   const [source, name] = id.split(':');
