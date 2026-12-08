@@ -239,7 +239,8 @@ read it mechanically. The payload's helper reads no lockfile, so
 `.harness/sweep-rows.tsv` gives it, and the duplication gate's, a `samples` row,
 which counts a file with no fence unread, and `TheLockfile` in
 `.claude/scripts/test_sweep_slices_admin.py` holds every tracked lockfile to the
-two promises instead: every `resolved` on the npm registry over https, and a
+two promises instead: every `resolved` on the npm registry over https, but for
+the owner's scope, which comes from GitHub Packages and nowhere else, and a
 sha512 on every entry that is not a link, bundled or the root. A sweep run no
 longer refuses on a fault; the `harness` job does.
 
