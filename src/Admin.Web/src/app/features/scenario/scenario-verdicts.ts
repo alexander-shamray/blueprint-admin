@@ -234,7 +234,7 @@ export function reservationVerdict(status: number, body: string): PollVerdict {
 /**
  * What the simulator's log must show of an order placed since `since` (ms), by the outcome its code scripts
  * (run-locally.md). The order's own booking is the first logged since then, and its retries share its `shipmentId`.
- * The log has no order id: only the filter's marker tells apart another run's order to the same code at that time.
+ * A booking carries no order id: only the filter's marker tells apart another run's order to the same code at that time.
  */
 export function carrierVerdict(
   outcome: CarrierOutcome,
