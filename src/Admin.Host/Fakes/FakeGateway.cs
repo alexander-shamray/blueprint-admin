@@ -222,7 +222,9 @@ internal static partial class FakeGateway
         return (method, hasId, reissue) switch
         {
             ("POST", false, _) when route.Groups["id"].Value == "" =>
-                Body(request)?.Get("subjectId") is { ValueKind: JsonValueKind.String } subject && Guid.TryParse(subject.GetString(), out Guid subjectId) && subjectId != Guid.Empty
+                FakeHttp.Body(request)?.Get("subjectId") is { ValueKind: JsonValueKind.String } subject
+                && Guid.TryParse(subject.GetString(), out Guid subjectId)
+                && subjectId != Guid.Empty
                     ? FakeHttp.Json(HttpStatusCode.OK, $"\"{erasures.Raise(subjectId)}\"")
                     : FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"SubjectId":["'Subject Id' must not be empty."]}}"""),
             ("GET", true, false) => erasures.Read(id) is { } view
@@ -276,7 +278,7 @@ internal static partial class FakeGateway
     /// <summary>The amount the body publishes at, which the fake keeps so an order for it can end as the amount scripts (<see cref="FakeOrders.DeclinedMinorUnits"/>).</summary>
     private static HttpResponseMessage Published(FakeOrders orders, HttpRequestMessage request, string imageEdgeUrl)
     {
-        JsonElement? body = Body(request);
+        JsonElement? body = FakeHttp.Body(request);
         decimal amount = body?.Get("amount") is { ValueKind: JsonValueKind.Number } n && n.TryGetDecimal(out decimal read) ? read : 0m;
         string name = body?.Get("name") is { ValueKind: JsonValueKind.String } text && text.GetString() is { Length: > 0 } given ? given : "Walnut desk";
 
@@ -317,7 +319,7 @@ internal static partial class FakeGateway
     /// </summary>
     private static HttpResponseMessage ImageUpload(FakeOrders orders, HttpRequestMessage request, string objectStoreUrl)
     {
-        JsonElement? body = Body(request);
+        JsonElement? body = FakeHttp.Body(request);
         string? contentType = body?.Get("contentType") is { ValueKind: JsonValueKind.String } type ? type.GetString() : null;
         long? size = body?.Get("sizeBytes") is { ValueKind: JsonValueKind.Number } n && n.TryGetInt64(out long read) ? read : null;
 
@@ -340,7 +342,7 @@ internal static partial class FakeGateway
     /// <summary>§10.9's saved address: the caller's own, trimmed, the country upper case, and refused where a required line is empty or the country is not two letters.</summary>
     private static HttpResponseMessage SavedAddress(FakeOrders orders, HttpRequestMessage request)
     {
-        JsonElement? body = Body(request);
+        JsonElement? body = FakeHttp.Body(request);
         string? Line(string name) => body?.Get(name) is { ValueKind: JsonValueKind.String } v ? v.GetString()?.Trim() : null;
 
         string? line1 = Line("line1");
@@ -415,7 +417,8 @@ internal static partial class FakeGateway
 
     private static HttpResponseMessage Stocked(FakeOrders orders, string productId, HttpRequestMessage request)
     {
-        if (Body(request)?.Get("onHand") is { ValueKind: JsonValueKind.Number } onHand && onHand.TryGetInt32(out int count))
+        if (FakeHttp.Body(request)?.Get("onHand") is { ValueKind: JsonValueKind.Number } onHand
+            && onHand.TryGetInt32(out int count))
         {
             orders.Stock(productId, count);
         }
@@ -425,46 +428,22 @@ internal static partial class FakeGateway
 
     private static HttpResponseMessage Placed(FakeOrders orders, HttpRequestMessage request)
     {
+        JsonElement? body = FakeHttp.Body(request);
         string? product = null;
 
-        if (Body(request)?.Get("items") is { ValueKind: JsonValueKind.Array } items && items.GetArrayLength() > 0)
+        if (body?.Get("items") is { ValueKind: JsonValueKind.Array } items && items.GetArrayLength() > 0)
         {
             product = items[0].Get("productId") is { ValueKind: JsonValueKind.String } id ? id.GetString() : null;
         }
 
         // run-locally.md: the carrier's answer is scripted by the delivery postal code, the one field of the order it sees.
-        string? postalCode = Body(request)?.Get("shippingAddress")?.Get("postalCode") is { ValueKind: JsonValueKind.String } code ? code.GetString() : null;
+        JsonElement? postalCode = body?.Get("shippingAddress")?.Get("postalCode");
+        string? code = postalCode is { ValueKind: JsonValueKind.String } text ? text.GetString() : null;
 
         string? correlationId = request.Headers.TryGetValues(CorrelationId.Header, out IEnumerable<string>? ids) ? ids.FirstOrDefault() : null;
 
-        return FakeHttp.Json(HttpStatusCode.OK, $"\"{orders.Place(product, postalCode, correlationId)}\"");
+        return FakeHttp.Json(HttpStatusCode.OK, $"\"{orders.Place(product, code, correlationId)}\"");
     }
-
-    /// <summary>
-    /// The request's JSON object, or null where there is none or it is not one. The body is a string already in memory
-    /// on this path, so the read does not wait on anything.
-    /// </summary>
-    private static JsonElement? Body(HttpRequestMessage request)
-    {
-        if (request.Content is null)
-        {
-            return null;
-        }
-
-        try
-        {
-            using JsonDocument document = JsonDocument.Parse(request.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-
-            return document.RootElement.ValueKind == JsonValueKind.Object ? document.RootElement.Clone() : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private static JsonElement? Get(this JsonElement element, string name) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out JsonElement value) ? value : null;
 
     private static HttpResponseMessage Cancelled(FakeOrders orders, string orderId)
     {
