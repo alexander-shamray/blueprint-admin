@@ -16,6 +16,7 @@ from pathlib import Path
 
 import locality_gate
 from locality_gate import (
+    HARNESS_PIN,
     InputRefused,
     Policy,
     arriving,
@@ -1177,11 +1178,22 @@ class TheShippedMap(unittest.TestCase):
         self.assertEqual(outside, [])
 
     def test_every_tracked_dependency_file_needs_e_in_every_other_class(self) -> None:
-        admitted = sorted(f"{klass}: {path}" for path in self.tracked_manifests() for klass in "ABCD"
+        fenced = [path for path in self.tracked_manifests() if path not in HARNESS_PIN]
+        admitted = sorted(f"{klass}: {path}" for path in fenced for klass in "ABCD"
                           if not any("does not include E" in p
                                      for p in check(payload([path], class_cell=klass, touch_cell=f"`{path}`"),
                                                     self.map)))
         self.assertEqual(admitted, [])
+
+    def test_the_harness_pin_is_class_d_s_and_no_other_manifest_beside_it_is(self) -> None:
+        for path in HARNESS_PIN:
+            self.assertEqual(check(payload([path], class_cell="D", touch_cell=f"`{path}`"), self.map), [], path)
+            for klass in "ABC":
+                self.assertTrue(check(payload([path], class_cell=klass, touch_cell=f"`{path}`"), self.map), path)
+        for path in (".github/duplication-gate/.npmrc", ".github/duplication-gate/x/package.json",
+                     ".github/Duplication-Gate/package.json", ".github/comment-gate/package.json"):
+            problems = check(payload([path], class_cell="D", touch_cell=f"`{path}`"), self.map)
+            self.assertTrue(any("does not include E" in p for p in problems), path)
 
     def test_a_new_dependency_or_registry_file_at_any_depth_needs_e(self) -> None:
         # Untracked names, so the walk above cannot see them: each toolchain reads

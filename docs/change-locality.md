@@ -61,10 +61,11 @@ leaves it out, and the gate and `pr-locality.sh` both refuse it.
 **CI reads both rows.** The `gates` job in `.github/workflows/gates.yml`
 judges the change, and the workflow posts the verdict as `locality-gate`,
 which fails a PR on a path outside the class map or the declared touch set,
-on a path class E's set names under a class that does not include E, on a path
-it leaves in the tree that its own `.gitignore` matches, force-added
-or not, and in any class on a path `owner_only` in
-`.github/locality-gate/policy.yml` names, with its reason.
+on a path class E's set names under a class that does not include E (a harness
+sync's npm pin aside, `HARNESS_PIN` in the gate), on a path it leaves in the
+tree that its own `.gitignore` matches, force-added or not, and in any class on
+a path `owner_only` in `.github/locality-gate/policy.yml` names, with its
+reason.
 `/review-branch` and `/ship` also run `bash .claude/scripts/pr-locality.sh`.
 
 | Class | Examples | May touch | Never touches |
