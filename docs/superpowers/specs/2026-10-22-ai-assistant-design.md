@@ -742,7 +742,7 @@ live where both the console and the platform can use it. The operator chose
 | Piece | Lives in | How others get it |
 |---|---|---|
 | Core and Anthropic adapter, and the protocol: its C# types and §14's golden JSON files | this repository until blueprint-backend#1346 publishes it, then `blueprint-backend` as building blocks | NuGet packages from GitHub Packages, pinned exactly |
-| Browser client (`protocol.ts`, `assistant-client.ts`, and `client-tools.ts`'s registry mechanism, not the tools it registers) | each Angular client keeps its own | copied, cited and drift-checked against the backend's golden files, as `GatewayRoutes` and `PlatformQueues` already are |
+| Browser client (`protocol.ts`, `assistant-client.ts`, and `client-tools.ts`'s registry mechanism, not the tools it registers) | each Angular client keeps its own, until *The browser client becomes a package* below | copied, cited and drift-checked against the backend's golden files, as `GatewayRoutes` and `PlatformQueues` already are |
 | Tool sources, redactor, catalogue, client tools, panel, fake provider | each host and each client | not shared |
 
 The reasons for this split:
@@ -783,6 +783,38 @@ frozen: no change lands in it except its removal by phase 6, which follows
 at once. A core change the console needs in that window goes to the
 backend. From then on, a change to the core is a backend PR and a version
 bump here, as the spec's rule against editing a sibling requires.
+
+**The browser client becomes a package (amended by #1068).** The reason
+above against an npm package was the publishing path it would add.
+`blueprint-frontend` has since built that path for a second client and
+publishes its copy as `@alexander-shamray/blueprint-assistant`, so the console
+is to depend on it and delete `protocol.ts`, `assistant-client.ts`,
+`client-tools.ts` and `assistant-testing.ts`, with the client's spec. The
+golden files and `protocol.spec.ts` stay, the spec reading the package's
+types: they hold those types to the `Common.Assistant` version this host runs,
+which the package knows nothing of.
+
+Until then the console keeps its copy, for one reason: the first published
+version would lose behaviour the console has. A reload whose read fails says
+nothing, a start over during the first message leaves a conversation on the
+host, and a Stop that reached no host reads as a failed read. The change is
+the package's (alexander-shamray/blueprint-frontend#837), since nothing in a
+sibling is edited from here, and wrapping the package to put the three back
+would keep a second client. Once a version with them is published, the move
+needs:
+
+- the package and its peer `@alexander-shamray/blueprint-core`, pinned exactly;
+  the peer comes for a transport over `HttpClient` the console does not use,
+  since its host has no login and the client takes `fetch` and an
+  `EventSource` instead;
+- the `@alexander-shamray` scope's registry in `src/Admin.Web/.npmrc`, its
+  token read from `GITHUB_PACKAGES_TOKEN` as `nuget.config` reads it;
+- that token on each `npm ci` of the SPA in `.github/workflows/`, an npm
+  registry in `.github/dependabot.yml`, and Read for this repository on both
+  packages, which the owner grants.
+
+It costs a token for every `npm ci` of the SPA, which needs none today, and an
+Angular major that moves only once the package has moved.
 
 **The web client's side**:
 
@@ -891,7 +923,8 @@ note's call and open to their review:
   operator decided. It is built here until blueprint-backend#1346 publishes
   it, frozen here from that moment, and consumed as a package. Each Angular
   client keeps a copied, cited and drift-checked mirror of the browser
-  client, not an npm package (§13);
+  client, not an npm package (§13, whose amendment by #1068 replaces this with
+  the package `blueprint-frontend` publishes);
 - conversations in host memory only (§5.1);
 - read-only now with room for actions later: a host-supplied `ToolPolicy`,
   and a reserved `confirmation_required` event and `confirmations` resource,
