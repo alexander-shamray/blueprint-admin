@@ -1,11 +1,9 @@
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// What run-locally.md's "Load run (k6)" blocks print in FakePlatform mode, each recorded from a live run of that block on
-/// 2026-10-18, under <c>powershell -NoProfile -Command</c> from the backend clone at <c>fc9b74fa</c>, with k6 v2.2.0 and the stack
-/// up (#78). The run's progress lines are cut to its first two ticks and its last two, of 190; its <c>level=info</c> console line,
-/// which k6 writes to stderr, is kept on stdout where it appeared. Everything else is the recording. Exact text is not a contract;
-/// the shapes are: the markers, the fixed lines and <c>k6 exit: 0</c>.
+/// What run-locally.md's "Load run (k6)" blocks print in FakePlatform mode, recorded live on 2026-10-18 with k6 v2.2.0.
+/// The progress is cut to its first and last two ticks, and the <c>level=info</c> line k6 sends to stderr is on stdout.
+/// The text is not a contract; the markers, the fixed lines and <c>k6 exit: 0</c> are.
 /// </summary>
 internal static class LoadRunRecordings
 {

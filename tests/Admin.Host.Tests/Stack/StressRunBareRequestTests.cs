@@ -14,7 +14,7 @@ public sealed class StressRunBareRequestTests(AdminHostFactory factory) : IClass
     [Fact]
     public async Task A_post_with_no_body_is_a_run_at_the_default_level_and_rule_and_a_named_choice_is_the_one_reported()
     {
-        // The Stack screen's client used to post null, and the binder answers that 404 once the route takes a body.
+        // A client that posts null sends no body, which the binder answers 404 once the route takes one.
         HttpResponseMessage bare = await client.PostAsync("/api/stack/stress-run", null, TestContext.Current.CancellationToken);
 
         bare.StatusCode.ShouldBe(HttpStatusCode.Accepted);

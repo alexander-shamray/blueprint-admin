@@ -4,17 +4,9 @@ using System.Net.Sockets;
 namespace Admin.Host.Platform;
 
 /// <summary>
-/// Connects to a name by its IPv4 addresses first (#371). The workstation publishes every Compose port on
-/// <c>127.0.0.1</c> only, and <c>localhost</c> resolves to <c>::1</c> first: on Windows a connect to a refused
-/// loopback port is not answered with a fast reset, so the attempt takes about two seconds before the handler falls
-/// back, which is the whole of <c>PlatformProbe</c>'s per-target deadline and a fixed cost on every proxied call.
-/// The URL and the <c>Host</c> header stay <c>localhost</c> (Keycloak's issuer is what the backend validates); only
-/// the order in which the resolved addresses are tried changes.
-/// <para>
-/// Addresses are tried one after another with no timeout of their own, as the stock serial connect does: a URL
-/// that points at a black-holed non-loopback IPv4 address holds the connect until the caller's deadline and the IPv6
-/// fallback is never reached. Every default target is loopback, where a connect is answered or refused.
-/// </para>
+/// Connects to a name by its IPv4 addresses first. Compose publishes on <c>127.0.0.1</c> only, and on Windows a connect
+/// to a refused <c>::1</c> takes about two seconds, which is the whole of <c>PlatformProbe</c>'s deadline. The URL and
+/// the <c>Host</c> header stay <c>localhost</c>, since Keycloak's issuer is what the backend validates.
 /// </summary>
 public static class Ipv4FirstConnect
 {
@@ -39,6 +31,8 @@ public static class Ipv4FirstConnect
         IPAddress[] resolved = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancellationToken);
         Exception? last = null;
 
+        // One after another with no timeout of its own, as the stock connect does: a black-holed IPv4 address holds it
+        // until the caller's deadline. Every default target is loopback, where a connect is answered or refused.
         foreach (IPAddress address in Order(resolved))
         {
             Socket socket = new(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };

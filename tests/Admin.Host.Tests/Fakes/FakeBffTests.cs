@@ -11,7 +11,7 @@ namespace Admin.Host.Tests.Fakes;
 
 /// <summary>
 /// A request sent to Admin:BffUrl answers as the live BFF did on 2026-10-18 (run-locally.md, "Call the BFF directly (no
-/// gateway)"; #136): its own auth first, then its routes, which are the gateway's <c>/bff</c> ones without the prefix.
+/// gateway)"): its own auth first, then its routes, which are the gateway's <c>/bff</c> ones without the prefix.
 /// </summary>
 public sealed class FakeBffTests : IDisposable
 {

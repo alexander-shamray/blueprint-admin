@@ -400,8 +400,9 @@ public sealed class FixtureScrubberTests
     }
 
     /// <summary>
-    /// The accepted cost of two guesses free text forces (#153): a bare value ends at a double quote, because in a JSON
-    /// body that is where the string ends, and an unterminated quote takes the run only to <c>;</c>, <c>&amp;</c> or whitespace.
+    /// The accepted cost of two guesses free text forces: a bare value ends at a double quote, because in a JSON body
+    /// that is where the string ends, and an unterminated quote takes the run only to <c>;</c>, <c>&amp;</c> or
+    /// whitespace.
     /// </summary>
     [Theory]
     [InlineData("password=ab\"cd", "password=<scrubbed>\"cd")]

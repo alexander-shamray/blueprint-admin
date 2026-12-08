@@ -53,7 +53,7 @@ public sealed class LoopbackBindingTests
     public async Task A_root_appsettings_cannot_prefer_hosting_urls_over_the_loopback_listener()
     {
         // The documented launch makes the caller's directory the content root, so
-        // its appsettings.json is read: this one asks for the attack in #620.
+        // its appsettings.json is read: this one asks for a wide bind.
         (int adminPort, int widePort) = TwoFreePorts();
         string root = Directory.CreateTempSubdirectory("admin-bind-").FullName;
         await File.WriteAllTextAsync(
