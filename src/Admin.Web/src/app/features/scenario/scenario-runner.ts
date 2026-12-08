@@ -1,103 +1,29 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Subject, exhaustMap, firstValueFrom, lastValueFrom, takeUntil, takeWhile, tap, timer } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
-import {
-  ApiCatalogView,
-  ApiOperation,
-  Identity,
-  LeaseChange,
-  MailListView,
-  ProjectionDrain,
-  ProxyResult,
-  QueuesView,
-  ReviewFlagView,
-  TokenClockView,
-} from '../../core/host/host-types';
+import { ApiCatalogView, ApiOperation, Identity } from '../../core/host/host-types';
 import { IdentityState } from '../../core/identity/identity-state';
 import { RunningWork } from '../../workspace/running-work';
-import { DRAIN_POLL_MS, DRAIN_WATCH_MS, UUID } from '../api/api-client';
-import { TraceRead, buildExport } from './scenario-export';
+import { UUID } from '../api/api-client';
 import { buildUrl, withFreshCommandId } from '../api/request-builder';
+import { hasField, hasShippingPostalCode, withField, withProductId, withShippingPostalCode } from './scenario-bodies';
+import { ScenarioCalls, describe, initialSteps } from './scenario-calls';
+import { TraceRead, buildExport } from './scenario-export';
+import { checkThumbnail, uploadImage } from './scenario-image';
+import { ScenarioLease } from './scenario-lease';
 import {
-  idFrom,
-  hasField,
-  hasShippingPostalCode,
-  withCarrierCode,
-  withFeedOrder,
-  withField,
-  withProductId,
-  withShippingPostalCode,
-} from './scenario-bodies';
-import { imageFault, thumbnailFrom, uploadFrom } from './scenario-image';
-import {
-  CARRIER_POLL_MS,
-  CARRIER_WATCH_MS,
-  RESERVATION_POLL_MS,
-  RESERVATION_WATCH_MS,
-  REVIEW_POLL_MS,
-  REVIEW_WATCH_MS,
   SCRIPTS,
   SCRIPT_KEYS,
-  STEP_TITLES,
   ScenarioOperations,
   Script,
   ScriptKey,
   StepKey,
-  WATCHING_FOR,
-  WatchKey,
   resolveOperations,
   stepCorrelationId,
 } from './scenario-run';
-import { SagaRead, SagaWord, sagaStrip, sagaWord } from './scenario-saga';
-import {
-  CarrierEntry,
-  PollVerdict,
-  carrierEntries,
-  carrierVerdict,
-  orderRead,
-  reservationVerdict,
-  reviewVerdict,
-  secondsBetween,
-  verdict,
-  mailVerdict,
-  isAlreadyShipped,
-} from './scenario-verdicts';
-
-export type StepState = 'pending' | 'running' | 'ok' | 'failed' | 'skipped';
-
-export interface StepView {
-  key: StepKey;
-  title: string;
-  state: StepState;
-  /** Null until the step sends, and for the drain step, which asks the broker rather than the platform's HTTP surface. */
-  correlationId: string | null;
-  /** Method and URL as sent. */
-  request: string | null;
-  status: number | null;
-  detail: string;
-  /** Said when the host minted a new token for this step because the one it held was near or past expiry. */
-  regrant: string | null;
-  body: string | null;
-}
-
-type Responded = Extract<ProxyResult, { outcome: 'responded' }>;
-
-/** The reads the strip keeps: a watch polls every few seconds for minutes, and the first and last are what it shows. */
-const SAGA_READS_KEPT = 200;
-
-function initialSteps(script: ScriptKey): StepView[] {
-  return SCRIPTS[script].steps.map((key) => ({
-    key,
-    title: STEP_TITLES[key],
-    state: 'pending',
-    correlationId: null,
-    request: null,
-    status: null,
-    detail: '',
-    regrant: null,
-    body: null,
-  }));
-}
+import { sagaStrip } from './scenario-saga';
+import { isAlreadyShipped } from './scenario-verdicts';
+import { ScenarioWaits } from './scenario-waits';
 
 /**
  * run-locally.md's "Call the APIs" as a run (spec §12, phase 6), in one of the scripts `SCRIPTS`
@@ -116,40 +42,12 @@ function initialSteps(script: ScriptKey): StepView[] {
 export class ScenarioRunner {
   private readonly host = inject(HostClient);
   private readonly uuid = inject(UUID);
-  /**
-   * Ends the drain's and the watches' polls on Cancel, and no step after them is sent. A send already out is left to
-   * finish, and a placed order the cancel script was about to cancel is still cancelled, so a Cancel never strands an
-   * order that script meant to undo.
-   */
-  private readonly stopped = new Subject<void>();
-
-  /**
-   * True once Cancel was pressed and nothing more is to be sent. It ends the polls and stops the steps; it does not stop
-   * the `restore` step, which undoes a change to the stack and so runs whatever happened.
-   */
-  private cancelled = false;
+  private readonly calls = new ScenarioCalls(this.host);
+  private readonly waits = new ScenarioWaits(this.calls);
+  private readonly lease = new ScenarioLease(this.calls);
 
   /** Set while Cancel is going, so a second press does nothing and the button says so. */
   readonly cancelling = signal(false);
-
-  /** Whether the `lease` step took a lease this run has still to end. */
-  private leaseTaken = false;
-
-  /** When this run's order was placed, in ms, as the order read gave it: where the carrier step starts reading the simulator's log. */
-  private placedAt = 0;
-
-  /** The mark this run put in its order's address, so the carrier step reads this run's bookings and not the whole journal's. */
-  private carrierMarker = '';
-
-  /** The changes the host may make for a script, by id, for the note before Run: the host's table, not a copy of it. */
-  readonly changes = signal<LeaseChange[]>([]);
-  /** Whether this run has sent as its user yet: a token missing after that has expired, not never been minted. */
-  private sentThisRun = false;
-  /**
-   * Whether the BFF has answered for this run's order yet, across its watches: once it has, a 404 is the BFF
-   * losing an order it held, not one it has still to learn of, and ends the step.
-   */
-  private orderAnswered = false;
 
   readonly identity = inject(IdentityState);
   readonly scripts = SCRIPT_KEYS.map((key) => ({ key, title: SCRIPTS[key].title }));
@@ -157,16 +55,12 @@ export class ScenarioRunner {
   readonly intro = computed(() => SCRIPTS[this.script()].intro);
   readonly catalog = signal<ApiCatalogView | null>(null);
   readonly error = signal<string | null>(null);
-  readonly steps = signal<StepView[]>(initialSteps('deliver'));
+  readonly steps = this.calls.steps;
   readonly running = signal(false);
   readonly runId = signal<string | null>(null);
-  readonly projection = signal<ProjectionDrain | null>(null);
+  readonly projection = this.waits.projection;
 
-  /** Every order read the run's watches made, oldest first and capped; the strip is computed from them (spec §5.13). */
-  readonly sagaReads = signal<SagaRead[]>([]);
-  readonly strip = computed(() => sagaStrip(this.sagaReads()));
-  /** The broker's queues as the drain step first read them, kept for the export's depths. */
-  private queuesBefore: QueuesView | null = null;
+  readonly strip = computed(() => sagaStrip(this.waits.sagaReads()));
   readonly exporting = signal(false);
   readonly exportError = signal<string | null>(null);
   /** True once a run has ended, so there is a finished run to write up. */
@@ -190,18 +84,8 @@ export class ScenarioRunner {
     return c.kind === 'user' ? c.username : (this.identity.users()[0]?.username ?? '');
   });
 
-  /**
-   * What Run will change in the stack and for how long, said before it is pressed (spec §5.3): the host's own titles for the
-   * script's changes, and the hold the host restores itself at. Empty for a script that changes nothing.
-   */
-  readonly leaseNote = computed(() => {
-    const lease = SCRIPTS[this.script()].lease;
-    if (!lease) return '';
-    const table = this.changes();
-    const named = lease.changes.map((id) => table.find((c) => c.id === id)?.title ?? id);
-    const services = [...new Set(lease.changes.map((id) => table.find((c) => c.id === id)?.service ?? id))];
-    return $localize`Run changes the stack: ${named.join(', then ')}:changes: (${services.join(', ')}:services:). Everything is restored when the run ends, is cancelled or fails, and the host restores it by itself after ${Math.round(lease.holdSeconds / 60)}:minutes: minutes at most.`;
-  });
+  /** What Run will change in the stack and for how long; empty for a script that changes nothing. */
+  readonly leaseNote = computed(() => this.lease.note(SCRIPTS[this.script()]));
 
   readonly canRun = computed(() => !this.running() && this.resolved()?.operations != null && this.runAs() !== '');
 
@@ -244,8 +128,8 @@ export class ScenarioRunner {
     });
     // The note before Run names what a script's lease will change; without the table it is left out, not guessed.
     this.host.lease().subscribe({
-      next: (state) => this.changes.set(state.changes),
-      error: () => this.changes.set([]),
+      next: (state) => this.lease.changes.set(state.changes),
+      error: () => this.lease.changes.set([]),
     });
   }
 
@@ -266,7 +150,7 @@ export class ScenarioRunner {
       const title = SCRIPTS[this.exportedScript].title;
       const username = this.exportedUser;
       const strip = this.strip();
-      const queuesBefore = this.queuesBefore;
+      const queuesBefore = this.waits.queuesBefore;
       const transcriptAfter = this.transcriptAfter;
       const ids = [...new Set(steps.flatMap((s) => (s.correlationId ? [s.correlationId] : [])))];
       const [transcript, queuesAfter, ...traces] = await Promise.all([
@@ -324,7 +208,7 @@ export class ScenarioRunner {
     this.steps.set(initialSteps(script));
     this.runId.set(null);
     this.projection.set(null);
-    this.sagaReads.set([]);
+    this.waits.sagaReads.set([]);
     this.finished.set(false);
     this.exportError.set(null);
   }
@@ -355,16 +239,10 @@ export class ScenarioRunner {
     this.runId.set(run);
     this.error.set(null);
     this.running.set(true);
-    this.sentThisRun = false;
-    this.orderAnswered = false;
-    this.cancelled = false;
     this.cancelling.set(false);
-    this.leaseTaken = false;
-    this.placedAt = 0;
-    this.carrierMarker = '';
-    this.projection.set(null);
-    this.sagaReads.set([]);
-    this.queuesBefore = null;
+    this.calls.begin();
+    this.waits.begin();
+    this.lease.begin();
     this.finished.set(false);
     this.exportError.set(null);
     this.exportedScript = script;
@@ -377,12 +255,14 @@ export class ScenarioRunner {
     } finally {
       // Whatever ended the steps, a change to the stack is undone before the run is over: the `restore` step does not wait
       // for the steps before it to have succeeded, and Cancel does not stop it.
-      await this.restoreLease(script);
-      const why = this.cancelled ? $localize`The run was cancelled.` : $localize`An earlier step did not succeed.`;
+      await this.lease.restore(SCRIPTS[script]);
+      const why = this.calls.cancelled
+        ? $localize`The run was cancelled.`
+        : $localize`An earlier step did not succeed.`;
       this.steps.update((all) =>
         all.map((s) => {
           if (s.state === 'running') {
-            return { ...s, state: 'failed', detail: this.cancelled ? $localize`Cancelled.` : s.detail };
+            return { ...s, state: 'failed', detail: this.calls.cancelled ? $localize`Cancelled.` : s.detail };
           }
           return s.state === 'pending' ? { ...s, state: 'skipped', detail: why } : s;
         }),
@@ -400,8 +280,7 @@ export class ScenarioRunner {
   cancel(): void {
     if (!this.running() || this.cancelling()) return;
     this.cancelling.set(true);
-    this.cancelled = true;
-    this.stopped.next();
+    this.calls.cancel();
   }
 
   /** The script's steps in order, each carrying forward what it produced; the first that fails ends it. */
@@ -419,31 +298,31 @@ export class ScenarioRunner {
     for (const key of script.steps.filter((k) => k !== 'restore')) {
       switch (key) {
         case 'lease':
-          if (!(await this.takeLease(script))) return;
+          if (!(await this.lease.take(script))) return;
           break;
         case 'carrier':
-          if (!(await this.carrierLog(script, operations, orderId))) return;
+          if (!(await this.waits.carrierLog(script, operations, orderId))) return;
           break;
         case 'flagged':
-          if (!(await this.reviewFlag(script, orderId))) return;
+          if (!(await this.waits.reviewFlag(script, orderId))) return;
           break;
         case 'mail':
-          if (!(await this.mailCount(script, orderId))) return;
+          if (!(await this.waits.mailCount(script, orderId))) return;
           break;
         case 'reserved':
-          if (!(await this.reservation(operations.reservation!, run, identity, orderId))) return;
+          if (!(await this.waits.reservation(operations.reservation!, run, identity, orderId))) return;
           break;
         case 'stop':
-          if (!(await this.takeLateChange(script))) return;
+          if (!(await this.lease.takeLateChange(script))) return;
           break;
         case 'upload': {
-          const uploaded = await this.upload(operations.image!, run, identity);
+          const uploaded = await uploadImage(this.calls, operations.image!, run, identity);
           if (uploaded === null) return;
           imageKey = uploaded;
           break;
         }
         case 'thumbnail':
-          if (!(await this.thumbnail(operations.product!, run, identity, productId))) return;
+          if (!(await checkThumbnail(this.calls, operations.product!, run, identity, productId))) return;
           break;
         case 'publish': {
           const fresh = withFreshCommandId(operations.publish!.exampleBody ?? '', this.uuid());
@@ -451,21 +330,21 @@ export class ScenarioRunner {
           const priced = script.amount === undefined ? fresh : withField(fresh, 'amount', script.amount);
           // The key the upload returned, never a URL (run-locally.md, "Attach a product image by hand").
           const body = imageKey ? withField(priced, 'imageKey', imageKey) : priced;
-          const id = await this.send(key, operations.publish!, run, identity, body, {}, true);
+          const id = await this.calls.send(key, operations.publish!, run, identity, body, {}, true);
           if (id === null) return;
           productId = id;
           break;
         }
         case 'drain':
-          if (!(await this.drain())) return;
+          if (!(await this.waits.drain())) return;
           break;
         case 'stock': {
           const stock = operations.stock!;
           const onHand = script.onHand ?? 0;
           const path = { [stock.pathParameters[0]?.name ?? 'productId']: productId };
           const body = withField(stock.exampleBody ?? '', 'onHand', onHand);
-          if ((await this.send(key, stock, run, identity, body, path)) === null) return;
-          this.patch(key, {
+          if ((await this.calls.send(key, stock, run, identity, body, path)) === null) return;
+          this.calls.patch(key, {
             detail: hasField(body, 'onHand', onHand)
               ? $localize`Answered with the stock on hand set to ${onHand}:onHand:.`
               : $localize`Answered, but the example body has no onHand to set, so the stock is unchanged.`,
@@ -474,22 +353,22 @@ export class ScenarioRunner {
         }
         case 'quote': {
           const body = withProductId(operations.quote!.exampleBody ?? '', productId);
-          if ((await this.send(key, operations.quote!, run, identity, body)) === null) return;
+          if ((await this.calls.send(key, operations.quote!, run, identity, body)) === null) return;
           break;
         }
         case 'order': {
           const placed = withFreshCommandId(operations.order!.exampleBody ?? '', this.uuid());
           const stocked = withProductId(placed, productId);
           // The carrier's outcome is scripted by the delivery postal code, set here and nowhere else.
-          if (script.carrier) this.carrierMarker = `scenario-${run}`;
+          if (script.carrier) this.waits.carrierMarker = `scenario-${run}`;
           const body =
             script.postalCode === undefined
               ? stocked
-              : withShippingPostalCode(stocked, script.postalCode, this.carrierMarker || undefined);
-          const id = await this.send(key, operations.order!, run, identity, body, {}, true);
+              : withShippingPostalCode(stocked, script.postalCode, this.waits.carrierMarker || undefined);
+          const id = await this.calls.send(key, operations.order!, run, identity, body, {}, true);
           if (id === null) return;
           if (script.postalCode !== undefined) {
-            this.patch(key, {
+            this.calls.patch(key, {
               detail: hasShippingPostalCode(body, script.postalCode)
                 ? $localize`Answered with id ${id}:id:, to the delivery postal code ${script.postalCode}:code:.`
                 : $localize`Answered with id ${id}:id:, but the example body has no shippingAddress to set, so the carrier takes its default.`,
@@ -506,305 +385,12 @@ export class ScenarioRunner {
           const cancel = operations.cancel!;
           const path = { [cancel.pathParameters[0]?.name ?? 'id']: orderId };
           const body = cancel.exampleBody ?? '';
-          if ((await this.send(key, cancel, run, identity, body, path)) === null) return;
+          if ((await this.calls.send(key, cancel, run, identity, body, path)) === null) return;
           break;
         }
         default:
-          if (!(await this.watch(key, operations.read!, run, identity, orderId, operations.saga))) return;
+          if (!(await this.waits.watch(key, operations.read!, run, identity, orderId, operations.saga))) return;
       }
-    }
-  }
-
-  /**
-   * Reads what the carrier saw of this order from the simulator's request log (run-locally.md), filtered by the simulator
-   * itself for the script's code and this run's mark, and the strange feed for this order's own path, until the log shows
-   * the outcome the code scripts or the wait runs out. The simulator is
-   * anonymous and untraced, so nothing is sent as the user and the step has no trace. A log cut short by the proxy's
-   * cap, or an answer that is not a list of entries, fails the step: it never reads as a log with nothing in it.
-   */
-  private async carrierLog(script: Script, operations: ScenarioOperations, orderId: string): Promise<boolean> {
-    const carrier = script.carrier;
-    if (!carrier || this.cancelled) return false;
-
-    const key: StepKey = 'carrier';
-    const bookings = operations.bookings!;
-    const polls = operations.polls;
-    const bookingBody = withCarrierCode(bookings.exampleBody ?? '', carrier.code, this.carrierMarker || undefined);
-    const since = this.placedAt;
-    const waiting = $localize`Waiting for the carrier simulator's log to show ${carrier.code}:code:: reading it every ${CARRIER_POLL_MS / 1000}:poll: s for up to ${CARRIER_WATCH_MS / 1000}:cap: s, from when the order was placed.`;
-    this.patch(key, { state: 'running', request: `${bookings.method} ${bookings.url}`, detail: waiting });
-    const late = (last: string) => $localize`Not shown after ${CARRIER_WATCH_MS / 1000}:cap: s. ${last}:last:`;
-
-    return this.poll(key, { every: CARRIER_POLL_MS, cap: CARRIER_WATCH_MS, waiting, late }, async () => {
-      const found = await this.findInCarrierLog(key, bookings, bookingBody);
-      // A Cancel while a read was in flight ends the step without another read.
-      if (found === null || this.cancelled) return null;
-      let feed: CarrierEntry[] = [];
-      if (carrier.outcome === 'strange' && polls) {
-        const read = await this.findInCarrierLog(key, polls, withFeedOrder(polls.exampleBody ?? '', orderId));
-        if (read === null) return null;
-        feed = read;
-      }
-      return carrierVerdict(carrier.outcome, found, feed, since);
-    });
-  }
-
-  /**
-   * Reads what Ordering logged when it flagged the order for review (run-locally.md, the Loki query), through the host,
-   * until the line for the script's reason is there or the wait runs out. The host asks Loki by the order's own id, so the
-   * lines are this order's and nothing is sent as the user and the step has no trace. A Loki that cannot be asked fails the
-   * step: it never reads as an order nobody flagged.
-   */
-  private async reviewFlag(script: Script, orderId: string): Promise<boolean> {
-    const review = script.review;
-    if (!review || this.cancelled) return false;
-
-    const key: StepKey = 'flagged';
-    const waiting = $localize`Waiting for Ordering to log the order as flagged for review as ${review.reason}:reason:: reading it every ${REVIEW_POLL_MS / 1000}:poll: s for up to ${REVIEW_WATCH_MS / 1000}:cap: s.`;
-    this.patch(key, { state: 'running', request: `GET /api/review/${orderId}`, detail: waiting });
-    const late = (last: string) => $localize`Not logged after ${REVIEW_WATCH_MS / 1000}:cap: s. ${last}:last:`;
-
-    return this.poll(key, { every: REVIEW_POLL_MS, cap: REVIEW_WATCH_MS, waiting, late }, async () => {
-      let view: ReviewFlagView;
-      try {
-        view = await firstValueFrom(this.host.reviewFlags(orderId));
-      } catch (e: unknown) {
-        if (!this.cancelled) this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
-        return null;
-      }
-      return reviewVerdict(view, review.reason, this.placedAt);
-    });
-  }
-
-  /**
-   * Counts the mail the run sent, read from the mail sink through the host as the Mail screen reads it, until the sink holds
-   * one message for each event the script expects or the wait runs out. The messages are the order's by their correlation id
-   * (the order's own id, which Notifications stamps), so a second run's mail is never counted; the wait is the drain's interval and cap, since the send worker is asynchronous.
-   * A second message for one event fails the step at once. The sink is anonymous and untraced, so nothing is sent as the user
-   * and the step has no trace.
-   */
-  private async mailCount(script: Script, orderId: string): Promise<boolean> {
-    const expected = script.mail;
-    if (!expected || this.cancelled) return false;
-
-    const key: StepKey = 'mail';
-    const waiting = $localize`Waiting for the send worker to mail the order's events: reading the mail sink every ${DRAIN_POLL_MS / 1000}:poll: s for up to ${DRAIN_WATCH_MS / 1000}:cap: s.`;
-    this.patch(key, { state: 'running', request: 'GET /api/mail/messages', detail: waiting });
-    const late = (last: string) => $localize`Not all sent after ${DRAIN_WATCH_MS / 1000}:cap: s. ${last}:last:`;
-
-    return this.poll(key, { every: DRAIN_POLL_MS, cap: DRAIN_WATCH_MS, waiting, late }, async () => {
-      let view: MailListView;
-      try {
-        view = await firstValueFrom(this.host.mailMessages());
-      } catch (e: unknown) {
-        if (!this.cancelled) this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
-        return null;
-      }
-      return mailVerdict(view, orderId, expected);
-    });
-  }
-
-  /**
-   * Reads Inventory's reservation for the order as the user (run-locally.md) until it says Reserved, so the stock is held
-   * before the cause that needs it held is applied. A 404 is the reservation not yet made and any other status than Reserved is
-   * said, and both are waited out; anything else ends the step as the platform answered it.
-   */
-  private async reservation(read: ApiOperation, run: string, identity: Identity, orderId: string): Promise<boolean> {
-    if (this.cancelled) return false;
-
-    const key: StepKey = 'reserved';
-    const correlationId = stepCorrelationId(run, key);
-    const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'orderId']: orderId }, {});
-    const waiting = $localize`Waiting for Inventory to reserve the stock: reading the reservation every ${RESERVATION_POLL_MS / 1000}:poll: s for up to ${RESERVATION_WATCH_MS / 1000}:cap: s.`;
-    this.patch(key, { state: 'running', correlationId, request: `${read.method} ${url}`, detail: waiting });
-    const late = (last: string) => $localize`Not reserved after ${RESERVATION_WATCH_MS / 1000}:cap: s. ${last}:last:`;
-    let sentUnderId = false;
-
-    return this.poll(key, { every: RESERVATION_POLL_MS, cap: RESERVATION_WATCH_MS, waiting, late }, async () => {
-      const result = await this.exchange(key, read.method, url, '', identity, correlationId, sentUnderId);
-      if (result === null || this.cancelled) return null;
-      sentUnderId = true;
-      this.patch(key, { status: result.status, body: result.body });
-      return reservationVerdict(result.status, result.body);
-    });
-  }
-
-  /**
-   * Reads every `every` ms until the verdict is reached or failed, or `cap` ms have passed, saying after each read what it
-   * last saw. `read` resolves to null once it has recorded a failure on the step, or on a Cancel: the poll then ends with no
-   * mark of its own.
-   */
-  private async poll(
-    key: StepKey,
-    { every, cap, waiting, late }: { every: number; cap: number; waiting: string; late: (last: string) => string },
-    read: () => Promise<PollVerdict | null>,
-  ): Promise<boolean> {
-    const deadline = Date.now() + cap;
-
-    for (;;) {
-      const v = await read();
-      // A Cancel while the read was in flight ends the step without another wait.
-      if (v === null || this.cancelled) return false;
-
-      if (v.kind === 'reached') {
-        this.patch(key, { state: 'ok', detail: v.detail });
-        return true;
-      }
-      if (v.kind === 'failed') {
-        this.patch(key, { state: 'failed', detail: v.reason });
-        return false;
-      }
-      if (Date.now() >= deadline) {
-        this.patch(key, { state: 'failed', detail: late(v.detail) });
-        return false;
-      }
-      this.patch(key, { detail: `${waiting} ${v.detail}` });
-
-      await firstValueFrom(timer(every).pipe(takeUntil(this.stopped)), { defaultValue: undefined });
-      if (this.cancelled) return false;
-    }
-  }
-
-  /**
-   * Takes the change the script's cause needs only now (spec §5.3): the lease is already held, and the host adds the change to
-   * it, stops the service and answers the lease as it now is. A refusal is the step's failure, said as the host said it. A 500
-   * is a change that failed and was undone with the rest, or that could not be: either way the lease is the run's to restore,
-   * which it already is, so nothing is set that the lease step did not set.
-   */
-  private async takeLateChange(script: Script): Promise<boolean> {
-    const change = script.lateChange;
-    if (!change || this.cancelled) return false;
-
-    this.patch('stop', {
-      state: 'running',
-      detail: $localize`Asking the host to add ${change}:change: to the lease and waiting for it to be made. ${this.leaseNote()}:note:`,
-    });
-
-    try {
-      const held = await firstValueFrom(this.host.leaseAddChange(change));
-      this.patch('stop', {
-        state: 'ok',
-        detail: $localize`Held: ${held.title}:title:. The host restores it by itself at ${held.expiresAt}:expiresAt:.`,
-      });
-      return !this.cancelled;
-    } catch (e: unknown) {
-      // A 409 says no lease is held: the deadline already restored it, and a lease taken since is another run's, which the restore
-      // step must not end. A 500 is a change the host undid, or says it could not and keeps the lease, so the restore still runs.
-      if ((e as { status?: number } | null)?.status === 409) this.leaseTaken = false;
-      if (this.cancelled) return false;
-      this.patch('stop', { state: 'failed', detail: describe(e) });
-      return false;
-    }
-  }
-
-  /** One `find` on the simulator, as the entries it logged; null once a failure has been recorded on the step. */
-  private async findInCarrierLog(key: StepKey, operation: ApiOperation, body: string): Promise<CarrierEntry[] | null> {
-    let result: ProxyResult;
-    try {
-      result = await firstValueFrom(
-        this.host.proxy({
-          method: operation.method,
-          url: operation.url,
-          headers: {},
-          body,
-          identity: null,
-          correlationId: null,
-        }),
-      );
-    } catch (e: unknown) {
-      this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
-      return null;
-    }
-
-    if (result.outcome !== 'responded') {
-      const why =
-        result.outcome === 'unreached'
-          ? $localize`No answer from the carrier simulator: ${result.error}:error:`
-          : $localize`The request was refused.`;
-      this.patch(key, { state: 'failed', status: null, body: null, detail: why });
-      return null;
-    }
-
-    this.patch(key, { status: result.status, body: result.body });
-    const entries = result.status === 200 && !result.bodyTruncated ? carrierEntries(result.body) : null;
-    if (entries === null) {
-      this.patch(key, {
-        state: 'failed',
-        detail: result.bodyTruncated
-          ? $localize`The simulator's answer was longer than the proxy reads, so the log cannot be judged: its request journal has grown too large for this screen to read (clear it, or restart the carrier simulator, and run again).`
-          : $localize`The simulator answered ${result.status}:status:, not a list of the requests it logged.`,
-      });
-    }
-
-    return entries;
-  }
-
-  /**
-   * Takes the script's lease (spec §5.3): the host makes its changes in order, waits for each service to be healthy, and
-   * answers the lease held, which takes a minute or two for a recreated service. A refusal (another run holds the stack, or a
-   * change failed and was undone) is the step's failure, said as the host said it.
-   */
-  private async takeLease(script: Script): Promise<boolean> {
-    const lease = script.lease;
-    if (!lease || this.cancelled) return false;
-
-    this.patch('lease', {
-      state: 'running',
-      detail: $localize`Asking the host to change the stack and waiting for each service to be healthy, up to 3 minutes a change. ${this.leaseNote()}:note:`,
-    });
-
-    try {
-      const held = await firstValueFrom(
-        this.host.leaseAcquire({
-          changes: [...lease.changes],
-          holdSeconds: lease.holdSeconds,
-          label: script.title,
-        }),
-      );
-      this.leaseTaken = true;
-      this.patch('lease', {
-        state: 'ok',
-        detail: $localize`Held: ${held.title}:title:. The host restores it by itself at ${held.expiresAt}:expiresAt:.`,
-      });
-      return !this.cancelled;
-    } catch (e: unknown) {
-      // A 500 is a change that failed: the host undid it, or says it could not and keeps the lease. Only that answer can leave
-      // a lease of this run's behind, so only it sends the run to the restore; a 400 or a 409 changed nothing, and a 409's lease
-      // is another run's, which this one must not restore.
-      if ((e as { status?: number } | null)?.status === 500) this.leaseTaken = true;
-      if (this.cancelled) return false;
-      this.patch('lease', { state: 'failed', detail: describe(e) });
-      return false;
-    }
-  }
-
-  /**
-   * Ends the lease the run took, if it took one. It does not wait for the steps before it to have succeeded and is not
-   * stopped by Cancel; a restore that fails is said plainly, because the lease is then still held and the
-   * host retries it, and the Stack screen shows it with Restore now.
-   */
-  private async restoreLease(script: ScriptKey): Promise<void> {
-    if (!SCRIPTS[script].steps.includes('restore')) return;
-
-    if (!this.leaseTaken) {
-      this.patch('restore', { state: 'skipped', detail: $localize`No lease was taken, so nothing was changed.` });
-      return;
-    }
-
-    this.patch('restore', {
-      state: 'running',
-      detail: $localize`Asking the host to restore the stack and waiting for each service to be running.`,
-    });
-
-    try {
-      await firstValueFrom(this.host.leaseRestore());
-      this.leaseTaken = false;
-      this.patch('restore', { state: 'ok', detail: $localize`The stack is as the run found it.` });
-    } catch (e: unknown) {
-      this.patch('restore', {
-        state: 'failed',
-        detail: $localize`The restore failed: ${describe(e)}:error: The lease is still held; the host tries again every 30 seconds, and the Stack screen has Restore now.`,
-      });
     }
   }
 
@@ -814,18 +400,25 @@ export class ScenarioRunner {
    * is the failure, because it means the order was not despatched or that nothing refused it.
    */
   private async lateCancel(cancel: ApiOperation, run: string, identity: Identity, orderId: string): Promise<boolean> {
-    if (this.cancelled) return false;
+    if (this.calls.cancelled) return false;
 
     const key: StepKey = 'late_cancel';
     const correlationId = stepCorrelationId(run, key);
     const url = buildUrl(cancel.url, { [cancel.pathParameters[0]?.name ?? 'id']: orderId }, {});
-    this.patch(key, { state: 'running', correlationId, request: `${cancel.method} ${url}` });
+    this.calls.patch(key, { state: 'running', correlationId, request: `${cancel.method} ${url}` });
 
-    const result = await this.exchange(key, cancel.method, url, cancel.exampleBody ?? '', identity, correlationId);
+    const result = await this.calls.exchange(
+      key,
+      cancel.method,
+      url,
+      cancel.exampleBody ?? '',
+      identity,
+      correlationId,
+    );
     if (result === null) return false;
 
     const refused = isAlreadyShipped(result.status, result.body);
-    this.patch(key, {
+    this.calls.patch(key, {
       state: refused ? 'ok' : 'failed',
       status: result.status,
       body: result.body,
@@ -837,549 +430,4 @@ export class ScenarioRunner {
     });
     return refused;
   }
-
-  /**
-   * run-locally.md's "Attach a product image by hand", first two calls: ask the BFF for a pre-signed PUT, then PUT the
-   * image to the store. Resolves to the key to publish with, and to null once a failure has been recorded on the step.
-   * The second call is the host's (`POST /api/product-images/upload`), because the proxy's body is text and the image is not.
-   */
-  private async upload(operation: ApiOperation, run: string, identity: Identity): Promise<string | null> {
-    if (this.cancelled) return null;
-
-    const key: StepKey = 'upload';
-    const correlationId = stepCorrelationId(run, key);
-    const url = buildUrl(operation.url, {}, {});
-    this.patch(key, { state: 'running', correlationId, request: `${operation.method} ${url}` });
-
-    const issued = await this.exchange(
-      key,
-      operation.method,
-      url,
-      operation.exampleBody ?? '',
-      identity,
-      correlationId,
-    );
-    if (issued === null) return null;
-    if (issued.status < 200 || issued.status >= 300) {
-      this.patch(key, {
-        state: 'failed',
-        status: issued.status,
-        body: issued.body,
-        detail: $localize`Answered ${issued.status}:status:.`,
-      });
-      return null;
-    }
-    const signed = uploadFrom(issued.body);
-    if (signed === null) {
-      this.patch(key, {
-        state: 'failed',
-        status: issued.status,
-        body: issued.body,
-        detail: $localize`Answered ${issued.status}:status:, but not with the upload URL and key the next steps need.`,
-      });
-      return null;
-    }
-
-    // The query carries the signature: it is long, expires in minutes and says nothing a reader needs.
-    const target = signed.uploadUrl.split('?')[0];
-    this.patch(key, { request: `PUT ${target}`, detail: $localize`Signed; sending the image to the store.` });
-    let put: ProxyResult;
-    try {
-      put = await firstValueFrom(
-        this.host.uploadProductImage({ uploadUrl: signed.uploadUrl, headers: signed.headers }),
-      );
-    } catch (e: unknown) {
-      this.patch(key, { state: 'failed', status: null, body: null, detail: describe(e) });
-      return null;
-    }
-    if (put.outcome === 'unreached') {
-      this.patch(key, {
-        state: 'failed',
-        status: null,
-        body: null,
-        detail: $localize`No answer from the object store: ${put.error}:error:`,
-      });
-      return null;
-    }
-    if (put.outcome !== 'responded') {
-      this.patch(key, { state: 'failed', status: put.status, body: put.body, detail: $localize`Refused.` });
-      return null;
-    }
-    if (put.status < 200 || put.status >= 300) {
-      this.patch(key, {
-        state: 'failed',
-        status: put.status,
-        body: put.body,
-        detail: $localize`The store answered ${put.status}:status: to the PUT.`,
-      });
-      return null;
-    }
-
-    this.patch(key, {
-      state: 'ok',
-      status: issued.status,
-      body: issued.body,
-      detail: $localize`Signed ${signed.key}:key:, and the store answered ${put.status}:status: to the PUT.`,
-    });
-    return signed.key;
-  }
-
-  /**
-   * The last two calls of the same paragraph: read the product back, and fetch its `thumbnailUrl` from the edge. A product with
-   * no thumbnail means the publish dropped the image; an edge that answers anything but an image with `nosniff` is a store
-   * a buyer would see broken, which is what this step exists to fail on.
-   */
-  private async thumbnail(
-    operation: ApiOperation,
-    run: string,
-    identity: Identity,
-    productId: string,
-  ): Promise<boolean> {
-    if (this.cancelled) return false;
-
-    const key: StepKey = 'thumbnail';
-    const correlationId = stepCorrelationId(run, key);
-    const path = { [operation.pathParameters[0]?.name ?? 'id']: productId };
-    const url = buildUrl(operation.url, path, {});
-    this.patch(key, { state: 'running', correlationId, request: `${operation.method} ${url}` });
-
-    const read = await this.exchange(key, operation.method, url, '', identity, correlationId);
-    if (read === null) return false;
-    if (read.status < 200 || read.status >= 300) {
-      this.patch(key, {
-        state: 'failed',
-        status: read.status,
-        body: read.body,
-        detail: $localize`Answered ${read.status}:status:.`,
-      });
-      return false;
-    }
-    const thumbnail = thumbnailFrom(read.body);
-    if (thumbnail === null) {
-      this.patch(key, {
-        state: 'failed',
-        status: read.status,
-        body: read.body,
-        detail: $localize`The product has no thumbnailUrl, so the image did not attach.`,
-      });
-      return false;
-    }
-
-    this.patch(key, {
-      request: `HEAD ${thumbnail}`,
-      detail: $localize`Read the product; asking the edge for its image.`,
-    });
-    let head: ProxyResult;
-    try {
-      // Anonymous, as a buyer's browser is: the edge serves products/ to anyone (blueprint-backend edge.conf).
-      head = await firstValueFrom(
-        this.host.proxy({
-          method: 'HEAD',
-          url: thumbnail,
-          headers: {},
-          body: null,
-          identity: null,
-          correlationId,
-        }),
-      );
-    } catch (e: unknown) {
-      // The proxy sends only to the configured surfaces and answers 400 for any other, so a thumbnail on another
-      // origin than Admin:ImageEdgeUrl is refused; any other failure is not that, and gets no such hint.
-      const refused = (e as { status?: number } | null)?.status === 400;
-      this.patch(key, {
-        state: 'failed',
-        status: null,
-        body: read.body,
-        detail: refused
-          ? $localize`${describe(e)}:error: (the thumbnail's origin must be the one Admin:ImageEdgeUrl names)`
-          : describe(e),
-      });
-      return false;
-    }
-    if (head.outcome !== 'responded') {
-      this.patch(key, {
-        state: 'failed',
-        status: null,
-        body: null,
-        detail:
-          head.outcome === 'unreached'
-            ? $localize`No answer from the edge: ${head.error}:error:`
-            : $localize`Refused: ${head.status}:status:.`,
-      });
-      return false;
-    }
-
-    const fault = imageFault(head.status, head.headers);
-    this.patch(key, {
-      state: fault === null ? 'ok' : 'failed',
-      status: head.status,
-      body: read.body,
-      detail: fault ?? $localize`The edge answered ${head.status}:status: with an image and nosniff.`,
-    });
-    return fault === null;
-  }
-
-  /**
-   * Sends one step through the proxy and records what came back. Resolves to the id the answer
-   * carries when `readId`, to `''` for any other success, and to null when the run must stop.
-   */
-  private async send(
-    key: StepKey,
-    operation: ApiOperation,
-    run: string,
-    identity: Identity,
-    body: string,
-    path: Record<string, string> = {},
-    readId = false,
-  ): Promise<string | null> {
-    // Once cancelled only the cancel still goes out: it undoes an order already placed.
-    if (this.cancelled && key !== 'cancel') return null;
-
-    const correlationId = stepCorrelationId(run, key);
-    const url = buildUrl(operation.url, path, {});
-    this.patch(key, { state: 'running', correlationId, request: `${operation.method} ${url}` });
-
-    const result = await this.exchange(key, operation.method, url, body, identity, correlationId);
-    if (result === null) return null;
-
-    const ok = result.status >= 200 && result.status < 300;
-    const id = ok && readId ? idFrom(result.body) : null;
-    if (!ok || (readId && id === null)) {
-      const detail = ok
-        ? $localize`Answered ${result.status}:status:, but not with the id the next steps need.`
-        : $localize`Answered ${result.status}:status:.`;
-      this.patch(key, { state: 'failed', status: result.status, body: result.body, detail });
-      return null;
-    }
-
-    this.patch(key, {
-      state: 'ok',
-      status: result.status,
-      body: result.body,
-      detail: id
-        ? $localize`Answered ${result.status}:status: with id ${id}:id:.`
-        : $localize`Answered ${result.status}:status:.`,
-    });
-    return id ?? '';
-  }
-
-  /**
-   * Reads the order through the BFF until it shows the step `key` waits for, with the drain's
-   * interval and cap, saying on every read what it is waiting for and what it last saw. A 404 before
-   * the first answer is the BFF not having projected the order yet, and is waited out; any other
-   * status ends the step as the platform answered it, a 401 included, and is never retried.
-   */
-  private async watch(
-    key: WatchKey,
-    read: ApiOperation,
-    run: string,
-    identity: Identity,
-    orderId: string,
-    sagaRead?: ApiOperation,
-  ): Promise<boolean> {
-    if (this.cancelled) return false;
-
-    const correlationId = stepCorrelationId(run, key);
-    const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'id']: orderId }, {});
-    const waiting = $localize`Waiting for ${WATCHING_FOR[key]}:what:: reading the order every ${DRAIN_POLL_MS / 1000}:poll: s for up to ${DRAIN_WATCH_MS / 1000}:cap: s.`;
-    this.patch(key, { state: 'running', correlationId, request: `${read.method} ${url}`, detail: waiting });
-
-    const deadline = Date.now() + DRAIN_WATCH_MS;
-    let last: string;
-    let sentUnderId = false;
-
-    for (;;) {
-      const result = await this.exchange(key, read.method, url, '', identity, correlationId, sentUnderId);
-      // A Cancel while the read was in flight ends the step without another wait.
-      if (result === null || this.cancelled) return false;
-      sentUnderId = true;
-
-      if (result.status === 404 && !this.orderAnswered) {
-        last = $localize`The BFF answered 404: it has not learned of the order yet.`;
-        this.patch(key, { status: result.status, body: result.body });
-      } else if (result.status !== 200) {
-        this.patch(key, {
-          state: 'failed',
-          status: result.status,
-          body: result.body,
-          detail: $localize`Answered ${result.status}:status:.`,
-        });
-        return false;
-      } else {
-        this.orderAnswered = true;
-        const order = orderRead(result.body);
-        // The carrier step reads the simulator's log from when this order was placed, by the platform's own clock.
-        const placed = order?.timeline.placed ? Date.parse(order.timeline.placed) : Number.NaN;
-        if (!Number.isNaN(placed)) this.placedAt = placed;
-        if (order === null) {
-          this.patch(key, {
-            state: 'failed',
-            status: result.status,
-            body: result.body,
-            detail: $localize`Answered 200, but not with an order read the watch can follow.`,
-          });
-          return false;
-        }
-
-        const readAt = Date.now();
-        const saga = await this.readSaga(sagaRead, orderId, identity, correlationId);
-        this.sagaReads.update((all) => [
-          ...all.slice(-(SAGA_READS_KEPT - 1)),
-          { readAt, status: order.status, asOf: order.asOf, timeline: order.timeline, saga },
-        ]);
-        if (this.cancelled) return false;
-
-        const v = verdict(key, order);
-        if (v.kind === 'reached') {
-          const after = secondsBetween(order.timeline.placed, v.at);
-          this.patch(key, {
-            state: 'ok',
-            status: result.status,
-            body: result.body,
-            detail:
-              after === null
-                ? $localize`The order read shows ${key}:status: at ${v.at}:at:.`
-                : $localize`The order read shows ${key}:status: at ${v.at}:at:, ${after}:seconds: s after it was placed.`,
-          });
-          return true;
-        }
-        if (v.kind === 'failed') {
-          this.patch(key, { state: 'failed', status: result.status, body: result.body, detail: v.reason });
-          return false;
-        }
-        last = $localize`Last read: ${order.status}:status:, as the BFF knew it at ${order.asOf}:asOf:.`;
-        this.patch(key, { status: result.status, body: result.body });
-      }
-
-      if (Date.now() >= deadline) {
-        this.patch(key, {
-          state: 'failed',
-          detail: $localize`Not ${key}:status: after ${DRAIN_WATCH_MS / 1000}:cap: s. ${last}:last:`,
-        });
-        return false;
-      }
-      this.patch(key, { detail: `${waiting} ${last}` });
-
-      await firstValueFrom(timer(DRAIN_POLL_MS).pipe(takeUntil(this.stopped)), {
-        defaultValue: undefined,
-      });
-      if (this.cancelled) return false;
-    }
-  }
-
-  /**
-   * The saga's own word on the order, read straight after the BFF's so the strip can set the two side by side.
-   * It belongs to no step: a read that fails leaves no mark on one, and the strip says it could not read the
-   * saga instead. Null where the catalog has no such read. A token the proxy refused is the same unreadable,
-   * since the BFF read just before it used the same grant.
-   */
-  private async readSaga(
-    read: ApiOperation | undefined,
-    orderId: string,
-    identity: Identity,
-    correlationId: string,
-  ): Promise<SagaWord | null> {
-    if (!read || this.cancelled) return null;
-
-    const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'id']: orderId }, {});
-    try {
-      const result = await firstValueFrom(
-        this.host.proxy({ method: read.method, url, headers: {}, body: null, identity, correlationId }),
-      );
-      return result.outcome === 'responded'
-        ? sagaWord(result.status, result.body)
-        : { kind: 'unreadable', status: result.outcome === 'tokenRejected' ? result.status : null };
-    } catch {
-      return { kind: 'unreadable', status: null };
-    }
-  }
-
-  /**
-   * One request through the proxy, after reading the token clock. Resolves to the platform's answer,
-   * or to null once a failure that left no answer has been recorded on the step. `sentBefore` is a
-   * watch that has already read under this correlation id, whose trace a later unsent read does not
-   * take away.
-   */
-  private async exchange(
-    key: StepKey,
-    method: string,
-    url: string,
-    body: string,
-    identity: Identity,
-    correlationId: string,
-    sentBefore = false,
-  ): Promise<Responded | null> {
-    // Said only once the call has gone out: a grant Keycloak refused or never answered minted nothing.
-    const regrant = await this.regrant(identity);
-    const traced = sentBefore ? correlationId : null;
-
-    let result: ProxyResult;
-    try {
-      result = await firstValueFrom(
-        this.host.proxy({
-          method,
-          url,
-          headers: {},
-          body: body.trim() ? body : null,
-          identity,
-          correlationId,
-        }),
-      );
-    } catch (e: unknown) {
-      // A watch's earlier read left its status, body and any mint on the step; this call has none of them.
-      this.patch(key, {
-        state: 'failed',
-        correlationId: traced,
-        status: null,
-        body: null,
-        regrant: null,
-        detail: describe(e),
-      });
-      return null;
-    }
-
-    switch (result.outcome) {
-      case 'tokenRejected':
-        // This call never left the console, so only reads already sent under the id are traceable.
-        this.patch(key, {
-          state: 'failed',
-          correlationId: traced,
-          status: result.status,
-          body: result.body,
-          regrant: null,
-          detail: sentBefore
-            ? $localize`Keycloak refused ${identity.username}:user:: ${result.status}:status:. This read was not sent.`
-            : $localize`Keycloak refused ${identity.username}:user:: ${result.status}:status:. Nothing was sent.`,
-        });
-        return null;
-      case 'unreached':
-        this.patch(key, {
-          state: 'failed',
-          correlationId: result.sent ? result.correlationId : traced,
-          status: null,
-          body: null,
-          detail: $localize`No answer from the platform: ${result.error}:error:`,
-          regrant: result.sent ? regrant : null,
-        });
-        return null;
-    }
-
-    this.sentThisRun = true;
-    // The note is about the call the step last made, so a call that minted nothing clears an earlier one's.
-    this.patch(key, { regrant });
-    return result;
-  }
-
-  /**
-   * What the host is about to do with the token, read from its clock before a call: past the moment
-   * it stops reusing one (`TokenService.RenewsAt`, the one "near expiry" there is), or with none held
-   * after this run has sent, the call mints a new one, and the step says so. Null when the held token
-   * is reused, and when the clock does not answer, since the call then proceeds as it would have.
-   */
-  private async regrant(identity: Identity): Promise<string | null> {
-    let clock: TokenClockView;
-    try {
-      clock = await firstValueFrom(this.host.tokenClock(identity));
-    } catch {
-      return null;
-    }
-    if (clock.held && clock.renewsAt && Date.now() >= Date.parse(clock.renewsAt)) {
-      return $localize`The token held for ${identity.username}:user: was due to renew at ${clock.renewsAt}:renewsAt:, so the host minted a new one for this call.`;
-    }
-    if (!clock.held && this.sentThisRun) {
-      return $localize`The token for ${identity.username}:user: had expired, so the host minted a new one for this call.`;
-    }
-    return null;
-  }
-
-  /**
-   * run-locally.md: Ordering prices from its projection, so an order for a product just published
-   * waits until ordering-catalog-events drains. Polled as the API screen's drain watch is, with its
-   * interval and cap; anything short of drained ends the run rather than ordering against a
-   * projection that may not hold the price.
-   *
-   * Drained is necessary, not sufficient: the publish stages an outbox row that the backend's
-   * OutboxDispatcher sends later, so an empty queue can precede the event it is waited for. Nothing
-   * the platform exposes says one product has been projected (the BFF quote prices from Catalog, not
-   * from Ordering), so the wait is run-locally.md's, and a place-order that still finds no price
-   * answers as the platform does. A product-specific signal is a blueprint-backend change.
-   */
-  private async drain(): Promise<boolean> {
-    // `stopped` does not replay, so a Cancel while the publish was out is checked here.
-    if (this.cancelled) return false;
-    this.patch('drain', { state: 'running', detail: $localize`Polling the broker.` });
-
-    let last: QueuesView | undefined;
-    try {
-      last = await lastValueFrom(
-        timer(0, DRAIN_POLL_MS).pipe(
-          exhaustMap(() => this.host.brokerQueues()),
-          tap((view) => {
-            this.queuesBefore ??= view;
-            this.projection.set(view.reachable ? view.projection : null);
-          }),
-          takeWhile((view) => view.reachable && view.projection.found && !view.projection.drained, true),
-          takeUntil(timer(DRAIN_WATCH_MS)),
-          takeUntil(this.stopped),
-        ),
-        { defaultValue: undefined },
-      );
-    } catch (e: unknown) {
-      // The last snapshot would otherwise sit beside the failure as though it were current.
-      this.projection.set(null);
-      if (!this.cancelled) this.patch('drain', { state: 'failed', detail: describe(e) });
-      return false;
-    }
-
-    if (this.cancelled) return false;
-    if (!last) {
-      this.patch('drain', {
-        state: 'failed',
-        detail: $localize`The broker did not answer before the wait ran out.`,
-      });
-      return false;
-    }
-    if (!last.reachable) {
-      this.patch('drain', {
-        state: 'failed',
-        detail: $localize`The broker did not answer: ${last.error ?? $localize`no reason given`}:error:.`,
-      });
-      return false;
-    }
-
-    const p = last.projection;
-    if (!p.found) {
-      this.patch('drain', {
-        state: 'failed',
-        detail: $localize`${p.queue}:queue: is not declared: Ordering has not started, so it cannot price an order.`,
-      });
-      return false;
-    }
-    if (!p.drained) {
-      this.patch('drain', {
-        state: 'failed',
-        detail:
-          p.messages == null
-            ? $localize`${p.queue}:queue: still holds messages after ${DRAIN_WATCH_MS / 1000}:cap: s; the Broker screen shows where they are.`
-            : $localize`${p.queue}:queue: still holds messages after ${DRAIN_WATCH_MS / 1000}:cap: s (${p.messages}:count: of them); the Broker screen shows where they are.`,
-      });
-      return false;
-    }
-
-    this.patch('drain', {
-      state: 'ok',
-      detail: $localize`${p.queue}:queue: is empty, which is what run-locally.md waits for before ordering.`,
-    });
-    return true;
-  }
-
-  private patch(key: StepKey, change: Partial<StepView>): void {
-    this.steps.update((all) => all.map((s) => (s.key === key ? { ...s, ...change } : s)));
-  }
-}
-
-/** A problem's `detail`/`title`, else the error's message. */
-function describe(e: unknown): string {
-  const err = e as { error?: { detail?: string; title?: string }; message?: string } | null;
-  return err?.error?.detail ?? err?.error?.title ?? err?.message ?? $localize`The host did not answer.`;
 }

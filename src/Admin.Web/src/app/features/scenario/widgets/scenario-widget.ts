@@ -4,7 +4,8 @@ import { DrainedIndicator } from '../../../shared/drained-indicator/drained-indi
 import { pretty } from '../../api/request-builder';
 import { TraceLink } from '../../trace/trace-follow';
 import { ScenarioLauncher } from '../scenario-launcher';
-import { ScenarioRunner, StepState } from '../scenario-runner';
+import { StepState } from '../scenario-calls';
+import { ScenarioRunner } from '../scenario-runner';
 
 /** Each state's word, because state is never carried by colour alone. */
 const STATE_WORDS: Record<StepState, string> = {

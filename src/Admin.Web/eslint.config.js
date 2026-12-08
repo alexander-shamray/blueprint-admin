@@ -30,7 +30,6 @@ const OVER_MAX_LINES = [
   'src/app/features/api/api-widgets.spec.ts',
   'src/app/features/api/widgets/api-request-widget.ts',
   'src/app/features/scenario/scenario-run.spec.ts',
-  'src/app/features/scenario/scenario-runner.ts',
   'src/app/features/scenario/scenario-widgets.spec.ts',
   'src/app/features/stack/stack-widgets.spec.ts',
   'src/app/shared/output-pane/output-pane.spec.ts',
