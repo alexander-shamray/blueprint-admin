@@ -159,6 +159,15 @@ nothing. Nothing but review stops a change that reaches `.github/**` adding a
 digest by hand, so review refuses one: a line over the width is wrapped, never
 recorded.
 
+The comment gate itself reads a diff of commits, so a branch runs it once its
+change is committed. What it judges is
+[its README](../.github/comment-gate/README.md)'s:
+
+```bash
+git fetch origin main
+py -3.12 .github/comment-gate/comment_gate.py --base origin/main --head HEAD
+```
+
 The `workflow-lint` job in `ci.yml` runs `actionlint` over the workflows, after
 requiring it to fail on `.github/workflow-lint/broken-reference.yml`. What it
 reads and claims is [its README](../.github/workflow-lint/README.md)'s.
