@@ -1,3 +1,12 @@
+import {
+  AssistantEvents,
+  AssistantStatus,
+  ClientToolResult,
+  ConversationOpened,
+  ConversationView,
+  OpenConversation,
+  StartTurn,
+} from '@alexander-shamray/blueprint-assistant';
 import clientToolResult from './golden/client-tool-result.json';
 import conversationOpened from './golden/conversation-opened.json';
 import conversationView from './golden/conversation-view.json';
@@ -12,23 +21,13 @@ import openConversation from './golden/open-conversation.json';
 import startTurn from './golden/start-turn.json';
 import statusEnabled from './golden/status-enabled.json';
 import statusOff from './golden/status-off.json';
-import {
-  AssistantEvents,
-  AssistantStatus,
-  ClientToolResult,
-  ConversationOpened,
-  ConversationView,
-  OpenConversation,
-  StartTurn,
-} from './protocol';
 
 /**
- * The TypeScript mirror held to its owner (AI assistant design §14, "Protocol"): each golden file the C# records are
- * tested against equals a value typed here, so a field renamed, added or retyped on either side fails one of the two.
- * The files are the copy under `./golden/`, which the host's tests hold to the pinned package and the drift job to its
- * owner.
+ * The package's types held to the protocol's owner (AI assistant design §14, "Protocol"): each golden file equals a
+ * value typed here, so a field the two disagree on fails. The host's tests hold the files under `./golden/` to the
+ * pinned `Common.Assistant`, and the drift job to its source.
  */
-describe('the assistant protocol mirror', () => {
+describe('the assistant protocol', () => {
   const tool = {
     name: 'open_screen',
     title: 'Open a screen',

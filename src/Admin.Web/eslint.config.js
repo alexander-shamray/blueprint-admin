@@ -24,7 +24,6 @@ const TRANSLATED_TEMPLATES = [
 const OVER_MAX_LINES = [
   'e2e/scenario.spec.ts',
   'e2e/workspace.spec.ts',
-  'src/app/assistant/assistant-client.spec.ts',
   'src/app/assistant/assistant-panel.spec.ts',
   'src/app/core/host/host-types.ts',
   'src/app/features/api/api-widgets.spec.ts',

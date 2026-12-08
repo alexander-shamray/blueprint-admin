@@ -1,10 +1,10 @@
+import { ConversationItem, StatusReason, TurnEndReason } from '@alexander-shamray/blueprint-assistant';
 import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { SCREENS } from '../screens';
 import { MarkdownBlocks } from '../workspace/widgets/note/markdown-blocks';
 import { AssistantService } from './assistant-service';
-import { ConversationItem, StatusReason, TurnEndReason } from './protocol';
 import { findWidgetType } from './workspace-tools';
 
 /** Each end reason in the console's words; `done` says nothing, since the reply is the answer (§5.3, §5.4). */
@@ -90,7 +90,7 @@ export class AssistantPanel {
         return $localize`The answer was not stopped: ${problem.detail ?? ''}:reason:`;
       case 'gone':
         return $localize`The console no longer holds this conversation; the next message starts a new one.`;
-      case 'unreadable':
+      case 'unreachable':
         return $localize`The console could not read the conversation: ${problem.detail ?? ''}:reason:`;
       case 'provider':
         return $localize`The assistant's provider failed: ${problem.detail ?? ''}:reason:`;
