@@ -1,36 +1,6 @@
-<section class="actions">
-  <form (ngSubmit)="submit()">
-    <input
-      name="correlationId"
-      i18n-aria-label
-      aria-label="Correlation id"
-      i18n-placeholder
-      placeholder="correlation id"
-      [ngModel]="correlationId()"
-      (ngModelChange)="correlationId.set($event)"
-    />
-    <label>
-      <ng-container i18n>Window</ng-container>&ngsp;<select
-        name="window"
-        i18n-aria-label
-        aria-label="Window"
-        [ngModel]="shownWindow()"
-        (ngModelChange)="window.set($event)"
-      >
-        @for (w of windows; track w) {
-          <option [value]="w">{{ w }}</option>
-        }
-      </select>
-    </label>
-    <button class="trace" type="submit" [disabled]="loading()" i18n>Trace</button>
-    <!-- Enabled on a typed id too, not only on a loaded view: after a failed first load, submitting
-         navigates to the route already showing, which the router ignores, so this is the only retry. -->
-    <button class="reload" type="button" [disabled]="loading() || !canReload()" (click)="reload()" i18n>Reload</button>
-    @if (following()) {
-      <span class="following" i18n>Follows the last Trace link</span>
-    }
-  </form>
-</section>
+<app-trace-form [load]="this">
+  <button class="trace" type="submit" [disabled]="loading()" i18n>Trace</button>
+</app-trace-form>
 
 @if (error(); as e) {
   <!-- Rendered as-is: a 400 problem detail is the host answering, so prefixing it with "the host did

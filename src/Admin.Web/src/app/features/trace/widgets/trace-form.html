@@ -1,0 +1,37 @@
+<form (ngSubmit)="load().submit()">
+  <input
+    name="correlationId"
+    i18n-aria-label
+    aria-label="Correlation id"
+    i18n-placeholder
+    placeholder="correlation id"
+    [ngModel]="load().correlationId()"
+    (ngModelChange)="load().correlationId.set($event)"
+  />
+  <label>
+    <ng-container i18n>Window</ng-container>&ngsp;<select
+      name="window"
+      i18n-aria-label
+      aria-label="Window"
+      [ngModel]="load().shownWindow()"
+      (ngModelChange)="load().window.set($event)"
+    >
+      @for (w of load().windows; track w) {
+        <option [value]="w">{{ w }}</option>
+      }
+    </select>
+  </label>
+  <ng-content />
+  <button
+    class="reload"
+    type="button"
+    [disabled]="load().loading() || !load().canReload()"
+    (click)="load().reload()"
+    i18n
+  >
+    Reload
+  </button>
+  @if (load().following()) {
+    <span class="following" i18n>Follows the last Trace link</span>
+  }
+</form>
