@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// What run-locally.md's "Stress run (k6)" blocks print in FakePlatform mode, written by hand and not recorded: a live
-/// run takes a rebuild and seventeen minutes. The shapes are those of k6 v2.2.0 and of the backend's <c>stress.js</c>,
+/// What run-locally.md's "Stress run (k6)" blocks print in FakePlatform mode, written by hand because no live run has
+/// been recorded (spec §5.3). The shapes are those of k6 v2.2.0 and of the backend's <c>stress.js</c>,
 /// <c>sample.mjs</c> and <c>summarise.mjs</c>. The exact text is not a contract.
 /// </summary>
 internal static partial class StressRunRecordings
