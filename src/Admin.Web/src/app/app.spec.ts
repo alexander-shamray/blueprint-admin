@@ -64,9 +64,12 @@ describe('App', () => {
       .flush({
         state,
         path,
-        counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: 0 },
+        counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: 0, scenarios: 0 },
         errors: state === 'refused' ? ['services[0].url is not loopback.'] : [],
         processes: [],
+        name: null,
+        owner: null,
+        scenarios: [],
       });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -77,6 +80,43 @@ describe('App', () => {
       expect(shown.textContent).toContain('C:/stack/console-manifest.json');
       expect(shown.querySelector('a')?.getAttribute('href')).toBe('/api/manifest');
     }
+  });
+
+  // Adopter manifest design §7: a loaded manifest with a refused scenario is one notice naming each such scenario.
+  it('names each scenario a loaded manifest cannot run in one notice, and is quiet when every one can', async () => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const scenario = (name: string, errors: string[]) => ({
+      name,
+      title: name,
+      intro: null,
+      owner: null,
+      steps: null,
+      errors,
+    });
+
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/manifest')
+      .flush({
+        state: 'loaded',
+        path: 'C:/stack/console-manifest.json',
+        counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: 0, scenarios: 3 },
+        errors: [],
+        processes: [],
+        name: 'acme-shop',
+        owner: null,
+        scenarios: [scenario('lag', ['bad']), scenario('fine', []), scenario('loop', ['bad'])],
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const shown: HTMLElement | null = fixture.nativeElement.querySelector('.manifest-scenarios-refused');
+    expect(shown?.textContent).toContain('cannot be run: lag, loop.');
+    expect(fixture.nativeElement.querySelector('.manifest-refused')).toBeNull();
   });
 
   it('still renders the shell when the initial config request fails', async () => {

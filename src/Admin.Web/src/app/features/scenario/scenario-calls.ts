@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { Subject, firstValueFrom, takeUntil, timer } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
-import { ApiOperation, Identity, ProxyResult, TokenClockView } from '../../core/host/host-types';
+import { ApiOperation, Identity, ProxyResult, ScenarioStepSpec, TokenClockView } from '../../core/host/host-types';
 import { buildUrl } from '../api/request-builder';
 import { idFrom } from './scenario-bodies';
 import { SCRIPTS, STEP_TITLES, ScriptKey, StepKey, stepCorrelationId } from './scenario-run';
@@ -10,7 +10,10 @@ import { PollVerdict } from './scenario-verdicts';
 export type StepState = 'pending' | 'running' | 'ok' | 'failed' | 'skipped';
 
 export interface StepView {
-  key: StepKey;
+  /** A platform script's step key, or a manifest scenario step's `id` (adopter manifest design §4.7). */
+  key: string;
+  /** A manifest scenario step's kind; absent on a platform script's step, whose key says what it is. */
+  kind?: ScenarioStepSpec['kind'];
   title: string;
   state: StepState;
   /** Null until the step sends, and for the drain step, which asks the broker rather than the platform's HTTP surface. */
@@ -73,7 +76,7 @@ export class ScenarioCalls {
     this.stopped.next();
   }
 
-  patch(key: StepKey, change: Partial<StepView>): void {
+  patch(key: string, change: Partial<StepView>): void {
     this.steps.update((all) => all.map((s) => (s.key === key ? { ...s, ...change } : s)));
   }
 
@@ -83,7 +86,7 @@ export class ScenarioCalls {
    * mark of its own.
    */
   async poll(
-    key: StepKey,
+    key: string,
     { every, cap, waiting, late }: { every: number; cap: number; waiting: string; late: (last: string) => string },
     read: () => Promise<PollVerdict | null>,
   ): Promise<boolean> {
@@ -163,7 +166,7 @@ export class ScenarioCalls {
    * correlation id, whose trace a later unsent read does not take away.
    */
   async exchange(
-    key: StepKey,
+    key: string,
     method: string,
     url: string,
     body: string,

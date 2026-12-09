@@ -94,6 +94,12 @@ export class App {
   /** A refused adopter manifest is one notice naming its path and linking the read; a loaded or absent one is quiet. */
   readonly manifest = toSignal(this.host.manifest().pipe(catchError(() => of(undefined))));
   readonly manifestUrl = MANIFEST_URL;
+  /** A loaded manifest's scenarios that cannot be run, named in one notice (adopter manifest design §7); empty is quiet. */
+  readonly refusedScenarios = computed(() => {
+    const m = this.manifest();
+    if (m?.state !== 'loaded') return [];
+    return (m.scenarios ?? []).filter((s) => s.errors.length > 0).map((s) => s.name ?? $localize`(unnamed)`);
+  });
 
   constructor() {
     this.workspace.load();
