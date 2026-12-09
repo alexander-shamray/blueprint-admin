@@ -93,7 +93,8 @@ builder.Services.AddSingleton(sp => FakePlatformScripts.Script(
     new FakeProcessRunner(sp.GetRequiredService<JobRegistry>()),
     sp.GetRequiredService<RepoPaths>(),
     sp.GetRequiredService<FakeStack>(),
-    sp.GetRequiredService<TimeProvider>()));
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<StackServices>()));
 builder.Services.AddSingleton<IProcessRunner>(sp => new TranscribingProcessRunner(
     sp.GetRequiredService<IOptions<AdminOptions>>().Value.FakePlatform ? sp.GetRequiredService<FakeProcessRunner>()
     : sp.GetRequiredService<FixtureRecorder>().On ? new RecordingProcessRunner(
@@ -298,7 +299,8 @@ builder.Services.AddSingleton(sp => new AdminReadTools(
     sp.GetRequiredService<LogFollower>(),
     sp.GetRequiredService<EventTraceService>(),
     sp.GetRequiredService<ApiCatalog>(),
-    sp.GetRequiredService<GameDayService>()));
+    sp.GetRequiredService<GameDayService>(),
+    sp.GetRequiredService<StackServices>()));
 
 // The platform's GET operations as tools (AI assistant design §6.5), read through the same proxy and tokens as the API screen.
 builder.Services.AddSingleton(sp => new PlatformReadTools(

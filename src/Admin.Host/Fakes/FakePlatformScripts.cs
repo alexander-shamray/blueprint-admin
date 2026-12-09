@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Admin.Host.Compose;
 using Admin.Host.Frontend;
@@ -77,15 +78,23 @@ public static partial class FakePlatformScripts
     /// 2026-10-04 with the stack up, except the two ports a host RabbitMQ held the day before, which keep its
     /// answer so the panel has its red row (<see cref="WorkstationRecordings.Listeners"/>). compose-ps.jsonl is
     /// <c>ps</c> as <c>Admin:Record</c> wrote it from the whole stack (<see cref="FixtureRecordings"/>), so the doctor
-    /// finds every port Docker holds published by a container of this stack.
+    /// finds every port Docker holds published by a container of this stack. A loaded manifest's services each add a
+    /// running row with no recording (adopter manifest design §8).
     /// </summary>
-    public static FakeProcessRunner Script(FakeProcessRunner runner, Config.RepoPaths paths, FakeStack? stack = null, TimeProvider? time = null)
+    public static FakeProcessRunner Script(
+        FakeProcessRunner runner,
+        Config.RepoPaths paths,
+        FakeStack? stack = null,
+        TimeProvider? time = null,
+        Config.StackServices? services = null)
     {
         stack ??= new FakeStack();
         string prefix = $"compose -f {paths.ComposeFile} ";
+        IReadOnlyList<string> manifestRows = ManifestPsLines(services?.Manifest.Services ?? []);
 
         return runner
-            .On("docker", prefix + "ps -a --format json", 0, _ => ComposePsLines(stack.StressOverride))
+            .On("docker", prefix + "ps -a --format json", 0, _ =>
+                [.. ComposePsLines(stack.StressOverride), .. manifestRows])
             // The up without the override recreates the services it changes with every default (run-locally.md, "Stress run (k6)").
             .On("docker", prefix + "--progress json up -d --wait", 0, _ =>
             {
@@ -212,6 +221,18 @@ public static partial class FakePlatformScripts
     }
 
     public static IReadOnlyList<string> ComposePsLines() => FixtureLines("compose-ps.jsonl");
+
+    /// <summary>A running <c>ps</c> row per manifest service, publishing no port: no recording is behind it.</summary>
+    public static IReadOnlyList<string> ManifestPsLines(IEnumerable<Config.PlatformService> services) =>
+        [.. services.Select(s => JsonSerializer.Serialize(new
+        {
+            Name = $"commerce-{s.ComposeService}-1",
+            Service = s.ComposeService,
+            State = "running",
+            Health = "",
+            ExitCode = 0,
+            Publishers = Array.Empty<object>(),
+        }))];
 
     /// <summary>
     /// <c>ps</c> with the services the stress override changes created from it too, as Compose labels a container it made from

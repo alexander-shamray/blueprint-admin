@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Admin.Host.Api;
 using Admin.Host.Broker;
 using Admin.Host.Compose;
+using Admin.Host.Config;
 using Admin.Host.Frontend;
 using Admin.Host.Jobs;
 using Admin.Host.Runbooks;
@@ -34,7 +35,8 @@ public sealed class AdminReadTools(
     LogFollower follower,
     EventTraceService trace,
     ApiCatalog catalog,
-    GameDayService gameDay) : IToolSource
+    GameDayService gameDay,
+    StackServices stack) : IToolSource
 {
     /// <summary>The most lines <c>recent_logs</c> returns, and how many it returns when the model names no count.</summary>
     public const int MaxLogLines = 200;
@@ -141,7 +143,8 @@ public sealed class AdminReadTools(
         return name switch
         {
             // GET /api/stack
-            "stack_status" => Result(await StackEndpoints.ReadAsync(compose, frontend, probe(), leases, loadRun, stressRun, cancellationToken)),
+            "stack_status" => Result(await StackEndpoints.ReadAsync(
+                compose, frontend, probe(), leases, loadRun, stressRun, stack, cancellationToken)),
 
             // GET /api/telemetry/alerts
             "firing_alerts" => Result(Firing(await alerts.ReadAsync(cancellationToken))),
