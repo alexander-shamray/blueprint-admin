@@ -1,10 +1,9 @@
 namespace Admin.Host.Config;
 
 /// <summary>
-/// The services the console operates: <see cref="PlatformServices.All"/> first, then the rows a loaded adopter
-/// manifest adds, in file order (adopter manifest design §6). Built once at start and never written again; the
-/// readiness probe, the health operations, the API catalogue, the proxy's allow-list and the assistant's platform
-/// reads take this list, and the drift tests keep reading <see cref="PlatformServices.All"/> alone.
+/// The services the console operates: <see cref="PlatformServices.All"/>, then a loaded adopter manifest's rows in file
+/// order (adopter manifest design §6), built once. The probe, health operations, API catalogue, proxy allow-list and
+/// assistant's platform reads take it; the drift tests read <see cref="PlatformServices.All"/> alone.
 /// </summary>
 public sealed class StackServices
 {
