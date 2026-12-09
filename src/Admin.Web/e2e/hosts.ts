@@ -5,3 +5,10 @@
  */
 export const OFF_PORT = 5310;
 export const OFF_URL = `http://127.0.0.1:${OFF_PORT}`;
+
+/**
+ * The third fake host, which loads e2e/adopter-manifest.json (adopter manifest design §11), for manifest.spec.ts. The
+ * platform's two hosts load none, so a count the other specs hold is the platform's alone.
+ */
+export const MANIFEST_PORT = 5320;
+export const MANIFEST_URL = `http://127.0.0.1:${MANIFEST_PORT}`;
