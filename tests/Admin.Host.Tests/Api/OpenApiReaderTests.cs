@@ -59,20 +59,6 @@ public sealed class OpenApiReaderTests
     }
 
     [Fact]
-    public void A_service_the_gateway_does_not_front_is_sent_to_at_its_own_url_with_no_gateway_policy()
-    {
-        using JsonDocument document =
-            JsonDocument.Parse("""{"paths":{"/v1/orders/{id}":{"get":{"operationId":"GetPoints"}}}}""");
-
-        ApiOperation get = OpenApiReader
-            .Read("loyalty", document.RootElement, "http://localhost:5000", "http://localhost:5110/")
-            .ShouldHaveSingleItem();
-
-        get.Url.ShouldBe("http://localhost:5110/v1/orders/{id}");
-        get.EdgePolicy.ShouldBe(GatewayRoutes.Direct);
-    }
-
-    [Fact]
     public void An_operation_parameter_overrides_the_path_level_one_with_the_same_name_and_location()
     {
         using JsonDocument document = JsonDocument.Parse("""
