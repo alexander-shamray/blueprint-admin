@@ -55,6 +55,18 @@ routes are `Gateway.Api/appsettings.json`; health endpoints are mapped by
 `Common.Web.CorrelationIdExtensions.Header`; the realm and its users are
 `deploy/compose/keycloak/`; the client's port is `blueprint-frontend/angular.json`.
 
+The console operates the platform these sections list, and nothing else
+unless an adopter's manifest is loaded (`2026-12-09-adopter-manifest-design.md`,
+"the manifest note"; not yet built). Where `Admin:ServiceManifest` names a
+manifest that passes that note's §5, the services, queues, gateway routes and
+span labels it adds join the tables below and their owners in code, after the
+platform's rows and never in their place: each such service is listed,
+probed, proxied and mapped, every URL it adds is loopback, and none of them
+is started or stopped by a command of its own, since the manifest adds no
+command to §2.1. Absent or refused, the console is the platform's alone.
+Each manifest row cites its owner in the adopter's stack, as property 2 of §1
+asks of a platform fact.
+
 ### 2.1 Processes
 
 | Operation | Command, in which clone |
@@ -1346,7 +1358,10 @@ and cleared after it, and again at each start in case a host died mid-run
 (§5.5), so the account has none between runs, as it ships.
 That credential reaches the Management API only through the backend's tool;
 the console never calls that API itself. The proxy accepts only URLs on the configured surfaces, so it
-cannot be used as an open relay from a tab the developer left open.
+cannot be used as an open relay from a tab the developer left open. A loaded
+adopter's manifest (§2) adds loopback origins to those surfaces and nothing
+else, and none the host already reaches off the proxy, the mail sink among
+them (the manifest note §5.2, §5.3).
 
 The AI assistant (`2026-10-22-ai-assistant-design.md`) is the console's one
 outbound surface beyond the platform. It is off unless
