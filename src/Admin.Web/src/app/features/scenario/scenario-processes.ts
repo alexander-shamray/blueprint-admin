@@ -1,9 +1,7 @@
 /**
- * What a manifest process's read answered (adopter manifest design §6.1), in the shape blueprint-backend's
- * `ProcessState` gives it (ADR-277): the state, when the platform says the instance entered it, and what it is still
- * owed, the codes as the service wrote them. A 404 is no instance kept, which `MapProcessState` answers for an
- * instance its service removed on finishing and an id it never saw alike. Anything else is unreadable: never a state,
- * and never a failed run.
+ * What a manifest process's read answered (adopter manifest design §6.1), in blueprint-backend's `ProcessState` shape
+ * (ADR-277), the codes as the service wrote them. A 404 is no instance kept, a finished one and an unknown id alike;
+ * anything else is unreadable, never a state and never a failed run.
  */
 export type ProcessWord =
   | { kind: 'state'; state: string; since: string | null; waitsFor: string[] }
