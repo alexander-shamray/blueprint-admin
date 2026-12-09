@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Admin.Host.Api;
 using Admin.Host.Broker;
 using Admin.Host.Stack;
+using Admin.Host.Trace;
 
 namespace Admin.Host.Config;
 
@@ -37,12 +38,18 @@ public sealed record ManifestLoad(
     /// <see cref="Compose.ComposeService"/> runs adds them to its <c>-f</c> list after the platform's file.
     /// </summary>
     public IReadOnlyList<string> ComposeFiles { get; init; } = [];
+
+    /// <summary>
+    /// The span rows a loaded manifest names (adopter manifest design §4.4), in its order:
+    /// <see cref="StackServices.Spans"/> puts them between the platform's labelled rows and its generic ones.
+    /// </summary>
+    public IReadOnlyList<SpanRule> Spans { get; init; } = [];
 }
 
 /// <summary>
-/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues and routes,
-/// a span row refusing it rather than half read. Every failure is collected, and any one refuses the whole file. A
-/// queue's <see cref="PlatformQueue.BackendSymbol"/> is its owner, which is in the adopter's code.
+/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues, routes and
+/// span labels. Every failure is collected, and any one refuses the whole file. A queue's
+/// <see cref="PlatformQueue.BackendSymbol"/> is its owner, which is in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
 {
@@ -55,6 +62,8 @@ public static partial class AdopterManifest
     public const int MaxQueues = 128;
 
     public const int MaxRoutes = 128;
+
+    public const int MaxSpans = 64;
 
     public const int MaxString = 256;
 
@@ -70,14 +79,14 @@ public static partial class AdopterManifest
     private static readonly StringComparison PathComparison =
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
-    private static readonly string[] Unread = ["spans"];
-
     private static readonly string[] ServiceKeys =
         ["name", "composeService", "url", "openApi", "gatewayPrefix", "spanService", "owner"];
 
     private static readonly string[] QueueKeys = ["name", "consumer", "service", "owner"];
 
     private static readonly string[] RouteKeys = ["method", "prefix", "policy", "owner"];
+
+    private static readonly string[] SpanKeys = ["messageUrn", "service", "label", "why"];
 
     // The methods an OpenAPI document names, as the gateway's route table spells them.
     private static readonly string[] Methods = ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH"];
@@ -152,22 +161,27 @@ public static partial class AdopterManifest
             List<PlatformService> services = Rows(top, "services", MaxServices, ServiceKeys, ServiceOf, errors);
             List<PlatformQueue> queues = Rows(top, "queues", MaxQueues, QueueKeys, QueueOf, errors);
             List<(string?, string, string)> routes = Rows(top, "routes", MaxRoutes, RouteKeys, RouteOf, errors);
+            List<SpanRow> spans = Rows(top, "spans", MaxSpans, SpanKeys, SpanOf, errors);
             Loopback(services, options, errors);
             Additive(services, errors);
             AdditiveQueues(queues, errors);
             AdditiveRoutes(routes, errors);
+            AdditiveSpans(spans, errors);
             Consistent(services, queues, routes, errors);
+            ConsistentSpans(services, spans, errors);
 
             return errors.Count == 0
                 ? new ManifestLoad(ManifestState.Loaded, path, services, queues, routes, [])
                 {
                     ComposeFiles = composeFiles,
+                    Spans = [.. spans.Select(s => SpanRecogniser.Consumes(
+                        s.Urn, services.FirstOrDefault(v => v.Name == s.Service)?.SpanService, s.Label, s.Why))],
                 }
                 : ManifestLoad.Refused(path, errors);
         }
     }
 
-    // §5.1: the schema version, the owner, and no table this console does not read yet.
+    // §5.1: the schema version and the owner.
     private static void Header(Dictionary<string, JsonElement> top, List<string> errors)
     {
         if (!top.TryGetValue("schemaVersion", out JsonElement version))
@@ -180,15 +194,6 @@ public static partial class AdopterManifest
         }
 
         _ = Text(top, "owner", "The manifest", required: true, errors);
-
-        foreach (string table in Unread)
-        {
-            if (top.TryGetValue(table, out JsonElement rows)
-                && (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() > 0))
-            {
-                errors.Add($"'{table}' rows are not read by this console yet; leave the array out or empty.");
-            }
-        }
     }
 
     // §4.5 and §5.1: each file is relative to the manifest's directory and inside it, a Compose file by its name,
@@ -409,6 +414,22 @@ public static partial class AdopterManifest
         return (method, prefix ?? "", policy ?? "");
     }
 
+    // §4.4: a span row; its rule is built once §5.5 has found the spanService its service names.
+    private static SpanRow SpanOf(Dictionary<string, JsonElement> fields, string where, List<string> errors)
+    {
+        string? urn = Text(fields, "messageUrn", where, required: true, errors);
+        string? service = Text(fields, "service", where, required: false, errors);
+        string? label = Text(fields, "label", where, required: true, errors);
+        string? why = Text(fields, "why", where, required: true, errors);
+
+        if (urn is not null && !urn.StartsWith("urn:", StringComparison.Ordinal))
+        {
+            errors.Add($"{where}.messageUrn '{urn}' does not start with 'urn:'.");
+        }
+
+        return new SpanRow(urn ?? "", service, label ?? "", why ?? "");
+    }
+
     // §5.2 and §5.3: a URL names a loopback host as written, and no origin the host already reaches.
     private static void Loopback(List<PlatformService> services, AdminOptions options, List<string> errors)
     {
@@ -501,6 +522,37 @@ public static partial class AdopterManifest
         static bool Overlaps((string? Method, string Prefix, string) a, (string? Method, string Prefix, string) b) =>
             (a.Method is null || b.Method is null || a.Method == b.Method)
             && (GatewayRoutes.Matches(a.Prefix, b.Prefix) || GatewayRoutes.Matches(b.Prefix, a.Prefix));
+    }
+
+    // §5.4: a URN a labelled platform row takes, or another row has, is a clash; the platform's labels match first.
+    private static void AdditiveSpans(List<SpanRow> spans, List<string> errors)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+
+        foreach (SpanRow span in spans)
+        {
+            if (SpanRecogniser.PlatformLabels(span.Urn) || !seen.Add(span.Urn))
+            {
+                errors.Add($"Span '{span.Urn}' is already the host's; a manifest adds span labels and changes none.");
+            }
+        }
+    }
+
+    // §5.5: a span's service is a manifest service, and one whose spans carry a service.name to match on.
+    private static void ConsistentSpans(List<PlatformService> services, List<SpanRow> spans, List<string> errors)
+    {
+        foreach (SpanRow span in spans.Where(s => s.Service is not null))
+        {
+            if (services.FirstOrDefault(s => s.Name == span.Service) is not { } service)
+            {
+                errors.Add(
+                    $"Span '{span.Urn}' names the service '{span.Service}', which is no service of this manifest.");
+            }
+            else if (service.SpanService is null)
+            {
+                errors.Add($"Span '{span.Urn}' names the service '{span.Service}', which has no spanService.");
+            }
+        }
     }
 
     // §5.5: a queue names a manifest service, and a service's gateway prefix is one of the manifest's own routes.
@@ -658,7 +710,13 @@ public static partial class AdopterManifest
         else if (load.State == ManifestState.Loaded)
         {
             LogLoaded(
-                logger, load.Path, load.Services.Count, load.Queues.Count, load.Routes.Count, load.ComposeFiles.Count);
+                logger,
+                load.Path,
+                load.Services.Count,
+                load.Queues.Count,
+                load.Routes.Count,
+                load.Spans.Count,
+                load.ComposeFiles.Count);
         }
     }
 
@@ -669,14 +727,17 @@ public static partial class AdopterManifest
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "The service manifest {Path} added {Services} services, {Queues} queues, {Routes} routes "
-            + "and {ComposeFiles} Compose files")]
+        Message = "The service manifest {Path} added {Services} services, {Queues} queues, {Routes} routes, "
+            + "{Spans} span labels and {ComposeFiles} Compose files")]
     private static partial void LogLoaded(
-        ILogger logger, string? path, int services, int queues, int routes, int composeFiles);
+        ILogger logger, string? path, int services, int queues, int routes, int spans, int composeFiles);
 
     [GeneratedRegex(@"^[a-z][a-z0-9-]*\z")]
     private static partial Regex Identifier();
 
     [GeneratedRegex(@"^[A-Za-z0-9._:-]+\z")]
     private static partial Regex QueueName();
+
+    // A span row as written; its service is a manifest service's name, not yet the service.name it stands for.
+    private sealed record SpanRow(string Urn, string? Service, string Label, string Why);
 }

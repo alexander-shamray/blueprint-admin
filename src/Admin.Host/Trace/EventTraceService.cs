@@ -105,8 +105,8 @@ public sealed class EventTraceService(
                 span.At,
                 "tempo",
                 span.Service,
-                SpanRecogniser.Kind(span),
-                SpanRecogniser.Describe(span),
+                SpanRecogniser.Kind(span, stack.Spans),
+                SpanRecogniser.Describe(span, stack.Spans),
                 span.TraceId,
                 tempoUid is not null ? ExploreLink.Tempo(grafanaUrl, tempoUid, span.TraceId, windowText) : null));
         }
