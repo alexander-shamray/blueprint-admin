@@ -40,8 +40,7 @@ interface BuiltInPage {
  * `layout` is the page's widgets (§5.3), each at its cell and its type's default size, in roughly the arrangement the
  * screen had. For the Stack page that is: in the left column the doctor's rows above the buttons and the job's output
  * directly under them, with the Compose services and the alerts beside that column, and the load run beside the golden
- * signals below, the stress run under it, and the outbox under the reference client. The Scenario page keeps the run
- * beside the order's state.
+ * signals below, the stress run under it. The Scenario page keeps the run beside the order's state.
  */
 export const BUILT_IN_PAGES = [
   {

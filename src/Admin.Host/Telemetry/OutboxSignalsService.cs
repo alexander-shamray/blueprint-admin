@@ -1,9 +1,8 @@
 namespace Admin.Host.Telemetry;
 
 /// <summary>
-/// One outbox lane of one service, a value per panel of the backend's outbox dashboard: the age of its oldest
-/// unprocessed row in seconds, and its pending and abandoned rows. Each is null where the panel has no series for
-/// the lane, because a gauge that did not report is unknown, not empty.
+/// One outbox lane of one service: its oldest unprocessed row's age in seconds and its pending and abandoned rows.
+/// Each is null where its panel has no series for the lane: a gauge that did not report is unknown, not empty.
 /// </summary>
 public sealed record OutboxLaneSignals(string Lane, double? OldestAgeSeconds, double? Pending, double? Abandoned);
 
@@ -11,16 +10,18 @@ public sealed record OutboxLaneSignals(string Lane, double? OldestAgeSeconds, do
 /// One service's outbox lanes, and the p95 of the delivery lag its consumers measured, which belongs to the service
 /// and not to a lane: <c>messaging.delivery.lag</c> is recorded where a message is consumed.
 /// </summary>
-public sealed record ServiceOutbox(string Service, IReadOnlyList<OutboxLaneSignals> Lanes, double? DeliveryLagP95Seconds);
+public sealed record ServiceOutbox(
+    string Service,
+    IReadOnlyList<OutboxLaneSignals> Lanes,
+    double? DeliveryLagP95Seconds);
 
 /// <summary>The outbox strip (spec §5.8). Unreachable is a state, not an exception (spec §9).</summary>
 public sealed record OutboxView(bool Reachable, string? Error, IReadOnlyList<ServiceOutbox> Services);
 
 /// <summary>
 /// Runs the <see cref="OutboxSignals"/> queries and joins them on <c>service_name</c> and <c>lane</c>. A service is
-/// every name any query answers, so one the console's own tables do not list shows as the platform's do. The two
-/// age panels each hold one lane, which is the lane their rows go under. One failed query makes the whole strip
-/// unreachable, as the golden-signal strip does.
+/// every name any query answers, listed by the console or not; each age panel's value goes under its one lane. One
+/// failed query makes the whole strip unreachable, as the golden-signal strip does.
 /// </summary>
 public sealed class OutboxSignalsService(GrafanaClient grafana)
 {
