@@ -252,7 +252,7 @@ public sealed partial class StressRunService(
     /// its containers publishes a host port: the override may take a port away (it takes Ordering's, blueprint-backend
     /// ADR-158, and the gateway reaches the replicas by name), so the configured URL has nothing behind it by design while the
     /// profile lasts, and that is not the service being down. Read from <c>ps</c> as <see cref="OnOverride"/> is, so which
-    /// service loses its port is not copied here. A probe row is matched to its service in <paramref name="stack"/>.
+    /// service loses its port is not copied here.
     /// </summary>
     public static IReadOnlyList<Reachability> MarkUnpublished(
         StackServices stack,
