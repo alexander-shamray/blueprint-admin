@@ -6,6 +6,8 @@ import {
   ApiCatalogView,
   ApiOperation,
   MailListView,
+  ManifestProcess,
+  ManifestView,
   ProxyRequest,
   ProxyResult,
   QueuesView,
@@ -58,6 +60,17 @@ function op(partial: Partial<ApiOperation> & { id: string }): ApiOperation {
 const zero = '00000000-0000-0000-0000-000000000000';
 const productId = '0199a1b2-0000-7000-8000-000000000001';
 const orderId = '0199a1b2-0000-7000-8000-000000000002';
+
+/** The host's manifest read: absent with no processes, loaded with them (adopter manifest design §7). */
+function manifestWith(processes: ManifestProcess[]): ManifestView {
+  return {
+    state: processes.length === 0 ? 'absent' : 'loaded',
+    path: processes.length === 0 ? null : 'C:/stack/console-manifest.json',
+    counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: processes.length },
+    errors: [],
+    processes,
+  };
+}
 
 const catalog: ApiCatalogView = {
   sources: [],
@@ -338,6 +351,7 @@ describe('ScenarioWidget', () => {
     trace: ReturnType<typeof vi.fn>;
     scenarioExport: ReturnType<typeof vi.fn>;
     transcript: ReturnType<typeof vi.fn>;
+    manifest: ReturnType<typeof vi.fn>;
   };
   let uuids: number;
   /** The mail the sink holds by default: the picked script's own set, which `render` follows. */
@@ -376,6 +390,7 @@ describe('ScenarioWidget', () => {
       ),
       scenarioExport: vi.fn((markdown: string) => of(markdown)),
       transcript: vi.fn(() => of({ entries: [{ sequence: 7 }, { sequence: 9 }], dropped: 0 })),
+      manifest: vi.fn(() => of(manifestWith([]))),
     };
     TestBed.configureTestingModule({
       imports: [ScenarioWidget],
@@ -660,6 +675,125 @@ describe('ScenarioWidget', () => {
 
       expect(fixture.componentInstance.runner.strip()!.saga).toBeNull();
       expect(stripText()).toContain("saga's own read is not in the operation catalog");
+    });
+  });
+
+  // Adopter manifest design §6.1: each order read reads each manifest process too, beside the saga's and belonging to no
+  // step, and the strip shows what each answered in ProcessState's shape, never marking one late.
+  describe("the manifest's processes", () => {
+    const award: ManifestProcess = {
+      name: 'points-award',
+      service: 'loyalty',
+      url: 'http://localhost:5000/api/v1/loyalty/orders/{id}/award',
+      key: 'order',
+      owner: 'acme/shop-stack PointsAwardProcess.Name',
+    };
+    const expiry: ManifestProcess = {
+      name: 'Points.Expiry',
+      service: 'points',
+      url: 'http://localhost:5111/expiries/{id}',
+      key: 'order',
+      owner: 'acme/shop-stack ExpiryProcess.Name',
+    };
+
+    function answerProcessesWith(answers: Record<string, [number, string]>): void {
+      host.manifest.mockReturnValue(of(manifestWith([award, expiry])));
+      host.proxy.mockImplementation((request: ProxyRequest) => {
+        const answer = Object.entries(answers).find(([path]) => request.url.endsWith(path))?.[1];
+        return of(answer ? responded(answer[0], answer[1], request.correlationId ?? '') : platform(request));
+      });
+    }
+
+    const awaiting = JSON.stringify({
+      process: 'points-award',
+      id: orderId,
+      state: 'AwaitingLedger',
+      since: null,
+      waitsFor: ['ledger.posted'],
+    });
+
+    it("reads each process after each of the BFF's order reads, as the run's user and under the watch's id", async () => {
+      answerProcessesWith({ [`/orders/${orderId}/award`]: [200, awaiting], [`/expiries/${orderId}`]: [404, ''] });
+      const page = render().componentInstance.runner;
+
+      await page.run();
+
+      const reads = sent().filter((r) => r.url.includes('/award') || r.url.includes('/expiries/'));
+      expect(reads.map((r) => `${r.method} ${r.url}`)).toEqual(
+        Array(3)
+          .fill([
+            `GET http://localhost:5000/api/v1/loyalty/orders/${orderId}/award`,
+            `GET http://localhost:5111/expiries/${orderId}`,
+          ])
+          .flat(),
+      );
+      expect(reads.every((r) => r.body === null && r.identity?.username === 'demo')).toBe(true);
+      expect(reads.map((r) => r.correlationId)).toEqual(
+        ['confirmed', 'dispatched', 'delivered'].flatMap((k) => Array(2).fill(`scenario-abcdef12-${k}`)),
+      );
+      expect(page.strip()!.processes).toEqual([
+        {
+          name: 'points-award',
+          service: 'loyalty',
+          word: { kind: 'state', state: 'AwaitingLedger', since: null, waitsFor: ['ledger.posted'] },
+        },
+        { name: 'Points.Expiry', service: 'points', word: { kind: 'none' } },
+      ]);
+    });
+
+    it('shows each row and where a late instance shows, and still reads with no saga read in the catalog', async () => {
+      answerProcessesWith({ [`/orders/${orderId}/award`]: [200, awaiting], [`/expiries/${orderId}`]: [404, ''] });
+      const fixture = render();
+
+      await fixture.componentInstance.runner.run();
+      fixture.detectChanges();
+
+      const text = stripText();
+      expect(text).toContain("saga's own read is not in the operation catalog");
+      expect(text).toContain('points-award');
+      expect(text).toContain('AwaitingLedger');
+      expect(text).toContain('unknown (the service does not say)');
+      expect(text).toContain('ledger.posted');
+      expect(text).toContain('no instance kept');
+      expect(text).toContain('StuckProcess');
+      expect(text).not.toContain('[stalled]');
+    });
+
+    it('says a refused read is unreadable, and fails no step for it', async () => {
+      answerProcessesWith({ [`/orders/${orderId}/award`]: [403, ''], [`/expiries/${orderId}`]: [200, awaiting] });
+      const page = render().componentInstance.runner;
+
+      await page.run();
+
+      expect(page.steps().every((s) => s.state === 'ok')).toBe(true);
+      expect(page.strip()!.processes.map((p) => p.word)).toEqual([
+        { kind: 'unreadable', status: 403 },
+        // The expiry read answered for the award process: not its own, so not a state.
+        { kind: 'unreadable', status: 200, named: 'points-award' },
+      ]);
+    });
+
+    it('sends no process read and shows no process table with no manifest, or one with no processes', async () => {
+      const fixture = render();
+
+      await fixture.componentInstance.runner.run();
+      fixture.detectChanges();
+
+      expect(sent().some((r) => r.url.includes('/award'))).toBe(false);
+      expect(fixture.componentInstance.runner.strip()!.processes).toEqual([]);
+      const strip = TestBed.createComponent(SagaStripWidget);
+      strip.detectChanges();
+      expect((strip.nativeElement as HTMLElement).querySelector('table.processes')).toBeNull();
+    });
+
+    it('leaves the strip on the platform alone when the manifest read fails', async () => {
+      host.manifest.mockReturnValue(throwError(() => new Error('down')));
+      const page = render().componentInstance.runner;
+
+      await page.run();
+
+      expect(page.strip()!.processes).toEqual([]);
+      expect(page.steps().every((s) => s.state === 'ok')).toBe(true);
     });
   });
 

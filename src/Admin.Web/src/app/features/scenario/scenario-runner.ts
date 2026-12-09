@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
-import { ApiCatalogView, ApiOperation, Identity } from '../../core/host/host-types';
+import { ApiCatalogView, ApiOperation, Identity, ManifestProcess } from '../../core/host/host-types';
 import { IdentityState } from '../../core/identity/identity-state';
 import { RunningWork } from '../../workspace/running-work';
 import { UUID } from '../api/api-client';
@@ -54,6 +54,8 @@ export class ScenarioRunner {
   readonly script = signal<ScriptKey>('deliver');
   readonly intro = computed(() => SCRIPTS[this.script()].intro);
   readonly catalog = signal<ApiCatalogView | null>(null);
+  /** The manifest's processes keyed by an order, which each of a run's order reads reads too. */
+  readonly processes = signal<ManifestProcess[]>([]);
   readonly error = signal<string | null>(null);
   readonly steps = this.calls.steps;
   readonly running = signal(false);
@@ -130,6 +132,11 @@ export class ScenarioRunner {
     this.host.lease().subscribe({
       next: (state) => this.lease.changes.set(state.changes),
       error: () => this.lease.changes.set([]),
+    });
+    // The processes a run's order keys (adopter manifest design §6.1); with none, or no answer, the strip is absent.
+    this.host.manifest().subscribe({
+      next: (view) => this.processes.set(view.processes.filter((p) => p.key === 'order')),
+      error: () => this.processes.set([]),
     });
   }
 
@@ -242,6 +249,7 @@ export class ScenarioRunner {
     this.cancelling.set(false);
     this.calls.begin();
     this.waits.begin();
+    this.waits.processes = this.processes();
     this.lease.begin();
     this.finished.set(false);
     this.exportError.set(null);

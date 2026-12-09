@@ -10,25 +10,35 @@
 .saga-status {
   font-family: monospace;
 }
-.saga-columns {
+.saga-columns,
+.processes {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
 }
-.saga-columns caption {
+.saga-columns caption,
+.processes caption {
   text-align: left;
   color: var(--app-muted);
   padding-bottom: 0.25rem;
 }
+.processes {
+  margin-top: 0.75rem;
+}
 .saga-columns th,
-.saga-columns td {
+.saga-columns td,
+.processes th,
+.processes td {
   border-top: 1px solid var(--app-border);
   padding: 0.25rem 0.5rem 0.25rem 0;
   text-align: left;
   vertical-align: top;
 }
 .saga-state,
-.saga-status-cell {
+.saga-status-cell,
+.process-name,
+.process-state,
+.process-waits {
   font-family: monospace;
 }
 .saga-pair-differs {
@@ -45,7 +55,8 @@
   color: var(--app-error);
   font-weight: 700;
 }
-.saga-caveat {
+.saga-caveat,
+.processes-caveat {
   color: var(--app-muted);
   font-size: 0.875rem;
 }
