@@ -25,10 +25,9 @@ public sealed record ManifestLoad(
 }
 
 /// <summary>
-/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5). This slice reads its
-/// services; a manifest that carries queue, route or span rows is refused rather than half read. Every check runs and
-/// every failure is collected, and any failure refuses the whole file, so a refused manifest and an absent one leave
-/// the console the same.
+/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5). Its services are read, and
+/// a queue, route or span row refuses it rather than half read; every failure is collected, and any one refuses the
+/// whole file. A row's <see cref="PlatformService.BackendNamespace"/> is empty: its owner is in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
 {
