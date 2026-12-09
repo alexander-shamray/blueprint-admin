@@ -134,9 +134,18 @@ internal static class FakeGrafana
     /// absent 5xx, 401 and 422 series answer the empty vector Prometheus gave. While a fake stress run's k6 runs users
     /// (<see cref="FakeStack.StressUsers"/>) the load run's answers are scaled by those users over the load run's, so the
     /// series rise with the steps; that scaling is the fake's own, since no stress run has been recorded (<see cref="StressRunRecordings"/>).
+    /// Each <see cref="Telemetry.OutboxSignals"/> query answers from <see cref="OutboxAnswers"/>, keyed the same way,
+    /// whatever the stack is doing.
     /// </summary>
     public static HttpResponseMessage Prometheus(HttpRequestMessage request, FakeStack stack)
     {
+        if (OutboxSignalOf(request.RequestUri!) is { } outbox)
+        {
+            using JsonDocument outboxAnswers = JsonDocument.Parse(OutboxAnswers.ByField);
+
+            return FakeHttp.Json(HttpStatusCode.OK, outboxAnswers.RootElement.GetProperty(outbox).GetRawText());
+        }
+
         int users = stack.StressUsers;
         using JsonDocument recording = JsonDocument.Parse(users > 0 || stack.Loaded ? LoadRunRecordings.GoldenSignals : Fixture("grafana-prometheus-golden-signals.json"));
 
@@ -204,17 +213,26 @@ internal static class FakeGrafana
     /// The <see cref="Telemetry.GoldenSignals"/> field a Prometheus query's URL asks for, which is the key its answer
     /// has in the recording, or null for any other query. The recorder writes under the same key.
     /// </summary>
-    public static string? GoldenSignalOf(Uri query)
+    public static string? GoldenSignalOf(Uri query) => GoldenSignalFields.GetValueOrDefault(PromQlOf(query));
+
+    /// <summary>The <see cref="Telemetry.OutboxSignals"/> field a Prometheus query's URL asks for, or null for any other query.</summary>
+    public static string? OutboxSignalOf(Uri query) => OutboxSignalFields.GetValueOrDefault(PromQlOf(query));
+
+    private static string PromQlOf(Uri query)
     {
         const string prefix = "?query=";
         string raw = query.Query;
-        string promQl = raw.StartsWith(prefix, StringComparison.Ordinal) ? Uri.UnescapeDataString(raw[prefix.Length..]) : "";
 
-        return GoldenSignalFields.GetValueOrDefault(promQl);
+        return raw.StartsWith(prefix, StringComparison.Ordinal) ? Uri.UnescapeDataString(raw[prefix.Length..]) : "";
     }
 
     /// <summary>Each query's text to the <see cref="Telemetry.GoldenSignals"/> field the recording is keyed by.</summary>
-    private static readonly Dictionary<string, string> GoldenSignalFields = typeof(Telemetry.GoldenSignals)
+    private static readonly Dictionary<string, string> GoldenSignalFields = FieldsOf(typeof(Telemetry.GoldenSignals));
+
+    /// <summary>Each query's text to the <see cref="Telemetry.OutboxSignals"/> field <see cref="OutboxAnswers"/> is keyed by.</summary>
+    private static readonly Dictionary<string, string> OutboxSignalFields = FieldsOf(typeof(Telemetry.OutboxSignals));
+
+    private static Dictionary<string, string> FieldsOf(Type queries) => queries
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .ToDictionary(f => (string)f.GetRawConstantValue()!, f => f.Name, StringComparer.Ordinal);
 

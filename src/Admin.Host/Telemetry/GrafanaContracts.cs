@@ -47,9 +47,10 @@ public sealed record TempoResult(bool Reachable, string? Error, IReadOnlyList<Te
 /// <summary>
 /// One series of a Prometheus instant vector grouped by <c>service_name</c>. <paramref name="Value"/>
 /// is null where Prometheus answered a value that is not a finite number: <c>NaN</c> is what a ratio
-/// or a quantile over no requests comes back as.
+/// or a quantile over no requests comes back as. <paramref name="Lane"/> is the series' <c>lane</c> label,
+/// which the outbox panels group by, and null on a series without one.
 /// </summary>
-public sealed record PrometheusSample(string Service, double? Value);
+public sealed record PrometheusSample(string Service, double? Value, string? Lane = null);
 
 /// <summary>A Prometheus query outcome. A Grafana/Prometheus that does not answer is a state, not an exception (spec §9).</summary>
 public sealed record PrometheusResult(bool Reachable, string? Error, IReadOnlyList<PrometheusSample> Samples);

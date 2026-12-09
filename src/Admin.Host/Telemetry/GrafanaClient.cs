@@ -175,7 +175,8 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// <summary>
     /// A Prometheus instant query through the datasource proxy, evaluated now. The answer is
     /// Prometheus's own <c>/api/v1/query</c> envelope; each series is read for its
-    /// <c>service_name</c> label, which is what every <see cref="GoldenSignals"/> query groups by.
+    /// <c>service_name</c> label, which is what every <see cref="GoldenSignals"/> and <see cref="OutboxSignals"/>
+    /// query groups by, and for its <c>lane</c> label, which the outbox's per-lane panels group by too.
     /// </summary>
     public async Task<PrometheusResult> InstantQueryAsync(string promQl, CancellationToken cancellationToken)
     {
@@ -195,12 +196,13 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
 
         foreach (JsonElement series in root.GetProperty("data").GetProperty("result").EnumerateArray())
         {
-            string service = StringIn(series.GetProperty("metric"), "service_name") ?? "";
+            JsonElement metric = series.GetProperty("metric");
+            string service = StringIn(metric, "service_name") ?? "";
             string? text = series.GetProperty("value")[1].GetString();
             bool isNumber = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed);
             double? value = isNumber && double.IsFinite(parsed) ? parsed : null;
 
-            samples.Add(new PrometheusSample(service, value));
+            samples.Add(new PrometheusSample(service, value, StringIn(metric, "lane")));
         }
 
         return samples;

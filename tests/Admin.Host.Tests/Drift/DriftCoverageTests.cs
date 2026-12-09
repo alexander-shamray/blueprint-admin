@@ -49,6 +49,7 @@ public sealed class DriftCoverageTests
         ["src/Admin.Host/Stack/ScenarioControl.cs"] = typeof(ComposeDriftTests),
         ["src/Admin.Host/Stack/WorkstationDoctor.cs"] = typeof(ComposeDriftTests),
         ["src/Admin.Host/Telemetry/GoldenSignals.cs"] = typeof(GoldenSignalsDriftTests),
+        ["src/Admin.Host/Telemetry/OutboxSignals.cs"] = typeof(OutboxSignalsDriftTests),
         ["src/Admin.Host/Telemetry/WaitingAlerts.cs"] = typeof(WaitingAlertsDriftTests),
         ["src/Admin.Host/Telemetry/GrafanaContracts.cs"] = typeof(LiteralDriftTests),
         ["src/Admin.Host/Trace/EventTraceService.cs"] = typeof(LiteralDriftTests),
