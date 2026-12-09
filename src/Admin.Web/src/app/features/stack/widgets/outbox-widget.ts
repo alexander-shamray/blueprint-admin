@@ -60,7 +60,7 @@ export class OutboxWidget {
 
   /**
    * One row per lane of each service `config.services` names, or of every one when it names none. A service with no
-   * lane, one that only consumes, is one row with a dash for its lane, so its delivery lag still shows.
+   * outbox series, a consumer's lag alone, is one row with a dash for its lane, so its delivery lag still shows.
    */
   readonly rows = computed(() => {
     const shown = stringList(this.config()['services']);
