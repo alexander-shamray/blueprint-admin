@@ -28,7 +28,8 @@ public sealed class PlatformMapServiceTests : IAsyncDisposable
     {
         IOptions<AdminOptions> options = Options.Create(new AdminOptions());
 
-        return new PlatformMapService(new BrokerService(new ComposeService(runner, Paths, time), options), options);
+        return new PlatformMapService(
+            new BrokerService(new ComposeService(runner, Paths, time), options), options, StackServices.Platform);
     }
 
     [Fact]

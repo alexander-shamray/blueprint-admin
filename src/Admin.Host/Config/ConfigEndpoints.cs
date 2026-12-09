@@ -20,9 +20,30 @@ public static class ConfigEndpoints
                     o.CarrierSimulatorUrl, o.KeycloakUrl, o.GrafanaUrl, o.ClientUrl)));
         });
 
+        app.MapGet("/api/manifest", (StackServices stack) => TypedResults.Ok(ManifestView.Of(stack.Manifest)));
+
         return app;
     }
 }
+
+/// <summary>
+/// What became of the adopter's manifest at start (adopter manifest design §7): <see cref="State"/> is
+/// <c>absent</c>, <c>loaded</c> or <c>refused</c>; <see cref="Counts"/> holds the rows per table a loaded one
+/// added, and <see cref="Errors"/> every check a refused one failed. Nothing in it is a secret, so both go whole.
+/// </summary>
+public sealed record ManifestView(string State, string? Path, ManifestCounts Counts, IReadOnlyList<string> Errors)
+{
+    public static ManifestView Of(ManifestLoad load) => new(
+        load.State.ToString().ToLowerInvariant(),
+        load.Path,
+        new ManifestCounts(load.Services.Count, 0, 0, 0),
+        load.Errors);
+}
+
+/// <summary>
+/// Rows per table: a manifest with queue, route or span rows is refused until they are read, so those are 0.
+/// </summary>
+public sealed record ManifestCounts(int Services, int Queues, int Routes, int Spans);
 
 public sealed record ConfigView(string BackendDir, string FrontendDir, string ComposeFile, bool FakePlatform, UrlsView Urls);
 

@@ -17,7 +17,9 @@ public sealed record MapBinding(string Source, string RoutingKey);
 /// </summary>
 public sealed record MapQueue(string Name, string Consumer, long? Messages, string? Parked, IReadOnlyList<MapBinding> Bindings);
 
-/// <summary>A service of <see cref="PlatformServices.All"/> with the routes that reach it and the queues it consumes.</summary>
+/// <summary>
+/// A service of <see cref="StackServices.All"/> with the routes that reach it and the queues it consumes.
+/// </summary>
 public sealed record MapService(string Name, string? Url, IReadOnlyList<MapRoute> Routes, IReadOnlyList<MapQueue> Queues);
 
 /// <summary>
@@ -27,11 +29,11 @@ public sealed record MapService(string Name, string? Url, IReadOnlyList<MapRoute
 public sealed record PlatformMapView(bool BrokerReachable, string? Error, IReadOnlyList<MapService> Services, IReadOnlyList<string> Disagreements);
 
 /// <summary>
-/// Joins <see cref="PlatformServices.All"/>, <see cref="GatewayRoutes.Routes"/>, <see cref="PlatformQueues.Table"/> and the
-/// broker's queue and binding listings (through <see cref="BrokerService"/>, never the management API) into one view, at
-/// request time. It keeps no list of its own.
+/// Joins <see cref="StackServices.All"/>, <see cref="GatewayRoutes.Routes"/>, <see cref="PlatformQueues.Table"/> and
+/// the broker's queue and binding listings (through <see cref="BrokerService"/>, never the management API) into one
+/// view, at request time. It keeps no list of its own.
 /// </summary>
-public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptions> options)
+public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptions> options, StackServices stack)
 {
     public async Task<PlatformMapView> ReadAsync(CancellationToken cancellationToken)
     {
@@ -42,7 +44,7 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
 
         MapService[] services =
         [
-            .. PlatformServices.All.Select(service => new MapService(
+            .. stack.All.Select(service => new MapService(
                 service.Name,
                 service.Url?.Invoke(options.Value),
                 [.. GatewayRoutes.Routes
@@ -70,7 +72,8 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
 
         foreach ((string? method, string prefix, string policy) in GatewayRoutes.Routes)
         {
-            if (!PlatformServices.All.Any(s => s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal)))
+            if (!stack.All.Any(s =>
+                s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal)))
             {
                 disagreements.Add($"{method ?? "ANY"} {prefix} ({policy}) is a gateway route no service record names.");
             }

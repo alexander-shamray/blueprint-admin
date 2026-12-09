@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Admin.Host.Compose;
+using Admin.Host.Config;
 using Admin.Host.Frontend;
 using Admin.Host.Jobs;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -23,8 +24,17 @@ public static partial class StackEndpoints
 
     public static IEndpointRouteBuilder MapStack(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/stack", async (ComposeService compose, FrontendSupervisor frontend, PlatformProbe probe, ScenarioLeaseService leases, LoadRunService loadRun, StressRunService stressRun, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await ReadAsync(compose, frontend, probe, leases, loadRun, stressRun, cancellationToken)));
+        app.MapGet("/api/stack", async (
+            ComposeService compose,
+            FrontendSupervisor frontend,
+            PlatformProbe probe,
+            ScenarioLeaseService leases,
+            LoadRunService loadRun,
+            StressRunService stressRun,
+            StackServices stack,
+            CancellationToken cancellationToken) =>
+            TypedResults.Ok(await ReadAsync(
+                compose, frontend, probe, leases, loadRun, stressRun, stack, cancellationToken)));
 
         // The backend's SLO run as one job (spec §5.3): a run still going answers a second Run with itself, as an Up does, and
         // Stop ends it at the step it is in. The stress run's traffic would be read as its own, so one going refuses it.
@@ -257,7 +267,8 @@ public static partial class StackEndpoints
     /// <summary>
     /// The Stack screen's read: the backend's services, the frontend, what answers on its port, the lease, the last load run, the
     /// last stress run and which services run on the stress override. <c>GET /api/stack</c> and the assistant's
-    /// <c>stack_status</c> both call it, so the tool reads what the screen reads.
+    /// <c>stack_status</c> both call it, so the tool reads what the screen reads. Each <c>ps</c> row is named by the
+    /// service of <paramref name="stack"/> whose Compose service it is (adopter manifest design §6).
     /// </summary>
     public static async Task<StackView> ReadAsync(
         ComposeService compose,
@@ -266,24 +277,32 @@ public static partial class StackEndpoints
         ScenarioLeaseService leases,
         LoadRunService loadRun,
         StressRunService stressRun,
+        StackServices stack,
         CancellationToken cancellationToken)
     {
         Task<ComposeStatus> backend = compose.PsAsync(cancellationToken);
         Task<IReadOnlyList<Reachability>> reachability = probe.ProbeAsync(cancellationToken);
         JobSummary? lastRun = loadRun.Current is { } run ? JobSummary.Of(run) : null;
-        ComposeStatus services = await backend;
+        ComposeStatus services = Named(await backend, stack);
         IReadOnlyList<string> overridden = stressRun.OnOverride(services);
 
         return new StackView(
             services,
             frontend.Status(),
-            StressRunService.MarkUnpublished(services, overridden, await reachability),
+            StressRunService.MarkUnpublished(stack, services, overridden, await reachability),
             leases.Current,
             lastRun,
             stressRun.View(),
             overridden,
             StressRunService.UpRecreatesObservability(overridden));
     }
+
+    /// <summary>Each row named by the stack service whose Compose service it is; null for one none names.</summary>
+    public static ComposeStatus Named(ComposeStatus backend, StackServices stack) => backend with
+    {
+        Services = [.. backend.Services.Select(s =>
+            s with { Name = stack.All.FirstOrDefault(p => p.ComposeService == s.Service)?.Name })],
+    };
 
     [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]*\z")]
     private static partial Regex ServiceName();
