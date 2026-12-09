@@ -99,7 +99,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
     [Fact]
     public async Task The_manifest_read_counts_a_loaded_manifests_rows()
     {
-        using WebApplicationFactory<Program> host = Host(AdopterManifestTests.Loyalty().ToJsonString());
+        using WebApplicationFactory<Program> host = Host(AdopterManifestSpansTests.Loyalty().ToJsonString());
         using HttpClient client = host.CreateClient();
 
         JsonElement read = await client.GetFromJsonAsync<JsonElement>("/api/manifest", Ct);
@@ -110,7 +110,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
         counts.GetProperty("services").GetInt32().ShouldBe(2);
         counts.GetProperty("queues").GetInt32().ShouldBe(0);
         counts.GetProperty("routes").GetInt32().ShouldBe(0);
-        counts.GetProperty("spans").GetInt32().ShouldBe(0);
+        counts.GetProperty("spans").GetInt32().ShouldBe(1);
         read.GetProperty("errors").GetArrayLength().ShouldBe(0);
     }
 

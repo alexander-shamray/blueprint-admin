@@ -27,5 +27,12 @@
       "policy": "loyalty:member",
       "owner": "an invented adopter's gateway appsettings.json, ReverseProxy:Routes"
     }
+  ],
+  "spans": [
+    {
+      "messageUrn": "urn:message:Loyalty.Contracts:AwardPoints",
+      "label": "Loyalty awards the points",
+      "why": "The process span of the consumer of AwardPoints, in an invented adopter's Loyalty.Contracts."
+    }
   ]
 }

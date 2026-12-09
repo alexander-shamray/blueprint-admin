@@ -102,19 +102,22 @@ public static class SpanRecogniser
             TraceEventKind.Outbox),
     ];
 
-    public static TraceEventKind Kind(TempoSpan span) => Recognise(span)?.Kind ?? TraceEventKind.Span;
+    /// <summary>What a span is by the first row of <paramref name="table"/> that matches it.</summary>
+    public static TraceEventKind Kind(TempoSpan span, IReadOnlyList<SpanRule> table) =>
+        Recognise(span, table)?.Kind ?? TraceEventKind.Span;
 
     /// <summary>The first row that matches, or null for a span the table does not know.</summary>
-    public static SpanRule? Recognise(TempoSpan span) => Table.FirstOrDefault(rule => rule.Matches(span));
+    public static SpanRule? Recognise(TempoSpan span, IReadOnlyList<SpanRule> table) =>
+        table.FirstOrDefault(rule => rule.Matches(span));
 
     /// <summary>
     /// The timeline's words for a span: the row's label, if any, before the span's own name; a saga step adds the
     /// state it moved between, which is what says how far the order got.
     /// </summary>
-    public static string Describe(TempoSpan span)
+    public static string Describe(TempoSpan span, IReadOnlyList<SpanRule> table)
     {
         string duration = $"({span.Duration.TotalMilliseconds.ToString("0.#", CultureInfo.InvariantCulture)} ms)";
-        SpanRule? rule = Recognise(span);
+        SpanRule? rule = Recognise(span, table);
         string transition = rule?.Kind == TraceEventKind.Saga
             && Attribute(span, "messaging.masstransit.begin_state") is { } from
             && Attribute(span, "messaging.masstransit.end_state") is { } to
@@ -142,6 +145,35 @@ public static class SpanRecogniser
     public static bool IsConsumeSide(TempoSpan span) =>
         Attribute(span, "messaging.operation") is "receive" or "process"
         || (span.Kind == "SPAN_KIND_CONSUMER" && span.Attributes.ContainsKey("messaging.system"));
+
+    /// <summary>
+    /// An adopter's span row (adopter manifest design §4.4): the process span of the consumer of one contract, and,
+    /// where <paramref name="service"/> is set, of that <c>service.name</c> alone, as Shipping's despatch row is.
+    /// </summary>
+    public static SpanRule Consumes(string urn, string? service, string label, string why) =>
+        new(why,
+            span => (service is null || span.Service == service) && Processes(span, urn),
+            TraceEventKind.Consume,
+            label);
+
+    /// <summary>
+    /// Whether a row of <see cref="Table"/> with words of its own takes a process span of <paramref name="urn"/> from
+    /// a platform service, or from one it does not know: an adopter's row for that contract would never be reached,
+    /// or would name a platform step (adopter manifest design §5.4).
+    /// </summary>
+    public static bool PlatformLabels(string urn)
+    {
+        Dictionary<string, string> attributes = new(StringComparer.Ordinal)
+        {
+            ["messaging.operation"] = "process",
+            ["messaging.masstransit.message_types"] = urn,
+        };
+        string[] services = ["", .. StackServices.Platform.All.Select(s => s.SpanService).OfType<string>()];
+
+        return services.Any(service => Table.Any(rule => rule.Label is not null && rule.Matches(new TempoSpan(
+            "", "", null, service, "", "SPAN_KIND_CONSUMER", DateTimeOffset.UnixEpoch, TimeSpan.Zero, attributes,
+            Failed: false))));
+    }
 
     private static string? Attribute(TempoSpan span, string key) =>
         span.Attributes.TryGetValue(key, out string? value) ? value : null;

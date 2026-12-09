@@ -1,12 +1,13 @@
 using Admin.Host.Api;
 using Admin.Host.Broker;
+using Admin.Host.Trace;
 
 namespace Admin.Host.Config;
 
 /// <summary>
-/// The services, queues and gateway routes the console operates: <see cref="PlatformServices.All"/>,
-/// <see cref="PlatformQueues.Table"/> and <see cref="GatewayRoutes.Routes"/>, each then a loaded manifest's rows in
-/// file order (adopter manifest design §6), built once. Readers take these; the drift tests the arrays alone.
+/// The services, queues, gateway routes and span rows the console operates: <see cref="PlatformServices.All"/>,
+/// <see cref="PlatformQueues.Table"/>, <see cref="GatewayRoutes.Routes"/> and <see cref="SpanRecogniser.Table"/>, each
+/// with a loaded manifest's rows (adopter manifest design §6), built once. Readers take these; drift tests the arrays.
 /// </summary>
 public sealed class StackServices
 {
@@ -19,6 +20,10 @@ public sealed class StackServices
         All = [.. PlatformServices.All, .. manifest.Services];
         Queues = [.. PlatformQueues.Table, .. manifest.Queues];
         Routes = [.. GatewayRoutes.Routes, .. manifest.Routes];
+
+        // The generic rows decide any process span, so a manifest's labels go before them and after the platform's.
+        int generic = Array.FindLastIndex(SpanRecogniser.Table, rule => rule.Label is not null) + 1;
+        Spans = [.. SpanRecogniser.Table[..generic], .. manifest.Spans, .. SpanRecogniser.Table[generic..]];
     }
 
     public ManifestLoad Manifest { get; }
@@ -30,6 +35,11 @@ public sealed class StackServices
 
     /// <summary>The gateway's routes, first match wins; a manifest's overlap no platform row (§5.4).</summary>
     public IReadOnlyList<(string? Method, string Prefix, string Policy)> Routes { get; }
+
+    /// <summary>
+    /// The span table, first match wins: a manifest's labels after the platform's and before its generic rows.
+    /// </summary>
+    public IReadOnlyList<SpanRule> Spans { get; }
 
     /// <summary>The services with an HTTP surface of their own, which the probe, health and proxy reach.</summary>
     public IEnumerable<PlatformService> WithUrl => All.Where(s => s.Url is not null);

@@ -8,8 +8,9 @@ using Admin.Host.Config;
 using Admin.Host.Fakes;
 using Admin.Host.Jobs;
 using Admin.Host.Telemetry;
-using Admin.Host.Trace;
+using Admin.Host.Tests.Config;
 using Admin.Host.Tests.TestSupport;
+using Admin.Host.Trace;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
@@ -115,11 +116,13 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
                 : tempo(traceIdHex);
         });
 
-    private EventTraceService Service(ScriptedHandler handler, AdminOptions? options = null) =>
+    private EventTraceService Service(
+        ScriptedHandler handler, AdminOptions? options = null, StackServices? stack = null) =>
         new(new GrafanaClient(new HttpClient(handler), Options.Create(options ?? new AdminOptions())),
             new BrokerService(new ComposeService(runner, Paths, time), Options.Create(options ?? new AdminOptions())),
             Options.Create(options ?? new AdminOptions()),
-            time);
+            time,
+            stack);
 
     // ---- tests ---------------------------------------------------------------------------------
 
@@ -211,6 +214,28 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
             (TraceEventKind.Publish, "inventory-commands send (5 ms)"),
             (TraceEventKind.Consume, "Inventory reserves stock: ReserveStock process (5 ms)"),
         ]);
+    }
+
+    [Fact]
+    public async Task A_loaded_manifests_span_label_names_its_consume_on_the_timeline()
+    {
+        string trace = TraceHex(1);
+        ScriptedHandler Handler() => Grafana(
+            LokiStreams(("Loyalty.Api", "Information", trace, Now.AddSeconds(-30), "points requested")),
+            _ => Json(TempoBatch(trace, "Loyalty.Api",
+                ("00f067aa0ba902b7", "AwardPoints process", "SPAN_KIND_CONSUMER", Now.AddSeconds(-25),
+                    "messaging.operation=process;"
+                    + "messaging.masstransit.message_types=urn:message:Loyalty.Contracts:AwardPoints"))));
+        ManifestLoad manifest = AdopterManifest.Read(
+            "C:/adopter/console-manifest.json", AdopterManifestSpansTests.Loyalty().ToJsonString(), new AdminOptions());
+        runner.On("docker", Exec + "list_queues", 0, "[]");
+
+        TraceView adopted = await Service(Handler(), stack: new StackServices(manifest))
+            .BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
+        TraceView platform = await Service(Handler()).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
+
+        adopted.Events.ShouldContain(e => e.Summary == "Loyalty awards the points: AwardPoints process (5 ms)");
+        platform.Events.ShouldContain(e => e.Summary == "AwardPoints process (5 ms)");
     }
 
     [Fact]

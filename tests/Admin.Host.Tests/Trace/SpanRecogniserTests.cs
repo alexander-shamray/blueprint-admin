@@ -30,6 +30,10 @@ public sealed class SpanRecogniserTests
             failed);
     }
 
+    private static TraceEventKind Kind(TempoSpan span) => SpanRecogniser.Kind(span, SpanRecogniser.Table);
+
+    private static string Describe(TempoSpan span) => SpanRecogniser.Describe(span, SpanRecogniser.Table);
+
     public static TheoryData<string, string, string, TraceEventKind> Rules => new()
     {
         { "GET /api/v1/products", "SPAN_KIND_SERVER", "http.route=/api/v1/products", TraceEventKind.HttpIn },
@@ -53,14 +57,14 @@ public sealed class SpanRecogniserTests
     [Theory]
     [MemberData(nameof(Rules))]
     public void A_span_is_recognised_by_its_attributes_not_its_name(string name, string kind, string attributes, TraceEventKind expected) =>
-        SpanRecogniser.Kind(Span(name, kind, attributes)).ShouldBe(expected);
+        Kind(Span(name, kind, attributes)).ShouldBe(expected);
 
     [Fact]
     public void A_failed_span_is_an_error_even_when_a_later_rule_would_also_match()
     {
         TempoSpan failed = Span("GET /api/v1/products", "SPAN_KIND_SERVER", "http.route=/api/v1/products", failed: true);
 
-        SpanRecogniser.Kind(failed).ShouldBe(TraceEventKind.Error);
+        Kind(failed).ShouldBe(TraceEventKind.Error);
         SpanRecogniser.Table[0].Kind.ShouldBe(TraceEventKind.Error);
     }
 
@@ -69,7 +73,7 @@ public sealed class SpanRecogniserTests
     {
         TempoSpan publish = Span("catalog-events send", "SPAN_KIND_CONSUMER", "messaging.system=rabbitmq;messaging.operation=publish");
 
-        SpanRecogniser.Kind(publish).ShouldBe(TraceEventKind.Publish);
+        Kind(publish).ShouldBe(TraceEventKind.Publish);
     }
 
     [Fact]
@@ -77,7 +81,7 @@ public sealed class SpanRecogniserTests
     {
         TempoSpan unknown = Span("", "", "");
 
-        Should.NotThrow(() => SpanRecogniser.Kind(unknown)).ShouldBe(TraceEventKind.Span);
+        Should.NotThrow(() => Kind(unknown)).ShouldBe(TraceEventKind.Span);
     }
 
     /// <summary>
@@ -92,7 +96,7 @@ public sealed class SpanRecogniserTests
     {
         TempoSpan span = Span("Step process", "SPAN_KIND_CONSUMER", $"messaging.operation=process;messaging.masstransit.message_types={urn}");
 
-        SpanRecogniser.Describe(span).ShouldBe(expected);
+        Describe(span).ShouldBe(expected);
     }
 
     /// <summary>
@@ -106,7 +110,7 @@ public sealed class SpanRecogniserTests
             $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn}", failed: true);
         TempoSpan send = Span("inventory-commands send", "SPAN_KIND_PRODUCER", "messaging.system=rabbitmq;messaging.operation=send");
 
-        SpanRecogniser.Kind(failed).ShouldBe(TraceEventKind.Error);
+        Kind(failed).ShouldBe(TraceEventKind.Error);
         SpanRecogniser.IsConsumeSide(failed).ShouldBeTrue();
         SpanRecogniser.IsConsumeSide(send).ShouldBeFalse();
     }
@@ -116,7 +120,7 @@ public sealed class SpanRecogniserTests
     {
         TempoSpan span = Span("OrderFulfilmentSaga process", "SPAN_KIND_CONSUMER", "messaging.operation=process;messaging.masstransit.saga_id=1b2c");
 
-        SpanRecogniser.Describe(span).ShouldBe("Ordering's fulfilment saga: OrderFulfilmentSaga process (5 ms)");
+        Describe(span).ShouldBe("Ordering's fulfilment saga: OrderFulfilmentSaga process (5 ms)");
     }
 
     [Fact]
@@ -126,9 +130,10 @@ public sealed class SpanRecogniserTests
             $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.OrderConfirmedUrn}");
         TempoSpan Confirmed(string service) => confirmed with { Service = service };
 
-        SpanRecogniser.Describe(Confirmed(SpanRecogniser.ShippingService)).ShouldBe("Shipping despatches the order: OrderConfirmed process (5 ms)");
-        SpanRecogniser.Describe(Confirmed("Notifications.Worker")).ShouldBe("OrderConfirmed process (5 ms)");
-        SpanRecogniser.Kind(Confirmed("Notifications.Worker")).ShouldBe(TraceEventKind.Consume);
+        Describe(Confirmed(SpanRecogniser.ShippingService))
+            .ShouldBe("Shipping despatches the order: OrderConfirmed process (5 ms)");
+        Describe(Confirmed("Notifications.Worker")).ShouldBe("OrderConfirmed process (5 ms)");
+        Kind(Confirmed("Notifications.Worker")).ShouldBe(TraceEventKind.Consume);
     }
 
     [Fact]
@@ -136,5 +141,32 @@ public sealed class SpanRecogniserTests
     {
         SpanRecogniser.Table.ShouldAllBe(rule => rule.Why.Length > 20);
         SpanRecogniser.Table.Length.ShouldBe(10);
+    }
+
+    [Fact]
+    public void An_adopters_row_labels_its_contracts_process_span_and_only_its_services_where_it_names_one()
+    {
+        const string Urn = "urn:message:Loyalty.Contracts:AwardPoints";
+        SpanRule any = SpanRecogniser.Consumes(Urn, null, "Loyalty awards the points", "The consumer of AwardPoints.");
+        SpanRule own = SpanRecogniser.Consumes(Urn, "Loyalty.Worker", "Loyalty awards the points", "Its consumer.");
+        TempoSpan award = Span("AwardPoints process", "SPAN_KIND_CONSUMER",
+            $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn},{Urn}");
+
+        SpanRecogniser.Describe(award, [any]).ShouldBe("Loyalty awards the points: AwardPoints process (5 ms)");
+        SpanRecogniser.Describe(award with { Service = "Loyalty.Worker" }, [own])
+            .ShouldBe("Loyalty awards the points: AwardPoints process (5 ms)");
+        SpanRecogniser.Recognise(award, [own]).ShouldBeNull();
+        SpanRecogniser.Recognise(award with { Attributes = new Dictionary<string, string>() }, [any]).ShouldBeNull();
+        SpanRecogniser.Kind(award, [any]).ShouldBe(TraceEventKind.Consume);
+    }
+
+    [Fact]
+    public void A_contract_a_labelled_platform_row_takes_from_any_platform_service_is_the_platforms()
+    {
+        SpanRecogniser.PlatformLabels(SpanRecogniser.ReserveStockUrn).ShouldBeTrue();
+        SpanRecogniser.PlatformLabels(SpanRecogniser.AuthorisePaymentUrn).ShouldBeTrue();
+        SpanRecogniser.PlatformLabels(SpanRecogniser.OrderConfirmedUrn).ShouldBeTrue("Shipping's row takes it");
+        SpanRecogniser.PlatformLabels("urn:message:Common.Contracts.Inventory.V1:ReleaseStock").ShouldBeFalse();
+        SpanRecogniser.PlatformLabels("urn:message:Loyalty.Contracts:AwardPoints").ShouldBeFalse();
     }
 }

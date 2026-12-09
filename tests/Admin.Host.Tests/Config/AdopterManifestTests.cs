@@ -168,20 +168,6 @@ public sealed class AdopterManifestTests : IDisposable
     }
 
     [Theory]
-    [InlineData("spans")]
-    public void Rows_this_slice_does_not_read_refuse_the_manifest_rather_than_half_load_it(string table)
-    {
-        JsonObject manifest = Loyalty();
-        manifest[table] = new JsonArray(new JsonObject());
-
-        ShouldRefuse(manifest, $"'{table}' rows are not read");
-
-        JsonObject empty = Loyalty();
-        empty[table] = new JsonArray();
-        Read(empty).State.ShouldBe(ManifestState.Loaded);
-    }
-
-    [Theory]
     [InlineData("http://example.com:5110")]
     [InlineData("http://127.1:5110")]
     [InlineData("http://LOCALHOST:5110")]
