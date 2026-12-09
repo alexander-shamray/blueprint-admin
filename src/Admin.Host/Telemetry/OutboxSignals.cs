@@ -3,7 +3,7 @@ namespace Admin.Host.Telemetry;
 /// <summary>
 /// The lane-age, depth and delivery-lag panels of blueprint-backend's <c>dashboards/outbox.json</c> (spec §5.8),
 /// with <c>$service</c> at "All": they select by <c>service_name</c>, so they name every service that records
-/// the outbox metrics, listed by the console or not. A changed panel there is a change here.
+/// the metrics they query, listed by the console or not. A changed panel there is a change here.
 /// </summary>
 public static class OutboxSignals
 {
