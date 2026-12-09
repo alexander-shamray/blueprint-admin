@@ -24,7 +24,7 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
 
         catalogue.GetProperty("error").ValueKind.ShouldBe(JsonValueKind.Null);
         catalogue.GetProperty("runbooks").EnumerateArray().Select(r => r.GetProperty("runbook").GetString())
-            .ShouldBe(["contact-refused", "error-rate", "outbox-growth", "stuck-saga"]);
+            .ShouldBe(["contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue", "stuck-saga"]);
     }
 
     [Fact]
@@ -33,7 +33,7 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
         JsonElement text = await client.GetFromJsonAsync<JsonElement>("/api/runbooks/outbox-growth", Token);
 
         text.GetProperty("markdown").GetString()!.ShouldStartWith("# Runbook");
-        (await client.GetAsync("/api/runbooks/stuck-saga", Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync("/api/runbooks/order-review", Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/runbooks/Not_A_Name", Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
@@ -87,7 +87,7 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
     }
 
     [Theory]
-    [InlineData("stuck-saga", HttpStatusCode.BadRequest)]
+    [InlineData("order-review", HttpStatusCode.BadRequest)]
     [InlineData("no-such-runbook", HttpStatusCode.NotFound)]
     [InlineData("--restore", HttpStatusCode.BadRequest)]
     public async Task A_runbook_with_no_script_or_no_listing_is_never_handed_to_the_tool(string name, HttpStatusCode expected)

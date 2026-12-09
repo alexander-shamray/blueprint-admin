@@ -18,7 +18,7 @@ public sealed class RunbookRecordingsTests
 
         lines.ShouldBe(
         [
-            "outbox-growth: causing OutboxGrowth; it fires within 780s once caused",
+            "outbox-growth: causing OutboxGrowth; it fires within 840s once caused",
             "OutboxGrowth: the cause is running in the background (pid 4242); --restore ends it",
             "game day: cause OK in 0m05s",
         ]);
@@ -31,6 +31,19 @@ public sealed class RunbookRecordingsTests
         string[] lines = [.. RunbookRecordings.Run(["contact-refused", "--cause"], new FakeStack())];
 
         lines.ShouldBe(["contact-refused: causing ContactReadRefused; it fires within 300s once caused", "game day: cause OK in 0m05s"]);
+    }
+
+    [Fact]
+    public void A_runbook_the_tool_scripts_with_no_confirmation_is_caused_and_settles_like_the_rest()
+    {
+        FakeStack stack = new();
+
+        string[] lines = [.. RunbookRecordings.Run(["stuck-saga", "--cause"], stack)];
+
+        lines.ShouldBe(["stuck-saga: causing StuckProcess; it fires within 180s once caused", "game day: cause OK in 0m05s"]);
+        stack.CausedAlerts.ShouldBe(["StuckProcess"]);
+        RunbookRecordings.Run(["payment-collection-overdue", "--cause"], stack).First()
+            .ShouldBe("payment-collection-overdue: causing PaymentCollectionOverdue; it fires within 180s once caused");
     }
 
     [Fact]
