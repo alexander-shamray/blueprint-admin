@@ -57,8 +57,8 @@ routes are `Gateway.Api/appsettings.json`; health endpoints are mapped by
 
 The console operates the platform these sections list, and nothing else
 unless an adopter's manifest is loaded
-(`2026-12-09-adopter-manifest-design.md`, "the manifest note"; built in part,
-as its status line says). Where `Admin:ServiceManifest` names a
+(`2026-12-09-adopter-manifest-design.md`, "the manifest note"; built, as
+its status line says). Where `Admin:ServiceManifest` names a
 manifest that passes that note's §5, the services, queues, gateway routes and
 span labels it adds join the tables below and their owners in code, after the
 platform's rows (the span labels after its labelled rows, that note's §6) and
@@ -964,7 +964,10 @@ matched on the contract's message URN), and Shipping's despatch (`Consume`,
 matched on the URN and Shipping's service name, since Notifications consumes
 the same event). The tag values are those of the
 MassTransit version `SpanRecogniser.MassTransitVersion` names, and the drift
-gate holds that version to the backend's pin.
+gate holds that version to the backend's pin. The timeline walks
+`StackServices.Spans`: that table, with a loaded manifest's span labels (the
+manifest note §4.4, each a contract's consume, of one service where it names
+one) after the step rows and before the generic ones.
 
 Those step rows are fed on the live platform through step 2: the saga's
 spans are in the trace of the request that placed the order (#54). FakePlatform's
