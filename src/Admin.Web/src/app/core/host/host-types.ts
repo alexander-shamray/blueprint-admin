@@ -69,7 +69,8 @@ export type ScenarioValue = { value: string | number | boolean | null } | { from
 /** The fields a `call` and an operation `wait` share (§4.7). */
 export interface ScenarioOperationSpec {
   operation: string;
-  as?: string;
+  /** The realm user the step sends as; absent or null, the run's own (§4.7). */
+  as?: string | null;
   path?: Record<string, ScenarioValue>;
   query?: Record<string, ScenarioValue>;
   expect?: number;

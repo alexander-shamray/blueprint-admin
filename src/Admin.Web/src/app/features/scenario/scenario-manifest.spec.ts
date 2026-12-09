@@ -181,6 +181,9 @@ describe('resolveScenario', () => {
       "Step place sets buyer.name, which reaches no object in ordering:PlaceOrder's example",
       'Step read sets fields, but loyalty:GetAward has no JSON example body to set them in',
     ]);
+    // A null `as` is absent, as the host reads it, so the step sends as the run's own user.
+    const nullAs: ScenarioStepSpec[] = [{ id: 'publish', kind: 'call', operation: 'catalog:PublishProduct', as: null }];
+    expect(resolveScenario(scenario(nullAs), catalog, [], runbooks).missing).toEqual([]);
     expect(resolveScenario(scenario(steps), catalog, ['demo'], null).missing).toEqual([
       "The game day's runbooks could not be read, so outbox-growth cannot be checked",
     ]);

@@ -241,7 +241,8 @@ export function resolveScenario(
         operations[step.operation] = operation;
         if (step.kind === 'call') setsReach(step.id, operation, step.set ?? [], say);
       }
-      if (step.as !== undefined && !users.includes(step.as)) {
+      // A null `as` is absent, as the host's load checks read it: the step sends as the run's own user.
+      if (step.as != null && !users.includes(step.as)) {
         say(
           $localize`${step.as}:user: is not a realm user the host lists, so step ${step.id}:step: has nobody to send as`,
         );
