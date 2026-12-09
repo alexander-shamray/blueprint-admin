@@ -855,6 +855,19 @@ alternative at all. The three calls are:
   add. One failed query makes the whole strip unavailable, never a partial
   one. The targets in the §13.7 panel titles are the backend's, and the
   strip prints measured values only.
+- Prometheus, outbox: the same instant query, with the queries of the
+  backend's `deploy/observability/dashboards/outbox.json` lane-age, depth and
+  delivery-lag panels, for the Stack screen's outbox strip (#1097). It copies
+  those five panels only, not the dashboard; `OutboxSignals` owns them and the
+  drift gate checks each against its panel. They select by `service_name`
+  at "All", so the strip names every service that records the backend's
+  outbox and messaging metrics, whether or not `PlatformServices.All` lists
+  it. `OutboxSignalsService` joins them on `service_name` and `lane`: a row
+  per lane the depth panels or the two single-lane age panels name, each
+  with its oldest unprocessed row's age and its pending and abandoned rows,
+  and per service the delivery-lag p95, which is measured where a message is
+  consumed and so belongs to no lane. A gauge with no series stays absent,
+  not zero, and one failed query makes the strip unavailable, as above.
 - Prometheus, alert rules: `GET …/proxy/uid/{prometheus}/api/v1/rules?type=alert`,
   Prometheus's own rules read, for the alert strip beside the golden signals.
   The rules are Prometheus's and not Grafana-managed (the local `grafana`
@@ -994,6 +1007,7 @@ All under `/api`, JSON, loopback only.
 | `GET /trace/{correlationId}?window=15m` | §5.9. `window` is `90s`/`15m`/`2h` bounded to `[1m, 24h]`, default `15m`; a window outside it, and an id outside the backend's adoptable alphabet (the id reaches a LogQL string, so this is the injection boundary), are 400 problem details. |
 | `GET /review/{orderId}?window=30m` | §5.9's review read: the flags Ordering logged for one order, from Loki, each `{ at, reason, line }`, with `reachable` and `error` when Loki is not. 400 for an id that is not a Guid (it reaches a LogQL string, so this is the injection boundary) and for a window as `/trace`'s |
 | `GET /telemetry/health` | the golden-signal strip |
+| `GET /telemetry/outbox` | the outbox strip, per service and lane |
 | `GET /telemetry/alerts` | the alert strip: loaded rules and the waiting ones, apart |
 | `GET /transcript`, `GET /transcript/script?after=n` | §5.11; the entries, and the same as one bash script in `text/plain`, with only the entries whose sequence is greater than `after` when it is given (§5.13: a Scenario export takes the lines its run caused) |
 | `POST /scenario/export` | §5.13; body `{ markdown }`, answered as `text/markdown` after `FixtureScrubber.Scrub`; 400 for no document, 413 past `ExportEndpoints.MaxCharacters`; nothing is stored |

@@ -251,6 +251,7 @@ builder.Services.AddSingleton(sp => new MailSinkClient(
 builder.Services.AddSingleton<EventTraceService>();
 builder.Services.AddSingleton<ReviewFlagService>();
 builder.Services.AddSingleton<TelemetryHealthService>();
+builder.Services.AddSingleton<OutboxSignalsService>();
 builder.Services.AddSingleton<AlertStripService>();
 builder.Services.AddSingleton(sp => new RequestProxy(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("platform"),
