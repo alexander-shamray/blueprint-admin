@@ -18,23 +18,12 @@ public sealed partial class StackServicesReadersTests
         "src/Admin.Host/Config/AdopterManifest.cs",
     ];
 
-    /// <summary>
-    /// Each table's pattern, and the files that may name it beyond the merge: its owner, and a comment naming the
-    /// platform's rows where only they are meant, as the erasure holders' privacy queues and a recording's are.
-    /// </summary>
-    private static readonly (string Table, Regex Pattern, string[] Allowed)[] Tables =
+    /// <summary>Each table's pattern, and its owner, the one file beyond the merge that may name it.</summary>
+    private static readonly (string Table, Regex Pattern, string Owner)[] Tables =
     [
-        ("services", ServicesTable(), ["src/Admin.Host/Config/PlatformServices.cs"]),
-        (
-            "queues",
-            QueuesTable(),
-            [
-                "src/Admin.Host/Broker/PlatformQueues.cs",
-                "src/Admin.Host/Config/PlatformServices.cs",
-                "src/Admin.Host/Privacy/ErasureHolders.cs",
-                "src/Admin.Host/Fakes/FixtureRecordings.cs",
-            ]),
-        ("routes", RoutesTable(), ["src/Admin.Host/Api/GatewayRoutes.cs", "src/Admin.Host/Config/PlatformServices.cs"]),
+        ("services", ServicesTable(), "src/Admin.Host/Config/PlatformServices.cs"),
+        ("queues", QueuesTable(), "src/Admin.Host/Broker/PlatformQueues.cs"),
+        ("routes", RoutesTable(), "src/Admin.Host/Api/GatewayRoutes.cs"),
     ];
 
     [GeneratedRegex(@"\bPlatformServices\.(All|WithUrl|WithOpenApi)\b")]
@@ -45,6 +34,19 @@ public sealed partial class StackServicesReadersTests
 
     [GeneratedRegex(@"\bGatewayRoutes\.(Routes|PolicyFor)\b")]
     private static partial Regex RoutesTable();
+
+    // A comment, or a string with no interpolation hole, which names a table without reading it. An interpolated
+    // string is left as code, since a hole in it may read one.
+    [GeneratedRegex(
+        @"'(?:\\.|[^'\\\n])'"
+        + @"|(?<![$@""])""""""[\s\S]*?"""""""
+        + @"|(?<!\$)@""(?:""""|[^""])*"""
+        + @"|(?<![$@""])""(?:\\.|[^""\\\n])*"""
+        + @"|//[^\n]*|/\*[\s\S]*?\*/")]
+    private static partial Regex NotCode();
+
+    /// <summary>A source's code, its comments and plain strings blanked.</summary>
+    internal static string Code(string text) => NotCode().Replace(text, " ");
 
     private static IEnumerable<string> Sources() =>
         Directory.EnumerateFiles(Path.Combine(Backend.AdminRoot, "src"), "*.cs", SearchOption.AllDirectories)
@@ -57,8 +59,8 @@ public sealed partial class StackServicesReadersTests
         [
             .. from f in Sources()
                from t in Tables
-               where !Merge.Contains(f) && !t.Allowed.Contains(f)
-               where t.Pattern.IsMatch(File.ReadAllText(Path.Combine(Backend.AdminRoot, f)))
+               where !Merge.Contains(f) && t.Owner != f
+               where t.Pattern.IsMatch(Code(File.ReadAllText(Path.Combine(Backend.AdminRoot, f))))
                select $"{f} names the compiled-in {t.Table}",
         ];
 
@@ -79,11 +81,10 @@ public sealed partial class StackServicesReadersTests
         sources.ShouldContain("src/Admin.Host/Api/OpenApiReader.cs");
         sources.ShouldContain("src/Admin.Host/Api/CuratedOperations.cs");
         sources.ShouldContain("src/Admin.Host/Fakes/FakeGateway.cs");
-        Merge.Concat(Tables.SelectMany(t => t.Allowed)).ShouldAllBe(f => sources.Contains(f));
+        Merge.Concat(Tables.Select(t => t.Owner)).ShouldAllBe(f => sources.Contains(f));
 
         ServicesTable().IsMatch("PlatformServices.All.Select(s => s.Name)").ShouldBeTrue();
         ServicesTable().IsMatch("PlatformServices.WithUrl.Any()").ShouldBeTrue();
-        ServicesTable().IsMatch("<see cref=\"PlatformServices.WithOpenApi\"/>").ShouldBeTrue();
         ServicesTable().IsMatch("PlatformServices.Shipping.SpanService").ShouldBeFalse();
         ServicesTable().IsMatch("StackServices.Platform.WithUrl").ShouldBeFalse();
         QueuesTable().IsMatch("PlatformQueues.Table.Select(q => q.Name)").ShouldBeTrue();
@@ -93,5 +94,28 @@ public sealed partial class StackServicesReadersTests
         RoutesTable().IsMatch("GatewayRoutes.PolicyFor(method, path, routes)").ShouldBeTrue();
         RoutesTable().IsMatch("GatewayRoutes.Direct").ShouldBeFalse();
         RoutesTable().IsMatch("StackServices.Platform.PolicyFor(method, path)").ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Only_code_is_judged_and_a_read_in_an_interpolation_hole_is_code()
+    {
+        string[] mentions =
+        [
+            "/// <see cref=\"PlatformQueues.Table\"/>",
+            "// GatewayRoutes.Routes",
+            "/* PlatformServices.All */",
+            "string s = \"PlatformQueues.Table gained since\";",
+            "string s = @\"GatewayRoutes.Routes \"\"quoted\"\"\";",
+            "string s = \"\"\"PlatformServices.All\"\"\";",
+        ];
+        string[] reads =
+        [
+            "int n = PlatformQueues.Table.Length; // a count",
+            "string s = $\"{PlatformQueues.Table.Length} queues\";",
+            "string s = \"a\" + GatewayRoutes.Routes[0].Prefix;",
+        ];
+
+        mentions.ShouldAllBe(m => !Tables.Any(t => t.Pattern.IsMatch(Code(m))));
+        reads.ShouldAllBe(r => Tables.Any(t => t.Pattern.IsMatch(Code(r))));
     }
 }
