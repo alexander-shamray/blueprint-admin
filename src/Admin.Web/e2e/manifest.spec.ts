@@ -13,7 +13,7 @@ test('a loaded manifest is quiet, and its service is on the Stack screen, the pl
   await page.goto('/stack');
   expect(await (await manifest).json()).toMatchObject({
     state: 'loaded',
-    counts: { services: 1, queues: 1, routes: 1 },
+    counts: { services: 1, queues: 1, routes: 1, spans: 1 },
     errors: [],
   });
   await expect(page.locator('.manifest-refused')).toHaveCount(0);

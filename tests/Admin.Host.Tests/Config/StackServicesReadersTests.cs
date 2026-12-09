@@ -6,8 +6,8 @@ namespace Admin.Host.Tests.Config;
 
 /// <summary>
 /// The merged tables' readers, not what they found (adopter manifest design §11): no code outside the merge names the
-/// compiled-in service, queue or route table, so none skips a manifest silently; the platform's rows alone are
-/// <c>StackServices.Platform</c>. The span table joins when its merge is built.
+/// compiled-in service, queue, route or span table, so none skips a manifest silently; the platform's rows alone are
+/// <c>StackServices.Platform</c>.
 /// </summary>
 public sealed partial class StackServicesReadersTests
 {
@@ -24,6 +24,7 @@ public sealed partial class StackServicesReadersTests
         ("services", ServicesTable(), "src/Admin.Host/Config/PlatformServices.cs"),
         ("queues", QueuesTable(), "src/Admin.Host/Broker/PlatformQueues.cs"),
         ("routes", RoutesTable(), "src/Admin.Host/Api/GatewayRoutes.cs"),
+        ("spans", SpansTable(), "src/Admin.Host/Trace/SpanRecogniser.cs"),
     ];
 
     [GeneratedRegex(@"\bPlatformServices\.(All|WithUrl|WithOpenApi)\b")]
@@ -34,6 +35,9 @@ public sealed partial class StackServicesReadersTests
 
     [GeneratedRegex(@"\bGatewayRoutes\.(Routes|PolicyFor)\b")]
     private static partial Regex RoutesTable();
+
+    [GeneratedRegex(@"\bSpanRecogniser\.Table\b")]
+    private static partial Regex SpansTable();
 
     private static IEnumerable<string> Sources() =>
         Directory.EnumerateFiles(Path.Combine(Backend.AdminRoot, "src"), "*.cs", SearchOption.AllDirectories)
@@ -70,7 +74,7 @@ public sealed partial class StackServicesReadersTests
         sources.ShouldContain("src/Admin.Host/Fakes/FakeGateway.cs");
         Merge.Concat(Tables.Select(t => t.Owner)).ShouldAllBe(f => sources.Contains(f));
 
-        // The merge reads all three tables in code, so a lexer that blanked a whole file would fail here.
+        // The merge reads all four tables in code, so a lexer that blanked a whole file would fail here.
         string merge = CSharpCode.Of(File.ReadAllText(Path.Combine(Backend.AdminRoot, Merge[0])));
         Tables.ShouldAllBe(t => t.Pattern.IsMatch(merge));
 
@@ -85,6 +89,9 @@ public sealed partial class StackServicesReadersTests
         RoutesTable().IsMatch("GatewayRoutes.PolicyFor(method, path, routes)").ShouldBeTrue();
         RoutesTable().IsMatch("GatewayRoutes.Direct").ShouldBeFalse();
         RoutesTable().IsMatch("StackServices.Platform.PolicyFor(method, path)").ShouldBeFalse();
+        SpansTable().IsMatch("SpanRecogniser.Kind(span, SpanRecogniser.Table)").ShouldBeTrue();
+        SpansTable().IsMatch("SpanRecogniser.Kind(span, stack.Spans)").ShouldBeFalse();
+        SpansTable().IsMatch("SpanRecogniser.OutboxTable").ShouldBeFalse();
     }
 
     [Fact]
