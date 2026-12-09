@@ -78,8 +78,7 @@ public static partial class FakePlatformScripts
     /// 2026-10-04 with the stack up, except the two ports a host RabbitMQ held the day before, which keep its
     /// answer so the panel has its red row (<see cref="WorkstationRecordings.Listeners"/>). compose-ps.jsonl is
     /// <c>ps</c> as <c>Admin:Record</c> wrote it from the whole stack (<see cref="FixtureRecordings"/>), so the doctor
-    /// finds every port Docker holds published by a container of this stack. A loaded manifest's services each add a
-    /// running row with no recording (adopter manifest design §8).
+    /// finds every port Docker holds published by a container of this stack.
     /// </summary>
     public static FakeProcessRunner Script(
         FakeProcessRunner runner,
@@ -90,6 +89,7 @@ public static partial class FakePlatformScripts
     {
         stack ??= new FakeStack();
         string prefix = $"compose -f {paths.ComposeFile} ";
+        // A loaded manifest's services each add a running row with no recording (adopter manifest design §8).
         IReadOnlyList<string> manifestRows = ManifestPsLines(services?.Manifest.Services ?? []);
 
         return runner

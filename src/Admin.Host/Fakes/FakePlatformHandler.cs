@@ -13,8 +13,7 @@ namespace Admin.Host.Fakes;
 /// FakeMailSink, FakeGrafana), and the BFF's order read is <see cref="FakeOrders"/>, through the gateway or, sent to the BFF's own
 /// port, through <see cref="FakeBff"/>. Hosts are told apart by the configured URLs. While the fake stack is on the stress
 /// override, the URL of the service it takes the host port from (<see cref="FakePlatformScripts.UnpublishedOnOverride"/>)
-/// refuses the connection, as nothing listens there on that profile. Both read the platform's rows alone
-/// (<see cref="StackServices.Platform"/>): the recordings and the stress override are the platform's.
+/// refuses the connection, as nothing listens there on that profile.
 /// </summary>
 public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders) : HttpMessageHandler
 {
@@ -23,6 +22,7 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders)
         Uri uri = request.RequestUri!;
         string path = uri.AbsolutePath;
 
+        // The platform's rows alone (StackServices.Platform): the stress override and recordings are the platform's.
         if (orders.Stack.StressOverride
             && StackServices.Platform.WithUrl.Any(s =>
                 s.ComposeService == FakePlatformScripts.UnpublishedOnOverride && Is(uri, s.Url!(options))))

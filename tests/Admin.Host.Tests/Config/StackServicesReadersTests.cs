@@ -5,11 +5,9 @@ using Shouldly;
 namespace Admin.Host.Tests.Config;
 
 /// <summary>
-/// The readers of the service table, not what they found (adopter manifest design §11): outside the merge and the
-/// drift tests, no code names <c>PlatformServices.All</c> or the two views over it, so a new reader takes
-/// <c>StackServices</c> and cannot skip a loaded manifest silently. A reader that wants the platform's rows alone, as
-/// the fakes' recordings do, says so by naming <c>StackServices.Platform</c>. The queue, route and span tables join
-/// this test when their merge is built; until then a manifest holding their rows is refused.
+/// The service table's readers, not what they found (adopter manifest design §11): no code outside the merge names
+/// <c>PlatformServices.All</c> or its views, so none skips a manifest silently; the platform's rows alone are
+/// <c>StackServices.Platform</c>. The other three tables join when their merge is built.
 /// </summary>
 public sealed partial class StackServicesReadersTests
 {
