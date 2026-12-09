@@ -223,6 +223,7 @@ describe('buildExport', () => {
       saga: null,
       sagaSeenAt: null,
       pairing: null,
+      processes: [],
     };
     const md = buildExport(input({ strip }));
 
@@ -251,6 +252,7 @@ describe('buildExport', () => {
       },
       sagaSeenAt: Date.parse('2026-10-05T12:00:05Z'),
       pairing: 'differs' as const,
+      processes: [],
     };
     const md = buildExport(input({ strip }));
 
@@ -258,5 +260,39 @@ describe('buildExport', () => {
     expect(md).toContain('| State | AwaitingStock | `delivered` |');
     expect(md).toContain('2026-10-05T12:00:04Z (the platform');
     expect(md).toContain('**[disagree]**');
+    expect(md).not.toContain('| Process | Service |');
+  });
+
+  it("carries the manifest's processes as the last read answered them, none marked late", () => {
+    const strip = {
+      status: 'confirmed',
+      readAt: Date.parse('2026-10-05T12:00:05Z'),
+      asOf: '2026-10-05T12:00:04Z',
+      reads: 1,
+      transitions: [],
+      unchangedForMs: 0,
+      unchangedReads: 1,
+      stalled: false,
+      statusChangedAt: null,
+      saga: null,
+      sagaSeenAt: null,
+      pairing: null,
+      processes: [
+        {
+          name: 'points-award',
+          service: 'loyalty',
+          word: { kind: 'state' as const, state: 'AwaitingLedger', since: null, waitsFor: ['ledger.posted'] },
+        },
+        { name: 'Points.Expiry', service: 'points', word: { kind: 'none' as const } },
+      ],
+    };
+    const md = buildExport(input({ strip }));
+
+    expect(md).toContain('| Process | Service | State | Since | Waits for |');
+    expect(md).toContain(
+      '| `points-award` | loyalty | AwaitingLedger | unknown (the service does not say) | ledger.posted |',
+    );
+    expect(md).toContain('| `Points.Expiry` | points | no instance kept');
+    expect(md).toContain('`StuckProcess`');
   });
 });
