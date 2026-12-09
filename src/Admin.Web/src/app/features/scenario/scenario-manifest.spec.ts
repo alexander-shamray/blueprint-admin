@@ -1,6 +1,5 @@
-import { ApiCatalogView, ApiOperation, RunbookCatalogue, ScenarioStepSpec } from '../../core/host/host-types';
+import { RunbookCatalogue, ScenarioStepSpec } from '../../core/host/host-types';
 import {
-  RunnableScenario,
   causesOf,
   libraryEntries,
   readPath,
@@ -9,46 +8,10 @@ import {
   scenarioSteps,
   writePath,
 } from './scenario-manifest';
+import { catalog, scenario } from './scenario-manifest-testing';
 
 // A manifest scenario (adopter manifest design §4.7, §6.2, §11): a path's reach, the library's entries, and what a
 // chosen one is resolved against. Its steps taken by the runner are scenario-manifest-run.spec.ts's.
-
-function operation(id: string, members: Partial<ApiOperation> = {}): ApiOperation {
-  const [source, name] = id.split(':');
-  return {
-    id,
-    source,
-    name,
-    method: 'POST',
-    url: `http://localhost:5100/${name}`,
-    pathParameters: [],
-    queryParameters: [],
-    exampleBody: null,
-    hasCommandId: false,
-    edgePolicy: 'authenticated',
-    available: true,
-    ...members,
-  };
-}
-
-const publish = operation('catalog:PublishProduct', {
-  exampleBody: '{"commandId":"x","name":"Mug"}',
-  hasCommandId: true,
-});
-const place = operation('ordering:PlaceOrder', {
-  exampleBody: '{"commandId":"x","items":[{"productId":"p","quantity":1}]}',
-  hasCommandId: true,
-});
-const award = operation('loyalty:GetAward', {
-  method: 'GET',
-  url: 'http://localhost:5000/api/v1/loyalty/orders/{id}/points',
-  pathParameters: [{ name: 'id', required: true, type: 'string' }],
-});
-
-const catalog: ApiCatalogView = {
-  operations: [publish, place, award],
-  sources: [],
-} as unknown as ApiCatalogView;
 
 const runbooks: RunbookCatalogue = {
   error: null,
@@ -72,18 +35,6 @@ const runbooks: RunbookCatalogue = {
     },
   ],
 };
-
-function scenario(steps: ScenarioStepSpec[]): RunnableScenario {
-  return {
-    key: 'acme-shop/points',
-    manifest: 'acme-shop',
-    name: 'points',
-    title: 'Points',
-    intro: 'Points.',
-    owner: 'acme/shop-stack',
-    steps,
-  };
-}
 
 describe('a path into a body', () => {
   it('reads members and indexes, the empty path being the whole body, and nothing past an end', () => {
