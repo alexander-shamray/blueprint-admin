@@ -1,0 +1,428 @@
+import { firstValueFrom, takeUntil, timeout, timer } from 'rxjs';
+import { ApiCatalogView, ApiOperation, Identity, JobSummary, ScenarioStepSpec } from '../../core/host/host-types';
+import { DRAIN_POLL_MS } from '../api/api-client';
+import { buildUrl, withFreshCommandId } from '../api/request-builder';
+import { ScenarioCalls, describe } from './scenario-calls';
+import {
+  RunnableScenario,
+  equalsJson,
+  expected,
+  parameters,
+  readPath,
+  savable,
+  valueOf,
+  writePath,
+} from './scenario-manifest';
+import { ProcessRead, processText } from './scenario-processes';
+import { SCENARIO_OPERATIONS, stepCorrelationId } from './scenario-run';
+import { OrderRead, PollVerdict, orderRead } from './scenario-verdicts';
+import { ScenarioWaits } from './scenario-waits';
+
+/** How often a cause's or a restore's job is read for its end. */
+export const JOB_POLL_MS = 2000;
+
+type CallStep = Extract<ScenarioStepSpec, { kind: 'call' }>;
+type OperationWait = Extract<ScenarioStepSpec, { kind: 'wait'; operation: string }>;
+type ProcessWait = Extract<ScenarioStepSpec, { kind: 'wait'; process: string }>;
+type CauseStep = Extract<ScenarioStepSpec, { kind: 'cause' }>;
+type RestoreStep = Extract<ScenarioStepSpec, { kind: 'restore' }>;
+
+/** What one run of a scenario is handed: what the page resolved before Run, and who it sends as. */
+export interface ScenarioRunInput {
+  scenario: RunnableScenario;
+  operations: Readonly<Record<string, ApiOperation>>;
+  run: string;
+  /** The run's own user, the page's picker's, which a step with no `as` sends as. */
+  identity: Identity;
+  /** What each cause step's confirmation was answered with before Run, by step id. */
+  confirmations: Readonly<Record<string, string>>;
+  /** The catalog the page read, whose BFF order read and saga read the strip sends once `order` is saved, where it has them. */
+  catalog: ApiCatalogView | null;
+}
+
+/**
+ * A manifest scenario's steps taken by the runner that takes a platform script (adopter manifest design §4.7, §6.2): each
+ * `call` and operation `wait` through the host's proxy under the step's correlation id, each `cause` and `restore` as the
+ * Runbooks screen sends them. The first step that does not succeed ends the run, but for the restores, which run whatever
+ * happened before them and are not stopped by Cancel.
+ */
+export class ManifestScenarioRun {
+  private readonly saved = new Map<string, string | number>();
+  /** The runbooks whose cause the host took: only those are restored. */
+  private readonly caused = new Set<string>();
+
+  constructor(
+    private readonly calls: ScenarioCalls,
+    private readonly waits: ScenarioWaits,
+    private readonly uuid: () => string,
+  ) {}
+
+  async run(input: ScenarioRunInput): Promise<void> {
+    this.saved.clear();
+    this.caused.clear();
+    let stopped = false;
+
+    for (const step of input.scenario.steps) {
+      if (step.kind === 'restore') {
+        await this.restore(step);
+        continue;
+      }
+      if (stopped || this.calls.cancelled) continue;
+      if (!(await this.step(step, input))) stopped = true;
+    }
+  }
+
+  private step(step: Exclude<ScenarioStepSpec, RestoreStep>, input: ScenarioRunInput): Promise<boolean> {
+    switch (step.kind) {
+      case 'call':
+        return this.call(step, input);
+      case 'cause':
+        return this.cause(step, input.confirmations[step.id] ?? null);
+      default:
+        return 'process' in step ? this.processWait(step, input) : this.operationWait(step, input);
+    }
+  }
+
+  /** The identity a step sends as: its `as`, a realm user the host holds the password of, or the run's own. */
+  private identityOf(as: string | undefined, input: ScenarioRunInput): Identity {
+    return as === undefined ? input.identity : { username: as, password: null };
+  }
+
+  /** The URL a step sends to, or the step's failure for a required path parameter left unfilled. */
+  private urlOf(step: CallStep | OperationWait, operation: ApiOperation): string | null {
+    const path = parameters(step.path, this.saved);
+    const unfilled = operation.pathParameters.filter((p) => p.required && !(p.name in path)).map((p) => p.name);
+    if (unfilled.length > 0) {
+      this.calls.patch(step.id, {
+        state: 'failed',
+        detail: $localize`The path parameter ${unfilled.join(', ')}:names: is not filled, so nothing was sent.`,
+      });
+      return null;
+    }
+    return buildUrl(operation.url, path, parameters(step.query, this.saved));
+  }
+
+  /**
+   * The operation's example with a fresh command id where it carries one, then each `set` in order (§4.7); null once a
+   * set that reaches no object has failed the step. An operation with no example sends no body.
+   */
+  private bodyOf(step: CallStep, operation: ApiOperation): string | null {
+    if (operation.exampleBody === null) return '';
+    const fresh = operation.hasCommandId
+      ? withFreshCommandId(operation.exampleBody, this.uuid())
+      : operation.exampleBody;
+    if (!step.set?.length) return fresh;
+    let body: unknown;
+    try {
+      body = JSON.parse(fresh);
+    } catch {
+      this.calls.patch(step.id, {
+        state: 'failed',
+        detail: $localize`The example body is not JSON, so nothing can be set in it.`,
+      });
+      return null;
+    }
+    for (const set of step.set) {
+      if (!writePath(body, set.field, valueOf(set, this.saved))) {
+        this.calls.patch(step.id, {
+          state: 'failed',
+          detail: $localize`${set.field}:field: reaches no object in the example body, so nothing was sent.`,
+        });
+        return null;
+      }
+    }
+    return JSON.stringify(body, null, 2);
+  }
+
+  private async call(step: CallStep, input: ScenarioRunInput): Promise<boolean> {
+    const operation = input.operations[step.operation];
+    const url = this.urlOf(step, operation);
+    const body = url === null ? null : this.bodyOf(step, operation);
+    if (url === null || body === null) return false;
+
+    const correlationId = stepCorrelationId(input.run, step.id);
+    this.calls.patch(step.id, { state: 'running', correlationId, request: `${operation.method} ${url}` });
+    const identity = this.identityOf(step.as, input);
+    const result = await this.calls.exchange(step.id, operation.method, url, body, identity, correlationId);
+    if (result === null) return false;
+    this.calls.patch(step.id, { status: result.status, body: result.body });
+
+    if (!expected(result.status, step.expect)) {
+      this.calls.patch(step.id, { state: 'failed', detail: this.notExpected(result.status, step.expect) });
+      return false;
+    }
+
+    const saved: string[] = [];
+    for (const [name, path] of Object.entries(step.save ?? {})) {
+      const value = readPath(parsed(result.body), path);
+      if (!savable(value)) {
+        this.calls.patch(step.id, {
+          state: 'failed',
+          detail: $localize`Answered ${result.status}:status:, but with no string or number at ${path || $localize`the whole body`}:path: to save as ${name}:name:.`,
+        });
+        return false;
+      }
+      this.saved.set(name, value);
+      saved.push(`${name} = ${value}`);
+    }
+
+    this.calls.patch(step.id, {
+      state: 'ok',
+      detail:
+        saved.length === 0
+          ? $localize`Answered ${result.status}:status:.`
+          : $localize`Answered ${result.status}:status:; saved ${saved.join(', ')}:saved:.`,
+    });
+    return true;
+  }
+
+  private notExpected(status: number, expect: number | undefined): string {
+    return expect === undefined
+      ? $localize`Answered ${status}:status:, not a 2xx.`
+      : $localize`Answered ${status}:status:, not the ${expect}:expect: the step expects.`;
+  }
+
+  /**
+   * One poll of the strip, once the scenario has saved `order` (§4.7, *The run's order*; §6.2): the BFF's order read, the
+   * saga's read and each process's read, sent as a platform watch's poll sends them, under the step's id and belonging to
+   * no step. A platform watch's poll is the BFF read itself; a scenario's wait reads something else, so here the BFF read
+   * is a request of its own, and an order it answers is a row of the strip. Resolves to each process's read, which a
+   * process `wait` takes its value from rather than sending that read twice.
+   */
+  private async strip(input: ScenarioRunInput, identity: Identity, correlationId: string): Promise<ProcessRead[]> {
+    const saved = this.saved.get('order');
+    if (saved === undefined) return [];
+    const orderId = String(saved);
+    const readAt = Date.now();
+    const [order, saga, processes] = await Promise.all([
+      this.readOrder(this.available(input, SCENARIO_OPERATIONS.read), orderId, identity, correlationId),
+      this.waits.readSaga(this.available(input, SCENARIO_OPERATIONS.saga), orderId, identity, correlationId),
+      Promise.all(this.waits.processes.map((p) => this.waits.readProcess(p, orderId, identity, correlationId))),
+    ]);
+    if (order) {
+      this.waits.keepRead({
+        readAt,
+        status: order.status,
+        asOf: order.asOf,
+        timeline: order.timeline,
+        saga,
+        processes,
+      });
+    }
+    return processes;
+  }
+
+  /** A strip read the catalog holds and has available; the strip goes without one it lacks. */
+  private available(input: ScenarioRunInput, id: string): ApiOperation | undefined {
+    return input.catalog?.operations.find((o) => o.id === id && o.available);
+  }
+
+  /** The BFF's order read for the strip, belonging to no step: null where the catalog has none or it answered no order. */
+  private async readOrder(
+    read: ApiOperation | undefined,
+    orderId: string,
+    identity: Identity,
+    correlationId: string,
+  ): Promise<OrderRead | null> {
+    if (!read || this.calls.cancelled) return null;
+    const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'id']: orderId }, {});
+    try {
+      const result = await firstValueFrom(
+        this.calls.host
+          .proxy({ method: read.method, url, headers: {}, body: null, identity, correlationId })
+          .pipe(timeout(DRAIN_POLL_MS)),
+      );
+      return result.outcome === 'responded' && result.status === 200 ? orderRead(result.body) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Reads the operation until its `field` equals `equals` (§4.7). A 404 before the first answer that is `expect` is read
+   * again, as the order read waits out a BFF that has not yet learned of the order; any other answer that is not `expect`
+   * ends the step as it was answered.
+   */
+  private async operationWait(step: OperationWait, input: ScenarioRunInput): Promise<boolean> {
+    const operation = input.operations[step.operation];
+    const url = this.urlOf(step, operation);
+    if (url === null) return false;
+
+    const correlationId = stepCorrelationId(input.run, step.id);
+    const identity = this.identityOf(step.as, input);
+    const waiting = $localize`Waiting for ${step.field || $localize`the whole body`}:field: to equal ${JSON.stringify(step.equals)}:equals:: reading every ${DRAIN_POLL_MS / 1000}:poll: s for up to ${step.within}:cap: s.`;
+    this.calls.patch(step.id, {
+      state: 'running',
+      correlationId,
+      request: `${operation.method} ${url}`,
+      detail: waiting,
+    });
+    let answered = false;
+    let sent = false;
+
+    return this.calls.poll(step.id, this.timing(step, waiting), async (): Promise<PollVerdict | null> => {
+      await this.strip(input, input.identity, correlationId);
+      const result = await this.calls.exchange(step.id, operation.method, url, '', identity, correlationId, sent);
+      if (result === null || this.calls.cancelled) return null;
+      sent = true;
+      this.calls.patch(step.id, { status: result.status, body: result.body });
+
+      if (!expected(result.status, step.expect)) {
+        if (result.status === 404 && !answered) {
+          return { kind: 'waiting', detail: $localize`Answered 404: not there yet.` };
+        }
+        return { kind: 'failed', reason: this.notExpected(result.status, step.expect) };
+      }
+      answered = true;
+      const value = readPath(parsed(result.body), step.field);
+      const shown = value === undefined ? $localize`nothing` : JSON.stringify(value);
+      return equalsJson(value, step.equals)
+        ? {
+            kind: 'reached',
+            detail: $localize`Answered ${result.status}:status: with ${step.field || $localize`the whole body`}:field: = ${shown}:value:.`,
+          }
+        : {
+            kind: 'waiting',
+            detail: $localize`Last read: ${step.field || $localize`the whole body`}:field: = ${shown}:value:.`,
+          };
+    });
+  }
+
+  /**
+   * Reads the process, as the strip reads it in the same poll, until its state is `state` (§4.7). *No instance kept* and
+   * *unreadable* are read again, never a reached state.
+   */
+  private async processWait(step: ProcessWait, input: ScenarioRunInput): Promise<boolean> {
+    const correlationId = stepCorrelationId(input.run, step.id);
+    const process = this.waits.processes.find((p) => p.name === step.process);
+    const waiting = $localize`Waiting for ${step.process}:process: to be ${step.state}:state:: reading it every ${DRAIN_POLL_MS / 1000}:poll: s for up to ${step.within}:cap: s.`;
+    this.calls.patch(step.id, {
+      state: 'running',
+      correlationId,
+      request: process ? `GET ${process.url}` : null,
+      detail: waiting,
+    });
+
+    return this.calls.poll(step.id, this.timing(step, waiting), async (): Promise<PollVerdict | null> => {
+      const reads = await this.strip(input, input.identity, correlationId);
+      if (this.calls.cancelled) return null;
+      const word = reads.find((r) => r.name === step.process)?.word;
+      if (word?.kind === 'state' && word.state === step.state) {
+        return { kind: 'reached', detail: $localize`${step.process}:process: is ${step.state}:state:.` };
+      }
+      return {
+        kind: 'waiting',
+        detail: $localize`Last read: ${word ? processText(word) : $localize`no read`}:word:.`,
+      };
+    });
+  }
+
+  private timing(step: { within: number }, waiting: string) {
+    return {
+      every: DRAIN_POLL_MS,
+      cap: step.within * 1000,
+      waiting,
+      late: (last: string) => $localize`Not reached after ${step.within}:cap: s. ${last}:last:`,
+    };
+  }
+
+  /** The game day's cause, sent as the Runbooks screen sends it with the confirmation given before Run (§4.7). */
+  private async cause(step: CauseStep, confirm: string | null): Promise<boolean> {
+    const request = `POST /api/runbooks/${step.runbook}/cause`;
+    this.calls.patch(step.id, {
+      state: 'running',
+      request,
+      detail: $localize`Asking the host to cause ${step.runbook}:runbook:.`,
+    });
+    let job: JobSummary;
+    try {
+      job = await firstValueFrom(this.calls.host.runbookCause(step.runbook, step.phase ?? null, confirm));
+    } catch (e: unknown) {
+      if (!this.calls.cancelled) this.calls.patch(step.id, { state: 'failed', detail: describe(e) });
+      return false;
+    }
+    this.caused.add(step.runbook);
+    return this.followJob(step, job, false);
+  }
+
+  /**
+   * The runbook's restore (§4.7), whatever happened before it and whatever Cancel said, for a runbook whose cause the host
+   * took; a restore that fails fails the run.
+   */
+  private async restore(step: RestoreStep): Promise<void> {
+    if (!this.caused.has(step.runbook)) {
+      this.calls.patch(step.id, {
+        state: 'skipped',
+        detail: $localize`The host never took the cause of ${step.runbook}:runbook:, so nothing was changed.`,
+      });
+      return;
+    }
+    this.calls.patch(step.id, {
+      state: 'running',
+      request: `POST /api/runbooks/${step.runbook}/restore`,
+      detail: $localize`Asking the host to restore ${step.runbook}:runbook:.`,
+    });
+    let job: JobSummary;
+    try {
+      job = await firstValueFrom(this.calls.host.runbookRestore(step.runbook));
+    } catch (e: unknown) {
+      this.calls.patch(step.id, {
+        state: 'failed',
+        detail: $localize`The restore was refused: ${describe(e)}:error: The Runbooks screen has Restore.`,
+      });
+      return;
+    }
+    this.caused.delete(step.runbook);
+    await this.followJob(step, job, true);
+  }
+
+  /**
+   * Reads the job until it exits, within the step's `within`. A cause's wait ends on Cancel; a restore's does not, since
+   * it puts back what the cause broke.
+   */
+  private async followJob(step: CauseStep | RestoreStep, job: JobSummary, restoring: boolean): Promise<boolean> {
+    const deadline = Date.now() + step.within * 1000;
+    this.calls.patch(step.id, {
+      detail: $localize`Job ${job.id}:job: running: ${job.commandLine}:command:`,
+    });
+    for (;;) {
+      if (!restoring && this.calls.cancelled) return false;
+      let summary: JobSummary;
+      try {
+        summary = (await firstValueFrom(this.calls.host.job(job.id))).summary;
+      } catch (e: unknown) {
+        this.calls.patch(step.id, { state: 'failed', detail: describe(e) });
+        return false;
+      }
+      if (summary.state === 'Exited') {
+        const ok = summary.exitCode === 0;
+        this.calls.patch(step.id, {
+          state: ok ? 'ok' : 'failed',
+          status: summary.exitCode,
+          detail: ok
+            ? $localize`Job ${job.id}:job: ended: ${job.commandLine}:command:`
+            : $localize`Job ${job.id}:job: exited ${summary.exitCode ?? $localize`with no code`}:code:: ${job.commandLine}:command:`,
+        });
+        return ok;
+      }
+      if (Date.now() >= deadline) {
+        this.calls.patch(step.id, {
+          state: 'failed',
+          detail: $localize`Job ${job.id}:job: had not ended after ${step.within}:cap: s; the host stops it at its own cap.`,
+        });
+        return false;
+      }
+      const tick = timer(JOB_POLL_MS);
+      await firstValueFrom(restoring ? tick : tick.pipe(takeUntil(this.calls.stopped)), { defaultValue: undefined });
+    }
+  }
+}
+
+/** An answer's body as JSON, or undefined where it is not. */
+function parsed(body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}

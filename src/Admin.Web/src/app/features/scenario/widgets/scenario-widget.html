@@ -8,8 +8,8 @@
       (ngModelChange)="runner.pick($event)"
       [disabled]="runner.running()"
     >
-      @for (s of runner.scripts; track s.key) {
-        <option [value]="s.key">{{ s.title }}</option>
+      @for (s of runner.scripts(); track s.key) {
+        <option [value]="s.key" [disabled]="s.errors.length > 0">{{ s.title }}</option>
       }
     </select>
   </label>
@@ -57,13 +57,80 @@
   <p class="error export-error" role="alert" i18n>Export failed: {{ e }}</p>
 }
 
-<p class="intro" i18n>
-  {{ runner.intro() }} As run-locally.md does it by hand: each step carries its own correlation id, so each call that
-  leaves the console has its own trace.
-</p>
+@if (runner.scenario(); as scenario) {
+  <p class="intro" i18n>
+    {{ runner.intro() }} Each step carries its own correlation id, so each call that leaves the console has its own
+    trace.
+  </p>
+  <p class="adopter-note" i18n>
+    These steps are the adopter's, from the service manifest, not the platform's, and claim nothing of a platform
+    script: {{ scenario.owner }}.
+  </p>
+} @else {
+  <p class="intro" i18n>
+    {{ runner.intro() }} As run-locally.md does it by hand: each step carries its own correlation id, so each call that
+    leaves the console has its own trace.
+  </p>
+}
 
 @if (runner.leaseNote(); as note) {
   <p class="lease-note">{{ note }}</p>
+}
+
+@if (runner.causes().length > 0) {
+  <div class="cause-note">
+    <p i18n>
+      Run causes these through the game day, as the Runbooks screen does, and restores each when the run ends, is
+      cancelled or fails:
+    </p>
+    <ul>
+      @for (c of runner.causes(); track c.step) {
+        <li class="cause">
+          <span class="cause-what">{{ c.runbook }}: {{ c.alert }} ({{ c.impact }})</span>
+          @if (c.confirmation === 'confirm') {
+            <label class="confirm-cause">
+              <input
+                type="checkbox"
+                [checked]="runner.confirmations()[c.step] === c.confirmWith"
+                [disabled]="runner.running()"
+                (change)="confirmCause(c, $event)"
+              />
+              <ng-container i18n>Confirm: cause {{ c.alert }} ({{ c.impact }})</ng-container>
+            </label>
+          } @else if (c.confirmWith !== null) {
+            <input
+              class="type-cause"
+              type="text"
+              autocomplete="off"
+              [attr.aria-label]="typeLabel(c.confirmWith)"
+              placeholder="type: {{ c.confirmWith }}"
+              [disabled]="runner.running()"
+              [ngModel]="runner.confirmations()[c.step] ?? ''"
+              (ngModelChange)="typeCause(c, $event)"
+            />
+          }
+        </li>
+      }
+    </ul>
+  </div>
+}
+
+@if (refused().length > 0) {
+  <details class="refused-scenarios">
+    <summary i18n>Scenarios in the manifest that cannot be run</summary>
+    <ul>
+      @for (s of refused(); track s.key) {
+        <li>
+          <strong>{{ s.title }}</strong>
+          <ul>
+            @for (e of s.errors; track e) {
+              <li>{{ e }}</li>
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  </details>
 }
 
 @if (runner.error(); as e) {
@@ -109,7 +176,7 @@
       @if (step.regrant) {
         <p class="regrant">{{ step.regrant }}</p>
       }
-      @if (step.key === 'drain') {
+      @if (step.key === 'drain' && !step.kind) {
         @if (runner.projection(); as p) {
           <app-drained-indicator [projection]="p" />
         }

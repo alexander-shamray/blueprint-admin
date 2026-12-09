@@ -479,10 +479,11 @@ export function resolveOperations(
 }
 
 /**
- * One run's correlation id for one step. Letters, digits and `-` only, well inside the 128
+ * One run's correlation id for one step, a platform script's by its key and a manifest scenario's by its id (adopter
+ * manifest design §4.7). Letters, digits and `-` only, well inside the 128
  * characters the backend adopts (`Common.Web.CorrelationIdExtensions`), so the id the Trace screen
  * is asked for is the one the platform logged.
  */
-export function stepCorrelationId(run: string, key: StepKey): string {
+export function stepCorrelationId(run: string, key: string): string {
   return `scenario-${run}-${key}`;
 }

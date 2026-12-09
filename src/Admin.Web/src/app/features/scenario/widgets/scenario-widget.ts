@@ -1,9 +1,10 @@
-import { Component, DestroyRef, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DrainedIndicator } from '../../../shared/drained-indicator/drained-indicator';
 import { pretty } from '../../api/request-builder';
 import { TraceLink } from '../../trace/trace-follow';
 import { ScenarioLauncher } from '../scenario-launcher';
+import { ScenarioCause } from '../scenario-manifest';
 import { StepState } from '../scenario-calls';
 import { ScenarioRunner } from '../scenario-runner';
 
@@ -33,6 +34,32 @@ export class ScenarioWidget {
   private readonly launcher = inject(ScenarioLauncher);
 
   readonly config = input<Record<string, unknown>>({});
+
+  /** The manifest's scenarios its checks refused, listed with their failures; none can be chosen (§6.2). */
+  readonly refused = computed(() => this.runner.scripts().filter((s) => s.errors.length > 0));
+
+  /** The confirmation box's accessible name, with the word to type in it, as the Runbooks screen's. */
+  typeLabel = (word: string | null): string => $localize`Type ${word}:word: to confirm the cause`;
+
+  /** A `confirm` cause is confirmed by its box, which sends the word the host names for it. */
+  confirmCause(cause: ScenarioCause, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    this.answer(cause, checked ? (cause.confirmWith ?? '') : null);
+  }
+
+  /** A cause that takes its runbook's name typed is confirmed once the text is that name. */
+  typeCause(cause: ScenarioCause, text: string): void {
+    this.answer(cause, text);
+  }
+
+  private answer(cause: ScenarioCause, value: string | null): void {
+    this.runner.confirmations.update((all) => {
+      const next = { ...all };
+      if (value === null) delete next[cause.step];
+      else next[cause.step] = value;
+      return next;
+    });
+  }
 
   constructor() {
     // A request this view never acted on would otherwise start a run on the next visit, unasked.

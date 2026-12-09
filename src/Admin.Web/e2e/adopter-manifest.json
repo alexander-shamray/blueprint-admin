@@ -1,5 +1,6 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "name": "acme-shop",
   "owner": "an invented adopter, for the Playwright smoke (adopter manifest design §11)",
   "composeFiles": ["adopter-compose.yml"],
   "services": [
@@ -49,6 +50,37 @@
       "read": "/api/v1/loyalty/refunds/{id}",
       "key": "order",
       "owner": "an invented adopter's Loyalty.Application.Refunds.PointsRefundProcess.Name"
+    }
+  ],
+  "scenarios": [
+    {
+      "name": "points-under-lag",
+      "title": "Points awarded while the outbox lags",
+      "intro": "Cause outbox growth, publish a product, order two of it, wait for Loyalty's award process to finish, then restore.",
+      "owner": "an invented adopter's docs/flows/points-award.md",
+      "steps": [
+        { "id": "lag", "kind": "cause", "runbook": "outbox-growth", "within": 300 },
+        { "id": "publish", "kind": "call", "operation": "catalog:PublishProduct", "save": { "product": "" } },
+        {
+          "id": "place",
+          "kind": "call",
+          "operation": "ordering:PlaceOrder",
+          "set": [
+            { "field": "items.0.productId", "from": "product" },
+            { "field": "items.0.quantity", "value": 2 }
+          ],
+          "save": { "order": "" }
+        },
+        { "id": "awarded", "kind": "wait", "process": "points-award", "state": "Awarded", "within": 60 },
+        { "id": "unlag", "kind": "restore", "runbook": "outbox-growth", "within": 300 }
+      ]
+    },
+    {
+      "name": "points-unrestored",
+      "title": "Points with a cause never restored",
+      "intro": "Refused at load: a cause with no restore after it (adopter manifest design §5.8).",
+      "owner": "an invented adopter's docs/flows/broken.md",
+      "steps": [{ "id": "lag", "kind": "cause", "runbook": "outbox-growth", "within": 300 }]
     }
   ]
 }
