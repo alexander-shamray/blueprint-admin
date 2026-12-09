@@ -1,4 +1,4 @@
-import { firstValueFrom, takeUntil, timeout, timer } from 'rxjs';
+import { firstValueFrom, takeUntil, timer } from 'rxjs';
 import { ApiCatalogView, ApiOperation, Identity, JobSummary, ScenarioStepSpec } from '../../core/host/host-types';
 import { DRAIN_POLL_MS } from '../api/api-client';
 import { buildUrl, withFreshCommandId } from '../api/request-builder';
@@ -237,16 +237,8 @@ export class ManifestScenarioRun {
   ): Promise<OrderRead | null> {
     if (!read || this.calls.cancelled) return null;
     const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'id']: orderId }, {});
-    try {
-      const result = await firstValueFrom(
-        this.calls.host
-          .proxy({ method: read.method, url, headers: {}, body: null, identity, correlationId })
-          .pipe(timeout(DRAIN_POLL_MS)),
-      );
-      return result.outcome === 'responded' && result.status === 200 ? orderRead(result.body) : null;
-    } catch {
-      return null;
-    }
+    const result = await this.calls.read(read.method, url, identity, correlationId);
+    return result?.outcome === 'responded' && result.status === 200 ? orderRead(result.body) : null;
   }
 
   /**

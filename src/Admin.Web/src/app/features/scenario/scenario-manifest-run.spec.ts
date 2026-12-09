@@ -1,73 +1,17 @@
 import { Observable, of, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
-import {
-  ApiCatalogView,
-  ApiOperation,
-  JobView,
-  ManifestProcess,
-  ProxyRequest,
-  ProxyResult,
-  ScenarioStepSpec,
-} from '../../core/host/host-types';
+import { JobView, ManifestProcess, ProxyRequest, ProxyResult, ScenarioStepSpec } from '../../core/host/host-types';
 import { DRAIN_POLL_MS } from '../api/api-client';
 import { ScenarioCalls } from './scenario-calls';
 import { RunnableScenario, scenarioSteps } from './scenario-manifest';
 import { JOB_POLL_MS, ManifestScenarioRun } from './scenario-manifest-run';
+import { catalog, scenario } from './scenario-manifest-testing';
 import { ScenarioWaits } from './scenario-waits';
 
 // A manifest scenario's steps taken by the runner (adopter manifest design §4.7, §6.2, §11), against a stub of the host.
 
 const orderId = '0199a1b2-0000-7000-8000-000000000002';
 const productId = '0199a1b2-0000-7000-8000-000000000001';
-
-function operation(id: string, members: Partial<ApiOperation> = {}): ApiOperation {
-  const [source, name] = id.split(':');
-  return {
-    id,
-    source,
-    name,
-    method: 'POST',
-    url: `http://localhost:5100/${name}`,
-    pathParameters: [],
-    queryParameters: [],
-    exampleBody: null,
-    hasCommandId: false,
-    edgePolicy: 'authenticated',
-    available: true,
-    ...members,
-  };
-}
-
-const publish = operation('catalog:PublishProduct', {
-  exampleBody: '{"commandId":"x","name":"Mug"}',
-  hasCommandId: true,
-});
-const place = operation('ordering:PlaceOrder', {
-  exampleBody: '{"commandId":"x","items":[{"productId":"p","quantity":1}]}',
-  hasCommandId: true,
-});
-const award = operation('loyalty:GetAward', {
-  method: 'GET',
-  url: 'http://localhost:5000/api/v1/loyalty/orders/{id}/points',
-  pathParameters: [{ name: 'id', required: true, type: 'string' }],
-});
-
-const catalog: ApiCatalogView = {
-  operations: [publish, place, award],
-  sources: [],
-} as unknown as ApiCatalogView;
-
-function scenario(steps: ScenarioStepSpec[]): RunnableScenario {
-  return {
-    key: 'acme-shop/points',
-    manifest: 'acme-shop',
-    name: 'points',
-    title: 'Points',
-    intro: 'Points.',
-    owner: 'acme/shop-stack',
-    steps,
-  };
-}
 
 const awardProcess: ManifestProcess = {
   name: 'points-award',
