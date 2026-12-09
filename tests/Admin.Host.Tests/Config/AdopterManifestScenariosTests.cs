@@ -6,9 +6,9 @@ using Shouldly;
 namespace Admin.Host.Tests.Config;
 
 /// <summary>
-/// A manifest's scenarios (adopter manifest design §4.7): the checks of §5.8, each of which refuses its scenario and leaves
-/// the manifest loaded and its other scenarios listed; the version that may hold them (§4); and their part of the read
-/// (§7).
+/// A manifest's scenarios (adopter manifest design §4.7): the checks of §5.8, each of which refuses its scenario and
+/// leaves the manifest loaded and its other scenarios listed; the version that may hold them (§4); and their part of
+/// the read (§7).
 /// </summary>
 public sealed class AdopterManifestScenariosTests
 {
@@ -16,7 +16,9 @@ public sealed class AdopterManifestScenariosTests
 
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The design's example scenario, on the loyalty fixture, beside a second scenario that stays good.</summary>
+    /// <summary>
+    /// The design's example scenario, on the loyalty fixture, beside a second scenario that stays good.
+    /// </summary>
     internal static JsonObject Loyalty()
     {
         JsonObject manifest = AdopterManifestProcessesTests.Loyalty();
@@ -35,7 +37,10 @@ public sealed class AdopterManifestScenariosTests
           "owner": "acme/shop-stack docs/flows/points-award.md",
           "steps": [
             { "id": "lag", "kind": "cause", "runbook": "outbox-growth", "within": 300 },
-            { "id": "publish", "kind": "call", "operation": "catalog:PublishProduct", "as": "demo", "save": { "product": "" } },
+            {
+              "id": "publish", "kind": "call", "operation": "catalog:PublishProduct", "as": "demo",
+              "save": { "product": "" }
+            },
             {
               "id": "place",
               "kind": "call",
@@ -82,7 +87,9 @@ public sealed class AdopterManifestScenariosTests
 
     private static JsonArray Steps(JsonObject manifest) => manifest["scenarios"]![0]!["steps"]!.AsArray();
 
-    /// <summary>The manifest loads, the first scenario is refused naming <paramref name="reason"/>, and the second runs.</summary>
+    /// <summary>
+    /// The manifest loads, the first scenario is refused naming <paramref name="reason"/>, and the second runs.
+    /// </summary>
     private static void ShouldRefuseScenario(JsonObject manifest, string reason)
     {
         ManifestLoad load = Read(manifest);
@@ -92,7 +99,8 @@ public sealed class AdopterManifestScenariosTests
         load.Processes.ShouldNotBeEmpty();
         load.Scenarios.Count.ShouldBe(2);
         load.Scenarios[0].Errors.ShouldContain(
-            e => e.Contains(reason, StringComparison.Ordinal), string.Join(Environment.NewLine, load.Scenarios[0].Errors));
+            e => e.Contains(reason, StringComparison.Ordinal),
+            string.Join(Environment.NewLine, load.Scenarios[0].Errors));
         load.Scenarios[1].Errors.ShouldBeEmpty();
     }
 
@@ -276,7 +284,8 @@ public sealed class AdopterManifestScenariosTests
             case "too-many-steps":
                 for (int i = 0; i < AdopterManifest.MaxSteps; i++)
                 {
-                    Steps(manifest).Add(new JsonObject { ["id"] = $"more-{i}", ["kind"] = "call", ["operation"] = "a:b" });
+                    Steps(manifest).Add(
+                        new JsonObject { ["id"] = $"more-{i}", ["kind"] = "call", ["operation"] = "a:b" });
                 }
 
                 break;
@@ -390,7 +399,15 @@ public sealed class AdopterManifestScenariosTests
                 steps.RemoveAt(0);
                 break;
             case "caused-twice":
-                steps.Insert(1, new JsonObject { ["id"] = "again", ["kind"] = "cause", ["runbook"] = "outbox-growth", ["within"] = 60 });
+                steps.Insert(
+                    1,
+                    new JsonObject
+                    {
+                        ["id"] = "again",
+                        ["kind"] = "cause",
+                        ["runbook"] = "outbox-growth",
+                        ["within"] = 60,
+                    });
                 break;
         }
 

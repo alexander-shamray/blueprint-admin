@@ -48,10 +48,9 @@ export interface ScenarioRunInput {
 }
 
 /**
- * A manifest scenario's steps taken by the runner that takes a platform script (adopter manifest design §4.7, §6.2): each
- * `call` and operation `wait` through the host's proxy under the step's correlation id, each `cause` and `restore` as the
- * Runbooks screen sends them. The first step that does not succeed ends the run, but for the restores, which run whatever
- * happened before them and are not stopped by Cancel.
+ * A manifest scenario's steps (adopter manifest design §4.7, §6.2): calls and operation waits through the host's proxy
+ * under each step's correlation id, causes and restores as the Runbooks screen sends them. The first step that fails
+ * ends the run, but for the restores, which run whatever came before them and are not stopped by Cancel.
  */
 export class ManifestScenarioRun {
   private readonly saved = new Map<string, string | number>();
@@ -194,11 +193,9 @@ export class ManifestScenarioRun {
   }
 
   /**
-   * One poll of the strip, once the scenario has saved `order` (§4.7, *The run's order*; §6.2): the BFF's order read, the
-   * saga's read and each process's read, sent as a platform watch's poll sends them, under the step's id and belonging to
-   * no step. A platform watch's poll is the BFF read itself; a scenario's wait reads something else, so here the BFF read
-   * is a request of its own, and an order it answers is a row of the strip. Resolves to each process's read, which a
-   * process `wait` takes its value from rather than sending that read twice.
+   * One poll of the strip once `order` is saved (§4.7, *The run's order*; §6.2), under the step's id and belonging to no
+   * step: the BFF's order read, a request of its own here since a scenario's wait reads something else, then the saga's
+   * and each process's. Resolves to the process reads, which a process `wait` takes rather than sending them twice.
    */
   private async strip(input: ScenarioRunInput, identity: Identity, correlationId: string): Promise<ProcessRead[]> {
     const saved = this.saved.get('order');

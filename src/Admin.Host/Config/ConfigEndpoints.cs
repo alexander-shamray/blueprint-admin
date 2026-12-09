@@ -28,11 +28,9 @@ public static class ConfigEndpoints
 }
 
 /// <summary>
-/// What became of the adopter's manifest at start (adopter manifest design §7): <see cref="State"/> is
-/// <c>absent</c>, <c>loaded</c> or <c>refused</c>; <see cref="Counts"/> holds the rows per table a loaded one
-/// added, and <see cref="Errors"/> every check a refused one failed. A loaded one's <see cref="Scenarios"/> are each as
-/// the manifest writes it, with the failures §5.8 found in it, none for one that runs (§6.2). Nothing in it is a
-/// secret, so all of it goes whole.
+/// What became of the adopter's manifest at start (adopter manifest design §7): <see cref="State"/> is <c>absent</c>,
+/// <c>loaded</c> or <c>refused</c>; a loaded one's rows per table and scenarios, each with what §5.8 found in it
+/// (§6.2), and every check a refused one failed. Nothing in it is a secret, so all of it goes whole.
 /// </summary>
 public sealed record ManifestView(
     string State,
