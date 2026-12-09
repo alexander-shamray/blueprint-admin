@@ -134,11 +134,10 @@ internal static class FakeGrafana
     /// absent 5xx, 401 and 422 series answer the empty vector Prometheus gave. While a fake stress run's k6 runs users
     /// (<see cref="FakeStack.StressUsers"/>) the load run's answers are scaled by those users over the load run's, so the
     /// series rise with the steps; that scaling is the fake's own, since no stress run has been recorded (<see cref="StressRunRecordings"/>).
-    /// Each <see cref="Telemetry.OutboxSignals"/> query answers from <see cref="OutboxAnswers"/>, keyed the same way,
-    /// whatever the stack is doing.
     /// </summary>
     public static HttpResponseMessage Prometheus(HttpRequestMessage request, FakeStack stack)
     {
+        // The outbox strip's answers are one hand-written set, whatever the stack is doing.
         if (OutboxSignalOf(request.RequestUri!) is { } outbox)
         {
             using JsonDocument outboxAnswers = JsonDocument.Parse(OutboxAnswers.ByField);
@@ -215,7 +214,7 @@ internal static class FakeGrafana
     /// </summary>
     public static string? GoldenSignalOf(Uri query) => GoldenSignalFields.GetValueOrDefault(PromQlOf(query));
 
-    /// <summary>The <see cref="Telemetry.OutboxSignals"/> field a Prometheus query's URL asks for, or null for any other query.</summary>
+    /// <summary>The <see cref="Telemetry.OutboxSignals"/> field a query's URL asks for, or null.</summary>
     public static string? OutboxSignalOf(Uri query) => OutboxSignalFields.GetValueOrDefault(PromQlOf(query));
 
     private static string PromQlOf(Uri query)
@@ -229,7 +228,7 @@ internal static class FakeGrafana
     /// <summary>Each query's text to the <see cref="Telemetry.GoldenSignals"/> field the recording is keyed by.</summary>
     private static readonly Dictionary<string, string> GoldenSignalFields = FieldsOf(typeof(Telemetry.GoldenSignals));
 
-    /// <summary>Each query's text to the <see cref="Telemetry.OutboxSignals"/> field <see cref="OutboxAnswers"/> is keyed by.</summary>
+    /// <summary>Each query's text to the <see cref="Telemetry.OutboxSignals"/> field its answer is keyed by.</summary>
     private static readonly Dictionary<string, string> OutboxSignalFields = FieldsOf(typeof(Telemetry.OutboxSignals));
 
     private static Dictionary<string, string> FieldsOf(Type queries) => queries
