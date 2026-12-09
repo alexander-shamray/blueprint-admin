@@ -24,9 +24,6 @@ public sealed record OutboxView(bool Reachable, string? Error, IReadOnlyList<Ser
 /// </summary>
 public sealed class OutboxSignalsService(GrafanaClient grafana)
 {
-    private const string Broker = "Broker";
-    private const string Local = "Local";
-
     public async Task<OutboxView> ReadAsync(CancellationToken cancellationToken)
     {
         // Alone first, as TelemetryHealthService's first query is: it resolves Prometheus's uid for the rest.
@@ -83,12 +80,12 @@ public sealed class OutboxSignalsService(GrafanaClient grafana)
 
         if (Has(answers.BrokerAge, service))
         {
-            lanes.Add(Broker);
+            lanes.Add(OutboxLanes.Broker);
         }
 
         if (Has(answers.LocalAge, service))
         {
-            lanes.Add(Local);
+            lanes.Add(OutboxLanes.Local);
         }
 
         OutboxLaneSignals[] joined =
@@ -108,8 +105,8 @@ public sealed class OutboxSignalsService(GrafanaClient grafana)
 
     private static double? AgeFor(Answers answers, string service, string lane) => lane switch
     {
-        Broker => Value(answers.BrokerAge, service),
-        Local => Value(answers.LocalAge, service),
+        OutboxLanes.Broker => Value(answers.BrokerAge, service),
+        OutboxLanes.Local => Value(answers.LocalAge, service),
         _ => null,
     };
 
