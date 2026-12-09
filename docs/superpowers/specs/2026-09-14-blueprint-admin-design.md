@@ -537,6 +537,23 @@ paragraph first:
 - **FakePlatform is first-class.** The fakes take the same changes and show the
   same lease, so the smoke covers the control without a stack.
 
+**One service change outside the table: a manifest scenario's game day.** A
+scenario of an adopter's service manifest (the manifest note §4.7) changes the
+stack only by a `cause` step and its `restore`: the backend's game day for a
+runbook its `tools/game-day` lists, sent as the Runbooks screen sends it
+(`POST /runbooks/{name}/cause` and `/restore`, §5.14) and run as §5.14's jobs
+under `ComposeGate`, never under a lease. The confirmation is the tool's
+catalogue's, which the host checks from its own read
+(`GameDayService.ConfirmationFor`): the Scenario page names each cause, its
+impact and that confirmation before Run, and Run stays disabled until each one
+that takes a confirmation is given it, so a scenario cannot make a cause easier
+to confirm than the tool made it. A manifest adds no row to
+`ScenarioControl.Table` and takes no lease. Every cause is followed, later in the
+scenario, by a restore of its runbook, which the load checks hold (the manifest
+note §5.8); the runner takes each restore whatever happened before it, as it
+takes a lease's `restore` step, for a runbook whose cause the host took, and a
+restore that fails fails the run.
+
 **The load run.** The golden-signal strip (§5.8) had only ever shown a platform
 nobody was loading. `LoadRunService` runs the backend's §13.7 SLO run,
 `deploy/observability/slo/slo.js`, as one listed job on the Stack screen,
