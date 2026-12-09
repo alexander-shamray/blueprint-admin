@@ -34,13 +34,14 @@ public sealed class RunbookRecordingsTests
     }
 
     [Fact]
-    public void A_runbook_the_tool_scripts_with_no_confirmation_is_caused_and_settles_like_the_rest()
+    public void A_runbook_the_tool_scripts_with_no_confirmation_is_caused_with_its_listed_window()
     {
         FakeStack stack = new();
 
         string[] lines = [.. RunbookRecordings.Run(["stuck-saga", "--cause"], stack)];
 
-        lines.ShouldBe(["stuck-saga: causing StuckProcess; it fires within 180s once caused", "game day: cause OK in 0m05s"]);
+        lines.ShouldBe(
+            ["stuck-saga: causing StuckProcess; it fires within 180s once caused", "game day: cause OK in 0m05s"]);
         stack.CausedAlerts.ShouldBe(["StuckProcess"]);
         RunbookRecordings.Run(["payment-collection-overdue", "--cause"], stack).First()
             .ShouldBe("payment-collection-overdue: causing PaymentCollectionOverdue; it fires within 180s once caused");
