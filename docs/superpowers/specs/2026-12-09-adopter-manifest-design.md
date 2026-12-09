@@ -49,12 +49,13 @@ once, at start. It adds; it never changes or removes a platform row. Absent,
 the console is exactly what it is today.
 
 It holds one table more, which has no compiled-in array: the processes (§4.6).
-A process that outlives a request answers its state in the one shape
-blueprint-backend's ADR-277 gives every service (`ProcessState`, mapped by
-`MapProcessState`). The platform's one such process, Ordering's saga, is read
-by the saga's column (spec §5.13), which sets it beside the buyer's status, so
-it has no row here; an adopter's processes are known to the console only by
-their manifest rows.
+A process here is one that outlives a request and whose service maps its read
+with `MapProcessState`, so it answers in the one shape blueprint-backend's
+ADR-277 gives (`ProcessState`). The platform's one such process, Ordering's
+saga, is read by the saga's column (spec §5.13), which sets it beside the
+buyer's status, so it has no row here; Privacy's erasure request, which ADR-277
+leaves with its own read, is the Erasure screen's. An adopter's processes are
+known to the console only by their manifest rows.
 
 ## 2. Goals, non-goals, anti-goals
 
