@@ -52,7 +52,7 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
                 service.Name,
                 service.Url?.Invoke(options.Value),
                 [.. stack.Routes
-                    .Where(r => service.GatewayPrefix is not null && r.Prefix.StartsWith(service.GatewayPrefix, StringComparison.Ordinal))
+                    .Where(r => ReachedBy(r.Prefix) == service.Name)
                     .Select(r => new MapRoute(r.Method, r.Prefix, r.Policy))],
                 [.. stack.QueuesOf(service).SelectMany(q => Twins(q, queues, bindings))])),
         ];
@@ -73,14 +73,19 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
 
         foreach ((string? method, string prefix, string policy) in stack.Routes)
         {
-            if (!stack.All.Any(s =>
-                s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal)))
+            if (ReachedBy(prefix) is null)
             {
                 disagreements.Add($"{method ?? "ANY"} {prefix} ({policy}) is a gateway route no service record names.");
             }
         }
 
         return new PlatformMapView(queues.Reachable && bindings.Reachable, error, services, disagreements);
+
+        // The service whose gateway prefix is the longest one the route falls under, as a manifest route may sit under a
+        // platform prefix for a method the platform row does not take.
+        string? ReachedBy(string prefix) => stack.All
+            .Where(s => s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal))
+            .MaxBy(s => s.GatewayPrefix!.Length)?.Name;
     }
 
     /// <summary>The table's queue, listed whether or not the broker has it, then whichever parked twins the broker lists.</summary>
