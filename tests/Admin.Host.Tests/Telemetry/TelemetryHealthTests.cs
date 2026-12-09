@@ -7,6 +7,7 @@ using Admin.Host.Telemetry;
 using Admin.Host.Tests.TestSupport;
 using Microsoft.Extensions.Options;
 using Shouldly;
+using static Admin.Host.Tests.Telemetry.PrometheusScript;
 
 namespace Admin.Host.Tests.Telemetry;
 
@@ -14,39 +15,8 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private const string Datasources = """[{"uid":"loki","type":"loki"},{"uid":"tempo","type":"tempo"},{"uid":"prometheus","type":"prometheus"}]""";
-
-    private static HttpResponseMessage FakeJson(string json) => new(HttpStatusCode.OK)
-    {
-        Content = new StringContent(json, Encoding.UTF8, "application/json"),
-    };
-
-    private static string Vector(params string[] series) =>
-        $$$"""{"status":"success","data":{"resultType":"vector","result":[{{{string.Join(',', series)}}}]}}""";
-
-    private static string Series(string service, string value) =>
-        $$$"""{"metric":{"service_name":"{{{service}}}"},"value":[1789532580,"{{{value}}}"]}""";
-
-    private static string Series(string service, string route, string value) =>
-        $$$"""{"metric":{"service_name":"{{{service}}}","http_route":"{{{route}}}"},"value":[1789532580,"{{{value}}}"]}""";
-
     private static TelemetryHealthService Service(Func<string, HttpResponseMessage> prometheus) =>
-        new(new GrafanaClient(
-            new HttpClient(new ScriptedHandler(request => request.RequestUri!.AbsolutePath == "/api/datasources"
-                ? FakeJson(Datasources)
-                : prometheus(PromQlIn(request)))),
-            Options.Create(new AdminOptions())));
-
-    /// <summary>The query as sent, whole: <c>GrafanaClient.InstantQueryAsync</c> escapes it into the one <c>query</c> parameter.</summary>
-    private static string PromQlIn(HttpRequestMessage request) =>
-        Uri.UnescapeDataString(request.RequestUri!.Query["?query=".Length..]);
-
-    /// <summary>
-    /// Each query named answers its vector; any other answers an empty one, as Prometheus does for no series.
-    /// Matched by exact text: the 401 and 422 queries differ from the request-rate one only inside the selector.
-    /// </summary>
-    private static Func<string, HttpResponseMessage> Answering(Dictionary<string, string> vectors) =>
-        promQl => FakeJson(vectors.GetValueOrDefault(promQl) ?? Vector());
+        new(Grafana(prometheus));
 
     [Fact]
     public async Task All_seven_dashboard_queries_are_joined_per_service()

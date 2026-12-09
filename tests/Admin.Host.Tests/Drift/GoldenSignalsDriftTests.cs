@@ -7,9 +7,6 @@ namespace Admin.Host.Tests.Drift;
 /// <summary>The strip's queries against the dashboard panels <see cref="GoldenSignals"/> copies, both ways.</summary>
 public sealed class GoldenSignalsDriftTests
 {
-    /// <summary>What Grafana's "All" puts where the dashboard writes <c>$service</c>; GoldenSignals copies that form.</summary>
-    private const string AllServices = ".+";
-
     /// <summary>
     /// Keyed by panel id, because the §13.7 titles carry the backend's targets and a moved target is not a
     /// changed query.
@@ -35,7 +32,7 @@ public sealed class GoldenSignalsDriftTests
         JsonElement panel = panels.FirstOrDefault(p => p.GetProperty("id").GetInt32() == id);
         panel.ValueKind.ShouldNotBe(JsonValueKind.Undefined, $"golden-signals.json has no query panel {id}");
 
-        Expressions(panel).ShouldBe([Copied[id]], panel.GetProperty("title").GetString());
+        Dashboards.Expressions(panel).ShouldBe([Copied[id]], panel.GetProperty("title").GetString());
     }
 
     [Fact]
@@ -56,33 +53,5 @@ public sealed class GoldenSignalsDriftTests
         Copied.Values.Order(StringComparer.Ordinal).ShouldBe(held.Order(StringComparer.Ordinal));
     }
 
-    private static string[] Expressions(JsonElement panel) =>
-        [.. panel.GetProperty("targets").EnumerateArray()
-            .Select(t => t.GetProperty("expr").GetString()!.Replace("$service", AllServices, StringComparison.Ordinal))];
-
-    /// <summary>Every panel with queries, at any depth: a collapsed row holds its panels inside itself.</summary>
-    private static JsonElement[] QueryPanels()
-    {
-        JsonDocument dashboard = JsonDocument.Parse(Backend.Read("deploy", "observability", "dashboards", "golden-signals.json"));
-        List<JsonElement> found = [];
-        Walk(dashboard.RootElement.GetProperty("panels"), found);
-
-        return [.. found];
-    }
-
-    private static void Walk(JsonElement panels, List<JsonElement> found)
-    {
-        foreach (JsonElement panel in panels.EnumerateArray())
-        {
-            if (panel.TryGetProperty("targets", out JsonElement targets) && targets.GetArrayLength() > 0)
-            {
-                found.Add(panel.Clone());
-            }
-
-            if (panel.TryGetProperty("panels", out JsonElement nested))
-            {
-                Walk(nested, found);
-            }
-        }
-    }
+    private static JsonElement[] QueryPanels() => Dashboards.QueryPanels("golden-signals.json");
 }
