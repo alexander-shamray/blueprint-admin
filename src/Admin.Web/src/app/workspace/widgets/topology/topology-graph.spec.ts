@@ -253,6 +253,31 @@ describe('composeOf', () => {
     expect(composeOf({ name: 'nothing-like-it' })).toBeNull();
   });
 
+  // Adopter manifest design §6: a manifest worker is in no table here, so its ps row, named by the host, says it.
+  it('finds the Compose service of a manifest service by the name the host gave its ps row', () => {
+    const named = {
+      ...stack,
+      backend: {
+        ...stack.backend,
+        services: [
+          { service: 'points-worker', state: 'running', health: null, exitCode: 0, publishedPorts: [], name: 'points' },
+        ],
+      },
+    } as StackView;
+    const withPoints: PlatformMapView = {
+      ...map,
+      services: [...map.services, { name: 'points', url: null, routes: [], queues: [] }],
+    };
+
+    expect(composeOf({ name: 'points' }, named)).toBe('points-worker');
+    expect(composeOf({ name: 'points' })).toBeNull();
+    expect(topologyOf(withPoints, reads({}, named)).nodes.find((n) => n.id === 's:points')).toMatchObject({
+      compose: 'points-worker',
+      state: 'up',
+      stateText: 'Compose: running',
+    });
+  });
+
   it('names only Compose services the Logs widget knows', () => {
     expect(Object.values(COMPOSE_OF).filter((c) => !COMPOSE_SERVICES.includes(c))).toEqual([]);
   });
