@@ -165,8 +165,6 @@ public static partial class AdopterManifest
         if (array.GetArrayLength() > MaxServices)
         {
             errors.Add($"services has {array.GetArrayLength()} rows; a manifest holds at most {MaxServices}.");
-
-            return services;
         }
 
         int index = 0;
