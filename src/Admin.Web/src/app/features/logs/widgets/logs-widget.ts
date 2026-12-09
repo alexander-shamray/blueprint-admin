@@ -38,8 +38,13 @@ export class LogsWidget {
   /** The services this widget shows; `[]` is every one. */
   readonly services = computed(() => this.pointed() ?? stringList(this.config()['services']));
 
-  /** Configured services Compose has none of: said, because such a widget would wait for lines that never come. */
-  readonly unknown = computed(() => this.services().filter((s) => !COMPOSE_SERVICES.includes(s)));
+  /**
+   * Configured services Compose has none of: said, because such a widget would wait for lines that never come. Pointed
+   * ones are not judged: the diagram takes them from `ps`, a loaded manifest's among them (adopter manifest design §6).
+   */
+  readonly unknown = computed(() =>
+    this.pointed() ? [] : this.services().filter((s) => !COMPOSE_SERVICES.includes(s)),
+  );
 
   readonly visible = computed(() => {
     const services = this.services();
