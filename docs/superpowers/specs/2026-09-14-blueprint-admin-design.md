@@ -1337,8 +1337,9 @@ if the alert later resolves. A line the reader does not recognise stays in the l
 names none, so the row only waits for the alert to read inactive. Nothing is invented: a countdown the tool did not
 promise is not drawn.
 
-FakePlatform (`RunbookRecordings`) replays the entries of the catalogue it records as the backend printed them, and the runbook texts it holds. A scripted cause puts its alert in `FakeStack`, which
-`FakeGrafana.Rules` answers firing until the restore. Its `--cause` and `--restore` print the lines above as the tool
+FakePlatform (`RunbookRecordings`) replays the entries of the catalogue it records as the backend printed
+them, and the runbook texts it holds. A scripted cause puts its alert in `FakeStack`, which `FakeGrafana.Rules` answers
+firing until the restore. Its `--cause` and `--restore` print the lines above as the tool
 words them, with the windows the recorded catalogue gives and the settle clause only for the runbooks whose scenario has
 one, read from the tool's source on 2026-10-28; the real stack was not up for it.
 
