@@ -1,0 +1,354 @@
+# Adopter's service manifest: the services a stack adds, as data
+
+Status: approved direction (#1098), 2026-12-09; this note fixes the contract.
+Not built. Builds on the console design (`2026-09-14-blueprint-admin-design.md`,
+"the spec" below) and the widget workspace
+(`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10 says what
+it changes in either; the PR that lands this note amends them in the same
+change.
+
+## 1. Intent
+
+The console knows the platform through four compiled-in tables, each copied
+from `blueprint-backend` and held to it by a drift test:
+
+| Table | Owner here | Held by |
+|---|---|---|
+| Services | `PlatformServices.All` (`src/Admin.Host/Config/PlatformServices.cs`) | `PlatformServiceDriftTests`, `ComposeDriftTests` |
+| Consumer queues | `PlatformQueues.Table` (`src/Admin.Host/Broker/PlatformQueues.cs`) | `QueueDriftTests` |
+| Gateway routes | `GatewayRoutes.Routes` (`src/Admin.Host/Api/GatewayRoutes.cs`) | `GatewayDriftTests` |
+| Span labels | `SpanRecogniser.Table` (`src/Admin.Host/Trace/SpanRecogniser.cs`) | `LiteralDriftTests` |
+
+A team that adopts the platform runs it with services of its own beside the
+platform's: a stack that adds an API, a worker and their queues. To the
+console those are strangers. Their Compose rows show in the Stack screen but
+have no health, their queues are on the broker but no service names them
+(spec §5.15), their spans carry no label (spec §5.9), their routes read
+`no gateway route`, and the proxy refuses their URLs (spec §8). The only way to
+change that today is to edit this repository's code, which an adopter should
+not have to fork to see their own services.
+
+The manifest is a data file the adopter's stack supplies, named in the
+console's configuration, whose rows the host merges into those four tables
+once, at start. It adds; it never changes or removes a platform row. Absent,
+the console is exactly what it is today.
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals**
+
+1. An adopter's service is listed, probed, proxied, catalogued and mapped as a
+   platform service is (§6), from a manifest row and no code.
+2. An adopter's consumer queue is named on the broker screen and the platform
+   map with what it feeds.
+3. An adopter's gateway route carries its edge policy on the API screen.
+4. An adopter's message consumer gets a label in the Trace screen's timeline.
+5. Every row cites its owner in the adopter's stack, so the console restates
+   the adopter's facts the way it restates the backend's (spec §1, property 2).
+
+**Non-goals**
+
+- **A command.** The manifest names no Compose file, npm script, executable
+  or `run-locally.md` line, and adds no operation. Up, Down, logs and status
+  stay the spec §2.1 lines; a manifest service is only a further argument
+  to the ones that already take a service name (§6).
+- **Code.** No expression, template, regular expression or script: a span
+  label is matched by one fixed data shape (§4.4), never a predicate.
+- Changing a platform row, removing one, or reordering the tables' platform
+  rows. An adopter that disagrees with a platform fact raises it with the
+  backend, as the spec §13 says of this repository.
+- Watching the file. It is read at start; a change takes a restart.
+- Drift tests against the adopter's code. The adopter owns those facts and
+  this repository has no clone of theirs; the load checks (§5) are what this
+  side can hold.
+- Everything the spec §13 rules out stays out: deployment, containers,
+  multi-user, a login, any listener that is not loopback, and a credential
+  store.
+
+**Anti-goals** — this fails, however well it works otherwise, if:
+
+- a manifest can make the host reach an address off the workstation, or a
+  workstation surface the spec keeps off the proxy (§5.3);
+- a manifest can carry a secret;
+- a bad manifest stops the console or costs a platform screen anything;
+- a platform row means something different with a manifest loaded than
+  without one;
+- an absent manifest changes anything at all.
+
+## 3. Where it comes from
+
+One configuration key, `Admin:ServiceManifest`, empty by default. Empty means
+absent. A path resolves against the repository root, as `Admin:BackendDir`
+does (spec §5.1), so a manifest in the adopter's clone is named as
+`../<their-clone>/<file>`. The host reads it once, before the first request is
+served, under FakePlatform as well as against a stack.
+
+A key set to a path with no file there is a refused manifest (§5.5), not an
+absent one: the operator asked for it.
+
+## 4. The file
+
+JSON, UTF-8, at most 256 KiB, no comments. An unknown key anywhere is a
+refusal, so a misspelt field fails loudly instead of being ignored.
+
+```json
+{
+  "schemaVersion": 1,
+  "owner": "acme/shop-stack deploy/console-manifest.json",
+  "services": [
+    {
+      "name": "loyalty",
+      "composeService": "loyalty-api",
+      "url": "http://localhost:5110",
+      "openApi": true,
+      "gatewayPrefix": "/api/v1/loyalty/",
+      "spanService": "Loyalty.Api",
+      "owner": "acme/shop-stack deploy/compose/services/loyalty.yml"
+    }
+  ],
+  "queues": [
+    {
+      "name": "loyalty-order-events",
+      "consumer": "Loyalty's points on paid orders",
+      "service": "loyalty",
+      "owner": "acme/shop-stack Loyalty.Infrastructure.Messaging.EventsQueue"
+    }
+  ],
+  "routes": [
+    {
+      "method": null,
+      "prefix": "/api/v1/loyalty/",
+      "policy": "authenticated",
+      "owner": "acme/shop-stack gateway appsettings.json, ReverseProxy:Routes"
+    }
+  ],
+  "spans": [
+    {
+      "messageUrn": "urn:message:Loyalty.Contracts:AwardPoints",
+      "service": "loyalty",
+      "label": "Loyalty awards the points",
+      "why": "The process span of the consumer of AwardPoints."
+    }
+  ]
+}
+```
+
+`schemaVersion` is `1`; any other value is refused. Every array may be empty
+or missing. The bounds: 32 services, 128 queues, 128 routes, 64 spans, and 256
+characters for any string.
+
+### 4.1 A service
+
+The fields of `PlatformService`, with two changes. `url` is a literal URL
+where the record holds an `AdminOptions` selector, since a manifest row has no
+configuration key of its own; it is absent for a worker with no API.
+`owner` stands where `BackendNamespace` does: the record uses the namespace to
+find its queues' backend constants, and a manifest queue names its service
+directly (§4.2). `spanService` is the `service.name` the service's spans carry,
+which a span row (§4.4) may require.
+
+### 4.2 A queue
+
+The fields of `PlatformQueue`. `owner` stands where `BackendSymbol` does: the
+constant, in the adopter's code, that names the queue. `service` is a manifest
+service's `name`.
+
+### 4.3 A route
+
+A row of `GatewayRoutes.Routes`, with its rules: `method` null for any method,
+a `prefix` ending in `/` for a catch-all, a braced segment for any one
+segment. `policy` is the gateway's edge policy as the adopter's gateway names
+it, shown as text; the console enforces nothing by it (spec §8 is unchanged:
+401 and 403 pass through as the gateway returned them).
+
+### 4.4 A span label
+
+The one shape the three labelled consume rows of `SpanRecogniser.Table`
+share: a `process` span whose `messaging.masstransit.message_types` lists
+`messageUrn`, and, when `service` names a manifest service, whose
+`service.name` is that service's `spanService`. Its kind is always
+`Consume`; `label` is the text the timeline shows and `why` is the row's
+reason, as `SpanRule.Why` is. A broker other than MassTransit, or a span the
+shape does not describe, gets the generic rows' decision as it does today.
+
+## 5. The checks at load
+
+Every check runs on every load, and every failure is collected, so one
+refusal names them all. Any failure refuses the whole manifest.
+
+### 5.1 Shape
+
+The schema of §4: required fields present, types right, no unknown key,
+every bound kept. `name` and `composeService` match `[a-z][a-z0-9-]*`, since
+`composeService` becomes an argument of `docker compose logs -f` and `ps`
+(passed as one argv element, never through a shell, as every command the host
+runs is), and the pattern keeps it an identifier. A queue name matches
+`[A-Za-z0-9._:-]+`, a route prefix starts with `/`, a URN with `urn:`.
+
+### 5.2 Loopback
+
+A `url` is absolute, `http` or `https`, with no user information, no query
+and no fragment, and a path of `/` or none. Its host is one of `localhost`,
+`127.0.0.1` or `[::1]`, compared as written. No other name is accepted and no
+name is resolved: a name that resolves to loopback today may not tomorrow,
+and resolving at load and connecting later is a check the network can change
+in between.
+
+### 5.3 No surface the spec keeps off the proxy
+
+A service `url` whose origin (scheme, host and port) is any surface the host
+already knows is refused: every URL `AdminOptions` holds, `Admin:Port`'s own
+origin, and every other manifest service's. `localhost` and `127.0.0.1` on
+one port are one origin for this check. This is what stops a manifest from
+re-labelling the mail sink, which the spec §8 keeps off the proxy on purpose,
+or Keycloak, Grafana, the object store or the console itself as a proxied
+service.
+
+### 5.4 Additive
+
+- A service `name`, `composeService` or `spanService` that a platform
+  service, or another manifest row, already has is a clash.
+- A queue `name` that `PlatformQueues.ConsumerOf` already answers for,
+  parked twins included, or that another row has, is a clash.
+- A route `prefix` that is the prefix of, or falls under, a platform row's
+  prefix for any method the two share is a clash, as is the same overlap
+  between two manifest rows. Manifest routes are placed after the platform's,
+  so with no overlap the first-match order (`GatewayRoutes.PolicyFor`) gives
+  every platform path the policy it has today.
+- A span `messageUrn` that a platform row matches, or that another row has,
+  is a clash.
+
+### 5.5 Consistent
+
+The references `PlatformServiceDriftTests` holds for the platform, held here
+for the manifest: a queue's `service` and a span's `service` name a manifest
+service; a service's `gatewayPrefix` is a manifest route's `prefix`; a span
+row with a `service` names one that has a `spanService`.
+
+### 5.6 A refused manifest degrades to the platform
+
+A manifest that fails any check is not merged at all: the console runs on
+the compiled-in tables alone, as it does with none. The host logs the path
+and every failure at start, and the status read (§7) carries them. The host
+does **not** refuse to start, unlike a wrong `Admin:BackendDir`, because a
+wrong clone leaves nothing to operate and a bad manifest leaves the whole
+platform.
+
+**Rejected: merging the rows that pass.** A route kept without its service,
+or a queue without the service it names, describes half a stack, and the
+operator cannot tell which half from the screens. All or nothing keeps a
+refused manifest and an absent one the same behaviour, with the reason one
+read away.
+
+## 6. The merge
+
+The four compiled-in arrays stay exactly as they are: they are the drift
+gate's subject, and the drift tests read them alone, with or without a
+manifest. At start the host builds one merged view of each table, the
+platform's rows first and the manifest's after, in file order, and every
+reader at run time takes the merged view. Built once, it is never written
+again.
+
+What a manifest row gets, by the reader that enumerates it today (spec §5.1,
+§5.5, §5.9, §5.15):
+
+| Reader | A manifest service, queue, route or span row |
+|---|---|
+| Stack screen | its `ps` row, already there, now named; `logs -f` on its `composeService` |
+| Readiness probe and health operations | `GET /health/ready` on its `url` |
+| Proxy allow-list | its `url`'s origin |
+| API catalogue (§5.7) | its `/openapi/v1.json`, read with the realm token, when `openApi` is true; its routes' policies |
+| Broker screen | its queues' consumer text |
+| Platform map (§5.15) | its node, the routes that reach it, the queues it consumes |
+| Trace (§5.9) | its spans' labels |
+| The assistant's reads (`AdminReadTools`) and the MCP route | what the endpoints they mirror return, since they mirror them |
+
+What it does not get: a Scenario lease (spec §5.3, whose service changes are
+`run-locally.md`'s causes alone), a runbook, a golden signal (`GoldenSignals`
+is copied from the backend), a dead-letter replay (the backend's tool and its
+drift test name the platform's queues), and a recording (`Record` writes the
+fixtures `FixtureRecordings.cs` names, which are the platform's). A manifest
+service's parked twin is listed as an unnamed queue, as it is today.
+
+The manifest names no Compose file. Its `composeService` is a service of the
+Compose model the console already runs (`Admin:ComposeFile`); one the stack
+does not have is shown as the platform map shows any table row the running
+side lacks (spec §5.15): said, not resolved.
+
+## 7. Status
+
+`GET /api/manifest` answers `{ "state": "absent" | "loaded" | "refused",
+"path", "counts", "errors" }`: the counts per table for a loaded manifest, and
+every failure of §5 for a refused one. The shell shows a refused manifest as
+one notice naming the path and linking the read; a loaded one is quiet.
+Nothing in the manifest is a secret, so the read holds the path and the
+failures whole.
+
+## 8. FakePlatform
+
+The fakes load the manifest through the same checks. They answer a loaded
+manifest's rows generically, with no recording: `ps` a running row per
+service, `/health/ready` 200 per `url`, depth 0 and no bindings per queue, and
+an OpenAPI document with no paths per `openApi` service. So every screen
+renders a manifest service with no stack, as `CLAUDE.md` asks of every
+endpoint.
+
+## 9. Security
+
+The spec §8 holds unchanged in substance: loopback binding, no CORS header,
+the `Sec-Fetch-Site` rule, the framing denial, no login.
+
+- **It adds only loopback surfaces.** §5.2 bounds every URL the manifest can
+  add to the workstation, and §5.3 keeps it off every surface the host
+  already reaches. The host's outbound reach beyond the workstation is still
+  the assistant's provider alone.
+- **It is not a credential store.** No field holds a credential, a URL with
+  user information is refused, and an unknown key is refused, so none can be
+  added beside the schema.
+- **It is not code.** Every row is data in a fixed shape; nothing in it is
+  run, evaluated or passed to a shell.
+- **Who writes it.** A manifest in an adopter's clone is text the operator
+  may not have written, so the checks assume it hostile. What a hostile one
+  can do, all checks passed, is point a proxied service at a loopback port
+  the host does not already know; a request the operator sends there carries
+  the realm token they chose, a 300-second local development token, as a
+  request to a platform service does. The API screen shows the URL each
+  request goes to.
+- The assistant's tool results carry manifest rows like any other read, so
+  they pass the host's redactor (AI assistant note §10) like any other.
+
+## 10. What this changes elsewhere
+
+- **The spec, §2.** What the console operates: the platform, and, where
+  `Admin:ServiceManifest` names one that loads, the services an adopter's
+  manifest adds, each listed, probed and proxied and none started or stopped
+  by a command of its own.
+- **The workspace note, §2's anti-goals.** "No new surface the host reaches"
+  gains a second exception beside the assistant's provider: the loopback
+  services a loaded manifest names. They are the stack's surfaces, not the
+  workspace's, and a widget still reads them only through existing `/api`
+  reads (that note's §9).
+- **Not reopened.** No non-goal of the spec §13 moves: no deployment, login,
+  listener or credential store, and no edit to a sibling.
+
+The spec's §5.1 table and §5.10 endpoint list gain `Admin:ServiceManifest`
+and `GET /api/manifest` in the change that builds them, not here: until then
+the code has neither.
+
+## 11. Testing
+
+- Host tests: one refusal per check of §5; an absent manifest leaves each
+  merged table equal to its compiled-in array; a refused one does too; a
+  loaded one puts the platform's rows first and the manifest's after, and
+  `GatewayRoutes.PolicyFor` answers every platform path as it did.
+- A test whose subject is the readers, not what they found: outside the
+  merge and the drift tests, no code names the four compiled-in arrays, so a
+  new reader cannot skip the manifest silently.
+- The Playwright smoke runs the fakes with a fixture manifest and finds its
+  service on the Stack screen and the platform map.
+
+## 12. Left to the builder
+
+The merged view's type and name; the fakes' exact answers within §8; where in
+the shell the refused-manifest notice sits; whether the fixture manifest of
+§11 lives under `tests/` or beside the fakes.

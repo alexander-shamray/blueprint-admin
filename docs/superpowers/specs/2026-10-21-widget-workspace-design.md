@@ -84,7 +84,10 @@ exactly so after a reload, a host restart and a reboot.
 - the console stops being a client of its siblings: the workspace adds no
   platform fact, no command `run-locally.md` does not have, and no new
   surface the host reaches, except the AI assistant's provider (AI assistant
-  note §11).
+  note §11) and the loopback services a loaded adopter's manifest names
+  (`2026-12-09-adopter-manifest-design.md` §10). Those are the stack's
+  surfaces, not the workspace's: a widget reads them only through the `/api`
+  reads that already serve the platform's (§9).
 
 ## 3. Constraints
 
