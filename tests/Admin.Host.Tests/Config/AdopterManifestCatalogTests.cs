@@ -12,7 +12,7 @@ using Shouldly;
 namespace Admin.Host.Tests.Config;
 
 /// <summary>
-/// A manifest service's OpenAPI operations while its routes are not read: sent to its own URL with no gateway policy,
+/// A manifest service's OpenAPI operations with no gateway prefix: sent to its own URL with no gateway policy,
 /// never to the gateway, where a path under a platform prefix would reach that platform service.
 /// </summary>
 public sealed class AdopterManifestCatalogTests : IDisposable
