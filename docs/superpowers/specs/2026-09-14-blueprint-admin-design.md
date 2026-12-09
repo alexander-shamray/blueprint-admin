@@ -65,7 +65,10 @@ platform's rows (the span labels after its labelled rows, that note's §6) and
 never in their place: each such service is listed and mapped, each with a URL
 probed and proxied, every URL it adds is loopback, and none of them
 is started or stopped by a command of its own, since the manifest adds no
-command to §2.1. Absent or refused, the console is the platform's alone.
+command to §2.1: the Compose files it names join every §2.1 Compose line's
+`-f` list after the platform's file (that note's §4.5), the one part of a
+command line it changes, so Compose's model holds their containers. Absent or
+refused, the console is the platform's alone.
 Each manifest row cites its owner in the adopter's stack, as property 2 of §1
 asks of a platform fact.
 
@@ -242,6 +245,8 @@ key to fix. It refuses `Record` together with `FakePlatform`, whose answers
 are the fixtures, and a `RecordDir` that does not exist. A `ServiceManifest`
 that fails a check of the adopter manifest design §5 does not stop it: the
 host logs the path and every failure and runs on the platform's rows alone.
+Against a stack, a manifest naming Compose files is read by Compose before the
+first request is served (that note's §5.7).
 
 The platform's services are one list, `PlatformServices.All`
 (`src/Admin.Host/Config/PlatformServices.cs`): per service its name, Compose
