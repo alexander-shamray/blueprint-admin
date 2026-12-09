@@ -232,7 +232,7 @@ builder.Services.AddHttpClient<PlatformProbe>().ConfigurePrimaryHttpMessageHandl
 builder.Services.AddHttpClient("platform")
     .ConfigurePrimaryHttpMessageHandler(sp =>
         sp.GetRequiredService<IOptions<AdminOptions>>().Value is { FakePlatform: true } fake
-            ? new FakePlatformHandler(fake, sp.GetRequiredService<FakeOrders>())
+            ? new FakePlatformHandler(fake, sp.GetRequiredService<FakeOrders>(), sp.GetRequiredService<StackServices>())
             : Ipv4FirstConnect.Handler(h =>
             {
                 h.AllowAutoRedirect = false;

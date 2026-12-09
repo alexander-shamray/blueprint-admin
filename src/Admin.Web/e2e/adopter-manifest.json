@@ -34,5 +34,21 @@
       "label": "Loyalty awards the points",
       "why": "The process span of the consumer of AwardPoints, in an invented adopter's Loyalty.Contracts."
     }
+  ],
+  "processes": [
+    {
+      "name": "points-award",
+      "service": "loyalty",
+      "read": "/api/v1/loyalty/orders/{id}/award",
+      "key": "order",
+      "owner": "an invented adopter's Loyalty.Application.Awards.PointsAwardProcess.Name"
+    },
+    {
+      "name": "points-refund",
+      "service": "loyalty",
+      "read": "/api/v1/loyalty/refunds/{id}",
+      "key": "order",
+      "owner": "an invented adopter's Loyalty.Application.Refunds.PointsRefundProcess.Name"
+    }
   ]
 }

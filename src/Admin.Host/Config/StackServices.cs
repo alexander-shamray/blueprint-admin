@@ -41,6 +41,16 @@ public sealed class StackServices
     /// </summary>
     public IReadOnlyList<SpanRule> Spans { get; }
 
+    /// <summary>
+    /// The processes the Scenario screen's strip reads: a loaded manifest's rows alone, in its order, since the
+    /// platform has no compiled-in table of them (adopter manifest design §6).
+    /// </summary>
+    public IReadOnlyList<ManifestProcess> Processes => Manifest.Processes;
+
+    /// <summary>The URL a process's read is sent to, by the service it names (§4.6).</summary>
+    public string ProcessUrl(ManifestProcess process, AdminOptions options) =>
+        process.UrlOf(All.First(s => s.Name == process.Service), options);
+
     /// <summary>The services with an HTTP surface of their own, which the probe, health and proxy reach.</summary>
     public IEnumerable<PlatformService> WithUrl => All.Where(s => s.Url is not null);
 

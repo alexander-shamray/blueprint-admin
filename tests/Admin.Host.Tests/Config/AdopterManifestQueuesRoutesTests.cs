@@ -96,7 +96,7 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
             "points"));
         stack.Routes.Take(GatewayRoutes.Routes.Length).ShouldBe(GatewayRoutes.Routes);
         stack.Routes[^1].ShouldBe(((string?)null, "/api/v1/loyalty/", "loyalty:member"));
-        ManifestView.Of(load).Counts.ShouldBe(new ManifestCounts(2, 1, 1, 0));
+        ManifestView.Of(stack, new AdminOptions()).Counts.ShouldBe(new ManifestCounts(2, 1, 1, 0, 0));
     }
 
     [Fact]
