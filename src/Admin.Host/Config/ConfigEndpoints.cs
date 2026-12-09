@@ -30,14 +30,19 @@ public static class ConfigEndpoints
 /// <summary>
 /// What became of the adopter's manifest at start (adopter manifest design §7): <see cref="State"/> is
 /// <c>absent</c>, <c>loaded</c> or <c>refused</c>; <see cref="Counts"/> holds the rows per table a loaded one
-/// added, and <see cref="Errors"/> every check a refused one failed. Nothing in it is a secret, so both go whole.
+/// added, and <see cref="Errors"/> every check a refused one failed. A loaded one's <see cref="Scenarios"/> are each as
+/// the manifest writes it, with the failures §5.8 found in it, none for one that runs (§6.2). Nothing in it is a
+/// secret, so all of it goes whole.
 /// </summary>
 public sealed record ManifestView(
     string State,
     string? Path,
     ManifestCounts Counts,
     IReadOnlyList<string> Errors,
-    IReadOnlyList<ManifestProcessView> Processes)
+    IReadOnlyList<ManifestProcessView> Processes,
+    string? Name,
+    string? Owner,
+    IReadOnlyList<ManifestScenario> Scenarios)
 {
     public static ManifestView Of(StackServices stack, AdminOptions options)
     {
@@ -47,15 +52,23 @@ public sealed record ManifestView(
             load.State.ToString().ToLowerInvariant(),
             load.Path,
             new ManifestCounts(
-                load.Services.Count, load.Queues.Count, load.Routes.Count, load.Spans.Count, load.Processes.Count),
+                load.Services.Count,
+                load.Queues.Count,
+                load.Routes.Count,
+                load.Spans.Count,
+                load.Processes.Count,
+                load.Scenarios.Count),
             load.Errors,
             [.. stack.Processes.Select(p => new ManifestProcessView(
-                p.Name, p.Service, stack.ProcessUrl(p, options), p.Key, p.Owner))]);
+                p.Name, p.Service, stack.ProcessUrl(p, options), p.Key, p.Owner))],
+            load.Name,
+            load.Owner,
+            load.Scenarios);
     }
 }
 
 /// <summary>Rows per table a loaded manifest added; all 0 for an absent or a refused one.</summary>
-public sealed record ManifestCounts(int Services, int Queues, int Routes, int Spans, int Processes);
+public sealed record ManifestCounts(int Services, int Queues, int Routes, int Spans, int Processes, int Scenarios);
 
 /// <summary>
 /// A loaded manifest's process, which the Scenario screen's process strip reads (§6.1, §12): <see cref="Url"/> is the
