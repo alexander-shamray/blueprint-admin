@@ -5,6 +5,7 @@ import { Workspace } from '../../workspace/workspace-types';
 import {
   ApiCatalogView,
   ConfigView,
+  ManifestView,
   DeadLetterInspection,
   DeadLetterPlan,
   DeadLetterVerb,
@@ -49,6 +50,10 @@ export class HostClient {
 
   config(): Observable<ConfigView> {
     return this.http.get<ConfigView>('/api/config');
+  }
+
+  manifest(): Observable<ManifestView> {
+    return this.http.get<ManifestView>(MANIFEST_URL);
   }
 
   stack(): Observable<StackView> {
@@ -351,6 +356,9 @@ export class HostClient {
       );
   }
 }
+
+/** The adopter manifest's read (adopter manifest design §7), which the shell's refused-manifest notice links. */
+export const MANIFEST_URL = '/api/manifest';
 
 /** Where the saved workspace downloads from: a link, not a call, so the browser saves the file the host names. */
 export const WORKSPACE_EXPORT_URL = '/api/workspace/export';

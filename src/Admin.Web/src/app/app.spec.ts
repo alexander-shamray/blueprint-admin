@@ -46,6 +46,38 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('(fake platform)');
   });
 
+  // Adopter manifest design §7: a refused manifest is one notice naming the path and linking the read.
+  it.each([
+    { state: 'refused', path: 'C:/stack/console-manifest.json', notice: true },
+    { state: 'loaded', path: 'C:/stack/console-manifest.json', notice: false },
+    { state: 'absent', path: null, notice: false },
+  ])('shows a notice for the manifest only when it is $state and refused', async ({ state, path, notice }) => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/manifest')
+      .flush({
+        state,
+        path,
+        counts: { services: 0, queues: 0, routes: 0, spans: 0 },
+        errors: state === 'refused' ? ['services[0].url is not loopback.'] : [],
+      });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const shown: HTMLElement | null = fixture.nativeElement.querySelector('.manifest-refused');
+    expect(shown !== null).toBe(notice);
+    if (shown) {
+      expect(shown.textContent).toContain('C:/stack/console-manifest.json');
+      expect(shown.querySelector('a')?.getAttribute('href')).toBe('/api/manifest');
+    }
+  });
+
   it('still renders the shell when the initial config request fails', async () => {
     TestBed.configureTestingModule({
       imports: [App],

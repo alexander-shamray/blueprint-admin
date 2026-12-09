@@ -2,7 +2,10 @@ import { Component, computed, inject, input } from '@angular/core';
 import { shows, stringList } from '../../../workspace/widget-config';
 import { StackFeed } from '../stack-feed';
 
-/** Compose's own view of each platform service (spec §5.3): `docker compose ps`, read with the stack. */
+/**
+ * Compose's own view of each service (spec §5.3): `docker compose ps`, read with the stack, each row named by the
+ * platform's or a loaded manifest's service it is (adopter manifest design §6).
+ */
 @Component({
   selector: 'app-compose-services-widget',
   template: `
@@ -15,12 +18,17 @@ import { StackFeed } from '../stack-feed';
       }
       <table class="services">
         <thead
-          ><tr><th i18n>Service</th><th i18n>State</th><th i18n>Health</th><th i18n>Ports</th></tr></thead
+          ><tr
+            ><th i18n>Service</th
+            ><th i18n="the console's name for the service, the platform's or an adopter manifest's">Named</th
+            ><th i18n>State</th><th i18n>Health</th><th i18n>Ports</th></tr
+          ></thead
         >
         <tbody>
           @for (svc of services(); track $index) {
             <tr [class.exited]="svc.state === 'exited'">
               <td>{{ svc.service }}</td>
+              <td class="named">{{ svc.name ?? '—' }}</td>
               <td>{{ svc.state }}</td>
               <td>{{ svc.health ?? '—' }}</td>
               <td>{{ svc.publishedPorts.length ? svc.publishedPorts.join(', ') : '—' }}</td>
