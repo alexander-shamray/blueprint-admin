@@ -121,8 +121,7 @@ test('the stack screen lists a firing, a pending and a quiet rule, and the waiti
   const alerts = page.getByRole('region', { name: 'Alerts' });
   const loaded = alerts.locator('table.alerts tbody tr');
 
-  // Every rule grafana-prometheus-rules.json lists: the platform's five, and the four the Runbooks screen's fake
-  // causes fire (ContactReadRefused, ErrorRateService, StuckProcess, PaymentCollectionOverdue).
+  // The rules grafana-prometheus-rules.json lists.
   await expect(loaded).toHaveCount(9);
   await expect(loaded.first().locator('td')).toHaveText(['ErrorQueueDepth', 'firing', 'page', '1']);
   await expect(loaded.filter({ hasText: 'Latency' })).toHaveClass('state-pending');
