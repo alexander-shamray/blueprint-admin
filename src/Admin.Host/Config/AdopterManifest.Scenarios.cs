@@ -5,9 +5,9 @@ using Admin.Host.Runbooks;
 namespace Admin.Host.Config;
 
 /// <summary>
-/// A scenario of the adopter's (adopter manifest design §4.7) as the manifest writes it, with every failure the checks of
-/// §5.8 found in it: one with none can be run, and one with any is listed with them and cannot (§6.2). <see cref="Steps"/>
-/// is the steps array as written, null where there is none.
+/// A scenario of the adopter's (adopter manifest design §4.7) as the manifest writes it, with every failure the
+/// checks of §5.8 found in it: one with none can be run, and one with any is listed with them and cannot (§6.2).
+/// <see cref="Steps"/> is the steps array as written, null where there is none.
 /// </summary>
 public sealed record ManifestScenario(
     string? Name,
@@ -32,7 +32,8 @@ public static partial class AdopterManifest
 
     private static readonly string[] ScenarioKeys = ["name", "title", "intro", "owner", "steps"];
 
-    private static readonly string[] CallKeys = ["id", "kind", "operation", "as", "set", "path", "query", "expect", "save"];
+    private static readonly string[] CallKeys =
+        ["id", "kind", "operation", "as", "set", "path", "query", "expect", "save"];
 
     private static readonly string[] ProcessWaitKeys = ["id", "kind", "process", "state", "within"];
 
@@ -48,8 +49,8 @@ public static partial class AdopterManifest
     private static readonly string[] SetKeys = ["field", "value", "from"];
 
     /// <summary>
-    /// §5.8: each scenario on its own, once the manifest has passed every other check; a failure refuses its scenario and
-    /// nothing else, and a name another scenario has is a clash.
+    /// §5.8: each scenario on its own, once the manifest has passed every other check; a failure refuses its scenario
+    /// and nothing else, and a name another scenario has is a clash.
     /// </summary>
     private static List<ManifestScenario> ScenariosOf(JsonElement array, IReadOnlyList<ManifestProcess> processes)
     {
@@ -195,8 +196,10 @@ public static partial class AdopterManifest
         return new StepRow(id ?? where, id is null ? null : kind, process, froms, saves, runbook);
     }
 
-    // §4.7: what a call and an operation wait share: the operation, who sends it, its parameters and the status it must answer.
-    private static void Operation(Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
+    // §4.7: what a call and an operation wait share: the operation, who sends it, its parameters and the status it
+    // must answer.
+    private static void Operation(
+        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
     {
         if (Text(fields, "operation", where, required: true, errors) is { } operation
             && (operation.Split(':') is not [var source, var id] || !Token().IsMatch(source) || !Token().IsMatch(id)))
@@ -213,7 +216,9 @@ public static partial class AdopterManifest
         Parameters(fields, "query", where, errors, froms);
 
         if (fields.TryGetValue("expect", out JsonElement expect)
-            && (expect.ValueKind != JsonValueKind.Number || !expect.TryGetInt32(out int status) || status is < 100 or > 599))
+            && (expect.ValueKind != JsonValueKind.Number
+                || !expect.TryGetInt32(out int status)
+                || status is < 100 or > 599))
         {
             errors.Add($"{where}.expect is not a status from 100 to 599.");
         }
@@ -241,7 +246,9 @@ public static partial class AdopterManifest
 
             if (parameter.Name.Length is 0 or > MaxString)
             {
-                errors.Add($"{where}.{key} names a parameter of {parameter.Name.Length} characters; it takes 1 to {MaxString}.");
+                errors.Add(
+                    $"{where}.{key} names a parameter of {parameter.Name.Length} characters; "
+                    + $"it takes 1 to {MaxString}.");
             }
             else if (parameter.Value.ValueKind != JsonValueKind.Object)
             {
@@ -255,7 +262,8 @@ public static partial class AdopterManifest
     }
 
     // §4.7: each set entry writes one field of the body, to a value or a value an earlier step saved.
-    private static void SetOf(Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
+    private static void SetOf(
+        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
     {
         if (!fields.TryGetValue("set", out JsonElement set))
         {
@@ -294,7 +302,8 @@ public static partial class AdopterManifest
     }
 
     // §4.7: save maps a name to a path into the answer's body.
-    private static void SaveOf(Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> saves)
+    private static void SaveOf(
+        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> saves)
     {
         if (!fields.TryGetValue("save", out JsonElement save))
         {
@@ -312,7 +321,8 @@ public static partial class AdopterManifest
         {
             if (!SavedName().IsMatch(saved.Name) || saved.Name.Length > MaxString)
             {
-                errors.Add($"{where}.save names '{saved.Name}', which is not a letter and then letters, digits and '_'.");
+                errors.Add(
+                    $"{where}.save names '{saved.Name}', which is not a letter and then letters, digits and '_'.");
             }
             else if (saved.Value.ValueKind != JsonValueKind.String || !IsPath(saved.Value.GetString()!))
             {
@@ -326,13 +336,15 @@ public static partial class AdopterManifest
     }
 
     // §4.7: exactly one of a literal value and the name of a saved one.
-    private static void ValueOrFrom(Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
+    private static void ValueOrFrom(
+        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
     {
         bool value = fields.ContainsKey("value");
 
         if (value == fields.ContainsKey("from"))
         {
-            errors.Add($"{where} holds {(value ? "both a value and a from" : "neither a value nor a from")}; it takes one.");
+            string held = value ? "both a value and a from" : "neither a value nor a from";
+            errors.Add($"{where} holds {held}; it takes one.");
 
             return;
         }
@@ -415,8 +427,9 @@ public static partial class AdopterManifest
         }
     }
 
-    // §5.8, Consistent: each step named once; a from after the step that saves it; a process wait on a manifest process,
-    // after the order is saved; every cause restored later, every restore caused earlier, and no runbook caused twice.
+    // §5.8, Consistent: each step named once; a from after the step that saves it; a process wait on a manifest
+    // process, after the order is saved; every cause restored later, every restore caused earlier, and no runbook
+    // caused twice.
     private static void StepsAgree(
         List<StepRow> rows, string where, IReadOnlyList<ManifestProcess> processes, List<string> errors)
     {
@@ -447,7 +460,8 @@ public static partial class AdopterManifest
                 }
                 else if (!saved.Contains(named.Key))
                 {
-                    errors.Add($"{step} waits on '{process}', whose id is '{named.Key}', which no step before it saves.");
+                    errors.Add(
+                        $"{step} waits on '{process}', whose id is '{named.Key}', which no step before it saves.");
                 }
             }
 

@@ -217,10 +217,11 @@ last state read and marks a stall long before the backend's `StuckProcess`
 alert would. Where a loaded adopter's manifest names processes, the strip reads
 each by the run's order beside the saga's, and shows its state, since when and
 what it waits for as its service answered, or that no instance is kept, marking
-none late. Its scenarios are listed after the platform's scripts, marked with the
-manifest's name, a refused one with its failures; a chosen one names each
+none late. Its scenarios are listed after the platform's scripts, marked with
+the manifest's name, a refused one with its failures; a chosen one names each
 game-day cause it will make and asks its confirmation before Run, and runs
-through the same steps, strip and export; **Export Markdown** writes a finished run, with its transcript,
+through the same steps, strip and export; **Export Markdown** writes a finished
+run, with its transcript,
 steps, correlation ids, trace timelines and queue depths, as one document
 scrubbed by the host, to paste into an issue.
 

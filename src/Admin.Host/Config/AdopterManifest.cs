@@ -51,10 +51,14 @@ public sealed record ManifestLoad(
     /// </summary>
     public IReadOnlyList<ManifestProcess> Processes { get; init; } = [];
 
-    /// <summary>The manifest's own name, which marks its scenarios in the library (adopter manifest design §4, §6.2).</summary>
+    /// <summary>
+    /// The manifest's own name, which marks its scenarios in the library (adopter manifest design §4, §6.2).
+    /// </summary>
     public string? Name { get; init; }
 
-    /// <summary>Where in the adopter's stack the manifest is written down, which the page names beside a scenario (§6.2).</summary>
+    /// <summary>
+    /// Where in the adopter's stack the manifest is written down, which the page names beside a scenario (§6.2).
+    /// </summary>
     public string? Owner { get; init; }
 
     /// <summary>
@@ -82,9 +86,8 @@ public sealed record ManifestProcess(string Name, string Service, string Read, s
 }
 
 /// <summary>
-/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues, routes,
-/// span labels, processes and scenarios. Every failure is collected, and any one refuses the whole file, but for one
-/// inside a scenario, which refuses that scenario (§5.8). A queue's
+/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5). Every failure is collected
+/// and refuses the whole file, but for one inside a scenario, which refuses that scenario (§5.8). A queue's
 /// <see cref="PlatformQueue.BackendSymbol"/> is its owner, which is in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
@@ -111,7 +114,10 @@ public static partial class AdopterManifest
     public const string OrderKey = "order";
 
     private static readonly string[] TopKeys =
-        ["schemaVersion", "name", "owner", "composeFiles", "services", "queues", "routes", "spans", "processes", "scenarios"];
+    [
+        "schemaVersion", "name", "owner", "composeFiles", "services", "queues", "routes", "spans", "processes",
+        "scenarios",
+    ];
 
     // What schemaVersion 2 adds, which a 1 may not hold (§4).
     private static readonly string[] VersionTwoKeys = ["name", "scenarios"];
@@ -245,7 +251,9 @@ public static partial class AdopterManifest
         {
             errors.Add("The manifest has no schemaVersion.");
         }
-        else if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out number) || number is not (1 or 2))
+        else if (version.ValueKind != JsonValueKind.Number
+            || !version.TryGetInt32(out number)
+            || number is not (1 or 2))
         {
             errors.Add($"schemaVersion is {version.GetRawText()}; this console reads 1 and 2.");
         }
