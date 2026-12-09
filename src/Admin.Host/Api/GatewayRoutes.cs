@@ -18,7 +18,7 @@ public static class GatewayRoutes
     // exact path sits above the prefix it would otherwise fall under.
     internal static readonly (string? Method, string Prefix, string Policy)[] Routes =
     [
-        ("GET", "/api/v1/catalog/products/mine", "authenticated"),
+        ("GET", "/api/v1/catalog/products/mine/", "authenticated"),
         ("GET", "/api/v1/payments/{orderId}/action", "authenticated"),
         ("POST", "/api/v1/payments/{orderId:guid}/refunds", "payments:admin"),
         ("GET", "/api/v1/catalog/", "anonymous"),

@@ -13,7 +13,7 @@ public sealed class GatewayRoutesTests
     [InlineData("DELETE", "/api/v1/catalog/products/", GatewayRoutes.NoRoute)]
     [InlineData("GET", "/api/v1/catalog/products/mine", "authenticated")]
     [InlineData("GET", "/api/v1/catalog/products/mine/", "authenticated")]
-    [InlineData("GET", "/api/v1/catalog/products/mine/orders", "anonymous")]
+    [InlineData("GET", "/api/v1/catalog/products/mine/orders", "authenticated")]
     [InlineData("POST", "/api/v1/catalog/products/mine", "authenticated")]
     [InlineData("DELETE", "/api/v1/privacy/subjects/1", "privacy:erase")]
     [InlineData("POST", "/api/v1/orders/", "authenticated")]
@@ -42,7 +42,7 @@ public sealed class GatewayRoutesTests
     [Theory]
     [InlineData("/api/v1/catalog/{**catch-all}", "/api/v1/catalog/")]
     [InlineData("/bff/v1/{**catch-all}", "/bff/v1/")]
-    [InlineData("/api/v1/catalog/products/mine", "/api/v1/catalog/products/mine")]
+    [InlineData("/api/v1/catalog/products/mine/{**catch-all}", "/api/v1/catalog/products/mine/")]
     [InlineData("/api/v1/payments/{orderId}/action", "/api/v1/payments/{orderId}/action")]
     [InlineData("/api/v1/payments/{orderId:guid}/refunds", "/api/v1/payments/{orderId:guid}/refunds")]
     public void A_route_path_is_cut_at_its_catch_all_or_kept_whole_when_it_has_none(string routePath, string prefix)
