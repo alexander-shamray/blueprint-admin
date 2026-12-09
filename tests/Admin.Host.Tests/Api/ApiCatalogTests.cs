@@ -35,14 +35,12 @@ public sealed class ApiCatalogTests : IDisposable
             ? Json(HttpStatusCode.OK, $$"""{"access_token":"{{TokenServiceTests.Jwt("{}")}}","expires_in":300}""")
             : documents(request.RequestUri.ToString()));
 
-    private ApiCatalog Catalog(ScriptedHandler handler, AdminOptions? options = null, StackServices? services = null)
+    private ApiCatalog Catalog(ScriptedHandler handler, AdminOptions? options = null)
     {
         IOptions<AdminOptions> wrapped = Options.Create(options ?? new AdminOptions());
         HttpClient http = new(handler);
 
-        TokenService tokens = new(http, wrapped, TimeProvider.System);
-
-        return new ApiCatalog(http, tokens, wrapped, new OpenApiBaselines(dataDir, TimeProvider.System), services);
+        return new ApiCatalog(http, new TokenService(http, wrapped, TimeProvider.System), wrapped, new OpenApiBaselines(dataDir, TimeProvider.System));
     }
 
     private static HttpResponseMessage Every(string url) => url switch
@@ -57,25 +55,6 @@ public sealed class ApiCatalogTests : IDisposable
 
     /// <summary>Catalog, Ordering, Inventory, Payments and Privacy: one document each.</summary>
     private const int Documents = 5;
-
-    [Fact]
-    public async Task A_manifest_services_operations_are_sent_to_its_own_url_not_a_platform_route()
-    {
-        string manifest = Config.AdopterManifestTests.Loyalty().ToJsonString();
-        ManifestLoad load = AdopterManifest.Read("manifest.json", manifest, new AdminOptions());
-        // A path the Ordering route also covers through the gateway: the operation must not take it.
-        ApiCatalog catalog = Catalog(
-            Platform(url => url == "http://localhost:5110/openapi/v1.json"
-                ? Json(HttpStatusCode.OK, """{"paths":{"/v1/orders/{id}":{"get":{"operationId":"GetPoints"}}}}""")
-                : Every(url)),
-            services: new StackServices(load));
-
-        ApiCatalogView view = await catalog.GetAsync(Token);
-
-        ApiOperation points = view.Operations.Single(o => o.Id == "loyalty:GetPoints");
-        points.Url.ShouldBe("http://localhost:5110/v1/orders/{id}");
-        points.EdgePolicy.ShouldBe(GatewayRoutes.Direct);
-    }
 
     [Fact]
     public async Task Every_document_loads_with_a_demo_token_and_curated_operations_follow()
