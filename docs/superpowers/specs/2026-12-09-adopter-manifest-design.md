@@ -290,8 +290,11 @@ model has, compared as a JSON value, or a top-level value such as the
 project's `name`. The files add containers; one that changes the platform's
 would make a platform row mean something different (§2's anti-goals), and
 one Compose refuses would fail every Compose line, the platform's included.
-The fakes have no Compose, so they run the checks of §5.1 to §5.6 alone
-(§8).
+The check holds the files as they were at start, as the manifest itself is
+read once (§2's non-goals): Compose reads them again on every line, so a file
+edited or removed later reaches the next line unchecked, and is checked again
+only at the next restart. The fakes have no Compose, so they run the checks
+of §5.1 to §5.5 alone (§8).
 
 ## 6. The merge
 
@@ -383,9 +386,9 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
   request goes to. A Compose file it names starts whatever containers it
   defines, on the operator's next Up, with what Docker grants any container;
   that is what adopting a stack is, and the console bounds it only as far as
-  it can: the files sit inside the manifest's directory (§4.5), change
-  nothing of the platform's model (§5.7), and are added only where the
-  operator set `Admin:ServiceManifest`.
+  it can: the files sit inside the manifest's directory (§4.5), changed
+  nothing of the platform's model when the host started (§5.7), and are
+  added only where the operator set `Admin:ServiceManifest`.
 - The assistant's tool results carry manifest rows like any other read, so
   they pass the host's redactor (AI assistant note §10) like any other.
 
