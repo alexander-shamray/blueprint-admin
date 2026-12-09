@@ -417,10 +417,13 @@ platform script's carries the strip.
 What a scenario does not get:
 
 - **A lease** (spec §5.3). A lease's changes are `run-locally.md`'s causes of
-  the saga's branches, in a code-owned table, and the host runs no other
-  service change for any screen. A stack change an adopter's flow needs is a
-  game-day cause, which the backend's tool owns and the Runbooks screen
-  already runs.
+  the saga's branches, in a code-owned table (`ScenarioControl.Table`), and a
+  manifest adds none. A stack change an adopter's flow needs is a game-day
+  cause, which the backend's tool owns and the Runbooks screen already runs.
+  Spec §5.3's *Scenario service control* says a Scenario changes a service
+  only by that table, and that a change to its rules is a change to that
+  paragraph first, so the change that builds the `cause` step amends it
+  before its code (§10).
 - **A drain, carrier, review, reservation or mail step.** Each reads a platform
   fact a code-owned table copies here (the projection queue, the carrier
   simulator's log, Ordering's review reasons, Inventory's reservation read,
@@ -807,7 +810,11 @@ The spec's §5.1 table and §5.10 endpoint list gained `Admin:ServiceManifest`
 and `GET /api/manifest` in the change that built them, and its §5.13 the
 process strip (§6.1) in the change that built that. Its §5.13 gains the
 library's manifest scenarios (§6.2), and its §5.10 row for `GET /manifest`
-their part of the read, in the change that builds them.
+their part of the read, in the change that builds them; and its §5.3,
+*Scenario service control*, gains, before that change's code, the one
+service change a Scenario makes outside `ScenarioControl.Table`: a manifest
+scenario's game-day `cause` and `restore` (§4.7), run as §5.14's jobs under
+`ComposeGate`, never under a lease.
 
 ## 11. Testing
 
