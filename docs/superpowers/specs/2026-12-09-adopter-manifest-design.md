@@ -204,8 +204,11 @@ stress runs' blocks are `run-locally.md`'s, run as written, and take none.
 Compose resolves every relative path in a later `-f` file against the first
 file's directory, here the backend's `deploy/compose/`, not the adopter's
 file's own. An adopter whose file builds from or mounts its own tree writes
-those paths absolute, or names a file whose `include:` loads its own with
-their own project directory; the console reads neither.
+those paths absolute. A file that only `include:`s the adopter's own does
+not escape this: the `include:` path is a relative path like any other and
+is resolved against the same directory, so it is written absolute too (or
+interpolated from the environment), and only then does the included file
+keep its own project directory. The console reads none of this.
 
 ## 5. The checks at load
 
