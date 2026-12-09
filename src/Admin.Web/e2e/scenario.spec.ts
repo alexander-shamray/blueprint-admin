@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { answerProxiedGet } from './proxy-answer';
 
 // Against the fake platform (src/Admin.Host/Fakes/FakeGateway.cs, FakeOrders.cs): publish and place-order answer
 // with an id, the quote with a priced basket and cancel with 204; the recorded projection queue is empty, so the
@@ -166,30 +167,12 @@ test('the saga strip follows a saga that advances to delivered and says it is th
 test('the saga strip shows a saga still awaiting stock beside a delivered order as a disagreement', async ({
   page,
 }) => {
-  await page.route('**/api/proxy', async (route) => {
-    const sent = route.request().postDataJSON() as { method?: string; url?: string; correlationId?: string };
-    if (sent.method === 'GET' && /\/api\/v1\/orders\/[0-9a-f-]{36}\/saga$/.test(sent.url ?? '')) {
-      await route.fulfill({
-        json: {
-          outcome: 'responded',
-          status: 200,
-          headers: {},
-          body: JSON.stringify({
-            orderId: sent.url!.split('/').slice(-2)[0],
-            currentState: 'AwaitingStock',
-            startedAt: '2026-10-05T12:00:00Z',
-            cancelReason: null,
-          }),
-          bodyTruncated: false,
-          bodyError: null,
-          elapsedMs: 1,
-          correlationId: sent.correlationId ?? null,
-        },
-      });
-    } else {
-      await route.continue();
-    }
-  });
+  await answerProxiedGet(page, /\/api\/v1\/orders\/([0-9a-f-]{36})\/saga$/, (saga) => ({
+    orderId: saga[1],
+    currentState: 'AwaitingStock',
+    startedAt: '2026-10-05T12:00:00Z',
+    cancelReason: null,
+  }));
   await page.goto('/scenario');
   await page.getByRole('button', { name: 'Run' }).click();
 
