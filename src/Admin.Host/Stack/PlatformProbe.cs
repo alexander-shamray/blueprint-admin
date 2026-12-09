@@ -20,6 +20,20 @@ public sealed class PlatformProbe(HttpClient http, IOptions<AdminOptions> option
 {
     private static readonly TimeSpan PerTarget = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// The surfaces probed beside the services. The store's own status route and the edge's health route are the ones
+    /// their Compose healthchecks call (blueprint-backend deploy/compose/infrastructure.yml), so Up that leaves either
+    /// unready reads down here too.
+    /// </summary>
+    internal static readonly (string Name, Func<AdminOptions, string> Url)[] Surfaces =
+    [
+        ("object-store", o => Join(o.ObjectStoreUrl, "/status")),
+        ("image-edge", o => Join(o.ImageEdgeUrl, "/healthz")),
+        ("keycloak", o => Join(o.KeycloakUrl, $"/realms/{o.Realm}")),
+        ("grafana", o => Join(o.GrafanaUrl, "/api/health")),
+        ("client", o => Join(o.ClientUrl, "/")),
+    ];
+
     public async Task<IReadOnlyList<Reachability>> ProbeAsync(CancellationToken cancellationToken)
     {
         AdminOptions o = options.Value;
@@ -27,13 +41,7 @@ public sealed class PlatformProbe(HttpClient http, IOptions<AdminOptions> option
         (string Name, string Url)[] targets =
         [
             .. (services ?? StackServices.Platform).WithUrl.Select(s => (s.Name, Join(s.Url!(o), "/health/ready"))),
-            // The store's own status route and the edge's health route are the ones their Compose healthchecks call
-            // (blueprint-backend deploy/compose/infrastructure.yml), so Up that leaves either unready reads down here too.
-            ("object-store", Join(o.ObjectStoreUrl, "/status")),
-            ("image-edge", Join(o.ImageEdgeUrl, "/healthz")),
-            ("keycloak", Join(o.KeycloakUrl, $"/realms/{o.Realm}")),
-            ("grafana", Join(o.GrafanaUrl, "/api/health")),
-            ("client", Join(o.ClientUrl, "/")),
+            .. Surfaces.Select(s => (s.Name, s.Url(o))),
         ];
 
         return await Task.WhenAll(targets.Select(t => ProbeOneAsync(t.Name, t.Url, cancellationToken)));

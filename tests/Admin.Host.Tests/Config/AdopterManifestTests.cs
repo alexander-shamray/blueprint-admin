@@ -248,12 +248,14 @@ public sealed class AdopterManifestTests : IDisposable
     [InlineData("name", "catalog")]
     [InlineData("composeService", "ordering-api")]
     [InlineData("spanService", "Shipping.Worker")]
+    [InlineData("name", "keycloak")] // a probe row's
+    [InlineData("name", "simulator")] // a curated operation group's
     public void A_name_the_platform_has_is_a_clash(string field, string value)
     {
         JsonObject manifest = Loyalty();
         Service(manifest)[field] = value;
 
-        ShouldRefuse(manifest, $"{field} '{value}' is already a service's");
+        ShouldRefuse(manifest, $"{field} '{value}' is already the host's");
     }
 
     [Fact]
@@ -262,7 +264,7 @@ public sealed class AdopterManifestTests : IDisposable
         JsonObject manifest = Loyalty();
         Service(manifest, 1)["composeService"] = "loyalty-api";
 
-        ShouldRefuse(manifest, "composeService 'loyalty-api' is already a service's");
+        ShouldRefuse(manifest, "composeService 'loyalty-api' is already the host's");
     }
 
     [Fact]
