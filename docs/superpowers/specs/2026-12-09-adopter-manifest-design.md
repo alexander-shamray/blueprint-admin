@@ -547,9 +547,9 @@ of §5.1 to §5.5 alone (§8).
 
 Each scenario is checked on its own, once the manifest has passed the checks
 above, and each one's failures are collected, so one read names them all. A
-scenario that fails is left out of the library and named, with its failures,
-in §7's read and the shell's notice; the manifest's tables and its other
-scenarios load as they would without it. A refused manifest has no
+scenario that fails cannot be run: the library lists it with its failures
+(§6.2), and §7's read and the shell's notice name it; the manifest's tables
+and its other scenarios load as they would without it. A refused manifest has no
 scenarios, as it has no rows.
 
 - **Shape.** The schema of §4.7: no unknown key, every bound kept, and each
@@ -602,8 +602,9 @@ row). Built once, it is never written again. The process table has no
 compiled-in array to merge with, so its view is the manifest's rows alone, in
 file order, and empty without one. Nor has the scenario table: the platform's
 scripts are code in the SPA, not a table the host merges, so the host's view
-is the manifest's scenarios that passed §5.8, in file order, and the page
-lists them after the platform's (§6.2).
+is the manifest's scenarios in file order, each with what §5.8 found in it,
+and the page lists them after the platform's and runs only those §5.8
+passed (§6.2).
 
 What a manifest row gets, by the reader that enumerates it today (spec §5.1,
 §5.5, §5.9, §5.15), and by the ones §6.1 and §6.2 add (spec §5.13):
