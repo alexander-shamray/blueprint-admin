@@ -91,9 +91,12 @@ export const COMPOSE_OF: Readonly<Record<string, string>> = {
   notifications: 'notifications-worker',
 };
 
-/** The Compose service of a platform service, or null for a name the table does not hold. */
-export function composeOf(service: Pick<MapService, 'name'>): string | null {
-  return COMPOSE_OF[service.name] ?? null;
+/**
+ * The Compose service of a service: the `ps` row the host named for it, which a loaded manifest's services have too
+ * (adopter manifest design §6), else the platform's table; null for a name neither holds.
+ */
+export function composeOf(service: Pick<MapService, 'name'>, stack?: StackView): string | null {
+  return stack?.backend.services.find((s) => s.name === service.name)?.service ?? COMPOSE_OF[service.name] ?? null;
 }
 
 /**
@@ -112,7 +115,7 @@ function serviceState(service: MapService, stack: StackView | undefined): { stat
     };
   }
   if (!stack.backend.reachable) return { state: 'unknown', text: $localize`Compose did not answer` };
-  const compose = composeOf(service);
+  const compose = composeOf(service, stack);
   // A service run as replicas has a row each, so the worst of them colours the node.
   const rows = stack.backend.services.filter((s) => s.service === compose);
   const status =
@@ -153,7 +156,7 @@ export function topologyOf(map: PlatformMapView, reads: TopologyReads): Topology
       label: service.name,
       state,
       stateText: text,
-      compose: composeOf(service),
+      compose: composeOf(service, reads.stack),
       parkedQueue: null,
       flow: null,
     });
