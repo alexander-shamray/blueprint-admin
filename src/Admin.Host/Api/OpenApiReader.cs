@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Admin.Host.Config;
 
 namespace Admin.Host.Api;
 
@@ -16,11 +17,12 @@ public static class OpenApiReader
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     /// <summary>
-    /// The document's operations, sent through the gateway; or, with <paramref name="directUrl"/>, to that service's
-    /// own URL with no gateway policy, for a stack service the gateway does not front.
+    /// The document's operations, sent through the gateway with the policy <paramref name="stack"/>'s routes give;
+    /// or, with <paramref name="directUrl"/>, to that service's own URL with no gateway policy, for a stack service
+    /// the gateway does not front.
     /// </summary>
     public static IReadOnlyList<ApiOperation> Read(
-        string source, JsonElement document, string gatewayUrl, string? directUrl = null)
+        string source, JsonElement document, string gatewayUrl, StackServices stack, string? directUrl = null)
     {
         List<ApiOperation> operations = [];
 
@@ -61,7 +63,7 @@ public static class OpenApiReader
                     [.. parameters.Where(p => p.In == "query").Select(p => p.Parameter)],
                     example,
                     HasCommandId(example),
-                    directUrl is null ? GatewayRoutes.PolicyFor(method, gatewayPath) : GatewayRoutes.Direct,
+                    directUrl is null ? stack.PolicyFor(method, gatewayPath) : GatewayRoutes.Direct,
                     true));
             }
         }

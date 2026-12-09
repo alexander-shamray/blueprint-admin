@@ -163,7 +163,11 @@ public static partial class FakePlatformScripts
             .On("docker", prefix + "start web-bff", 0, Lines(ReplayRecordings.StartBff))
             .On("dotnet", "run --project tools/bff-replay -- --reset", 0, Lines(ReplayRecordings.Rebuild))
             .On("dotnet", "run --project tools/bff-replay", 0, Lines(ReplayRecordings.Repair))
-            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_queues name messages --formatter json", 0, [.. FixtureLines("rabbitmq-queues.json")])
+            .On(
+                "docker",
+                prefix + "exec -T rabbitmq rabbitmqctl list_queues name messages --formatter json",
+                0,
+                [.. QueueLines(services?.Manifest.Queues ?? [])])
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_exchanges name type --formatter json", 0, [.. FixtureLines("rabbitmq-exchanges.json")])
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_bindings source_name source_kind destination_name destination_kind routing_key --formatter json", 0, [.. FixtureLines("rabbitmq-bindings.json")])
             .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_permissions --formatter json", 0, [.. FixtureLines("rabbitmq-permissions.json")])
@@ -221,6 +225,19 @@ public static partial class FakePlatformScripts
     }
 
     public static IReadOnlyList<string> ComposePsLines() => FixtureLines("compose-ps.jsonl");
+
+    /// <summary>The recorded <c>list_queues</c>, then an empty row per manifest queue before its bracket (§8).</summary>
+    public static IReadOnlyList<string> QueueLines(IEnumerable<Broker.PlatformQueue> manifest)
+    {
+        IReadOnlyList<string> recorded = FixtureLines("rabbitmq-queues.json");
+
+        return
+        [
+            .. recorded.Take(recorded.Count - 1),
+            .. manifest.Select(q => "," + JsonSerializer.Serialize(new { name = q.Name, messages = 0 })),
+            recorded[^1],
+        ];
+    }
 
     /// <summary>A running <c>ps</c> row per manifest service, publishing no port: no recording is behind it.</summary>
     public static IReadOnlyList<string> ManifestPsLines(IEnumerable<Config.PlatformService> services) =>

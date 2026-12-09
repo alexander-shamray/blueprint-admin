@@ -36,13 +36,11 @@ public sealed record ManifestView(string State, string? Path, ManifestCounts Cou
     public static ManifestView Of(ManifestLoad load) => new(
         load.State.ToString().ToLowerInvariant(),
         load.Path,
-        new ManifestCounts(load.Services.Count, 0, 0, 0),
+        new ManifestCounts(load.Services.Count, load.Queues.Count, load.Routes.Count, 0),
         load.Errors);
 }
 
-/// <summary>
-/// Rows per table: a manifest with queue, route or span rows is refused until they are read, so those are 0.
-/// </summary>
+/// <summary>Rows per table: a manifest with span rows is refused until they are read, so that one is 0.</summary>
 public sealed record ManifestCounts(int Services, int Queues, int Routes, int Spans);
 
 public sealed record ConfigView(string BackendDir, string FrontendDir, string ComposeFile, bool FakePlatform, UrlsView Urls);

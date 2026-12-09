@@ -83,7 +83,7 @@ public sealed class ApiCatalog(
             }
 
             AdminOptions o = options.Value;
-            // A service the gateway does not front, as a manifest's is until its routes are read, is sent to directly.
+            // A service the gateway does not front, one with no gateway prefix, is sent to directly.
             (string Name, string BaseUrl, bool Direct)[] services =
                 [.. stack.WithOpenApi.Select(s => (s.Name, s.Url!(o), s.GatewayPrefix is null))];
 
@@ -175,7 +175,7 @@ public sealed class ApiCatalog(
             string text = await response.Content.ReadAsStringAsync(timeout.Token);
             using JsonDocument document = JsonDocument.Parse(text);
             IReadOnlyList<ApiOperation> operations =
-                OpenApiReader.Read(name, document.RootElement, o.GatewayUrl, direct ? baseUrl : null);
+                OpenApiReader.Read(name, document.RootElement, o.GatewayUrl, stack, direct ? baseUrl : null);
 
             // Only a document the reader accepted is kept or compared: one it refused is the error above, not a contract.
             lastDocument[name] = text;

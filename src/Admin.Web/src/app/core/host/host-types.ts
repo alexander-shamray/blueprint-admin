@@ -316,11 +316,11 @@ export type ProxyResult =
 export interface BrokerQueue {
   name: string;
   messages: number | null;
-  /** What consumes it, from the host's `PlatformQueues.Table`; null for a queue that table does not name. */
+  /** What consumes it, from the host's `StackServices.Queues`; null for a queue that table does not name. */
   consumer: string | null;
   /** The kind of parked queue this is, from the host's `ParkedQueues`; null for a queue that is not one. */
   parked: 'error' | 'skipped' | null;
-  /** The runbook that owns a parked queue, a link the browser follows; null for a queue that is not parked. */
+  /** The backend runbook that owns a parked queue, a link to follow; null unparked, or for a manifest's queue. */
   runbook: string | null;
 }
 

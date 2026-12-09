@@ -39,24 +39,30 @@ public static class GatewayRoutes
         return catchAll < 0 ? routePath : routePath[..catchAll];
     }
 
-    public static string PolicyFor(string method, string gatewayPath)
+    /// <summary>
+    /// The policy of the first of <paramref name="routes"/> that matches, or <see cref="NoRoute"/>. The console's
+    /// readers pass <c>StackServices.Routes</c>, these rows then a loaded manifest's (adopter manifest design §6).
+    /// </summary>
+    public static string PolicyFor(
+        string method, string gatewayPath, IEnumerable<(string? Method, string Prefix, string Policy)> routes)
     {
-        string path = gatewayPath.EndsWith('/') ? gatewayPath : gatewayPath + "/";
-
-        foreach ((string? routeMethod, string prefix, string policy) in Routes)
+        foreach ((string? routeMethod, string prefix, string policy) in routes)
         {
-            bool exact = !prefix.EndsWith('/');
-            bool matches = exact
-                ? IsExactly(prefix, path)
-                : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-
-            if ((routeMethod is null || routeMethod == method) && matches)
+            if ((routeMethod is null || routeMethod == method) && Matches(prefix, gatewayPath))
             {
                 return policy;
             }
         }
 
         return NoRoute;
+    }
+
+    /// <summary>Whether a path falls under a row: under its prefix for a catch-all, the row itself if exact.</summary>
+    internal static bool Matches(string row, string gatewayPath)
+    {
+        string path = gatewayPath.EndsWith('/') ? gatewayPath : gatewayPath + "/";
+
+        return row.EndsWith('/') ? path.StartsWith(row, StringComparison.OrdinalIgnoreCase) : IsExactly(row, path);
     }
 
     /// <summary>

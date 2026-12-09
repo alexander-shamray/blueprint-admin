@@ -168,8 +168,6 @@ public sealed class AdopterManifestTests : IDisposable
     }
 
     [Theory]
-    [InlineData("queues")]
-    [InlineData("routes")]
     [InlineData("spans")]
     public void Rows_this_slice_does_not_read_refuse_the_manifest_rather_than_half_load_it(string table)
     {

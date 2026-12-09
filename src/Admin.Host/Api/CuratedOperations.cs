@@ -26,7 +26,7 @@ public static class CuratedOperations
             [],
             RunLocallyExamples.Quote,
             false,
-            GatewayRoutes.PolicyFor("POST", "/bff/v1/checkout/quote"),
+            StackServices.Platform.PolicyFor("POST", "/bff/v1/checkout/quote"),
             true),
         new ApiOperation(
             "bff:ListOrders",
@@ -38,7 +38,7 @@ public static class CuratedOperations
             [new ApiParameter("cursor", false, "string"), new ApiParameter("limit", false, "integer")],
             null,
             false,
-            GatewayRoutes.PolicyFor("GET", "/bff/v1/orders"),
+            StackServices.Platform.PolicyFor("GET", "/bff/v1/orders"),
             true),
         new ApiOperation(
             "bff:GetOrder",
@@ -50,7 +50,7 @@ public static class CuratedOperations
             [],
             null,
             false,
-            GatewayRoutes.PolicyFor("GET", "/bff/v1/orders/{id}"),
+            StackServices.Platform.PolicyFor("GET", "/bff/v1/orders/{id}"),
             true),
         new ApiOperation(
             "bff:IssueProductImageUpload",
@@ -62,7 +62,7 @@ public static class CuratedOperations
             [],
             RunLocallyExamples.ProductImageUpload,
             false,
-            GatewayRoutes.PolicyFor("POST", "/bff/v1/product-images"),
+            StackServices.Platform.PolicyFor("POST", "/bff/v1/product-images"),
             true),
         new ApiOperation(
             "bff:GetSavedAddress",
@@ -74,7 +74,7 @@ public static class CuratedOperations
             [],
             null,
             false,
-            GatewayRoutes.PolicyFor("GET", "/bff/v1/saved-address"),
+            StackServices.Platform.PolicyFor("GET", "/bff/v1/saved-address"),
             true),
         new ApiOperation(
             "bff:PutSavedAddress",
@@ -86,7 +86,7 @@ public static class CuratedOperations
             [],
             RunLocallyExamples.SavedAddress,
             false,
-            GatewayRoutes.PolicyFor("PUT", "/bff/v1/saved-address"),
+            StackServices.Platform.PolicyFor("PUT", "/bff/v1/saved-address"),
             true),
         new ApiOperation(
             "edge:GetProductImage",

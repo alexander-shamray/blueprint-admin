@@ -1,7 +1,11 @@
 namespace Admin.Host.Broker;
 
-/// <summary>One consumer queue the platform declares: its name, the endpoint that consumes it, and the backend constant that names it.</summary>
-public sealed record PlatformQueue(string Name, string Consumer, string BackendSymbol);
+/// <summary>
+/// One consumer queue: its name, the endpoint that consumes it, and the backend constant that names it. A manifest's
+/// queue (adopter manifest design §4.2) carries its owner as <see cref="BackendSymbol"/> and the manifest service
+/// that consumes it as <see cref="Service"/>, which is null on every platform row.
+/// </summary>
+public sealed record PlatformQueue(string Name, string Consumer, string BackendSymbol, string? Service = null);
 
 /// <summary>
 /// The platform's consumer queues, each copied from the blueprint-backend constant that names it (one per
@@ -38,12 +42,4 @@ public static class PlatformQueues
         new("notifications-privacy", "Notifications' erasure request", "Notifications.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
         new("bff-privacy", "the BFF's erasure request", "Web.Bff.Messaging.DependencyInjection.PrivacyQueue"),
     ];
-
-    /// <summary>What a queue feeds, its parked twins (<see cref="ParkedQueues"/>) included, or null for a queue the table does not name.</summary>
-    public static string? ConsumerOf(string queue)
-    {
-        string name = ParkedQueues.EndpointOf(queue);
-
-        return Table.FirstOrDefault(q => q.Name == name)?.Consumer;
-    }
 }

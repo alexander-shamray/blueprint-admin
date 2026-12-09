@@ -5,7 +5,10 @@ using Microsoft.Extensions.Options;
 
 namespace Admin.Host.Platform;
 
-/// <summary>A gateway route that reaches a service: the method (null for any), the path prefix and the edge policy, as <see cref="GatewayRoutes.Routes"/> copies them.</summary>
+/// <summary>
+/// A gateway route that reaches a service: the method (null for any), the path prefix and the edge policy, as
+/// <see cref="StackServices.Routes"/> holds them.
+/// </summary>
 public sealed record MapRoute(string? Method, string Prefix, string Policy);
 
 /// <summary>An exchange bound to a queue, with the routing key it matches, as the broker's <c>list_bindings</c> reports it.</summary>
@@ -24,12 +27,13 @@ public sealed record MapService(string Name, string? Url, IReadOnlyList<MapRoute
 
 /// <summary>
 /// The platform seen from the running side. <see cref="Disagreements"/> are the places where what the broker reports and
-/// what the console's tables copy from the code differ; the map shows them and resolves none (spec §5.15).
+/// what the console's tables copy from the code, or a loaded manifest adds, differ; the map shows them and resolves
+/// none (spec §5.15).
 /// </summary>
 public sealed record PlatformMapView(bool BrokerReachable, string? Error, IReadOnlyList<MapService> Services, IReadOnlyList<string> Disagreements);
 
 /// <summary>
-/// Joins <see cref="StackServices.All"/>, <see cref="GatewayRoutes.Routes"/>, <see cref="PlatformQueues.Table"/> and
+/// Joins <see cref="StackServices.All"/>, <see cref="StackServices.Routes"/>, <see cref="StackServices.Queues"/> and
 /// the broker's queue and binding listings (through <see cref="BrokerService"/>, never the management API) into one
 /// view, at request time. It keeps no list of its own.
 /// </summary>
@@ -47,30 +51,27 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
             .. stack.All.Select(service => new MapService(
                 service.Name,
                 service.Url?.Invoke(options.Value),
-                [.. GatewayRoutes.Routes
+                [.. stack.Routes
                     .Where(r => service.GatewayPrefix is not null && r.Prefix.StartsWith(service.GatewayPrefix, StringComparison.Ordinal))
                     .Select(r => new MapRoute(r.Method, r.Prefix, r.Policy))],
-                [.. PlatformQueues.Table
-                    .Where(q => q.BackendSymbol.StartsWith(service.BackendNamespace + ".", StringComparison.Ordinal))
-                    .SelectMany(q => Twins(q, queues, bindings))])),
+                [.. stack.QueuesOf(service).SelectMany(q => Twins(q, queues, bindings))])),
         ];
 
         if (queues.Reachable)
         {
-            HashSet<string> known = [.. PlatformQueues.Table.Select(q => q.Name)];
-
-            foreach (PlatformQueue row in PlatformQueues.Table.Where(q => queues.Queues.All(b => b.Name != q.Name)))
+            foreach (PlatformQueue row in stack.Queues.Where(q => queues.Queues.All(b => b.Name != q.Name)))
             {
-                disagreements.Add($"{row.Name} is in the console's queue table but the broker does not list it.");
+                string table = row.Service is null ? "the console's queue table" : "the service manifest's queue table";
+                disagreements.Add($"{row.Name} is in {table} but the broker does not list it.");
             }
 
-            foreach (BrokerQueue queue in queues.Queues.Where(q => !known.Contains(ParkedQueues.EndpointOf(q.Name))))
+            foreach (BrokerQueue queue in queues.Queues.Where(q => stack.QueueOf(q.Name) is null))
             {
                 disagreements.Add($"{queue.Name} is on the broker but in no service's queue table.");
             }
         }
 
-        foreach ((string? method, string prefix, string policy) in GatewayRoutes.Routes)
+        foreach ((string? method, string prefix, string policy) in stack.Routes)
         {
             if (!stack.All.Any(s =>
                 s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal)))
