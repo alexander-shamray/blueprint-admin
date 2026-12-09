@@ -272,7 +272,8 @@ What it does not get: a Scenario lease (spec §5.3, whose service changes are
 is copied from the backend), a dead-letter replay (the backend's tool and its
 drift test name the platform's queues), and a recording (`Record` writes the
 fixtures `FixtureRecordings.cs` names, which are the platform's). A manifest
-service's parked twin is listed as an unnamed queue, as it is today.
+queue's parked twins resolve to its row and carry its consumer text, as a
+platform queue's do (`ParkedQueues.EndpointOf`).
 
 The manifest names no Compose file. Its `composeService` is a service of the
 Compose model the console already runs (`Admin:ComposeFile`); one the stack
