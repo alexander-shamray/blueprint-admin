@@ -462,14 +462,17 @@ show a volume wipe under a request that did not ask for one. A repair stops and
 starts nothing and does not claim it.
 
 **Scenario service control.** A Scenario script whose cause `run-locally.md`
-gives as changing a service may change it, and nothing else may. Two changes
+gives as changing a service may change it, and no other script may; a manifest
+scenario's game day, below, is the one change a Scenario makes outside this
+table. Two changes
 exist: stopping `inventory-api`, and recreating `ordering-api` with the
 backend's `docker-compose.short-timeouts.yml` added to the `-f` list, so the
 saga's waits run in seconds instead of minutes. The values are that file's
 (ADR-128); the console sets none of its own. They are
 a code-owned table (`ScenarioControl.Table`, which cites the document and the
 backend's override file) and the host runs no other service change for any
-screen. The rules are these, and a change to any of them is a change to this
+screen but the game day's (§5.14, and *One service change outside the table*
+below). The rules are these, and a change to any of them is a change to this
 paragraph first:
 
 - **A lease, not a switch.** The changes a script needs are held as one lease
