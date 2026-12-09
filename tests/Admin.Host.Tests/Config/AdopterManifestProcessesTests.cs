@@ -244,6 +244,20 @@ public sealed class AdopterManifestProcessesTests
     }
 
     [Fact]
+    public void A_read_a_platform_get_route_takes_first_is_a_refusal_though_its_prefix_takes_no_get()
+    {
+        // A POST-only prefix under the platform's GET catch-all is no route clash, but its GET is the platform's.
+        JsonObject manifest = Loyalty();
+        manifest["services"]![0]!["gatewayPrefix"] = "/api/v1/payments/loyalty/";
+        manifest["routes"]![0]!["method"] = "POST";
+        manifest["routes"]![0]!["prefix"] = "/api/v1/payments/loyalty/";
+        Row(manifest)["read"] = "/api/v1/payments/loyalty/{id}";
+
+        ShouldRefuse(
+            manifest, "Process 'points-award' read '/api/v1/payments/loyalty/{id}' is a GET a platform route takes");
+    }
+
+    [Fact]
     public async Task The_fakes_answer_each_process_read_404_no_instance_kept_on_its_url_and_through_the_gateway()
     {
         StackServices stack = new(Read(Loyalty()));
