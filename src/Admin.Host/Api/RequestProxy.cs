@@ -12,7 +12,13 @@ namespace Admin.Host.Api;
 /// correlation id, and returns the answer without rewriting status or body (spec §5.7, §8). A request that leaves
 /// is kept in the <see cref="OperatorTranscript"/> as the curl that would send it (spec §5.11).
 /// </summary>
-public sealed class RequestProxy(HttpClient http, TokenService tokens, IOptions<AdminOptions> options, TimeProvider time, OperatorTranscript transcript)
+public sealed class RequestProxy(
+    HttpClient http,
+    TokenService tokens,
+    IOptions<AdminOptions> options,
+    TimeProvider time,
+    OperatorTranscript transcript,
+    StackServices? services = null)
 {
     /// <summary>The header itself is owned by <see cref="Api.CorrelationId"/>; this is the proxy's name for it.</summary>
     public const string CorrelationHeader = CorrelationId.Header;
@@ -25,6 +31,8 @@ public sealed class RequestProxy(HttpClient http, TokenService tokens, IOptions<
 
     // Set by HttpClient from the URL and the body, never by the caller.
     private static readonly HashSet<string> Dropped = new(["Host", "Content-Length", "Transfer-Encoding", "Connection"], StringComparer.OrdinalIgnoreCase);
+
+    private readonly StackServices stack = services ?? StackServices.Platform;
 
     /// <summary>The backend's adoption rule, owned by <see cref="Api.CorrelationId.IsAdoptable"/>.</summary>
     public static bool IsAdoptable(string id) => CorrelationId.IsAdoptable(id);
@@ -311,7 +319,7 @@ public sealed class RequestProxy(HttpClient http, TokenService tokens, IOptions<
 
         return
         [
-            .. PlatformServices.WithUrl.Select(s => s.Url!(o))
+            .. stack.WithUrl.Select(s => s.Url!(o))
                 .Concat([o.PaymentSimulatorUrl, o.CarrierSimulatorUrl, o.ImageEdgeUrl])
                 .Select(url => Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) ? uri.GetLeftPart(UriPartial.Authority) : null)
                 .OfType<string>(),

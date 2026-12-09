@@ -53,7 +53,8 @@ public sealed partial class AssistantRuntime : IDisposable
         Func<IRedactor> redactor,
         Func<IReadOnlyList<IToolSource>> sources,
         TimeProvider time,
-        ILogger<AssistantRuntime> logger)
+        ILogger<AssistantRuntime> logger,
+        StackServices? services = null)
     {
         this.logger = logger;
         RefuseSecretNamedKeys(configuration.GetSection($"{AdminOptions.Section}:Assistant"));
@@ -63,7 +64,7 @@ public sealed partial class AssistantRuntime : IDisposable
         // Checked only when the assistant is on, like the limits: a wrong service name stops startup with the key to fix.
         if (ProviderId != AssistantOptions.Off)
         {
-            _ = options.Assistant.PlatformReadServices();
+            _ = options.Assistant.PlatformReadServices(services);
             tools = sources();
         }
 

@@ -14,7 +14,7 @@ namespace Admin.Host.Api;
 /// </summary>
 public static class CuratedOperations
 {
-    public static IReadOnlyList<ApiOperation> All(AdminOptions options) =>
+    public static IReadOnlyList<ApiOperation> All(AdminOptions options, StackServices? services = null) =>
     [
         new ApiOperation(
             "bff:Quote",
@@ -100,7 +100,7 @@ public static class CuratedOperations
             false,
             GatewayRoutes.Direct,
             true),
-        .. PlatformServices.WithUrl.Select(s => Health(s.Name, s.Url!(options))),
+        .. (services ?? StackServices.Platform).WithUrl.Select(s => Health(s.Name, s.Url!(options))),
         new ApiOperation(
             "simulator:Requests",
             "simulator",

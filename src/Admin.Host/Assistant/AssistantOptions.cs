@@ -81,11 +81,13 @@ public sealed class AssistantOptions
 
     /// <summary>
     /// The services in <see cref="PlatformReads"/>, or the defaults; an exception naming the key when one is no service
-    /// whose operations the API catalogue holds (the OpenAPI services and the BFF's curated reads).
+    /// whose operations the API catalogue holds (the OpenAPI services and the BFF's curated reads), of
+    /// <paramref name="services"/>, the platform's alone when null.
     /// </summary>
-    public IReadOnlySet<string> PlatformReadServices()
+    public IReadOnlySet<string> PlatformReadServices(StackServices? services = null)
     {
-        string[] known = [.. PlatformServices.All.Where(s => s.OpenApi || s.Name == "bff").Select(s => s.Name)];
+        IEnumerable<PlatformService> all = (services ?? StackServices.Platform).All;
+        string[] known = [.. all.Where(s => s.OpenApi || s.Name == "bff").Select(s => s.Name)];
         HashSet<string> chosen = new(StringComparer.Ordinal);
 
         foreach (string raw in PlatformReads ?? [.. DefaultPlatformReads])
