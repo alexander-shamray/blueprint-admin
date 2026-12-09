@@ -138,7 +138,7 @@ free-form request form for anything else.
 
 | User | Password | Holds |
 |---|---|---|
-| `demo` | `demo` | `catalog:write`, `orders:write`, `orders:cancel`, `inventory:admin`, `payments:admin`, `orders:saga-read` |
+| `demo` | `demo` | `catalog:write`, `orders:write`, `orders:cancel`, `inventory:admin`, `payments:admin`, `orders:saga-read`, `orders:list` |
 | `browser` | `browser` | nothing |
 | `privacy` | `privacy` | `privacy:erase` and nothing else; a login of its own because the role destroys a customer's records and `demo` stays without it. The Erasure screen sends as it |
 | anonymous | — | the catalog GET route only |
