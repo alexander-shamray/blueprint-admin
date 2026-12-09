@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "owner": "an invented adopter, for the Playwright smoke (adopter manifest design §11)",
+  "composeFiles": ["adopter-compose.yml"],
   "services": [
     {
       "name": "loyalty",

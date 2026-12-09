@@ -6,11 +6,21 @@ using Admin.Host.Jobs;
 namespace Admin.Host.Compose;
 
 /// <summary>
-/// Every Compose command the console runs, built from <see cref="RepoPaths"/>
-/// and run in the backend clone: the exact lines run-locally.md gives.
+/// Every Compose command the console runs, built from <see cref="RepoPaths"/> and run in the backend clone: the exact
+/// lines run-locally.md gives, each with a loaded manifest's Compose files in its <c>-f</c> list (<see cref="Files"/>).
 /// </summary>
-public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeProvider time)
+public sealed class ComposeService(
+    IProcessRunner runner, RepoPaths paths, TimeProvider time, StackServices? stack = null)
 {
+    private readonly ImmutableArray<string> files = Files(paths, stack ?? StackServices.Platform);
+
+    /// <summary>
+    /// The <c>-f</c> list every line starts with: the platform's file, then each Compose file a loaded manifest
+    /// names, in its order (adopter manifest design §4.5). The only part of a command line a manifest changes.
+    /// </summary>
+    public static ImmutableArray<string> Files(RepoPaths paths, StackServices stack) =>
+        ["-f", paths.ComposeFile, .. stack.Manifest.ComposeFiles.SelectMany(file => (string[])["-f", file])];
+
     /// <summary>
     /// Compose's output as one JSON object per line, which names the image each layer belongs to and the layer's size: what
     /// the Job output's per-image pull progress reads, and what Compose's plain lines leave out. A flag on how Compose
@@ -38,7 +48,8 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
 
     /// <summary>
     /// The backend's override that cuts the saga's waits to seconds (ADR-128), a sibling of the Compose file. It belongs to the
-    /// full-stack <c>up</c> only (run-locally.md), and it is only ever added to a recreate of Ordering by a Scenario's lease.
+    /// full-stack <c>up</c> only (run-locally.md), and it is only ever added to a recreate of Ordering by a Scenario's
+    /// lease, last, after any manifest's files, so the waits it sets are the ones Ordering runs with.
     /// </summary>
     internal const string ShortTimeoutsFileName = "docker-compose.short-timeouts.yml";
 
@@ -50,7 +61,13 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
     /// </summary>
     public Job Recreate(string service, bool shortTimeouts) =>
         shortTimeouts
-            ? runner.Start(new ProcessSpec("docker", ["compose", "-f", paths.ComposeFile, "-f", ShortTimeoutsFile(paths.ComposeFile), "up", "-d", "--no-deps", "--wait", service], paths.BackendDir))
+            ? runner.Start(new ProcessSpec(
+                "docker",
+                [
+                    "compose", .. files, "-f", ShortTimeoutsFile(paths.ComposeFile),
+                    "up", "-d", "--no-deps", "--wait", service,
+                ],
+                paths.BackendDir))
             : Run("up", "-d", "--no-deps", "--wait", service);
 
     /// <summary>Ends a command still running, so a restore never runs beside the command it undoes (a lease's apply that timed out).</summary>
@@ -122,5 +139,5 @@ public sealed class ComposeService(IProcessRunner runner, RepoPaths paths, TimeP
     /// </summary>
     private Job Read(params string[] args) => runner.Start(Spec(args) with { Listed = false });
 
-    private ProcessSpec Spec(string[] args) => new("docker", ["compose", "-f", paths.ComposeFile, .. args], paths.BackendDir);
+    private ProcessSpec Spec(string[] args) => new("docker", ["compose", .. files, .. args], paths.BackendDir);
 }

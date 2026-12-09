@@ -50,8 +50,19 @@ string clonesBase = RepoRoot.MainCheckout(baseDir);
 builder.Services.AddSingleton(sp => RepoPaths.From(sp.GetRequiredService<IOptions<AdminOptions>>().Value, clonesBase));
 
 // The adopter's manifest resolves as the clones do, and is read once: a refused one leaves the platform's rows alone.
+// Against a stack, Compose then reads the files it names (adopter manifest design §5.7); the fakes have none (§8).
 builder.Services.AddSingleton(sp =>
-    new StackServices(AdopterManifest.Load(sp.GetRequiredService<IOptions<AdminOptions>>().Value, clonesBase)));
+{
+    AdminOptions options = sp.GetRequiredService<IOptions<AdminOptions>>().Value;
+    ManifestLoad load = AdopterManifest.Load(options, clonesBase);
+
+    return new StackServices(options.FakePlatform ? load : ComposeModelCheck.CheckAsync(
+        load,
+        sp.GetRequiredService<ProcessRunner>(),
+        sp.GetRequiredService<RepoPaths>(),
+        sp.GetRequiredService<TimeProvider>(),
+        CancellationToken.None).GetAwaiter().GetResult());
+});
 
 // Loopback by construction: there is no setting that binds anything else,
 // because the host holds realm passwords and can wipe volumes (spec §8). The
