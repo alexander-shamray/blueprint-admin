@@ -100,6 +100,7 @@ public sealed partial class StackServicesReadersTests
             "string s = \"\"\"PlatformServices.All\"\"\";",
             "string s = $\"PlatformQueues.Table {n} http://x\";",
             "char c = '\"'; // PlatformQueues.Table",
+            "string s = $\"{{PlatformQueues.Table}}\";",
         ];
         string[] reads =
         [
@@ -114,6 +115,7 @@ public sealed partial class StackServicesReadersTests
             "string s = $@\"a\\\" + GatewayRoutes.Routes[0].Prefix;",
             "string s = $@\"line\nnext {GatewayRoutes.Routes.Count}\";",
             "string s = $$\"\"\"{{{PlatformQueues.Table.Length}}}\"\"\";",
+            "string s = $\"{{{PlatformQueues.Table.Length}}}\";",
             "string s = \"a\" + GatewayRoutes.Routes[0].Prefix;",
         ];
 
