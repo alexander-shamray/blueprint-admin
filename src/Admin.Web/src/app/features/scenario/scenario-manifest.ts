@@ -47,8 +47,11 @@ export function markedTitle(manifest: string, title: string): string {
 /** The library's entries for a manifest's scenarios, refused ones included with their failures (§6.2). */
 export function libraryEntries(manifest: string | null, scenarios: readonly ManifestScenario[]): LibraryEntry[] {
   if (!manifest) return [];
+  const named = new Set<string>();
+  // A scenario with no name, or one an earlier scenario has (refused as a clash), is keyed by its place, so no two entries
+  // share a key; `#` is in no name §4.7's pattern takes.
   return scenarios.map((s, i) => ({
-    key: scenarioKey(manifest, s.name ?? `#${i}`),
+    key: scenarioKey(manifest, s.name !== null && !named.has(s.name) && named.add(s.name) ? s.name : `#${i}`),
     title: markedTitle(manifest, s.title ?? s.name ?? $localize`scenario ${i}:index:`),
     manifest,
     errors: s.errors,
