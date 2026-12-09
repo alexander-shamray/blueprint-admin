@@ -218,7 +218,7 @@ service.
 
 - A service `name`, `composeService` or `spanService` that a platform
   service, or another manifest row, already has is a clash.
-- A queue `name` that `PlatformQueues.ConsumerOf` already answers for,
+- A queue `name` that `StackServices.Platform.QueueOf` already answers for,
   parked twins included, or that another row has, is a clash.
 - A route `prefix` that is the prefix of, or falls under, a platform row's
   prefix for any method the two share is a clash, as is the same overlap
