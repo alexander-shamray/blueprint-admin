@@ -246,7 +246,11 @@ The four compiled-in arrays stay exactly as they are: they are the drift
 gate's subject, and the drift tests read them alone, with or without a
 manifest. At start the host builds one merged view of each table, the
 platform's rows first and the manifest's after, in file order, and every
-reader at run time takes the merged view. Built once, it is never written
+reader at run time takes the merged view. The span table is the one
+exception to that order: it is first-match, and its generic rows decide any
+`process` span, so a manifest's span rows sit after the platform's labelled
+consume rows and before its generic ones, where the platform's own labels
+still match first (§5.4 keeps a manifest URN off every platform row). Built once, it is never written
 again.
 
 What a manifest row gets, by the reader that enumerates it today (spec §5.1,
@@ -339,8 +343,10 @@ the code has neither.
 
 - Host tests: one refusal per check of §5; an absent manifest leaves each
   merged table equal to its compiled-in array; a refused one does too; a
-  loaded one puts the platform's rows first and the manifest's after, and
-  `GatewayRoutes.PolicyFor` answers every platform path as it did.
+  loaded one puts the platform's rows first and the manifest's after (the
+  span table's between its labelled and generic rows, where a manifest label
+  is reached), and `GatewayRoutes.PolicyFor` answers every platform path as
+  it did.
 - A test whose subject is the readers, not what they found: outside the
   merge and the drift tests, no code names the four compiled-in arrays, so a
   new reader cannot skip the manifest silently.
