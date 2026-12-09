@@ -76,8 +76,9 @@ known to the console only by their manifest rows.
 
 - **A command.** The manifest names no npm script, executable or
   `run-locally.md` line, and adds no operation: a process's `read` (§4.6) is
-  a path the Scenario screen's strip reads, never an entry of the API
-  screen's catalogue. Up, Down, logs and status
+  a path the Scenario screen's strip reads, and adds no entry to the API
+  screen's catalogue, which holds the read only where the service's own
+  document does. Up, Down, logs and status
   stay the spec §2.1 lines; the Compose files a manifest names are only
   further `-f` files on each of them (§4.5), the one part of a command line
   a manifest changes, and a manifest service is only a further argument to
