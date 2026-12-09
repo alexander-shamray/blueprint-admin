@@ -36,17 +36,20 @@ public sealed partial class StackServicesReadersTests
     private static partial Regex RoutesTable();
 
     // A comment, or a string with no interpolation hole, which names a table without reading it. An interpolated
-    // string is left as code, since a hole in it may read one.
+    // string is matched whole and kept as code, since a hole in it may read one.
     [GeneratedRegex(
-        @"'(?:\\.|[^'\\\n])'"
+        @"(?:\$+@?|@\$+)(?:""""""[\s\S]*?""""""|""(?:\\.|""""|[^""\\\n])*"")"
+        + @"|'(?:\\.|[^'\\\n])'"
         + @"|(?<![$@""])""""""[\s\S]*?"""""""
         + @"|(?<!\$)@""(?:""""|[^""])*"""
         + @"|(?<![$@""])""(?:\\.|[^""\\\n])*"""
         + @"|//[^\n]*|/\*[\s\S]*?\*/")]
     private static partial Regex NotCode();
 
-    /// <summary>A source's code, its comments and plain strings blanked.</summary>
-    internal static string Code(string text) => NotCode().Replace(text, " ");
+    /// <summary>A source's code, its comments and plain strings blanked, an interpolated string kept.</summary>
+    internal static string Code(string text) =>
+        NotCode().Replace(
+            text, m => m.Value[0] == '$' || m.Value.StartsWith("@$", StringComparison.Ordinal) ? m.Value : " ");
 
     private static IEnumerable<string> Sources() =>
         Directory.EnumerateFiles(Path.Combine(Backend.AdminRoot, "src"), "*.cs", SearchOption.AllDirectories)
@@ -112,6 +115,10 @@ public sealed partial class StackServicesReadersTests
         [
             "int n = PlatformQueues.Table.Length; // a count",
             "string s = $\"{PlatformQueues.Table.Length} queues\";",
+            "string s = $\"http://x/{PlatformQueues.Table[0].Name}\";",
+            "string s = $\"{a}\" + PlatformQueues.Table[0].Name + \"y\";",
+            "string s = $@\"{a}\" + GatewayRoutes.Routes[0].Prefix + @\"y\";",
+            "string s = $\"\"\"{GatewayRoutes.Routes.Count}\"\"\";",
             "string s = \"a\" + GatewayRoutes.Routes[0].Prefix;",
         ];
 
