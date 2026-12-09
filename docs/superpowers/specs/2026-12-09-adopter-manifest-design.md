@@ -558,7 +558,8 @@ scenarios, as it has no rows.
   both. A scenario's `name` and a step's `id` match §4.7's pattern; a saved
   name matches `[A-Za-z][A-Za-z0-9_]*`; `operation` is two halves joined by
   `:`, each matching `[A-Za-z0-9._-]+`; `as` matches `[A-Za-z0-9._@-]+`; a
-  `runbook` matches `[a-z0-9-]+` and a `phase` `[A-Za-z0-9._-]+`; `within` is
+  `runbook` is a name `GameDayService.IsRunbookName` takes, and a `phase`
+  matches `[A-Za-z0-9._-]+`; `within` is
   a whole number of seconds from 1 to 600 and `expect` a status from 100 to
   599; every path is §4.7's.
 - **Additive.** A scenario `name` another scenario of the manifest has is a
