@@ -16,7 +16,7 @@ public sealed record Reachability(string Name, string Url, bool Up, int? Status,
 /// <c>Up = false</c> with the status, because the two mean different things
 /// on the Stack screen.
 /// </summary>
-public sealed class PlatformProbe(HttpClient http, IOptions<AdminOptions> options)
+public sealed class PlatformProbe(HttpClient http, IOptions<AdminOptions> options, StackServices? services = null)
 {
     private static readonly TimeSpan PerTarget = TimeSpan.FromSeconds(2);
 
@@ -26,7 +26,7 @@ public sealed class PlatformProbe(HttpClient http, IOptions<AdminOptions> option
 
         (string Name, string Url)[] targets =
         [
-            .. PlatformServices.WithUrl.Select(s => (s.Name, Join(s.Url!(o), "/health/ready"))),
+            .. (services ?? StackServices.Platform).WithUrl.Select(s => (s.Name, Join(s.Url!(o), "/health/ready"))),
             // The store's own status route and the edge's health route are the ones their Compose healthchecks call
             // (blueprint-backend deploy/compose/infrastructure.yml), so Up that leaves either unready reads down here too.
             ("object-store", Join(o.ObjectStoreUrl, "/status")),

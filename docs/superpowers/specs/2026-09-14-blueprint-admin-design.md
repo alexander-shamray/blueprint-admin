@@ -228,6 +228,7 @@ the `BLUEPRINT_` prefix:
 | `BackendDir` | `../blueprint-backend` | the backend clone; resolved against the repo root |
 | `FrontendDir` | `../blueprint-frontend` | the client clone |
 | `ComposeFile` | `deploy/compose/docker-compose.yml` | relative to `BackendDir` |
+| `ServiceManifest` | empty | an adopter's service manifest (adopter manifest design §3), resolved as `BackendDir` is; empty is none |
 | `GatewayUrl`, `CatalogUrl`, `OrderingUrl`, `BffUrl`, `KeycloakUrl`, `GrafanaUrl`, `ClientUrl` | the §2.2 values | the workstation surfaces |
 | `Realm`, `ClientId` | `commerce`, `web-app` | the password-grant target |
 | `Users` | `demo`/`demo`, `browser`/`browser` | the realm user table shown in the identity picker |
@@ -237,7 +238,9 @@ the `BLUEPRINT_` prefix:
 Startup validates that both directories exist and contain what they should
 (the Compose file; `package.json`) and refuses to start otherwise, naming the
 key to fix. It refuses `Record` together with `FakePlatform`, whose answers
-are the fixtures, and a `RecordDir` that does not exist.
+are the fixtures, and a `RecordDir` that does not exist. A `ServiceManifest`
+that fails a check of the adopter manifest design §5 does not stop it: the
+host logs the path and every failure and runs on the platform's rows alone.
 
 The platform's services are one list, `PlatformServices.All`
 (`src/Admin.Host/Config/PlatformServices.cs`): per service its name, Compose
@@ -245,10 +248,12 @@ service, URL selector, whether it serves an OpenAPI document, its gateway
 route prefix (§2.3) and the backend namespace its queues live under (§5.5),
 and the `service.name` the span table (§5.9) reads where it needs one. The
 proxy's allow-list, the readiness probe, the health operations, the API
-catalogue (§5.7), the fakes' OpenAPI documents and recordings and the drift
-gates enumerate it (the fakes' workstation recordings and the Scenario lease's
-Compose names still name services by hand), so adding a service is one record
-plus its fixtures, and
+catalogue (§5.7) and the assistant's platform reads enumerate it through
+`StackServices` (`src/Admin.Host/Config/StackServices.cs`), which puts a
+loaded manifest's services after it; the fakes' OpenAPI documents and
+recordings and the drift gates enumerate it alone (the fakes' workstation
+recordings and the Scenario lease's Compose names still name services by
+hand), so adding a service is one record plus its fixtures, and
 `PlatformServiceDriftTests` fails for a record whose gateway prefix or queues
 the other tables do not carry.
 

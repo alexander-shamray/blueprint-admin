@@ -1,11 +1,15 @@
 # Adopter's service manifest: the services a stack adds, as data
 
 Status: approved direction (#1098), 2026-12-09; this note fixes the contract.
-Not built. Builds on the console design (`2026-09-14-blueprint-admin-design.md`,
-"the spec" below) and the widget workspace
-(`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10 says what
-it changes in either; the PR that lands this note amends them in the same
-change.
+Built in part (#1099): the services, their load checks, and the readiness
+probe, health operations, API catalogue, proxy allow-list and assistant's
+platform reads taking them; a manifest with queue, route or span rows is
+refused until those are built, and so is a service's `gatewayPrefix`, which
+§5.5 ties to a route. Builds on the console design
+(`2026-09-14-blueprint-admin-design.md`, "the spec" below) and the widget
+workspace (`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10
+says what it changes in either; the PR that lands this note amends them in the
+same change.
 
 ## 1. Intent
 
