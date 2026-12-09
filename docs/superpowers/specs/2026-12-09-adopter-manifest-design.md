@@ -1,15 +1,17 @@
 # Adopter's service manifest: the services a stack adds, as data
 
 Status: approved direction (#1098), 2026-12-09; this note fixes the contract.
-Built in part (#1099): the services, their load checks, and the readiness
-probe, health operations, API catalogue, proxy allow-list, platform map,
-Stack screen's `ps` row names and assistant's platform reads taking them, a
-document's operations sent to the service's own `url` until its routes are
-read; the fakes' `ps` row per service; §7's read and the shell's notice; and
-§11's readers test for the service table, which the other three tables join
-when their merge is built. A manifest with queue, route or span rows is
-refused until those are built, and so is a service's `gatewayPrefix`, which
-§5.5 ties to a route. Builds on the console design
+Built in part (#1099, #1100): the services, queues and routes and their load
+checks; the readiness probe, health operations, API catalogue, proxy
+allow-list, platform map, Stack screen's `ps` row names and assistant's
+platform reads taking the services; the Broker screen's consumers, the
+platform map's routes, queues and disagreements, the API catalogue's policies
+and the Trace screen's crossed queues taking the queues and routes, a
+document's operations sent to the service's own `url` when it has no
+`gatewayPrefix`; the fakes' `ps` row per service and empty queue row per
+queue; §7's read and the shell's notice; and §11's readers test for those
+three tables, which the span table joins when its merge is built. A manifest
+with span rows is refused until those are built. Builds on the console design
 (`2026-09-14-blueprint-admin-design.md`, "the spec" below) and the widget
 workspace (`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10
 says what it changes in either; the PR that lands this note amends them in the
@@ -281,7 +283,9 @@ is copied from the backend), a dead-letter replay (the backend's tool and its
 drift test name the platform's queues), and a recording (`Record` writes the
 fixtures `FixtureRecordings.cs` names, which are the platform's). A manifest
 queue's parked twins resolve to its row and carry its consumer text, as a
-platform queue's do (`ParkedQueues.EndpointOf`).
+platform queue's do (`ParkedQueues.EndpointOf`), and link no runbook: the
+link a parked queue carries is the backend's runbook, and the manifest names
+no base address for the adopter's.
 
 The manifest names no Compose file. Its `composeService` is a service of the
 Compose model the console already runs (`Admin:ComposeFile`); one the stack
