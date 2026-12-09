@@ -97,7 +97,13 @@ const catalogue: RunbookCatalogue = {
         },
       ],
     },
-    { runbook: 'stuck-saga', alerts: ['StuckSaga'], script: false, reason: 'its rule is not loaded', phases: [] },
+    {
+      runbook: 'order-review',
+      alerts: ['OrdersAwaitingReview'],
+      script: false,
+      reason: 'its rule is in awaiting-signal.yaml',
+      phases: [],
+    },
   ],
 };
 
@@ -198,7 +204,7 @@ describe('RunbooksWidgets', () => {
 
     expect(
       Array.from(el(fixture).querySelectorAll('button.runbook')).map((b) => b.textContent?.replace(/\s+/g, ' ').trim()),
-    ).toEqual(['error-queue', 'outbox-growth', 'contact-refused', 'error-rate', 'stuck-saga [no script]']);
+    ).toEqual(['error-queue', 'outbox-growth', 'contact-refused', 'error-rate', 'order-review [no script]']);
   });
 
   it('says why the listing failed instead of an empty list', () => {
@@ -357,7 +363,7 @@ describe('RunbooksWidgets', () => {
     button(fixture, 'button.cause').click();
     fixture.detectChanges();
 
-    open(fixture, 'stuck-saga');
+    open(fixture, 'order-review');
 
     expect(el(fixture).querySelector('section.job')?.textContent).toContain('cause of ErrorQueueDepth (error-queue)');
     expect(el(fixture).querySelector('app-output-pane')).not.toBeNull();
@@ -369,16 +375,16 @@ describe('RunbooksWidgets', () => {
 
   it('offers a runbook with no script nothing to press, and says why', () => {
     const fixture = render();
-    open(fixture, 'stuck-saga');
+    open(fixture, 'order-review');
 
     expect(el(fixture).querySelector('button.cause')).toBeNull();
-    expect(el(fixture).querySelector('.no-script')?.textContent).toContain('its rule is not loaded');
+    expect(el(fixture).querySelector('.no-script')?.textContent).toContain('its rule is in awaiting-signal.yaml');
   });
 
   it('says the runbook could not be read where the host has no text for it', () => {
     host.runbookText.mockReturnValue(throwError(() => ({ error: { detail: 'not a file in docs/runbooks' } })));
     const fixture = render();
-    open(fixture, 'stuck-saga');
+    open(fixture, 'order-review');
 
     expect(el(fixture).querySelector('.runbook-text [role="alert"]')?.textContent).toContain(
       'not a file in docs/runbooks',

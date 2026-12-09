@@ -1,10 +1,10 @@
 import { expect, test } from './fixtures';
 
-// The Runbooks screen against the fake platform (src/Admin.Host/Fakes/RunbookRecordings.cs): four entries of the game
+// The Runbooks screen against the fake platform (src/Admin.Host/Fakes/RunbookRecordings.cs): entries of the game
 // day's catalogue, three runbook texts, and a cause that fires its alert in the alert read until Undo takes it back.
 test('a runbook is caused, watched firing beside its text, and undone', async ({ page }) => {
   await page.goto('/runbooks');
-  await expect(page.getByRole('button', { name: /^stuck-saga/ })).toContainText('[no script]');
+  await expect(page.getByRole('button', { name: /^order-review/ })).toContainText('[no script]');
 
   await page.getByRole('button', { name: /^outbox-growth/ }).click();
   const detail = page.getByRole('region', { name: 'outbox-growth' });

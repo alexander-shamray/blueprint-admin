@@ -3,12 +3,12 @@ using System.Text.Json;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// The game day (run-locally.md, "Game day") in FakePlatform mode. <see cref="Catalogue"/> is four entries of
-/// <c>game_day.py --list --json</c> as the backend printed it on 2026-10-17, one for each confirmation the tool names
-/// (<c>confirm</c>, a runbook with two phases, <c>typed</c>) and one runbook with no script. The runbook texts are three of the
-/// backend's <c>docs/runbooks/</c> files as they stood that day. A cause puts its alert in <see cref="FakeStack.CausedAlerts"/>, which
-/// <see cref="FakeGrafana.Rules"/> answers firing, and a restore takes it back: the tool waits for the alert on a stack and
-/// the fake answers at once.
+/// The game day (run-locally.md, "Game day") in FakePlatform mode. <see cref="Catalogue"/> is entries of
+/// <c>game_day.py --list --json</c> as the backend printed it at the commit the drift pin names, one for each confirmation the
+/// tool names (<c>none</c>, <c>confirm</c>, a runbook with two phases, <c>typed</c>) and one runbook with no script. The runbook
+/// texts are three of the backend's <c>docs/runbooks/</c> files as they stood on 2026-10-17. A cause puts its alert in
+/// <see cref="FakeStack.CausedAlerts"/>, which <see cref="FakeGrafana.Rules"/> answers firing, and a restore takes it back: the
+/// tool waits for the alert on a stack and the fake answers at once.
 /// </summary>
 public static class RunbookRecordings
 {
@@ -61,6 +61,14 @@ public static class RunbookRecordings
     ]
   },
   {
+    "runbook": "order-review",
+    "alerts": [
+      "OrdersAwaitingReview"
+    ],
+    "script": false,
+    "reason": "its rule is in awaiting-signal.yaml, which the Compose Prometheus does not load (§13.6)"
+  },
+  {
     "runbook": "outbox-growth",
     "alerts": [
       "OutboxGrowth"
@@ -72,18 +80,44 @@ public static class RunbookRecordings
         "impact": "outage",
         "confirmation": "confirm",
         "sustained": true,
-        "fires_within_seconds": 780,
-        "clears_within_seconds": 780
+        "fires_within_seconds": 840,
+        "clears_within_seconds": 840
+      }
+    ]
+  },
+  {
+    "runbook": "payment-collection-overdue",
+    "alerts": [
+      "PaymentCollectionOverdue"
+    ],
+    "script": true,
+    "phases": [
+      {
+        "alert": "PaymentCollectionOverdue",
+        "impact": "none",
+        "confirmation": "none",
+        "sustained": false,
+        "fires_within_seconds": 180,
+        "clears_within_seconds": 180
       }
     ]
   },
   {
     "runbook": "stuck-saga",
     "alerts": [
-      "StuckSaga"
+      "StuckProcess"
     ],
-    "script": false,
-    "reason": "its rule is in awaiting-signal.yaml, which the Compose Prometheus does not load (§13.6)"
+    "script": true,
+    "phases": [
+      {
+        "alert": "StuckProcess",
+        "impact": "none",
+        "confirmation": "none",
+        "sustained": false,
+        "fires_within_seconds": 180,
+        "clears_within_seconds": 180
+      }
+    ]
   }
 ]
 """"";
