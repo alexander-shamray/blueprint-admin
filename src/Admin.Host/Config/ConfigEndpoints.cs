@@ -31,8 +31,6 @@ public static class ConfigEndpoints
 /// What became of the adopter's manifest at start (adopter manifest design §7): <see cref="State"/> is
 /// <c>absent</c>, <c>loaded</c> or <c>refused</c>; <see cref="Counts"/> holds the rows per table a loaded one
 /// added, and <see cref="Errors"/> every check a refused one failed. Nothing in it is a secret, so both go whole.
-/// <see cref="Processes"/> is how the Scenario screen's process strip learns what to read (§6.1, §12): each loaded
-/// process with the URL its read is sent to, empty for an absent or a refused manifest.
 /// </summary>
 public sealed record ManifestView(
     string State,
@@ -60,8 +58,8 @@ public sealed record ManifestView(
 public sealed record ManifestCounts(int Services, int Queues, int Routes, int Spans, int Processes);
 
 /// <summary>
-/// A manifest process as the strip reads it: <see cref="Url"/> is the absolute URL of its read, its one segment
-/// <c>{id}</c> left for the strip to fill with the run's order id (adopter manifest design §4.6).
+/// A loaded manifest's process, which the Scenario screen's process strip reads (§6.1, §12): <see cref="Url"/> is the
+/// absolute URL of its read, its one segment <c>{id}</c> left for the strip to fill with the run's order id (§4.6).
 /// </summary>
 public sealed record ManifestProcessView(string Name, string Service, string Url, string Key, string Owner);
 
