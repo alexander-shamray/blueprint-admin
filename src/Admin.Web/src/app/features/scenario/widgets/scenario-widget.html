@@ -59,8 +59,8 @@
 
 @if (runner.scenario(); as scenario) {
   <p class="intro" i18n>
-    {{ runner.intro() }} Each step carries its own correlation id, so each call that leaves the console has its own
-    trace.
+    {{ runner.intro() }} Each call and wait carries its own correlation id, so each request that leaves the console has
+    its own trace.
   </p>
   <p class="adopter-note" i18n>
     These steps are the adopter's, from the service manifest, not the platform's, and claim nothing of a platform

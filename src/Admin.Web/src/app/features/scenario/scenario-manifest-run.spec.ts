@@ -77,7 +77,6 @@ const awardProcess: ManifestProcess = {
   owner: 'acme',
 };
 
-/** A host that answers the proxy from `answer`, the token clock with nothing held, and the game day's jobs. */
 /**
  * A host that answers the proxy from `answer`, the token clock, and the game day's jobs: the cause's job `j1` reads
  * Running for `causeRuns` reads, and while it does the host refuses a restore 409, as `ComposeGate` does; the restore's
