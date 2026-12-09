@@ -560,7 +560,7 @@
     "3969642018190845113": "{$INTERPOLATION} s",
     "4828845752160639726": "\n        [stalled] The status has stood at {$INTERPOLATION} for {$INTERPOLATION_1} s across\n        {$INTERPOLATION_2} reads.\n      ",
     "4255799915448200029": "No order read yet: the strip fills when a watch reads the order.",
-    "4539978044517033445": "\n    This strip is the only stuck-saga detector a workstation has. The backend's {$START_TAG_CODE}StuckSaga{$CLOSE_TAG_CODE} rule sits in\n    {$START_TAG_CODE}deploy/observability/alerts/awaiting-signal.yaml{$CLOSE_TAG_CODE}, waiting on an instrument nothing publishes, so no\n    alert can fire for it locally.\n  ",
+    "619068968126405784": "\n    This strip marks a stall long before any alert does. The backend's {$START_TAG_CODE}StuckProcess{$CLOSE_TAG_CODE} rule, in\n    {$START_TAG_CODE}deploy/observability/alerts/platform-alerts.yaml{$CLOSE_TAG_CODE}, fires only once a saga has stayed in a state well\n    past the timer that should have ended it.\n  ",
     "4483221505481206961": "Script",
     "1805786652044949428": "Run as",
     "3759965007855499397": "Run",

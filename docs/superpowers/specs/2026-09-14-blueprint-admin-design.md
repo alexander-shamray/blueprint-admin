@@ -1079,9 +1079,9 @@ order read's own stamps (`placed`, `confirmed`, `dispatched`, `delivered` or
 `cancelled`), the platform's clock and not the console's polls. A status that has
 stood still across reads for `STALL_AFTER_MS`, and is not one the saga ends in
 (`delivered`, `cancelled`, `declined`, `out_of_stock`), is marked `[stalled]` in
-words. The strip says that it is the only stuck-saga detector a workstation has:
-the backend's `StuckSaga` rule is in `awaiting-signal.yaml`, waiting on an
-instrument nothing publishes, so no alert can fire for it locally (#75).
+words. The strip says that it marks a stall long before any alert does: the
+backend's `StuckProcess` rule, in `platform-alerts.yaml`, fires only once a saga
+has stayed in a state well past the timer that should have ended it (#75).
 
 **The saga's column (#71).** An order has two statuses, the saga's and the buyer's
 (the BFF's), and the strip sets them side by side. The saga's is Ordering's own
