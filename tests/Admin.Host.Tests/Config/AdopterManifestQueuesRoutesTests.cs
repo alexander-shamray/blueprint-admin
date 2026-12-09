@@ -316,6 +316,27 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_map_gives_a_route_under_a_platform_prefix_to_the_service_with_the_longer_prefix()
+    {
+        runner.On("docker", Exec + "list_queues", 0, "[", "]");
+        runner.On("docker", Exec + "list_bindings", 0, "[", "]");
+        JsonObject manifest = Loyalty();
+        Route(manifest)["method"] = "DELETE";
+        Route(manifest)["prefix"] = "/api/v1/catalog/loyalty/";
+        manifest["services"]![0]!["gatewayPrefix"] = "/api/v1/catalog/loyalty/";
+        IOptions<AdminOptions> options = Options.Create(new AdminOptions());
+        StackServices stack = new(Read(manifest));
+        BrokerService broker = new(new ComposeService(runner, Paths, time), options, stack);
+
+        PlatformMapView view = await new PlatformMapService(broker, options, stack)
+            .ReadAsync(TestContext.Current.CancellationToken);
+
+        view.Services.Single(s => s.Name == "loyalty").Routes
+            .ShouldBe([new MapRoute("DELETE", "/api/v1/catalog/loyalty/", "loyalty:member")]);
+        view.Services.Single(s => s.Name == "catalog").Routes.ShouldNotContain(r => r.Prefix.Contains("loyalty"));
+    }
+
+    [Fact]
     public void The_fakes_list_an_empty_row_per_manifest_queue()
     {
         IReadOnlyList<string> lines = FakePlatformScripts.QueueLines(Read(Loyalty()).Queues);
