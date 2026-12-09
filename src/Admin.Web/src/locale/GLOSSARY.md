@@ -36,6 +36,7 @@ message takes these; a change to one changes every message that uses it.
 | Scenario | сценарий | |
 | run (Scenario) / run (load, Playwright) | запуск / прогон | |
 | golden signals | золотые сигналы | |
+| lane (an outbox's Broker or Local) / abandoned (rows) | полоса / брошено | outbox itself stays Latin |
 
 These stay Latin: service names (Ordering, Catalog, Inventory, Payments,
 Shipping, Notifications, Privacy, BFF, edge), correlation id, realm, parked,

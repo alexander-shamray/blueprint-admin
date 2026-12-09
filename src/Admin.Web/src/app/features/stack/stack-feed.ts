@@ -7,8 +7,8 @@ import { PolledFeed, TabVisibility } from '../../workspace/polled-feed';
 import { RunningWork } from '../../workspace/running-work';
 
 /**
- * The Stack widgets' data (widget-workspace spec §4.2): the stack, polled every 3 seconds, and the golden-signal and
- * alert strips every 15. Each polls only while a widget reading it is showing (§4.3).
+ * The Stack widgets' data (widget-workspace spec §4.2): the stack, polled every 3 seconds, and the golden-signal,
+ * outbox and alert strips every 15. Each polls only while a widget reading it is showing (§4.3).
  */
 @Injectable({ providedIn: 'root' })
 export class StackFeed {
@@ -24,6 +24,9 @@ export class StackFeed {
    * than the answer can change.
    */
   readonly health = new PolledFeed(() => this.host.telemetryHealth(), 15000, this.visible, this.destroyRef);
+
+  /** The outbox strip (spec §5.8), on the signals' timer for the same reason: its lag is a 5-minute rate too. */
+  readonly outbox = new PolledFeed(() => this.host.telemetryOutbox(), 15000, this.visible, this.destroyRef);
 
   /** The alert strip (spec §5.8), on the signals' timer: the rules are evaluated on a minute's interval. */
   readonly alerts = new PolledFeed(() => this.host.telemetryAlerts(), 15000, this.visible, this.destroyRef);

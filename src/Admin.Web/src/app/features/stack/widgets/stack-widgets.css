@@ -24,11 +24,18 @@
   background: var(--app-error-bg);
 }
 table.signals td:not(:first-child),
-table.signals th:not(:first-child) {
+table.signals th:not(:first-child),
+table.outbox td.number,
+table.outbox th.number {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+table.outbox td.abandoned {
+  color: var(--app-error);
+  font-weight: 600;
+}
 .signals-empty,
+.outbox-empty,
 .alerts-empty {
   color: var(--app-muted);
 }

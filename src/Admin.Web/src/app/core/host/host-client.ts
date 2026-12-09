@@ -35,6 +35,7 @@ import {
   StressChoice,
   AlertStripView,
   TelemetryHealthView,
+  OutboxView,
   TokenClockView,
   TokenView,
   TraceView,
@@ -255,6 +256,10 @@ export class HostClient {
 
   telemetryHealth(): Observable<TelemetryHealthView> {
     return this.http.get<TelemetryHealthView>('/api/telemetry/health');
+  }
+
+  telemetryOutbox(): Observable<OutboxView> {
+    return this.http.get<OutboxView>('/api/telemetry/outbox');
   }
 
   telemetryAlerts(): Observable<AlertStripView> {
