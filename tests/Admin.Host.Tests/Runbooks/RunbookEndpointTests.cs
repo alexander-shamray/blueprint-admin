@@ -24,7 +24,11 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
 
         catalogue.GetProperty("error").ValueKind.ShouldBe(JsonValueKind.Null);
         catalogue.GetProperty("runbooks").EnumerateArray().Select(r => r.GetProperty("runbook").GetString())
-            .ShouldBe(["contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue", "stuck-saga"]);
+            .ShouldBe(
+                [
+                    "contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue",
+                    "stuck-saga"
+                ]);
     }
 
     [Fact]
