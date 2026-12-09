@@ -437,7 +437,7 @@ kept*, which `MapProcessState` answers wherever none is, an instance its
 service removed on finishing and an id it never saw alike, and the strip
 words it so. An answer whose `process` is not the
 row's `name`, a body not of that shape, a refusal (401 and 403 pass through
-as the service or gateway returned them, spec §8) or any other failure is
+as the service or gateway returned them, spec §5.7) or any other failure is
 *unreadable*, never a state and never a failed run. The members a service
 adds beside the shared ones are not shown: the console knows no service's
 own words.
