@@ -382,9 +382,11 @@ thing it read when they run out. It reads one of two things:
   are read again, never a reached state;
 - an operation: `operation`, `as`, `path`, `query` and `expect` as a
   `call`'s, sent with no body, whose answer's `field`, a path, must equal
-  `equals`, a JSON string, number, boolean or null, compared as JSON. An
-  answer that is not `expect` is read again, as the order read is while the
-  saga moves.
+  `equals`, a JSON string, number, boolean or null, compared as JSON. A 404
+  before the first answer that is `expect` is read again, as the order read
+  waits out a BFF that has not yet learned of the order (`ScenarioWaits`);
+  any other answer that is not `expect` ends the step as it was answered,
+  and is never read again.
 
 **`cause`** is the game day's cause of `runbook`, a runbook the backend's
 `tools/game-day` lists (spec §5.14), with `phase` where the step names one of
