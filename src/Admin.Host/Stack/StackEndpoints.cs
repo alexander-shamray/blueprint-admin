@@ -267,8 +267,7 @@ public static partial class StackEndpoints
     /// <summary>
     /// The Stack screen's read: the backend's services, the frontend, what answers on its port, the lease, the last load run, the
     /// last stress run and which services run on the stress override. <c>GET /api/stack</c> and the assistant's
-    /// <c>stack_status</c> both call it, so the tool reads what the screen reads. Each <c>ps</c> row is named by the
-    /// service of <paramref name="stack"/> whose Compose service it is (adopter manifest design §6).
+    /// <c>stack_status</c> both call it, so the tool reads what the screen reads.
     /// </summary>
     public static async Task<StackView> ReadAsync(
         ComposeService compose,
