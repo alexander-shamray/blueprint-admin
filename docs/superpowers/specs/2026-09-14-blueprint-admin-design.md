@@ -695,8 +695,8 @@ and the runbook that owns each kind), links the runbook of one that holds a
 message, names each queue's consumer from `StackServices.Queues`
 (`PlatformQueues.Table`, a cited copy of the backend's queue constants, which
 the drift gate reads both ways, then a loaded manifest's queues; a parked
-queue is named by its endpoint's consumer, and a manifest queue's links no
-runbook, since the runbooks are the backend's), and answers
+queue is named by its endpoint's consumer, and a manifest queue's parked
+twin links no runbook, since the runbooks are the backend's), and answers
 `IsDrained(queues, PlatformQueues.Projection)` — declared and holding no
 messages — which `GET /broker/queues` carries as `projection` for the Broker
 screen and the API screen's "wait for the projection" affordance. The drain
