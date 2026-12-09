@@ -12,9 +12,16 @@ namespace Admin.Host.Api;
 /// curated operations. Cached until reloaded; a service that stops answering keeps its last
 /// operations, marked unavailable, rather than vanishing from the tree.
 /// </summary>
-public sealed class ApiCatalog(HttpClient http, TokenService tokens, IOptions<AdminOptions> options, OpenApiBaselines baselines) : IDisposable
+public sealed class ApiCatalog(
+    HttpClient http,
+    TokenService tokens,
+    IOptions<AdminOptions> options,
+    OpenApiBaselines baselines,
+    StackServices? services = null) : IDisposable
 {
     private static readonly TimeSpan DocumentTimeout = TimeSpan.FromSeconds(10);
+
+    private readonly StackServices stack = services ?? StackServices.Platform;
 
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Dictionary<string, IReadOnlyList<ApiOperation>> lastGood = [];
@@ -76,7 +83,7 @@ public sealed class ApiCatalog(HttpClient http, TokenService tokens, IOptions<Ad
             }
 
             AdminOptions o = options.Value;
-            (string Name, string BaseUrl)[] services = [.. PlatformServices.WithOpenApi.Select(s => (s.Name, s.Url!(o)))];
+            (string Name, string BaseUrl)[] services = [.. stack.WithOpenApi.Select(s => (s.Name, s.Url!(o)))];
 
             // One grant for every document: concurrent loads would each miss the empty cache and mint once apiece.
             (string? bearer, string? tokenError) = await BearerAsync(o, cancellationToken);
@@ -97,7 +104,7 @@ public sealed class ApiCatalog(HttpClient http, TokenService tokens, IOptions<Ad
                 }
             }
 
-            operations.AddRange(CuratedOperations.All(o));
+            operations.AddRange(CuratedOperations.All(o, stack));
             current = new ApiCatalogView([.. loads.Select(l => l.Source)], operations);
 
             return current;

@@ -27,7 +27,13 @@ public interface IPreparedToolSource : IToolSource
 /// transcript as the curl that repeats it, marked as the assistant's. Only the status, the body (cut) and the
 /// correlation id come back, never headers.
 /// </summary>
-public sealed class PlatformReadTools(ApiCatalog catalog, RequestProxy proxy, TokenService tokens, IOptions<AdminOptions> options, AdminReadTools consoleReads)
+public sealed class PlatformReadTools(
+    ApiCatalog catalog,
+    RequestProxy proxy,
+    TokenService tokens,
+    IOptions<AdminOptions> options,
+    AdminReadTools consoleReads,
+    StackServices services)
     : IPreparedToolSource, IDisposable
 {
     /// <summary>
@@ -64,7 +70,7 @@ public sealed class PlatformReadTools(ApiCatalog catalog, RequestProxy proxy, To
     /// <summary>Reads the catalogue (cached by <see cref="ApiCatalog"/> until it is reloaded) and lists its GETs as tools.</summary>
     public async ValueTask PrepareAsync(CancellationToken cancellationToken)
     {
-        IReadOnlySet<string> services = options.Value.Assistant.PlatformReadServices();
+        IReadOnlySet<string> chosen = options.Value.Assistant.PlatformReadServices(services);
         HashSet<string> reserved = [.. consoleReads.Tools.Select(t => t.Name)];
 
         await preparing.WaitAsync(cancellationToken);
@@ -72,17 +78,17 @@ public sealed class PlatformReadTools(ApiCatalog catalog, RequestProxy proxy, To
         try
         {
             ApiCatalogView view = await catalog.GetAsync(cancellationToken);
-            Snapshot next = Snapshot.Of(view, services, reserved);
+            Snapshot next = Snapshot.Of(view, chosen, reserved);
 
             // The catalogue keeps its first load for the host's lifetime, even one made with a service down, so a chosen
             // service the view holds no available operation of is asked for again. Judged on every operation, not on the
             // tools: a service whose GETs are all refused as tools is not a service that is down.
             long now = Environment.TickCount64;
 
-            if (ShouldReload(Missing(view, services), lastReload, now))
+            if (ShouldReload(Missing(view, chosen), lastReload, now))
             {
                 lastReload = now;
-                next = Snapshot.Of(await catalog.ReloadAsync(cancellationToken), services, reserved);
+                next = Snapshot.Of(await catalog.ReloadAsync(cancellationToken), chosen, reserved);
             }
 
             // A conversation already open keeps the names it was given, so a name an earlier read held still resolves.

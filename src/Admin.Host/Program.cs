@@ -49,6 +49,10 @@ string clonesBase = RepoRoot.MainCheckout(baseDir);
 // configuration overrides are honoured wherever they are applied.
 builder.Services.AddSingleton(sp => RepoPaths.From(sp.GetRequiredService<IOptions<AdminOptions>>().Value, clonesBase));
 
+// The adopter's manifest resolves as the clones do, and is read once: a refused one leaves the platform's rows alone.
+builder.Services.AddSingleton(sp =>
+    new StackServices(AdopterManifest.Load(sp.GetRequiredService<IOptions<AdminOptions>>().Value, clonesBase)));
+
 // Loopback by construction: there is no setting that binds anything else,
 // because the host holds realm passwords and can wipe volumes (spec §8). The
 // default builder loads Kestrel:Endpoints from configuration and Kestrel adds
@@ -241,7 +245,8 @@ builder.Services.AddSingleton(sp => new ApiCatalog(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("platform"),
     sp.GetRequiredService<TokenService>(),
     sp.GetRequiredService<IOptions<AdminOptions>>(),
-    sp.GetRequiredService<OpenApiBaselines>()));
+    sp.GetRequiredService<OpenApiBaselines>(),
+    sp.GetRequiredService<StackServices>()));
 builder.Services.AddSingleton(sp => new GrafanaClient(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("platform"),
     sp.GetRequiredService<IOptions<AdminOptions>>()));
@@ -258,7 +263,8 @@ builder.Services.AddSingleton(sp => new RequestProxy(
     sp.GetRequiredService<TokenService>(),
     sp.GetRequiredService<IOptions<AdminOptions>>(),
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<OperatorTranscript>()));
+    sp.GetRequiredService<OperatorTranscript>(),
+    sp.GetRequiredService<StackServices>()));
 
 builder.Services.AddSingleton(sp => new ProductImageUploader(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("platform"),
@@ -300,7 +306,8 @@ builder.Services.AddSingleton(sp => new PlatformReadTools(
     sp.GetRequiredService<RequestProxy>(),
     sp.GetRequiredService<TokenService>(),
     sp.GetRequiredService<IOptions<AdminOptions>>(),
-    sp.GetRequiredService<AdminReadTools>()));
+    sp.GetRequiredService<AdminReadTools>(),
+    sp.GetRequiredService<StackServices>()));
 
 // The assistant is decided once, from options: off builds no provider and resolves no credential (AI assistant design
 // §9.1), so the providers, the redactor and the read tools are handed over as factories the runtime calls only when it
@@ -313,7 +320,8 @@ builder.Services.AddSingleton(sp => new AssistantRuntime(
     () => new AdminRedactor(sp.GetRequiredService<IOptions<AdminOptions>>().Value, sp.GetRequiredService<DeadLetterService>()),
     () => [sp.GetRequiredService<AdminReadTools>(), sp.GetRequiredService<PlatformReadTools>()],
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<ILogger<AssistantRuntime>>()));
+    sp.GetRequiredService<ILogger<AssistantRuntime>>(),
+    sp.GetRequiredService<StackServices>()));
 
 WebApplication app = builder.Build();
 
@@ -321,6 +329,7 @@ WebApplication app = builder.Build();
 // startup with the key to fix.
 _ = app.Services.GetRequiredService<RepoPaths>();
 _ = app.Services.GetRequiredService<FixtureRecorder>();
+AdopterManifest.Log(app.Services.GetRequiredService<StackServices>().Manifest, app.Logger);
 _ = app.Services.GetRequiredService<AssistantRuntime>();
 
 // The SPA build lands under this repository-root-relative directory

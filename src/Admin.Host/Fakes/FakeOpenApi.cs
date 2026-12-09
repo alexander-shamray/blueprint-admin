@@ -21,6 +21,12 @@ internal static class FakeOpenApi
     public static readonly OpenApiBaselines Baselines =
         new(Path.Combine(Path.GetTempPath(), $"blueprint-admin-fake-{Guid.NewGuid():N}"), TimeProvider.System);
 
+    /// <summary>An OpenAPI document with no paths, behind the same bearer check as a recorded one.</summary>
+    public static HttpResponseMessage Empty(HttpRequestMessage request) =>
+        string.Equals(request.Headers.Authorization?.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase)
+            ? FakeHttp.Json(HttpStatusCode.OK, """{"openapi":"3.0.1","info":{"title":"f","version":"1"},"paths":{}}""")
+            : new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
     public static HttpResponseMessage Document(HttpRequestMessage request, string service)
     {
         // Authentication schemes ignore case (RFC 9110 §11.1), as the services' JWT bearer handler does.

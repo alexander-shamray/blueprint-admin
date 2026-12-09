@@ -49,6 +49,8 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders)
             : Is(uri, options.GrafanaUrl) && path.EndsWith("/api/v1/rules", StringComparison.Ordinal) ? FakeGrafana.Rules(orders.Stack)
             : Is(uri, options.GatewayUrl) ? FakeGateway.Send(request, orders, options)
             : Is(uri, options.BffUrl) ? await FakeBff.SendAsync(request, orders, options, cancellationToken)
+            // Any other host's document is a manifest service's, answered with no paths (adopter manifest design §8).
+            : path == "/openapi/v1.json" ? FakeOpenApi.Empty(request)
             : FakeHttp.Json(HttpStatusCode.OK, """{"fake":true}""");
 
         response.RequestMessage = request;
