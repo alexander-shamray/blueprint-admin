@@ -121,6 +121,9 @@ describe('the library', () => {
     expect(entries[1].errors).toEqual(['scenarios[1] has no intro.']);
     expect(runnableScenario('acme-shop/points', 'acme-shop', 'm', scenarios)?.owner).toBe('m; o');
     expect(runnableScenario('acme-shop/broken', 'acme-shop', 'm', scenarios)).toBeNull();
+    // A name an earlier scenario has, refused as a clash, is keyed by its place: no two entries share a key.
+    const clash = libraryEntries('acme-shop', [...scenarios, { ...scenarios[0], errors: ['clash'] }]);
+    expect(clash.map((e) => e.key)).toEqual(['acme-shop/points', 'acme-shop/broken', 'acme-shop/#2']);
     expect(runnableScenario('deliver', 'acme-shop', 'm', scenarios)).toBeNull();
   });
 
