@@ -60,8 +60,9 @@ unless an adopter's manifest is loaded (`2026-12-09-adopter-manifest-design.md`,
 "the manifest note"; not yet built). Where `Admin:ServiceManifest` names a
 manifest that passes that note's §5, the services, queues, gateway routes and
 span labels it adds join the tables below and their owners in code, after the
-platform's rows and never in their place: each such service is listed,
-probed, proxied and mapped, every URL it adds is loopback, and none of them
+platform's rows (the span labels after its labelled rows, that note's §6) and
+never in their place: each such service is listed and mapped, each with a URL
+probed and proxied, every URL it adds is loopback, and none of them
 is started or stopped by a command of its own, since the manifest adds no
 command to §2.1. Absent or refused, the console is the platform's alone.
 Each manifest row cites its owner in the adopter's stack, as property 2 of §1
