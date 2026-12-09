@@ -133,7 +133,9 @@ internal static partial class FakeGateway
         Match orderRead = OrderReadPath().Match(path);
         Match productRead = ProductReadPath().Match(path);
 
-        HttpResponseMessage response = EdgePolicy(GatewayRoutes.PolicyFor(request.Method.Method, path), permissions) ?? (request.Method.Method, path) switch
+        // The platform's routes alone: this gateway answers only the platform's recorded paths (adopter manifest §8).
+        string policy = StackServices.Platform.PolicyFor(request.Method.Method, path);
+        HttpResponseMessage response = EdgePolicy(policy, permissions) ?? (request.Method.Method, path) switch
         {
             ("GET", "/api/v1/catalog/products") => FakeHttp.Json(HttpStatusCode.OK, Products),
             ("GET", _) when productRead.Success => orders.ProductSummary(productRead.Groups["id"].Value) is { } summary

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Admin.Host.Api;
+using Admin.Host.Broker;
 using Admin.Host.Stack;
 
 namespace Admin.Host.Config;
@@ -14,22 +15,29 @@ public enum ManifestState
 }
 
 /// <summary>
-/// What reading <see cref="AdminOptions.ServiceManifest"/> came to: <see cref="Services"/> holds rows only when it
-/// loaded, and <see cref="Errors"/> every check it failed when it was refused (adopter manifest design §5.6).
+/// What reading <see cref="AdminOptions.ServiceManifest"/> came to: <see cref="Services"/>, <see cref="Queues"/> and
+/// <see cref="Routes"/> hold rows only when it loaded, and <see cref="Errors"/> every check it failed when it was
+/// refused (adopter manifest design §5.6).
 /// </summary>
 public sealed record ManifestLoad(
-    ManifestState State, string? Path, IReadOnlyList<PlatformService> Services, IReadOnlyList<string> Errors)
+    ManifestState State,
+    string? Path,
+    IReadOnlyList<PlatformService> Services,
+    IReadOnlyList<PlatformQueue> Queues,
+    IReadOnlyList<(string? Method, string Prefix, string Policy)> Routes,
+    IReadOnlyList<string> Errors)
 {
-    public static readonly ManifestLoad None = new(ManifestState.Absent, null, [], []);
+    public static readonly ManifestLoad None = new(ManifestState.Absent, null, [], [], [], []);
 
     public static ManifestLoad Refused(string path, IReadOnlyList<string> errors) =>
-        new(ManifestState.Refused, path, [], errors);
+        new(ManifestState.Refused, path, [], [], [], errors);
 }
 
 /// <summary>
-/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5). Its services are read, and
-/// a queue, route or span row refuses it rather than half read; every failure is collected, and any one refuses the
-/// whole file. A row's <see cref="PlatformService.BackendNamespace"/> is empty: its owner is in the adopter's code.
+/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5). Its services, queues and
+/// routes are read, and a span row refuses it rather than half read; every failure is collected, and any one refuses
+/// the whole file. A service's <see cref="PlatformService.BackendNamespace"/> is empty and a queue's
+/// <see cref="PlatformQueue.BackendSymbol"/> is its owner: both owners are in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
 {
@@ -39,14 +47,25 @@ public static partial class AdopterManifest
 
     public const int MaxServices = 32;
 
+    public const int MaxQueues = 128;
+
+    public const int MaxRoutes = 128;
+
     public const int MaxString = 256;
 
     private static readonly string[] TopKeys = ["schemaVersion", "owner", "services", "queues", "routes", "spans"];
 
-    private static readonly string[] Unread = ["queues", "routes", "spans"];
+    private static readonly string[] Unread = ["spans"];
 
     private static readonly string[] ServiceKeys =
         ["name", "composeService", "url", "openApi", "gatewayPrefix", "spanService", "owner"];
+
+    private static readonly string[] QueueKeys = ["name", "consumer", "service", "owner"];
+
+    private static readonly string[] RouteKeys = ["method", "prefix", "policy", "owner"];
+
+    // The methods an OpenAPI document names, as the gateway's route table spells them.
+    private static readonly string[] Methods = ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH"];
 
     // Compared as written and never resolved: a name that resolves to loopback today may not tomorrow (§5.2).
     private static readonly string[] LoopbackHosts = ["localhost", "127.0.0.1", "[::1]"];
@@ -105,31 +124,33 @@ public static partial class AdopterManifest
         using (document)
         {
             List<string> errors = [];
-            List<PlatformService> services = Shape(document.RootElement, errors);
+            JsonElement root = document.RootElement;
+
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return ManifestLoad.Refused(path, ["The manifest is not a JSON object."]);
+            }
+
+            Dictionary<string, JsonElement> top = Fields(root, "The manifest", TopKeys, errors);
+            Header(top, errors);
+            List<PlatformService> services = Rows(top, "services", MaxServices, ServiceKeys, ServiceOf, errors);
+            List<PlatformQueue> queues = Rows(top, "queues", MaxQueues, QueueKeys, QueueOf, errors);
+            List<(string?, string, string)> routes = Rows(top, "routes", MaxRoutes, RouteKeys, RouteOf, errors);
             Loopback(services, options, errors);
             Additive(services, errors);
-            Consistent(services, errors);
+            AdditiveQueues(queues, errors);
+            AdditiveRoutes(routes, errors);
+            Consistent(services, queues, routes, errors);
 
             return errors.Count == 0
-                ? new ManifestLoad(ManifestState.Loaded, path, services, [])
+                ? new ManifestLoad(ManifestState.Loaded, path, services, queues, routes, [])
                 : ManifestLoad.Refused(path, errors);
         }
     }
 
-    // §5.1: required fields, types, no unknown or repeated key, every bound.
-    private static List<PlatformService> Shape(JsonElement root, List<string> errors)
+    // §5.1: the schema version, the owner, and no table this console does not read yet.
+    private static void Header(Dictionary<string, JsonElement> top, List<string> errors)
     {
-        List<PlatformService> services = [];
-
-        if (root.ValueKind != JsonValueKind.Object)
-        {
-            errors.Add("The manifest is not a JSON object.");
-
-            return services;
-        }
-
-        Dictionary<string, JsonElement> top = Fields(root, "The manifest", TopKeys, errors);
-
         if (!top.TryGetValue("schemaVersion", out JsonElement version))
         {
             errors.Add("The manifest has no schemaVersion.");
@@ -149,29 +170,41 @@ public static partial class AdopterManifest
                 errors.Add($"'{table}' rows are not read by this console yet; leave the array out or empty.");
             }
         }
+    }
 
-        if (!top.TryGetValue("services", out JsonElement array))
+    // §5.1: a table is an array within its bound, each row an object of its keys; a row with no failure is built.
+    private static List<T> Rows<T>(
+        Dictionary<string, JsonElement> top,
+        string table,
+        int max,
+        string[] keys,
+        Func<Dictionary<string, JsonElement>, string, List<string>, T> build,
+        List<string> errors)
+    {
+        List<T> rows = [];
+
+        if (!top.TryGetValue(table, out JsonElement array))
         {
-            return services;
+            return rows;
         }
 
         if (array.ValueKind != JsonValueKind.Array)
         {
-            errors.Add("services is not an array.");
+            errors.Add($"{table} is not an array.");
 
-            return services;
+            return rows;
         }
 
-        if (array.GetArrayLength() > MaxServices)
+        if (array.GetArrayLength() > max)
         {
-            errors.Add($"services has {array.GetArrayLength()} rows; a manifest holds at most {MaxServices}.");
+            errors.Add($"{table} has {array.GetArrayLength()} rows; a manifest holds at most {max}.");
         }
 
         int index = 0;
 
         foreach (JsonElement row in array.EnumerateArray())
         {
-            string where = $"services[{index++}]";
+            string where = $"{table}[{index++}]";
 
             if (row.ValueKind != JsonValueKind.Object)
             {
@@ -180,49 +213,100 @@ public static partial class AdopterManifest
                 continue;
             }
 
-            Dictionary<string, JsonElement> fields = Fields(row, where, ServiceKeys, errors);
             int before = errors.Count;
-            string? name = Text(fields, "name", where, required: true, errors);
-            string? compose = Text(fields, "composeService", where, required: true, errors);
-            string? url = Text(fields, "url", where, required: false, errors);
-            string? prefix = Text(fields, "gatewayPrefix", where, required: false, errors);
-            string? span = Text(fields, "spanService", where, required: false, errors);
-            _ = Text(fields, "owner", where, required: true, errors);
-            bool openApi = false;
-
-            if (fields.TryGetValue("openApi", out JsonElement flag))
-            {
-                if (flag.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                {
-                    openApi = flag.GetBoolean();
-                }
-                else
-                {
-                    errors.Add($"{where}.openApi is not true or false.");
-                }
-            }
-
-            IdentifierOnly(name, $"{where}.name", errors);
-            IdentifierOnly(compose, $"{where}.composeService", errors);
-
-            if (prefix is not null && !prefix.StartsWith('/'))
-            {
-                errors.Add($"{where}.gatewayPrefix '{prefix}' does not start with '/'.");
-            }
-
-            if (openApi && url is null)
-            {
-                errors.Add($"{where} has openApi true and no url to read the document from.");
-            }
+            T built = build(Fields(row, where, keys, errors), where, errors);
 
             if (errors.Count == before)
             {
-                Func<AdminOptions, string>? selector = url is null ? null : _ => url;
-                services.Add(new PlatformService(name!, compose!, selector, openApi, prefix, string.Empty, span));
+                rows.Add(built);
             }
         }
 
-        return services;
+        return rows;
+    }
+
+    // §4.1: a service row.
+    private static PlatformService ServiceOf(Dictionary<string, JsonElement> fields, string where, List<string> errors)
+    {
+        string? name = Text(fields, "name", where, required: true, errors);
+        string? compose = Text(fields, "composeService", where, required: true, errors);
+        string? url = Text(fields, "url", where, required: false, errors);
+        string? prefix = Text(fields, "gatewayPrefix", where, required: false, errors);
+        string? span = Text(fields, "spanService", where, required: false, errors);
+        _ = Text(fields, "owner", where, required: true, errors);
+        bool openApi = false;
+
+        if (fields.TryGetValue("openApi", out JsonElement flag))
+        {
+            if (flag.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                openApi = flag.GetBoolean();
+            }
+            else
+            {
+                errors.Add($"{where}.openApi is not true or false.");
+            }
+        }
+
+        IdentifierOnly(name, $"{where}.name", errors);
+        IdentifierOnly(compose, $"{where}.composeService", errors);
+
+        if (prefix is not null && !prefix.StartsWith('/'))
+        {
+            errors.Add($"{where}.gatewayPrefix '{prefix}' does not start with '/'.");
+        }
+
+        if (openApi && url is null)
+        {
+            errors.Add($"{where} has openApi true and no url to read the document from.");
+        }
+
+        Func<AdminOptions, string>? selector = url is null ? null : _ => url;
+
+        return new PlatformService(name ?? "", compose ?? "", selector, openApi, prefix, string.Empty, span);
+    }
+
+    // §4.2: a queue row; its owner stands where a platform row's backend constant does.
+    private static PlatformQueue QueueOf(Dictionary<string, JsonElement> fields, string where, List<string> errors)
+    {
+        string? name = Text(fields, "name", where, required: true, errors);
+        string? consumer = Text(fields, "consumer", where, required: true, errors);
+        string? service = Text(fields, "service", where, required: true, errors);
+        string? owner = Text(fields, "owner", where, required: true, errors);
+
+        if (name is not null && !QueueName().IsMatch(name))
+        {
+            errors.Add($"{where}.name '{name}' is not letters, digits, '.', '_', ':' and '-'.");
+        }
+        else if (name is not null && ParkedQueues.KindOf(name) is { } kind)
+        {
+            errors.Add(
+                $"{where}.name '{name}' is a parked queue ({kind.Name}); name its endpoint, whose twins follow it.");
+        }
+
+        return new PlatformQueue(name ?? "", consumer ?? "", owner ?? "", service ?? "");
+    }
+
+    // §4.3: a route row; a method left out or null is any method.
+    private static (string?, string, string) RouteOf(
+        Dictionary<string, JsonElement> fields, string where, List<string> errors)
+    {
+        string? method = Text(fields, "method", where, required: false, errors);
+        string? prefix = Text(fields, "prefix", where, required: true, errors);
+        string? policy = Text(fields, "policy", where, required: true, errors);
+        _ = Text(fields, "owner", where, required: true, errors);
+
+        if (method is not null && !Methods.Contains(method, StringComparer.Ordinal))
+        {
+            errors.Add($"{where}.method '{method}' is not null or one of {string.Join(", ", Methods)}.");
+        }
+
+        if (prefix is not null && !prefix.StartsWith('/'))
+        {
+            errors.Add($"{where}.prefix '{prefix}' does not start with '/'.");
+        }
+
+        return (method, prefix ?? "", policy ?? "");
     }
 
     // §5.2 and §5.3: a URL names a loopback host as written, and no origin the host already reaches.
@@ -281,10 +365,59 @@ public static partial class AdopterManifest
         }
     }
 
-    // §5.5: a service's gateway prefix is one of the manifest's own routes, and this slice reads none.
-    private static void Consistent(List<PlatformService> services, List<string> errors)
+    // §5.4: a queue the platform names, its parked twins included, or another row has, is a clash.
+    private static void AdditiveQueues(List<PlatformQueue> queues, List<string> errors)
     {
-        foreach (PlatformService service in services.Where(s => s.GatewayPrefix is not null))
+        HashSet<string> seen = [];
+
+        foreach (PlatformQueue queue in queues)
+        {
+            if (StackServices.Platform.QueueOf(queue.Name) is not null || !seen.Add(queue.Name))
+            {
+                errors.Add($"Queue '{queue.Name}' is already the host's; a manifest adds queues and changes none.");
+            }
+        }
+    }
+
+    // §5.4: a route overlapping a platform row, or an earlier manifest row, for a method both take is a clash. Placed
+    // after the platform's, a manifest row that overlaps none leaves every platform path the policy it has today.
+    private static void AdditiveRoutes(List<(string? Method, string Prefix, string Policy)> routes, List<string> errors)
+    {
+        List<(string? Method, string Prefix, string Policy)> placed = [.. GatewayRoutes.Routes];
+
+        foreach ((string? Method, string Prefix, string Policy) route in routes)
+        {
+            int at = placed.FindIndex(r => Overlaps(r, route));
+
+            if (at >= 0)
+            {
+                errors.Add($"Route {route.Method ?? "ANY"} {route.Prefix} overlaps {placed[at].Method ?? "ANY"} "
+                    + $"{placed[at].Prefix}, already the host's; a manifest adds routes and changes none.");
+            }
+
+            placed.Add(route);
+        }
+
+        static bool Overlaps((string? Method, string Prefix, string) a, (string? Method, string Prefix, string) b) =>
+            (a.Method is null || b.Method is null || a.Method == b.Method)
+            && (GatewayRoutes.Matches(a.Prefix, b.Prefix) || GatewayRoutes.Matches(b.Prefix, a.Prefix));
+    }
+
+    // §5.5: a queue names a manifest service, and a service's gateway prefix is one of the manifest's own routes.
+    private static void Consistent(
+        List<PlatformService> services,
+        List<PlatformQueue> queues,
+        List<(string? Method, string Prefix, string Policy)> routes,
+        List<string> errors)
+    {
+        foreach (PlatformQueue queue in queues.Where(q => services.All(s => s.Name != q.Service)))
+        {
+            errors.Add(
+                $"Queue '{queue.Name}' names the service '{queue.Service}', which is no service of this manifest.");
+        }
+
+        foreach (PlatformService service in services.Where(
+            s => s.GatewayPrefix is not null && routes.All(r => r.Prefix != s.GatewayPrefix)))
         {
             errors.Add($"'{service.Name}' gatewayPrefix '{service.GatewayPrefix}' is no route of this manifest.");
         }
@@ -424,7 +557,7 @@ public static partial class AdopterManifest
         }
         else if (load.State == ManifestState.Loaded)
         {
-            LogLoaded(logger, load.Path, load.Services.Count);
+            LogLoaded(logger, load.Path, load.Services.Count, load.Queues.Count, load.Routes.Count);
         }
     }
 
@@ -433,9 +566,14 @@ public static partial class AdopterManifest
         Message = "The service manifest {Path} was refused; the console runs on the platform's alone: {Errors}")]
     private static partial void LogRefused(ILogger logger, string? path, string errors);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "The service manifest {Path} added {Count} services")]
-    private static partial void LogLoaded(ILogger logger, string? path, int count);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "The service manifest {Path} added {Services} services, {Queues} queues and {Routes} routes")]
+    private static partial void LogLoaded(ILogger logger, string? path, int services, int queues, int routes);
 
     [GeneratedRegex(@"^[a-z][a-z0-9-]*\z")]
     private static partial Regex Identifier();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._:-]+\z")]
+    private static partial Regex QueueName();
 }

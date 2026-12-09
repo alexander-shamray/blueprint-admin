@@ -36,7 +36,7 @@ public sealed class GatewayDriftTests
 
             foreach (string method in methods)
             {
-                string copied = GatewayRoutes.PolicyFor(method, prefix);
+                string copied = GatewayRoutes.PolicyFor(method, prefix, GatewayRoutes.Routes);
 
                 if (copied != policy)
                 {

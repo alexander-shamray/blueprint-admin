@@ -18,7 +18,7 @@ public sealed class OpenApiReaderTests
     {
         using JsonDocument document = Fixture(fixture);
 
-        return OpenApiReader.Read(source, document.RootElement, gateway);
+        return OpenApiReader.Read(source, document.RootElement, gateway, StackServices.Platform);
     }
 
     [Fact]
@@ -67,7 +67,9 @@ public sealed class OpenApiReaderTests
               "get":{"operationId":"GetOrder","parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"integer"}}]}}}}
             """);
 
-        ApiOperation get = OpenApiReader.Read("ordering", document.RootElement, "http://localhost:5000").ShouldHaveSingleItem();
+        ApiOperation get = OpenApiReader
+            .Read("ordering", document.RootElement, "http://localhost:5000", StackServices.Platform)
+            .ShouldHaveSingleItem();
 
         get.PathParameters.ShouldBe([new ApiParameter("id", true, "integer")]);
         get.QueryParameters.Select(p => p.Name).ShouldBe(["id", "trace"]);
@@ -109,7 +111,9 @@ public sealed class OpenApiReaderTests
         """;
         using JsonDocument document = JsonDocument.Parse(Document);
 
-        ApiOperation put = OpenApiReader.Read("catalog", document.RootElement, "http://localhost:5000").ShouldHaveSingleItem();
+        ApiOperation put = OpenApiReader
+            .Read("catalog", document.RootElement, "http://localhost:5000", StackServices.Platform)
+            .ShouldHaveSingleItem();
 
         JsonDocument.Parse(put.ExampleBody!).RootElement.GetProperty("count").GetInt32().ShouldBe(7);
     }
@@ -122,7 +126,9 @@ public sealed class OpenApiReaderTests
         """;
         using JsonDocument document = JsonDocument.Parse(Document);
 
-        ApiOperation put = OpenApiReader.Read("catalog", document.RootElement, "http://localhost:5000/").ShouldHaveSingleItem();
+        ApiOperation put = OpenApiReader
+            .Read("catalog", document.RootElement, "http://localhost:5000/", StackServices.Platform)
+            .ShouldHaveSingleItem();
 
         put.Name.ShouldBe("PUT /v1/things/");
         put.Id.ShouldBe("catalog:PUT /v1/things/");
@@ -137,7 +143,8 @@ public sealed class OpenApiReaderTests
     {
         using JsonDocument document = JsonDocument.Parse("""{"openapi":"3.1.1"}""");
 
-        OpenApiReader.Read("catalog", document.RootElement, "http://localhost:5000").ShouldBeEmpty();
+        OpenApiReader.Read("catalog", document.RootElement, "http://localhost:5000", StackServices.Platform)
+            .ShouldBeEmpty();
     }
 
     [Fact]
