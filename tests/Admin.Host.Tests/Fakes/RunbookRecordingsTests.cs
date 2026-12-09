@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Admin.Host.Fakes;
 using Shouldly;
 
@@ -72,5 +73,25 @@ public sealed class RunbookRecordingsTests
         ]);
         plain.ShouldBe(["OutboxGrowth is inactive after the restore", "game day: restore OK in 0m04s"]);
         stack.CausedAlerts.ShouldBe(["OutboxGrowth"]);
+    }
+
+    [Fact]
+    public async Task Every_alert_the_catalogue_scripts_has_a_rule_in_the_rules_fixture_that_a_cause_fires()
+    {
+        string[] alerts = [.. JsonDocument.Parse(RunbookRecordings.Catalogue).RootElement.EnumerateArray()
+            .Where(entry => entry.GetProperty("script").GetBoolean())
+            .SelectMany(entry => entry.GetProperty("alerts").EnumerateArray().Select(a => a.GetString()!))];
+        FakeStack stack = new();
+        stack.Cause(alerts);
+
+        using HttpResponseMessage response = FakeGrafana.Rules(stack);
+        using JsonDocument rules = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        string[] firing = [.. rules.RootElement.GetProperty("data").GetProperty("groups").EnumerateArray()
+            .SelectMany(g => g.GetProperty("rules").EnumerateArray())
+            .Where(r => r.GetProperty("state").GetString() == "firing")
+            .Select(r => r.GetProperty("name").GetString()!)];
+
+        alerts.ShouldNotBeEmpty();
+        alerts.ShouldBeSubsetOf(firing);
     }
 }
