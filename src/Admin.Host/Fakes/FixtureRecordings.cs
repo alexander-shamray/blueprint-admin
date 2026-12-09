@@ -25,7 +25,8 @@ public static class FixtureRecordings
 
     public static readonly HttpRecording[] Http =
     [
-        .. PlatformServices.WithOpenApi.Select(s =>
+        // The platform's documents alone: Record writes the platform's fixtures (adopter manifest design §6).
+        .. StackServices.Platform.WithOpenApi.Select(s =>
             new HttpRecording($"openapi-{s.Name}.json", (o, uri) => FakePlatformHandler.Is(uri, s.Url!(o)) && uri.AbsolutePath == OpenApi)),
         new("grafana-datasources.json", (o, uri) => FakePlatformHandler.Is(uri, o.GrafanaUrl) && uri.AbsolutePath == "/api/datasources"),
         new(

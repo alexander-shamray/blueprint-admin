@@ -425,13 +425,16 @@ public sealed class StressRunServiceTests : IAsyncDisposable
 
         IReadOnlyList<string> overridden = Service().OnOverride(backend);
 
-        StressRunService.MarkUnpublished(backend, overridden, [gateway, ordering, catalog, grafana])
+        StackServices stack = StackServices.Platform;
+
+        StressRunService.MarkUnpublished(stack, backend, overridden, [gateway, ordering, catalog, grafana])
             .ShouldBe([gateway, ordering with { Published = false }, catalog, grafana]);
-        StressRunService.MarkUnpublished(backend, overridden, [ordering with { Up = true, Status = 200 }])
+        StressRunService.MarkUnpublished(stack, backend, overridden, [ordering with { Up = true, Status = 200 }])
             .ShouldBe([ordering with { Up = true, Status = 200 }]);
-        StressRunService.MarkUnpublished(ComposeStatus.Up([new("ordering-api", "running", "healthy", null, [5101])]), overridden, [ordering])
+        ComposeStatus published = ComposeStatus.Up([new("ordering-api", "running", "healthy", null, [5101])]);
+        StressRunService.MarkUnpublished(stack, published, overridden, [ordering])
             .ShouldBe([ordering]);
-        StressRunService.MarkUnpublished(backend, [], [ordering]).ShouldBe([ordering]);
+        StressRunService.MarkUnpublished(stack, backend, [], [ordering]).ShouldBe([ordering]);
     }
 
     private static void NoVerdictWasRead(Job run) => Texts(run).ShouldNotContain(t => t.StartsWith("k6 exited", StringComparison.Ordinal));
