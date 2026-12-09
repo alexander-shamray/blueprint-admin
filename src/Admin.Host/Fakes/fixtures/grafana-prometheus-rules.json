@@ -130,6 +130,32 @@
             "evaluationTime": 0.000301,
             "lastEvaluation": "2026-10-16T09:40:12Z",
             "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "StuckProcess",
+            "query": "max by (service_name, process, state) (business_process_overdue_seconds) > 0",
+            "duration": 0,
+            "labels": { "owner": "service", "severity": "page" },
+            "annotations": { "summary": "{{ $labels.process }} is stuck in {{ $labels.state }} on {{ $labels.service_name }}" },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 0.000301,
+            "lastEvaluation": "2026-10-16T09:40:12Z",
+            "type": "alerting"
+          },
+          {
+            "state": "inactive",
+            "name": "PaymentCollectionOverdue",
+            "query": "max by (service_name) (payments_collections_overdue) > 0",
+            "duration": 0,
+            "labels": { "owner": "service", "severity": "ticket" },
+            "annotations": { "summary": "A payment due on delivery and not reported on within its age on {{ $labels.service_name }}" },
+            "alerts": [],
+            "health": "ok",
+            "evaluationTime": 0.000301,
+            "lastEvaluation": "2026-10-16T09:40:12Z",
+            "type": "alerting"
           }
         ],
         "interval": 60,
