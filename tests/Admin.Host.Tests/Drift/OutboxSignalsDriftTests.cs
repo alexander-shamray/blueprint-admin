@@ -10,9 +10,6 @@ namespace Admin.Host.Tests.Drift;
 /// </summary>
 public sealed class OutboxSignalsDriftTests
 {
-    /// <summary>What Grafana's "All" puts where the dashboard writes <c>$service</c>; OutboxSignals copies that form.</summary>
-    private const string AllServices = ".+";
-
     /// <summary>Keyed by panel id, because the titles carry the backend's alert names and targets.</summary>
     private static readonly Dictionary<int, string> Copied = new()
     {
@@ -29,13 +26,11 @@ public sealed class OutboxSignalsDriftTests
     [MemberData(nameof(PanelIds))]
     public void The_panel_still_queries_what_the_strip_copied(int id)
     {
-        JsonElement panel = QueryPanels().FirstOrDefault(p => p.GetProperty("id").GetInt32() == id);
+        JsonElement panel = Dashboards.QueryPanels("outbox.json")
+            .FirstOrDefault(p => p.GetProperty("id").GetInt32() == id);
         panel.ValueKind.ShouldNotBe(JsonValueKind.Undefined, $"outbox.json has no query panel {id}");
 
-        string[] expressions = [.. panel.GetProperty("targets").EnumerateArray()
-            .Select(t => t.GetProperty("expr").GetString()!.Replace("$service", AllServices, StringComparison.Ordinal))];
-
-        expressions.ShouldBe([Copied[id]], panel.GetProperty("title").GetString());
+        Dashboards.Expressions(panel).ShouldBe([Copied[id]], panel.GetProperty("title").GetString());
     }
 
     [Fact]
@@ -44,31 +39,5 @@ public sealed class OutboxSignalsDriftTests
         string[] held = [.. typeof(OutboxSignals).GetFields().Select(f => (string)f.GetRawConstantValue()!)];
 
         Copied.Values.Order(StringComparer.Ordinal).ShouldBe(held.Order(StringComparer.Ordinal));
-    }
-
-    /// <summary>Every panel with queries, at any depth: a collapsed row holds its panels inside itself.</summary>
-    private static JsonElement[] QueryPanels()
-    {
-        using JsonDocument dashboard = JsonDocument.Parse(Backend.Read("deploy", "observability", "dashboards", "outbox.json"));
-        List<JsonElement> found = [];
-        Walk(dashboard.RootElement.GetProperty("panels"), found);
-
-        return [.. found];
-    }
-
-    private static void Walk(JsonElement panels, List<JsonElement> found)
-    {
-        foreach (JsonElement panel in panels.EnumerateArray())
-        {
-            if (panel.TryGetProperty("targets", out JsonElement targets) && targets.GetArrayLength() > 0)
-            {
-                found.Add(panel.Clone());
-            }
-
-            if (panel.TryGetProperty("panels", out JsonElement nested))
-            {
-                Walk(nested, found);
-            }
-        }
     }
 }
