@@ -15,7 +15,12 @@ public static class OpenApiReader
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
-    public static IReadOnlyList<ApiOperation> Read(string source, JsonElement document, string gatewayUrl)
+    /// <summary>
+    /// The document's operations, sent through the gateway; or, with <paramref name="directUrl"/>, to that service's
+    /// own URL with no gateway policy, for a stack service the gateway does not front.
+    /// </summary>
+    public static IReadOnlyList<ApiOperation> Read(
+        string source, JsonElement document, string gatewayUrl, string? directUrl = null)
     {
         List<ApiOperation> operations = [];
 
@@ -34,6 +39,9 @@ public static class OpenApiReader
                 string? operationId = entry.Value.TryGetProperty("operationId", out JsonElement id) ? id.GetString() : null;
                 string name = operationId ?? $"{method} {path.Name}";
                 string gatewayPath = GatewayPrefix + path.Name;
+                string url = directUrl is null
+                    ? gatewayUrl.TrimEnd('/') + gatewayPath
+                    : directUrl.TrimEnd('/') + path.Name;
                 // An operation's parameter overrides the path item's with the same name and location (OpenAPI 3, Operation Object).
                 List<(string In, ApiParameter Parameter)> own = [.. Parameters(entry.Value)];
                 List<(string In, ApiParameter Parameter)> parameters =
@@ -48,12 +56,12 @@ public static class OpenApiReader
                     source,
                     name,
                     method,
-                    gatewayUrl.TrimEnd('/') + gatewayPath,
+                    url,
                     [.. parameters.Where(p => p.In == "path").Select(p => p.Parameter)],
                     [.. parameters.Where(p => p.In == "query").Select(p => p.Parameter)],
                     example,
                     HasCommandId(example),
-                    GatewayRoutes.PolicyFor(method, gatewayPath),
+                    directUrl is null ? GatewayRoutes.PolicyFor(method, gatewayPath) : GatewayRoutes.Direct,
                     true));
             }
         }
