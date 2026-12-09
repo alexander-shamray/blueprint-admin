@@ -75,6 +75,45 @@ test('the stack screen shows every recorded golden signal per service', async ({
   ]);
 });
 
+// FakeGrafana answers each outbox dashboard query from OutboxAnswers, which is written by hand.
+test("the stack screen shows each service's outbox lanes, one no table of the console lists among them", async ({
+  page,
+}) => {
+  await page.goto('/stack');
+  const rows = page.getByRole('region', { name: 'Outbox' }).locator('table.outbox tbody tr');
+
+  // Four services with two lanes each, and two that only consume, one row apiece.
+  await expect(rows).toHaveCount(10);
+  // An abandoned Broker row keeps its lane's age up; the service and its delivery lag sit once beside its lanes.
+  await expect(rows.filter({ hasText: 'Inventory.Api' }).locator('td')).toHaveText([
+    'Inventory.Api',
+    'Broker',
+    '30 min',
+    '3',
+    '1',
+    '90 ms',
+  ]);
+  await expect(rows.filter({ hasText: 'Inventory.Api' }).locator('td.abandoned')).toHaveText('1');
+  // Loyalty.Api is in no table of the console: it shows because the queries select by service_name.
+  await expect(rows.filter({ hasText: 'Loyalty.Api' }).locator('td')).toHaveText([
+    'Loyalty.Api',
+    'Broker',
+    '4.2 s',
+    '1',
+    '0',
+    '310 ms',
+  ]);
+  // Payments.Api only consumes, and its lag quantile is not a number: a dash, not a zero.
+  await expect(rows.filter({ hasText: 'Payments.Api' }).locator('td')).toHaveText([
+    'Payments.Api',
+    '—',
+    '—',
+    '—',
+    '—',
+    '—',
+  ]);
+});
+
 // FakeGrafana answers the rules read with a hand-shaped recording: one rule firing, one pending, the rest quiet.
 // The waiting rules are the backend's awaiting-signal.yaml, which no Prometheus lists, so the host adds them.
 test('the stack screen lists a firing, a pending and a quiet rule, and the waiting ones apart', async ({ page }) => {

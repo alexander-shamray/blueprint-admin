@@ -22,6 +22,7 @@ function fakeHost() {
     stack: vi.fn(() => of(stack)),
     telemetryHealth: vi.fn(() => of({ reachable: true, error: null, services: [] })),
     telemetryAlerts: vi.fn(() => of({ reachable: true, error: null, loaded: [], waiting: [] })),
+    telemetryOutbox: vi.fn(() => of({ reachable: true, error: null, services: [] })),
     config: vi.fn(() => of(undefined)),
     doctor: vi.fn(() => of({ checks: [] })),
     frontendDeviceReads: vi.fn(() => of({ checks: [] })),
@@ -50,7 +51,7 @@ describe('the Stack page', () => {
     vi.useRealTimers();
   });
 
-  it('polls the stack, the signals and the alerts while it shows, and nothing once it is left', async () => {
+  it('polls the stack, the signals, the alerts and the outbox while it shows, and nothing once it is left', async () => {
     const page = TestBed.createComponent(WorkspaceGrid);
     page.componentRef.setInput('pageId', 'stack');
     page.componentRef.setInput('widgets', builtInWidgets('stack'));
@@ -58,19 +59,22 @@ describe('the Stack page', () => {
     await vi.advanceTimersByTimeAsync(0);
     page.detectChanges();
     await vi.advanceTimersByTimeAsync(0);
-    expect(page.nativeElement.querySelectorAll('.ws-body > *').length).toBe(10);
+    expect(page.nativeElement.querySelectorAll('.ws-body > *').length).toBe(11);
 
-    const reads = () => [host.stack, host.telemetryHealth, host.telemetryAlerts].map((read) => read.mock.calls.length);
+    const reads = () =>
+      [host.stack, host.telemetryHealth, host.telemetryAlerts, host.telemetryOutbox].map(
+        (read) => read.mock.calls.length,
+      );
     // rxjs schedules the first tick of `timer(0, …)` as an interval, which the fake clock fires a millisecond in.
     await vi.advanceTimersByTimeAsync(1);
     const shown = reads();
-    expect(shown).toEqual([1, 1, 1]);
+    expect(shown).toEqual([1, 1, 1, 1]);
 
     // Past the ticks at 3, 6, 9, 12 and 15 s and short of the next, so no tick sits on the window's edge.
     await vi.advanceTimersByTimeAsync(16_500);
     // Six widgets read the stack and share one poll, a read each 3 s; the strips read each 15 s.
     const before = reads();
-    expect(before).toEqual([shown[0] + 5, shown[1] + 1, shown[2] + 1]);
+    expect(before).toEqual([shown[0] + 5, shown[1] + 1, shown[2] + 1, shown[3] + 1]);
 
     page.destroy();
     await vi.advanceTimersByTimeAsync(120_000);
