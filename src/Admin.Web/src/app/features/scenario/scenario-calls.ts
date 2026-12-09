@@ -1,7 +1,8 @@
 import { signal } from '@angular/core';
-import { Subject, firstValueFrom, takeUntil, timer } from 'rxjs';
+import { Subject, firstValueFrom, takeUntil, timeout, timer } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { ApiOperation, Identity, ProxyResult, ScenarioStepSpec, TokenClockView } from '../../core/host/host-types';
+import { DRAIN_POLL_MS } from '../api/api-client';
 import { buildUrl } from '../api/request-builder';
 import { idFrom } from './scenario-bodies';
 import { SCRIPTS, STEP_TITLES, ScriptKey, StepKey, stepCorrelationId } from './scenario-run';
@@ -158,6 +159,20 @@ export class ScenarioCalls {
         : $localize`Answered ${result.status}:status:.`,
     });
     return id ?? '';
+  }
+
+  /**
+   * A `GET`-shaped read through the proxy that belongs to no step, as a strip's: the platform's answer, or null where the
+   * read failed or went unanswered for a poll interval, so a hung read holds a poll up by one interval at most.
+   */
+  async read(method: string, url: string, identity: Identity, correlationId: string): Promise<ProxyResult | null> {
+    try {
+      return await firstValueFrom(
+        this.host.proxy({ method, url, headers: {}, body: null, identity, correlationId }).pipe(timeout(DRAIN_POLL_MS)),
+      );
+    } catch {
+      return null;
+    }
   }
 
   /**

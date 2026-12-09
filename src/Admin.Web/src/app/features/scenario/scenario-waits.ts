@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { exhaustMap, firstValueFrom, lastValueFrom, takeUntil, takeWhile, tap, timeout, timer } from 'rxjs';
+import { exhaustMap, firstValueFrom, lastValueFrom, takeUntil, takeWhile, tap, timer } from 'rxjs';
 import {
   ApiOperation,
   Identity,
@@ -279,18 +279,8 @@ export class ScenarioWaits {
     if (!read || this.calls.cancelled) return null;
 
     const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'id']: orderId }, {});
-    try {
-      const result = await firstValueFrom(
-        this.calls.host
-          .proxy({ method: read.method, url, headers: {}, body: null, identity, correlationId })
-          .pipe(timeout(DRAIN_POLL_MS)),
-      );
-      return result.outcome === 'responded'
-        ? sagaWord(result.status, result.body)
-        : { kind: 'unreadable', status: result.outcome === 'tokenRejected' ? result.status : null };
-    } catch {
-      return { kind: 'unreadable', status: null };
-    }
+    const result = await this.calls.read(read.method, url, identity, correlationId);
+    return result?.outcome === 'responded' ? sagaWord(result.status, result.body) : unreadable(result);
   }
 
   /**
@@ -304,22 +294,10 @@ export class ScenarioWaits {
     identity: Identity,
     correlationId: string,
   ): Promise<ProcessRead> {
-    const read = (word: ProcessWord): ProcessRead => ({ name: process.name, service: process.service, word });
-    const url = buildUrl(process.url, { id: orderId }, {});
-    try {
-      const result = await firstValueFrom(
-        this.calls.host
-          .proxy({ method: 'GET', url, headers: {}, body: null, identity, correlationId })
-          .pipe(timeout(DRAIN_POLL_MS)),
-      );
-      return read(
-        result.outcome === 'responded'
-          ? processWord(process.name, result.status, result.body)
-          : { kind: 'unreadable', status: result.outcome === 'tokenRejected' ? result.status : null },
-      );
-    } catch {
-      return read({ kind: 'unreadable', status: null });
-    }
+    const result = await this.calls.read('GET', buildUrl(process.url, { id: orderId }, {}), identity, correlationId);
+    const word: ProcessWord =
+      result?.outcome === 'responded' ? processWord(process.name, result.status, result.body) : unreadable(result);
+    return { name: process.name, service: process.service, word };
   }
 
   /**
@@ -474,4 +452,9 @@ export class ScenarioWaits {
       return mailVerdict(view, orderId, expected);
     });
   }
+}
+
+/** A read that told nothing: failed, unanswered, or refused a token, whose status it keeps. */
+function unreadable(result: ProxyResult | null): { kind: 'unreadable'; status: number | null } {
+  return { kind: 'unreadable', status: result?.outcome === 'tokenRejected' ? result.status : null };
 }
