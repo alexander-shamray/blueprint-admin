@@ -206,31 +206,12 @@ test('the saga strip shows a saga that stops at despatched as despatched, with n
 test('the saga strip marks a saga that stands still at confirmed as stalled, in words', async ({ page }) => {
   const placed = '2026-10-05T12:00:00Z';
   const confirmed = '2026-10-05T12:00:01Z';
-  await page.route('**/api/proxy', async (route) => {
-    const sent = route.request().postDataJSON() as { method?: string; url?: string; correlationId?: string };
-    if (sent.method === 'GET' && /\/bff\/v1\/orders\/[0-9a-f-]{36}$/.test(sent.url ?? '')) {
-      const body = JSON.stringify({
-        orderId: sent.url!.split('/').pop(),
-        status: 'confirmed',
-        timeline: { placed, confirmed, dispatched: null, delivered: null, cancelled: null },
-        asOf: confirmed,
-      });
-      await route.fulfill({
-        json: {
-          outcome: 'responded',
-          status: 200,
-          headers: {},
-          body,
-          bodyTruncated: false,
-          bodyError: null,
-          elapsedMs: 1,
-          correlationId: sent.correlationId ?? null,
-        },
-      });
-    } else {
-      await route.continue();
-    }
-  });
+  await answerProxiedGet(page, /\/bff\/v1\/orders\/([0-9a-f-]{36})$/, (order) => ({
+    orderId: order[1],
+    status: 'confirmed',
+    timeline: { placed, confirmed, dispatched: null, delivered: null, cancelled: null },
+    asOf: confirmed,
+  }));
   await page.clock.install();
   await page.goto('/scenario');
   await page.getByRole('button', { name: 'Run' }).click();
