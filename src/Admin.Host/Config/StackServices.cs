@@ -5,9 +5,8 @@ namespace Admin.Host.Config;
 
 /// <summary>
 /// The services, queues and gateway routes the console operates: <see cref="PlatformServices.All"/>,
-/// <see cref="PlatformQueues.Table"/> and <see cref="GatewayRoutes.Routes"/>, each followed by a loaded adopter
-/// manifest's rows in file order (adopter manifest design §6), built once. Every reader at run time takes these; the
-/// drift tests read the compiled-in arrays alone.
+/// <see cref="PlatformQueues.Table"/> and <see cref="GatewayRoutes.Routes"/>, each then a loaded manifest's rows in
+/// file order (adopter manifest design §6), built once. Readers take these; the drift tests the arrays alone.
 /// </summary>
 public sealed class StackServices
 {

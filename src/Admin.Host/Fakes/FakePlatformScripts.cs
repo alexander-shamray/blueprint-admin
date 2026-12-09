@@ -226,7 +226,7 @@ public static partial class FakePlatformScripts
 
     public static IReadOnlyList<string> ComposePsLines() => FixtureLines("compose-ps.jsonl");
 
-    /// <summary>The recorded <c>list_queues</c>, then an empty row per manifest queue before its bracket (§8).</summary>
+    /// <summary>The recorded <c>list_queues</c>, an empty row per manifest queue before its bracket (§8).</summary>
     public static IReadOnlyList<string> QueueLines(IEnumerable<Broker.PlatformQueue> manifest)
     {
         IReadOnlyList<string> recorded = FixtureLines("rabbitmq-queues.json");

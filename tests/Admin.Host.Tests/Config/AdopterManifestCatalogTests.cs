@@ -34,7 +34,11 @@ public sealed class AdopterManifestCatalogTests : IDisposable
 
         ApiOperation get = OpenApiReader
             .Read(
-                "loyalty", document.RootElement, "http://localhost:5000", StackServices.Platform, "http://localhost:5110/")
+                "loyalty",
+                document.RootElement,
+                "http://localhost:5000",
+                StackServices.Platform,
+                "http://localhost:5110/")
             .ShouldHaveSingleItem();
 
         get.Url.ShouldBe("http://localhost:5110/v1/orders/{id}");
