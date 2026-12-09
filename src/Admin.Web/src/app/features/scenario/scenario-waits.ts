@@ -292,9 +292,9 @@ export class ScenarioWaits {
   }
 
   /**
-   * A manifest process's word on the run's order (adopter manifest design §6.1): one `GET` of its read with `{id}`
-   * filled, as the run sends and under the watch's id, with or without the saga's read. Like the saga's, it belongs to
-   * no step and gets one poll interval, so a read that fails or hangs is said on the strip and fails or delays nothing.
+   * A manifest process's word on the order (manifest design §6.1): one `GET` of its read with `{id}` filled, as the
+   * run sends and under the watch's id. Like the saga's, it belongs to no step: a read that fails or hangs is said on
+   * the strip, fails nothing, and holds a poll up by one interval at most.
    */
   private async readProcess(
     process: ManifestProcess,
