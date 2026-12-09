@@ -35,22 +35,6 @@ public sealed partial class StackServicesReadersTests
     [GeneratedRegex(@"\bGatewayRoutes\.(Routes|PolicyFor)\b")]
     private static partial Regex RoutesTable();
 
-    // A comment, or a string with no interpolation hole, which names a table without reading it. An interpolated
-    // string is matched whole and kept as code, since a hole in it may read one.
-    [GeneratedRegex(
-        @"(?:\$+@?|@\$+)(?:""""""[\s\S]*?""""""|""(?:\\.|""""|[^""\\\n])*"")"
-        + @"|'(?:\\.|[^'\\\n])'"
-        + @"|(?<![$@""])""""""[\s\S]*?"""""""
-        + @"|(?<!\$)@""(?:""""|[^""])*"""
-        + @"|(?<![$@""])""(?:\\.|[^""\\\n])*"""
-        + @"|//[^\n]*|/\*[\s\S]*?\*/")]
-    private static partial Regex NotCode();
-
-    /// <summary>A source's code, its comments and plain strings blanked, an interpolated string kept.</summary>
-    internal static string Code(string text) =>
-        NotCode().Replace(
-            text, m => m.Value[0] == '$' || m.Value.StartsWith("@$", StringComparison.Ordinal) ? m.Value : " ");
-
     private static IEnumerable<string> Sources() =>
         Directory.EnumerateFiles(Path.Combine(Backend.AdminRoot, "src"), "*.cs", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(Backend.AdminRoot, f).Replace('\\', '/'));
@@ -63,7 +47,7 @@ public sealed partial class StackServicesReadersTests
             .. from f in Sources()
                from t in Tables
                where !Merge.Contains(f) && t.Owner != f
-               where t.Pattern.IsMatch(Code(File.ReadAllText(Path.Combine(Backend.AdminRoot, f))))
+               where t.Pattern.IsMatch(CSharpCode.Of(File.ReadAllText(Path.Combine(Backend.AdminRoot, f))))
                select $"{f} names the compiled-in {t.Table}",
         ];
 
@@ -85,6 +69,10 @@ public sealed partial class StackServicesReadersTests
         sources.ShouldContain("src/Admin.Host/Api/CuratedOperations.cs");
         sources.ShouldContain("src/Admin.Host/Fakes/FakeGateway.cs");
         Merge.Concat(Tables.Select(t => t.Owner)).ShouldAllBe(f => sources.Contains(f));
+
+        // The merge reads all three tables in code, so a lexer that blanked a whole file would fail here.
+        string merge = CSharpCode.Of(File.ReadAllText(Path.Combine(Backend.AdminRoot, Merge[0])));
+        Tables.ShouldAllBe(t => t.Pattern.IsMatch(merge));
 
         ServicesTable().IsMatch("PlatformServices.All.Select(s => s.Name)").ShouldBeTrue();
         ServicesTable().IsMatch("PlatformServices.WithUrl.Any()").ShouldBeTrue();
@@ -110,6 +98,8 @@ public sealed partial class StackServicesReadersTests
             "string s = \"PlatformQueues.Table gained since\";",
             "string s = @\"GatewayRoutes.Routes \"\"quoted\"\"\";",
             "string s = \"\"\"PlatformServices.All\"\"\";",
+            "string s = $\"PlatformQueues.Table {n} http://x\";",
+            "char c = '\"'; // PlatformQueues.Table",
         ];
         string[] reads =
         [
@@ -119,10 +109,15 @@ public sealed partial class StackServicesReadersTests
             "string s = $\"{a}\" + PlatformQueues.Table[0].Name + \"y\";",
             "string s = $@\"{a}\" + GatewayRoutes.Routes[0].Prefix + @\"y\";",
             "string s = $\"\"\"{GatewayRoutes.Routes.Count}\"\"\";",
+            "string s = $\"queues {string.Join(\", \", PlatformQueues.Table.Select(q => q.Name))}.\";",
+            "string s = $\"{d[\"k\"]} {GatewayRoutes.Routes.Count}\";",
+            "string s = $@\"a\\\" + GatewayRoutes.Routes[0].Prefix;",
+            "string s = $@\"line\nnext {GatewayRoutes.Routes.Count}\";",
+            "string s = $$\"\"\"{{{PlatformQueues.Table.Length}}}\"\"\";",
             "string s = \"a\" + GatewayRoutes.Routes[0].Prefix;",
         ];
 
-        mentions.ShouldAllBe(m => !Tables.Any(t => t.Pattern.IsMatch(Code(m))));
-        reads.ShouldAllBe(r => Tables.Any(t => t.Pattern.IsMatch(Code(r))));
+        mentions.ShouldAllBe(m => !Tables.Any(t => t.Pattern.IsMatch(CSharpCode.Of(m))));
+        reads.ShouldAllBe(r => Tables.Any(t => t.Pattern.IsMatch(CSharpCode.Of(r))), "each read");
     }
 }
