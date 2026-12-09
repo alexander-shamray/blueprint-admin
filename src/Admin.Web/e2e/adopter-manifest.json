@@ -7,7 +7,24 @@
       "composeService": "loyalty-api",
       "url": "http://localhost:5390",
       "openApi": true,
+      "gatewayPrefix": "/api/v1/loyalty/",
       "owner": "an invented adopter's deploy/compose/services/loyalty.yml"
+    }
+  ],
+  "queues": [
+    {
+      "name": "loyalty-order-events",
+      "consumer": "Loyalty's points on paid orders",
+      "service": "loyalty",
+      "owner": "an invented adopter's Loyalty.Infrastructure.Messaging.EventsQueue"
+    }
+  ],
+  "routes": [
+    {
+      "method": null,
+      "prefix": "/api/v1/loyalty/",
+      "policy": "loyalty:member",
+      "owner": "an invented adopter's gateway appsettings.json, ReverseProxy:Routes"
     }
   ]
 }
