@@ -114,16 +114,17 @@ internal static class CSharpCode
 
                 return;
             }
-            else if (dollars > 0 && Run(text, at, '{') is var run && run >= braces && (quotes > 1 || run == 1))
+            else if (dollars > 0 && quotes == 1 && Run(text, at, '{') >= 2)
+            {
+                // An escaped brace pair, so a run's last odd brace is the one that opens a hole.
+                Skip(code, ref at, 2);
+            }
+            else if (dollars > 0 && Run(text, at, '{') is var run && run >= braces)
             {
                 // In a raw string the last run of $-count braces opens the hole; the rest are text.
                 Skip(code, ref at, run);
                 Code(text, ref at, code, inHole: true);
                 Skip(code, ref at, Math.Min(Run(text, at, '}'), braces));
-            }
-            else if (dollars > 0 && quotes == 1 && Run(text, at, '{') == 2)
-            {
-                Skip(code, ref at, 2);
             }
             else
             {
