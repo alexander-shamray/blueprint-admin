@@ -82,7 +82,7 @@ test("the stack screen shows each service's outbox lanes, one no table of the co
   await page.goto('/stack');
   const rows = page.getByRole('region', { name: 'Outbox' }).locator('table.outbox tbody tr');
 
-  // Four services with two lanes each, and two that only consume, one row apiece.
+  // Four services with two lanes each, and two with a lag and no outbox series, one row apiece.
   await expect(rows).toHaveCount(10);
   // An abandoned Broker row keeps its lane's age up; the service and its delivery lag sit once beside its lanes.
   await expect(rows.filter({ hasText: 'Inventory.Api' }).locator('td')).toHaveText([
@@ -103,7 +103,7 @@ test("the stack screen shows each service's outbox lanes, one no table of the co
     '0',
     '310 ms',
   ]);
-  // Payments.Api only consumes, and its lag quantile is not a number: a dash, not a zero.
+  // Payments.Api has no outbox series here, and its lag quantile is not a number: a dash, not a zero.
   await expect(rows.filter({ hasText: 'Payments.Api' }).locator('td')).toHaveText([
     'Payments.Api',
     '—',

@@ -19,7 +19,7 @@ internal static class OutboxAnswers
         ["BrokerOldestAge"] = PerService(Services.Zip<string, string>(["0", "0", "1820", "4.2"])),
         ["LocalOldestAge"] = PerService(Services.Zip<string, string>(["0", "1.4", "0", "0"])),
 
-        // Notifications.Worker and Payments.Api only consume, and Payments' quantile is not a number.
+        // Notifications.Worker and Payments.Api have a lag and no outbox series; Payments' quantile is not a number.
         ["DeliveryLagP95"] = PerService(
         [
             ("Inventory.Api", "0.09"),
