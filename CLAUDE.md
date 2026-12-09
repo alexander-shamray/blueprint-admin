@@ -73,6 +73,7 @@ tools/token-usage/         Transcript report for the token plan
 | Drain watch after publish | `PUBLISH_OPERATION` in `src/Admin.Web/src/app/features/api/api-client.ts` |
 | Grafana / Loki / Explore | `GrafanaClient.cs`, `ExploreLink.cs` |
 | Golden-signal queries (copied, cited) | `GoldenSignals.cs` |
+| Outbox panel queries (copied, cited) | `OutboxSignals.cs` |
 | What a Tempo span is | `SpanRecogniser.Table` in `SpanRecogniser.cs` |
 | OS (tree kill, job object, `npm.cmd`) | `ProcessRunner.cs`, `WindowsJobObject.cs`, `ExecutableResolver.cs` |
 | The assistant's core, its protocol and its Anthropic adapter | blueprint-backend's `Common.Assistant` and `Common.Assistant.Anthropic` packages (`src/BuildingBlocks/` there), at the versions `Directory.Packages.props` pins; restored through `nuget.config` |
