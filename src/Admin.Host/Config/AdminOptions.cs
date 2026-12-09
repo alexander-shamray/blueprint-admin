@@ -25,13 +25,6 @@ public sealed class AdminOptions
     public string ComposeFile { get; set; } = "deploy/compose/docker-compose.yml";
 
     /// <summary>
-    /// The adopter's service manifest (adopter manifest design §3): empty is none. A path resolves as
-    /// <see cref="BackendDir"/> does, and is read once at start by <see cref="AdopterManifest.Load"/>; a refused one
-    /// leaves the console on the platform's own rows rather than stopping it.
-    /// </summary>
-    public string ServiceManifest { get; set; } = "";
-
-    /// <summary>
     /// What the console keeps between runs: each service's accepted OpenAPI document. Relative, it resolves
     /// against the main checkout, as the clones do, so worktrees share it. The default sits under
     /// <c>/artifacts/</c>, which .gitignore already excludes. FakePlatform ignores it and keeps a per-process
@@ -40,6 +33,12 @@ public sealed class AdminOptions
     public string DataDir { get; set; } = "artifacts/admin";
 
     public int Port { get; set; } = 5300;
+
+    /// <summary>
+    /// The adopter's service manifest (adopter manifest design §3), empty for none, resolved as
+    /// <see cref="BackendDir"/> is and read once at start by <see cref="AdopterManifest.Load"/>.
+    /// </summary>
+    public string ServiceManifest { get; set; } = "";
 
     public string GatewayUrl { get; set; } = "http://localhost:5000";
 

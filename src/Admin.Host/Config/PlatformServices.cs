@@ -4,8 +4,7 @@ namespace Admin.Host.Config;
 /// One service of the platform, with every part the console hangs from it. <see cref="Url"/> is null for a worker
 /// with no API of its own; <see cref="GatewayPrefix"/> is the row of <c>GatewayRoutes.Routes</c> that reaches it, null
 /// for a service the gateway does not front; <see cref="BackendNamespace"/> is the root namespace its queues'
-/// backend constants live under (<c>PlatformQueues.Table</c>), empty for an adopter manifest's row
-/// (<see cref="AdopterManifest"/>); <see cref="SpanService"/> is the <c>service.name</c>
+/// backend constants live under (<c>PlatformQueues.Table</c>); <see cref="SpanService"/> is the <c>service.name</c>
 /// its spans carry, set only for the one the span table tells apart by it.
 /// </summary>
 public sealed record PlatformService(
@@ -19,8 +18,7 @@ public sealed record PlatformService(
 
 /// <summary>
 /// The services of the platform, in the order the screens list them. The proxy's allow-list, the readiness probe,
-/// the health operations and the API catalogue read it through <see cref="StackServices"/>, after which an adopter
-/// manifest's rows come; the fakes' OpenAPI documents and recordings, the Compose, gateway-route
+/// the health operations, the API catalogue, the fakes' OpenAPI documents and recordings, the Compose, gateway-route
 /// and queue drift checks and the span table's service name all read this list; the fakes' workstation recordings and the Scenario lease's Compose names still name services by hand
 /// (tests/Admin.Host.Tests/Drift/PlatformServiceDriftTests.cs fails a record missing a part). A service added to the
 /// console is one record here plus its fixtures. The URL it selects is still an <see cref="AdminOptions"/> property,
