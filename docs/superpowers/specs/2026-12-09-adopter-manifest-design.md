@@ -62,8 +62,8 @@ the console is exactly what it is today.
   this repository has no clone of theirs; the load checks (§5) are what this
   side can hold.
 - Everything the spec §13 rules out stays out: deployment, containers,
-  multi-user, a login, any listener that is not loopback, and a credential
-  store.
+  multi-user and any listener that is not loopback; and so does what the
+  spec §8 rules out, a login and a credential store.
 
 **Anti-goals** — this fails, however well it works otherwise, if:
 
@@ -326,15 +326,16 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
 
 - **The spec, §2.** What the console operates: the platform, and, where
   `Admin:ServiceManifest` names one that loads, the services an adopter's
-  manifest adds, each listed, probed and proxied and none started or stopped
-  by a command of its own.
+  manifest adds, each listed and mapped, each with a `url` probed and
+  proxied, and none started or stopped by a command of its own.
 - **The workspace note, §2's anti-goals.** "No new surface the host reaches"
   gains a second exception beside the assistant's provider: the loopback
   services a loaded manifest names. They are the stack's surfaces, not the
   workspace's, and a widget still reads them only through existing `/api`
   reads (that note's §9).
-- **Not reopened.** No non-goal of the spec §13 moves: no deployment, login,
-  listener or credential store, and no edit to a sibling.
+- **Not reopened.** No non-goal of the spec §13 moves, nor what its §8 rules
+  out: no deployment, login, listener or credential store, and no edit to a
+  sibling.
 
 The spec's §5.1 table and §5.10 endpoint list gain `Admin:ServiceManifest`
 and `GET /api/manifest` in the change that builds them, not here: until then
