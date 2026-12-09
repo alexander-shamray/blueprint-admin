@@ -639,7 +639,8 @@ public static partial class AdopterManifest
     }
 
     // §5.5: a process's service is a manifest service with a url, and its read falls under that service's gateway
-    // prefix where it has one, so the gateway routes the read to that service and to no platform one.
+    // prefix where it has one, and is a GET no platform route takes first, so the gateway routes the read to that
+    // service and to no platform one.
     private static void ConsistentProcesses(
         List<PlatformService> services, List<ManifestProcess> processes, List<string> errors)
     {
@@ -659,6 +660,11 @@ public static partial class AdopterManifest
             {
                 errors.Add($"Process '{process.Name}' read '{process.Read}' is not under "
                     + $"'{service.Name}' gatewayPrefix '{prefix}'.");
+            }
+            else if (service.GatewayPrefix is not null
+                && GatewayRoutes.PolicyFor("GET", process.Read, GatewayRoutes.Routes) != GatewayRoutes.NoRoute)
+            {
+                errors.Add($"Process '{process.Name}' read '{process.Read}' is a GET a platform route takes first.");
             }
         }
     }

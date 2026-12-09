@@ -332,8 +332,9 @@ for the manifest: a queue's `service`, a span's `service` and a process's
 route's `prefix`; a span row with a `service` names one that has a
 `spanService`. A process's service has a `url`, since a worker with none has
 no read to send; and where it has a `gatewayPrefix`, the process's `read`
-falls under it, so the gateway routes the read to that service and to no
-platform one.
+falls under it and no platform route takes its `GET` first, since §5.4
+judges routes per method, so the gateway routes the read to that service
+and to no platform one.
 
 ### 5.6 A refused manifest degrades to the platform
 
@@ -497,8 +498,8 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
   the realm token they chose, a 300-second local development token, as a
   request to a platform service does. The API screen shows the URL each
   request goes to. A process's `read` adds no surface: it goes to its
-  service's `url` or under its service's `gatewayPrefix`, which §5.4 keeps
-  off every platform route, its path cannot climb out of either (§5.1), and
+  service's `url` or under its service's `gatewayPrefix` as a `GET` no
+  platform route takes (§5.5), its path cannot climb out of either (§5.1), and
   it sends the identity the Scenario run already sends as. A Compose file it
   names starts whatever containers it defines, on the operator's next Up, with what Docker grants any container;
   that is what adopting a stack is, and the console bounds it only as far as
