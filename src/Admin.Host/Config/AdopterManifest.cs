@@ -31,6 +31,12 @@ public sealed record ManifestLoad(
 
     public static ManifestLoad Refused(string path, IReadOnlyList<string> errors) =>
         new(ManifestState.Refused, path, [], [], [], errors);
+
+    /// <summary>
+    /// The Compose files a loaded manifest names (adopter manifest design §4.5), absolute and in its order: each line
+    /// <see cref="Compose.ComposeService"/> runs adds them to its <c>-f</c> list after the platform's file.
+    /// </summary>
+    public IReadOnlyList<string> ComposeFiles { get; init; } = [];
 }
 
 /// <summary>
@@ -52,7 +58,17 @@ public static partial class AdopterManifest
 
     public const int MaxString = 256;
 
-    private static readonly string[] TopKeys = ["schemaVersion", "owner", "services", "queues", "routes", "spans"];
+    public const int MaxComposeFiles = 8;
+
+    private static readonly string[] TopKeys =
+        ["schemaVersion", "owner", "composeFiles", "services", "queues", "routes", "spans"];
+
+    // What Compose reads as a Compose file by its name (§4.5).
+    private static readonly string[] ComposeExtensions = [".yml", ".yaml"];
+
+    // How this file system compares two paths: a containment or a repeat is judged as the OS would open the file.
+    private static readonly StringComparison PathComparison =
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private static readonly string[] Unread = ["spans"];
 
@@ -132,6 +148,7 @@ public static partial class AdopterManifest
 
             Dictionary<string, JsonElement> top = Fields(root, "The manifest", TopKeys, errors);
             Header(top, errors);
+            List<string> composeFiles = ComposeFilesOf(top, path, errors);
             List<PlatformService> services = Rows(top, "services", MaxServices, ServiceKeys, ServiceOf, errors);
             List<PlatformQueue> queues = Rows(top, "queues", MaxQueues, QueueKeys, QueueOf, errors);
             List<(string?, string, string)> routes = Rows(top, "routes", MaxRoutes, RouteKeys, RouteOf, errors);
@@ -143,6 +160,9 @@ public static partial class AdopterManifest
 
             return errors.Count == 0
                 ? new ManifestLoad(ManifestState.Loaded, path, services, queues, routes, [])
+                {
+                    ComposeFiles = composeFiles,
+                }
                 : ManifestLoad.Refused(path, errors);
         }
     }
@@ -167,6 +187,87 @@ public static partial class AdopterManifest
                 && (rows.ValueKind != JsonValueKind.Array || rows.GetArrayLength() > 0))
             {
                 errors.Add($"'{table}' rows are not read by this console yet; leave the array out or empty.");
+            }
+        }
+    }
+
+    // §4.5 and §5.1: each file is relative to the manifest's directory and inside it, a Compose file by its name,
+    // there, and named once; Compose fails every line on a file that is not there, the platform's lines too.
+    private static List<string> ComposeFilesOf(Dictionary<string, JsonElement> top, string path, List<string> errors)
+    {
+        List<string> files = [];
+
+        if (!top.TryGetValue("composeFiles", out JsonElement array))
+        {
+            return files;
+        }
+
+        if (array.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add("composeFiles is not an array.");
+
+            return files;
+        }
+
+        if (array.GetArrayLength() > MaxComposeFiles)
+        {
+            errors.Add($"composeFiles has {array.GetArrayLength()} files; a manifest names at most {MaxComposeFiles}.");
+        }
+
+        string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? Path.GetFullPath(path);
+        string inside = Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar;
+        int index = 0;
+
+        foreach (JsonElement element in array.EnumerateArray())
+        {
+            string where = $"composeFiles[{index++}]";
+            string? file = element.ValueKind == JsonValueKind.String ? element.GetString() : null;
+
+            if (file is null || file.Length is 0 or > MaxString)
+            {
+                errors.Add($"{where} is not a string of 1 to {MaxString} characters.");
+            }
+            else if (Path.IsPathRooted(file))
+            {
+                errors.Add($"{where} '{file}' is not relative to the manifest's directory.");
+            }
+            else if (!ComposeExtensions.Any(e => file.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+            {
+                errors.Add($"{where} '{file}' does not end in {string.Join(" or ", ComposeExtensions)}.");
+            }
+            else if (FullPath(file, directory) is not { } full)
+            {
+                errors.Add($"{where} '{file}' is not a path.");
+            }
+            else if (!full.StartsWith(inside, PathComparison))
+            {
+                errors.Add($"{where} '{file}' resolves to '{full}', outside the manifest's directory '{directory}'.");
+            }
+            else if (!File.Exists(full))
+            {
+                errors.Add($"{where} '{file}' resolves to '{full}', which does not exist.");
+            }
+            else if (files.Any(f => string.Equals(f, full, PathComparison)))
+            {
+                errors.Add($"{where} '{file}' resolves to '{full}', which the manifest names already.");
+            }
+            else
+            {
+                files.Add(full);
+            }
+        }
+
+        return files;
+
+        static string? FullPath(string file, string directory)
+        {
+            try
+            {
+                return Path.GetFullPath(file, directory);
+            }
+            catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return null;
             }
         }
     }
@@ -556,7 +657,8 @@ public static partial class AdopterManifest
         }
         else if (load.State == ManifestState.Loaded)
         {
-            LogLoaded(logger, load.Path, load.Services.Count, load.Queues.Count, load.Routes.Count);
+            LogLoaded(
+                logger, load.Path, load.Services.Count, load.Queues.Count, load.Routes.Count, load.ComposeFiles.Count);
         }
     }
 
@@ -567,8 +669,10 @@ public static partial class AdopterManifest
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "The service manifest {Path} added {Services} services, {Queues} queues and {Routes} routes")]
-    private static partial void LogLoaded(ILogger logger, string? path, int services, int queues, int routes);
+        Message = "The service manifest {Path} added {Services} services, {Queues} queues, {Routes} routes "
+            + "and {ComposeFiles} Compose files")]
+    private static partial void LogLoaded(
+        ILogger logger, string? path, int services, int queues, int routes, int composeFiles);
 
     [GeneratedRegex(@"^[a-z][a-z0-9-]*\z")]
     private static partial Regex Identifier();
