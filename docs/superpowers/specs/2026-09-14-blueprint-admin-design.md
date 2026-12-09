@@ -1044,7 +1044,7 @@ All under `/api`, JSON, loopback only.
 | `GET /identity/users`, `POST /identity/token`, `POST /identity/clock` | §5.6 |
 | `GET /catalog/operations`, `POST /catalog/reload` | §5.7 |
 | `POST /catalog/baseline/{service}` | makes that service's last fetched document its baseline, then reloads; 404 for a name the catalog has not fetched |
-| `GET /manifest` | what became of `Admin:ServiceManifest` at start (adopter manifest design §7): `{ state, path, counts, errors, processes }`, `state` one of `absent`, `loaded` or `refused`, the rows per table a loaded one added, every check a refused one failed, and a loaded one's processes, each with the URL its read is sent to (§5.13). The shell shows a refused one as one notice naming the path and linking this read |
+| `GET /manifest` | what became of `Admin:ServiceManifest` at start (adopter manifest design §7): `{ state, path, counts, errors, processes, name, owner, scenarios }`, `state` one of `absent`, `loaded` or `refused`, the rows per table a loaded one added, every check a refused one failed, a loaded one's processes, each with the URL its read is sent to (§5.13), and a loaded one's `name`, `owner` and scenarios, each as the manifest writes it with the failures the manifest note §5.8 found in it, none for one that runs (§5.13). The shell shows a refused one as one notice naming the path and linking this read, and a loaded one with a refused scenario as one notice naming each such scenario |
 | `POST /proxy` | §5.7 |
 | `POST /product-images/upload` | body `{ uploadUrl, headers }`; §5.7's `PUT` of the sample image, in the proxy's result shape; 400 for a URL that is not the configured object store |
 | `GET /trace/{correlationId}?window=15m` | §5.9. `window` is `90s`/`15m`/`2h` bounded to `[1m, 24h]`, default `15m`; a window outside it, and an id outside the backend's adoptable alphabet (the id reaches a LogQL string, so this is the injection boundary), are 400 problem details. |
@@ -1212,6 +1212,33 @@ With no manifest, or one with no processes, the strip is absent. The export
 carries the rows. FakePlatform answers every process read 404 (the manifest note
 §8); the Playwright spec finds the fixture manifest's two processes on the
 manifest host, one answered by a route and one left to the fakes.
+
+**The manifest's scenarios (#1113).** The library lists the platform's scripts
+first, in `SCRIPT_KEYS`'s order, then a loaded manifest's scenarios (the manifest
+note §4.7, §6.2), from `GET /manifest`'s `scenarios`, each titled with the
+manifest's `name` so an adopter's flow is never taken for the platform's
+(`ScenarioLibrary`, `scenario-library.ts`). One the host's load checks refused
+(the manifest note §5.8) is listed with its failures and cannot be chosen. A
+chosen one is resolved against the page's own reads (`resolveScenario`): each
+operation in the catalog and available, each `as` a realm user the host lists,
+each runbook and phase the game day lists with a script, and each `set` reaching
+into its operation's example; one that fails any cannot start, with the
+reasons. Before Run the page names each cause and its confirmation (§5.3, *One
+service change outside the table*), and says that the steps are the adopter's,
+from the manifest's `owner` and the scenario's. `ScenarioRunner` takes it beside
+a platform script (`ManifestScenarioRun`, `scenario-manifest-run.ts`): a row per
+step titled by its kind and `id`, each `call` and operation `wait` through the
+proxy under `scenario-{run}-{id}` with the token clock read first, and Cancel
+ending the polls and sending nothing more but the restores. Once a step has saved
+`order`, each poll of a `wait` sends the strip's reads too, belonging to no step:
+the BFF's order read as a request of its own, the saga's and each process's, and a
+process `wait` takes its value from its process's read in that poll. The export
+is a platform script's, the title marked with the manifest's `name`, a line
+saying whose steps they are, and the strip omitted, saying why, for a scenario
+that saves no order. FakePlatform adds nothing for it: its platform operations and
+its causes are answered as a platform script's and the Runbooks screen's are, and
+the Playwright spec runs the fixture manifest's scenario on the manifest host with
+its process `wait` answered by a route.
 
 **The export.** A finished run is one Markdown document for an issue. The page
 writes it from what it holds (`buildExport`: the transcript script from where the run

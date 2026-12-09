@@ -16,9 +16,9 @@ queue; the Trace screen's timeline taking the span labels, between the
 platform's labelled rows and its generic ones (§6); §7's read and the shell's
 notice; §11's readers test for all four tables; and the process table of §4.6,
 its checks, the fakes' 404 to each read, and the Scenario screen's process
-strip that reads it (§6.1). Designed and not yet built (#1113): the
-scenario table of §4.7, its checks (§5.8) and the Scenario library that runs
-it (§6.2). Builds on the console design
+strip that reads it (§6.1); and the scenario table of §4.7, its checks
+(§5.8), its part of §7's read and the shell's notice, and the Scenario library
+that runs it (§6.2) (#1113). Builds on the console design
 (`2026-09-14-blueprint-admin-design.md`, "the spec" below) and the widget
 workspace (`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10
 says what it changes in either; the PR that lands this note amends them in the
@@ -685,7 +685,7 @@ saga ends in, and a manifest row names no state a process ends in (§4.6).
 
 ### 6.2 The library
 
-Not yet built (#1113). The scenarios reach the SPA in §7's read, as the
+Built (#1113). The scenarios reach the SPA in §7's read, as the
 processes do, each as §4.7 writes it. The Scenario screen's picker lists the
 platform's scripts first, in `SCRIPT_KEYS`'s order, then the manifest's
 scenarios, each `title` marked with the manifest's `name`, so a reader never
