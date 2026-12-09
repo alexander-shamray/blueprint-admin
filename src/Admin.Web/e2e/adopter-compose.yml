@@ -1,0 +1,5 @@
+# The invented adopter's Compose file, which adopter-manifest.json names (adopter manifest design §4.5). The fakes
+# never read it: it is here so the manifest loads, and every fake Compose line carries it in its -f list.
+services:
+  loyalty-api:
+    image: example.invalid/loyalty-api:1

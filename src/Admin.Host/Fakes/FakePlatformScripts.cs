@@ -88,7 +88,10 @@ public static partial class FakePlatformScripts
         Config.StackServices? services = null)
     {
         stack ??= new FakeStack();
-        string prefix = $"compose -f {paths.ComposeFile} ";
+        // Each line as ComposeService spells it, a manifest's files in its -f list (adopter manifest design §4.5).
+        string files = string.Join(' ', ComposeService.Files(paths, services ?? Config.StackServices.Platform));
+        string prefix = $"compose {files} ";
+        string shortWaits = $"compose {files} -f {ComposeService.ShortTimeoutsFile(paths.ComposeFile)} ";
         // A loaded manifest's services each add a running row with no recording (adopter manifest design §8).
         IReadOnlyList<string> manifestRows = ManifestPsLines(services?.Manifest.Services ?? []);
 
@@ -147,7 +150,7 @@ public static partial class FakePlatformScripts
 
                 return [" Container commerce-inventory-api-1  Healthy"];
             })
-            .On("docker", $"compose -f {paths.ComposeFile} -f {ComposeService.ShortTimeoutsFile(paths.ComposeFile)} up -d --no-deps --wait ordering-api", 0, _ =>
+            .On("docker", shortWaits + "up -d --no-deps --wait ordering-api", 0, _ =>
             {
                 stack.ShortWaits = true;
 
