@@ -15,8 +15,11 @@ namespace Admin.Host.Fakes;
 /// override, the URL of the service it takes the host port from (<see cref="FakePlatformScripts.UnpublishedOnOverride"/>)
 /// refuses the connection, as nothing listens there on that profile.
 /// </summary>
-public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders) : HttpMessageHandler
+public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders, StackServices? services = null)
+    : HttpMessageHandler
 {
+    private readonly StackServices stack = services ?? StackServices.Platform;
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Uri uri = request.RequestUri!;
@@ -52,6 +55,10 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders)
             : Is(uri, options.GrafanaUrl) && path.EndsWith("/api/v1/rules", StringComparison.Ordinal) ? FakeGrafana.Rules(orders.Stack)
             : Is(uri, options.GatewayUrl) ? FakeGateway.Send(request, orders, options)
             : Is(uri, options.BffUrl) ? await FakeBff.SendAsync(request, orders, options, cancellationToken)
+            // A manifest process's read on its service's own url keeps no instance, since a generic answer invents
+            // none; one under a gateway prefix is the fake gateway's 404 for a path it has no route for (§8).
+            : request.Method == HttpMethod.Get && IsProcessRead(uri)
+                ? FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")
             // Any other host's document is a manifest service's, answered with no paths (adopter manifest design §8).
             : path == "/openapi/v1.json" ? FakeOpenApi.Empty(request)
             : FakeHttp.Json(HttpStatusCode.OK, """{"fake":true}""");
@@ -60,6 +67,11 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders)
 
         return response;
     }
+
+    private bool IsProcessRead(Uri uri) => stack.Processes.Any(p =>
+        Uri.TryCreate(stack.ProcessUrl(p, options), UriKind.Absolute, out Uri? read)
+        && Is(uri, read.GetLeftPart(UriPartial.Authority))
+        && Api.GatewayRoutes.Matches(p.Read, uri.AbsolutePath));
 
     /// <summary>Whether <paramref name="uri"/> is on the host a configured URL names; the recorder tells hosts apart the same way.</summary>
     internal static bool Is(Uri uri, string configured) =>

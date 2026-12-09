@@ -44,11 +44,35 @@ public sealed record ManifestLoad(
     /// <see cref="StackServices.Spans"/> puts them between the platform's labelled rows and its generic ones.
     /// </summary>
     public IReadOnlyList<SpanRule> Spans { get; init; } = [];
+
+    /// <summary>
+    /// The processes a loaded manifest names (adopter manifest design §4.6), in its order: the Scenario screen's
+    /// process strip reads each (§6.1). The platform's own process is no row of it (§1).
+    /// </summary>
+    public IReadOnlyList<ManifestProcess> Processes { get; init; } = [];
 }
 
 /// <summary>
-/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues, routes and
-/// span labels. Every failure is collected, and any one refuses the whole file. A queue's
+/// A process of the adopter's that its service reads with blueprint-backend's <c>MapProcessState</c> (adopter manifest
+/// design §4.6): <see cref="Read"/> is a path with one whole segment <c>{id}</c>, and <see cref="Key"/> names the id
+/// the console fills it with.
+/// </summary>
+public sealed record ManifestProcess(string Name, string Service, string Read, string Key, string Owner)
+{
+    /// <summary>The read's segment the console fills with the instance's id.</summary>
+    public const string IdSegment = "{id}";
+
+    /// <summary>
+    /// The URL the read is sent to: through the gateway when <paramref name="service"/> has a gateway prefix, on its
+    /// own url when it has none, as its operations are (§4.6).
+    /// </summary>
+    public string UrlOf(PlatformService service, AdminOptions options) =>
+        (service.GatewayPrefix is null ? service.Url!(options) : options.GatewayUrl).TrimEnd('/') + Read;
+}
+
+/// <summary>
+/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues, routes,
+/// span labels and processes. Every failure is collected, and any one refuses the whole file. A queue's
 /// <see cref="PlatformQueue.BackendSymbol"/> is its owner, which is in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
@@ -69,8 +93,13 @@ public static partial class AdopterManifest
 
     public const int MaxComposeFiles = 8;
 
+    public const int MaxProcesses = 8;
+
+    /// <summary>The one id a screen holds for a process instance: the order a Scenario run placed (§4.6).</summary>
+    public const string OrderKey = "order";
+
     private static readonly string[] TopKeys =
-        ["schemaVersion", "owner", "composeFiles", "services", "queues", "routes", "spans"];
+        ["schemaVersion", "owner", "composeFiles", "services", "queues", "routes", "spans", "processes"];
 
     // What Compose reads as a Compose file by its name (§4.5).
     private static readonly string[] ComposeExtensions = [".yml", ".yaml"];
@@ -87,6 +116,8 @@ public static partial class AdopterManifest
     private static readonly string[] RouteKeys = ["method", "prefix", "policy", "owner"];
 
     private static readonly string[] SpanKeys = ["messageUrn", "service", "label", "why"];
+
+    private static readonly string[] ProcessKeys = ["name", "service", "read", "key", "owner"];
 
     // The methods an OpenAPI document names, as the gateway's route table spells them.
     private static readonly string[] Methods = ["GET", "PUT", "POST", "DELETE", "OPTIONS", "HEAD", "PATCH"];
@@ -162,13 +193,16 @@ public static partial class AdopterManifest
             List<PlatformQueue> queues = Rows(top, "queues", MaxQueues, QueueKeys, QueueOf, errors);
             List<(string?, string, string)> routes = Rows(top, "routes", MaxRoutes, RouteKeys, RouteOf, errors);
             List<SpanRow> spans = Rows(top, "spans", MaxSpans, SpanKeys, SpanOf, errors);
+            List<ManifestProcess> processes = Rows(top, "processes", MaxProcesses, ProcessKeys, ProcessOf, errors);
             Loopback(services, options, errors);
             Additive(services, errors);
             AdditiveQueues(queues, errors);
             AdditiveRoutes(routes, errors);
             AdditiveSpans(spans, errors);
+            AdditiveProcesses(processes, errors);
             Consistent(services, queues, routes, errors);
             ConsistentSpans(services, spans, errors);
+            ConsistentProcesses(services, processes, errors);
 
             return errors.Count == 0
                 ? new ManifestLoad(ManifestState.Loaded, path, services, queues, routes, [])
@@ -176,6 +210,7 @@ public static partial class AdopterManifest
                     ComposeFiles = composeFiles,
                     Spans = [.. spans.Select(s => SpanRecogniser.Consumes(
                         s.Urn, services.FirstOrDefault(v => v.Name == s.Service)?.SpanService, s.Label, s.Why))],
+                    Processes = processes,
                 }
                 : ManifestLoad.Refused(path, errors);
         }
@@ -430,6 +465,59 @@ public static partial class AdopterManifest
         return new SpanRow(urn ?? "", service, label ?? "", why ?? "");
     }
 
+    // §4.6 and §5.1: a process row. Its read is a path whose one braced segment is the whole segment {id}, and
+    // whose other segments are unreserved characters with no dot, so the path sent is the one named and climbs out
+    // of nothing.
+    private static ManifestProcess ProcessOf(Dictionary<string, JsonElement> fields, string where, List<string> errors)
+    {
+        string? name = Text(fields, "name", where, required: true, errors);
+        string? service = Text(fields, "service", where, required: true, errors);
+        string? read = Text(fields, "read", where, required: true, errors);
+        string? key = Text(fields, "key", where, required: true, errors);
+        string? owner = Text(fields, "owner", where, required: true, errors);
+
+        if (name is not null && !ProcessName().IsMatch(name))
+        {
+            errors.Add($"{where}.name '{name}' is not letters, digits, '.', '_' and '-'.");
+        }
+
+        if (key is not null && key != OrderKey)
+        {
+            errors.Add($"{where}.key '{key}' is not '{OrderKey}', the one id a screen holds for an instance.");
+        }
+
+        if (read is not null && ReadFault(read) is { } fault)
+        {
+            errors.Add($"{where}.read '{read}' {fault}.");
+        }
+
+        return new ManifestProcess(name ?? "", service ?? "", read ?? "", key ?? "", owner ?? "");
+
+        static string? ReadFault(string read)
+        {
+            if (!read.StartsWith('/'))
+            {
+                return "does not start with '/'";
+            }
+
+            if (read.IndexOfAny(['?', '#', '%']) >= 0)
+            {
+                return "has a query, a fragment or a percent sign";
+            }
+
+            string[] segments = read[1..].Split('/');
+
+            if (segments.Count(s => s == ManifestProcess.IdSegment) != 1)
+            {
+                return $"does not have exactly one whole segment {ManifestProcess.IdSegment}";
+            }
+
+            return segments.FirstOrDefault(s => s != ManifestProcess.IdSegment && !ReadSegment().IsMatch(s)) is { } bad
+                ? $"has the segment '{bad}', which is not letters, digits, '_', '~' and '-'"
+                : null;
+        }
+    }
+
     // §5.2 and §5.3: a URL names a loopback host as written, and no origin the host already reaches.
     private static void Loopback(List<PlatformService> services, AdminOptions options, List<string> errors)
     {
@@ -534,6 +622,43 @@ public static partial class AdopterManifest
             if (SpanRecogniser.PlatformLabels(span.Urn) || !seen.Add(span.Urn))
             {
                 errors.Add($"Span '{span.Urn}' is already the host's; a manifest adds span labels and changes none.");
+            }
+        }
+    }
+
+    // §5.4: a process name another row has is a clash. The platform's process is no row, so no platform name is
+    // checked.
+    private static void AdditiveProcesses(List<ManifestProcess> processes, List<string> errors)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+
+        foreach (ManifestProcess process in processes.Where(p => !seen.Add(p.Name)))
+        {
+            errors.Add($"Process '{process.Name}' is named twice; a manifest names each process once.");
+        }
+    }
+
+    // §5.5: a process's service is a manifest service with a url, and its read falls under that service's gateway
+    // prefix where it has one, so the gateway routes the read to that service and to no platform one.
+    private static void ConsistentProcesses(
+        List<PlatformService> services, List<ManifestProcess> processes, List<string> errors)
+    {
+        foreach (ManifestProcess process in processes)
+        {
+            if (services.FirstOrDefault(s => s.Name == process.Service) is not { } service)
+            {
+                errors.Add($"Process '{process.Name}' names the service '{process.Service}', "
+                    + "which is no service of this manifest.");
+            }
+            else if (service.Url is null)
+            {
+                errors.Add($"Process '{process.Name}' names the service '{process.Service}', "
+                    + "which has no url to send its read to.");
+            }
+            else if (service.GatewayPrefix is { } prefix && !GatewayRoutes.Matches(prefix, process.Read))
+            {
+                errors.Add($"Process '{process.Name}' read '{process.Read}' is not under "
+                    + $"'{service.Name}' gatewayPrefix '{prefix}'.");
             }
         }
     }
@@ -716,7 +841,8 @@ public static partial class AdopterManifest
                 load.Queues.Count,
                 load.Routes.Count,
                 load.Spans.Count,
-                load.ComposeFiles.Count);
+                load.ComposeFiles.Count,
+                load.Processes.Count);
         }
     }
 
@@ -728,15 +854,28 @@ public static partial class AdopterManifest
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "The service manifest {Path} added {Services} services, {Queues} queues, {Routes} routes, "
-            + "{Spans} span labels and {ComposeFiles} Compose files")]
+            + "{Spans} span labels, {ComposeFiles} Compose files and {Processes} processes")]
     private static partial void LogLoaded(
-        ILogger logger, string? path, int services, int queues, int routes, int spans, int composeFiles);
+        ILogger logger,
+        string? path,
+        int services,
+        int queues,
+        int routes,
+        int spans,
+        int composeFiles,
+        int processes);
 
     [GeneratedRegex(@"^[a-z][a-z0-9-]*\z")]
     private static partial Regex Identifier();
 
     [GeneratedRegex(@"^[A-Za-z0-9._:-]+\z")]
     private static partial Regex QueueName();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._-]+\z")]
+    private static partial Regex ProcessName();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_~-]+\z")]
+    private static partial Regex ReadSegment();
 
     // A span row as written; its service is a manifest service's name, not yet the service.name it stands for.
     private sealed record SpanRow(string Urn, string? Service, string Label, string Why);
