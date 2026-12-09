@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Admin.Host.Api;
+using Admin.Host.Stack;
 
 namespace Admin.Host.Config;
 
@@ -264,11 +266,18 @@ public static partial class AdopterManifest
         {
             HashSet<string> seen = [.. PlatformServices.All.Select(of).OfType<string>()];
 
+            // A name is also a probe row's and an operation group's, so the host's own rows and groups are taken.
+            if (field == "name")
+            {
+                seen.UnionWith(PlatformProbe.Surfaces.Select(s => s.Name));
+                seen.UnionWith(CuratedOperations.All(new AdminOptions()).Select(o => o.Source));
+            }
+
             foreach (string value in services.Select(of).OfType<string>())
             {
                 if (!seen.Add(value))
                 {
-                    errors.Add($"{field} '{value}' is already a service's; a manifest adds services and changes none.");
+                    errors.Add($"{field} '{value}' is already the host's; a manifest adds services and changes none.");
                 }
             }
         }
