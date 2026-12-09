@@ -724,12 +724,12 @@ manifest's `owner` and the scenario's.
 ## 7. Status
 
 `GET /api/manifest` answers `{ "state": "absent" | "loaded" | "refused",
-"path", "counts", "errors", "processes", "scenarios" }`: the counts per table
-for a loaded manifest, every failure of §5 for a refused one, a loaded one's
-processes, each with the URL its read is sent to, for the strip of §6.1, and
-a loaded one's scenarios for the library of §6.2: the manifest's `name`, and
-each scenario as §4.7 writes it with the failures §5.8 found in it, none for
-one that loads. The shell shows a refused manifest as one notice naming the
+"path", "counts", "errors", "processes", "name", "owner", "scenarios" }`: the
+counts per table for a loaded manifest, every failure of §5 for a refused one,
+a loaded one's processes, each with the URL its read is sent to, for the strip
+of §6.1, and what the library of §6.2 takes from a loaded one: the manifest's
+`name`, its `owner` for the note beside a chosen scenario, and each scenario as
+§4.7 writes it with the failures §5.8 found in it, none for one that loads. The shell shows a refused manifest as one notice naming the
 path and linking the read, and a loaded one with a refused scenario as one
 notice naming each such scenario; a loaded one with none is quiet.
 Nothing in the manifest is a secret, so the read holds the path and the
