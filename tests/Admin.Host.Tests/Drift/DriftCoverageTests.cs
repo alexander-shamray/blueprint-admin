@@ -29,6 +29,7 @@ public sealed class DriftCoverageTests
         ["src/Admin.Web/src/app/features/broker/widgets/dead-letter-results.ts"] = typeof(DeadLetterDriftTests),
         ["src/Admin.Host/Broker/PlatformQueues.cs"] = typeof(QueueDriftTests),
         ["src/Admin.Host/Config/AdminOptions.cs"] = typeof(ComposeDriftTests),
+        ["src/Admin.Host/Config/AdopterManifest.cs"] = typeof(ProcessStateDriftTests),
         ["src/Admin.Host/Api/SampleImage.cs"] = typeof(ObjectStoreDriftTests),
         ["src/Admin.Host/Fakes/FakeErasures.cs"] = typeof(ErasureHoldersDriftTests),
         ["src/Admin.Host/Fakes/FakeKeycloak.cs"] = typeof(LiteralDriftTests),
