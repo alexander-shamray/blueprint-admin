@@ -359,8 +359,12 @@ the platform's): a platform service's or a manifest service's alike.
   `RunLocallyExamples`, a manifest service's from its own document), with
   each `set` entry applied in order: `field`, a path into the body (below),
   set to `value`, a JSON string, number, boolean or null, or to `from`, the
-  name of a value an earlier step saved. An operation with no example takes
-  no `set`, and sends no body.
+  name of a value an earlier step saved. Where the operation carries a
+  `commandId` (`hasCommandId`), a fresh one is put in the body on every send
+  before `set` applies, as `withFreshCommandId` does for a platform step,
+  since the platform keys a command's idempotency on it and a second run
+  would otherwise replay the first. An operation with no example takes no
+  `set`, and sends no body.
 - `path` and `query` fill the operation's path and query parameters by name,
   each with a `value` or a `from`, as `set` does; a required path parameter
   left unfilled is the step's failure, never the placeholder sent as text.
