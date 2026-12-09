@@ -45,10 +45,9 @@ public sealed record TempoSpan(
 public sealed record TempoResult(bool Reachable, string? Error, IReadOnlyList<TempoSpan> Spans);
 
 /// <summary>
-/// One series of a Prometheus instant vector grouped by <c>service_name</c>. <paramref name="Value"/>
-/// is null where Prometheus answered a value that is not a finite number: <c>NaN</c> is what a ratio
-/// or a quantile over no requests comes back as. <paramref name="Lane"/> is the series' <c>lane</c> label,
-/// which the outbox panels group by, and null on a series without one.
+/// One series of a Prometheus instant vector grouped by <c>service_name</c>, and <c>lane</c> where it has one.
+/// <paramref name="Value"/> is null where Prometheus answered a value that is not a finite number: <c>NaN</c>
+/// is what a ratio or a quantile over no requests comes back as.
 /// </summary>
 public sealed record PrometheusSample(string Service, double? Value, string? Lane = null);
 

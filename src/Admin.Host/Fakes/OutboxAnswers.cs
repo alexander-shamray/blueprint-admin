@@ -1,22 +1,61 @@
+using System.Text.Json.Nodes;
+
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// What FakeGrafana answers each <see cref="Telemetry.OutboxSignals"/> query with, keyed by the field that holds the query,
-/// as <c>grafana-prometheus-golden-signals.json</c> is keyed by <see cref="Telemetry.GoldenSignals"/>'s. Written by hand in
-/// the shape <c>/api/v1/query</c> answers in, not recorded: no live outbox recording has been made. Inventory.Api holds an
-/// abandoned Broker row that keeps its lane's age up, Ordering.Api a short Local backlog, Payments.Api a delivery lag that
-/// is not a number, and Loyalty.Api stands for a service an adopter added, which no table of the console lists.
+/// FakeGrafana's answer to each <see cref="Telemetry.OutboxSignals"/> query, keyed by its field, in the shape
+/// <c>/api/v1/query</c> answers in. Written by hand: no live outbox has been recorded. Loyalty.Api stands for a
+/// service an adopter added, which no table of the console lists.
 /// </summary>
 internal static class OutboxAnswers
 {
-    public const string ByField =
-        """
+    private static readonly string[] Services = ["Catalog.Api", "Ordering.Api", "Inventory.Api", "Loyalty.Api"];
+
+    public static readonly string ByField = new JsonObject
+    {
+        // Inventory.Api's abandoned Broker row keeps its lane's age up; Ordering.Api has a short Local backlog.
+        ["PendingCount"] = PerLane(["0", "0"], ["0", "2"], ["3", "0"], ["1", "0"]),
+        ["AbandonedCount"] = PerLane(["0", "0"], ["0", "0"], ["1", "0"], ["0", "0"]),
+        ["BrokerOldestAge"] = PerService(Services.Zip<string, string>(["0", "0", "1820", "4.2"])),
+        ["LocalOldestAge"] = PerService(Services.Zip<string, string>(["0", "1.4", "0", "0"])),
+
+        // Notifications.Worker and Payments.Api only consume, and Payments' quantile is not a number.
+        ["DeliveryLagP95"] = PerService(
+        [
+            ("Inventory.Api", "0.09"),
+            ("Ordering.Api", "0.12"),
+            ("Notifications.Worker", "0.45"),
+            ("Payments.Api", "NaN"),
+            ("Loyalty.Api", "0.31"),
+        ]),
+    }.ToJsonString();
+
+    /// <summary>A Broker and a Local value for each of <see cref="Services"/>, in order.</summary>
+    private static JsonObject PerLane(params string[][] values) => Vector(
+        Services.Zip(values).SelectMany(s => new[]
         {
-        "PendingCount": {"status":"success","data":{"resultType":"vector","result":[{"metric":{"service_name":"Catalog.Api","lane":"Broker"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Catalog.Api","lane":"Local"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Ordering.Api","lane":"Broker"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Ordering.Api","lane":"Local"},"value":[1791051634.408,"2"]},{"metric":{"service_name":"Inventory.Api","lane":"Broker"},"value":[1791051634.408,"3"]},{"metric":{"service_name":"Inventory.Api","lane":"Local"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Loyalty.Api","lane":"Broker"},"value":[1791051634.408,"1"]},{"metric":{"service_name":"Loyalty.Api","lane":"Local"},"value":[1791051634.408,"0"]}]}},
-        "AbandonedCount": {"status":"success","data":{"resultType":"vector","result":[{"metric":{"service_name":"Catalog.Api","lane":"Broker"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Catalog.Api","lane":"Local"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Ordering.Api","lane":"Broker"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Ordering.Api","lane":"Local"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Inventory.Api","lane":"Broker"},"value":[1791051634.408,"1"]},{"metric":{"service_name":"Inventory.Api","lane":"Local"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Loyalty.Api","lane":"Broker"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Loyalty.Api","lane":"Local"},"value":[1791051634.408,"0"]}]}},
-        "BrokerOldestAge": {"status":"success","data":{"resultType":"vector","result":[{"metric":{"service_name":"Catalog.Api"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Ordering.Api"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Inventory.Api"},"value":[1791051634.408,"1820"]},{"metric":{"service_name":"Loyalty.Api"},"value":[1791051634.408,"4.2"]}]}},
-        "LocalOldestAge": {"status":"success","data":{"resultType":"vector","result":[{"metric":{"service_name":"Catalog.Api"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Ordering.Api"},"value":[1791051634.408,"1.4"]},{"metric":{"service_name":"Inventory.Api"},"value":[1791051634.408,"0"]},{"metric":{"service_name":"Loyalty.Api"},"value":[1791051634.408,"0"]}]}},
-        "DeliveryLagP95": {"status":"success","data":{"resultType":"vector","result":[{"metric":{"service_name":"Inventory.Api"},"value":[1791051634.408,"0.09"]},{"metric":{"service_name":"Ordering.Api"},"value":[1791051634.408,"0.12"]},{"metric":{"service_name":"Notifications.Worker"},"value":[1791051634.408,"0.45"]},{"metric":{"service_name":"Payments.Api"},"value":[1791051634.408,"NaN"]},{"metric":{"service_name":"Loyalty.Api"},"value":[1791051634.408,"0.31"]}]}}
+            Series(s.First, s.Second[0], "Broker"),
+            Series(s.First, s.Second[1], "Local"),
+        }));
+
+    private static JsonObject PerService(IEnumerable<(string Service, string Value)> values) =>
+        Vector(values.Select(v => Series(v.Service, v.Value, null)));
+
+    private static JsonObject Series(string service, string value, string? lane)
+    {
+        JsonObject metric = new() { ["service_name"] = service };
+
+        if (lane is not null)
+        {
+            metric["lane"] = lane;
         }
-        """;
+
+        return new JsonObject { ["metric"] = metric, ["value"] = new JsonArray(1791051634.408, value) };
+    }
+
+    private static JsonObject Vector(IEnumerable<JsonObject> series) => new()
+    {
+        ["status"] = "success",
+        ["data"] = new JsonObject { ["resultType"] = "vector", ["result"] = new JsonArray([.. series]) },
+    };
 }

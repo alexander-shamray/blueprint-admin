@@ -21,7 +21,8 @@ internal static class Dashboards
     /// <summary>A panel's query expressions, with <c>$service</c> at "All".</summary>
     public static string[] Expressions(JsonElement panel) =>
         [.. panel.GetProperty("targets").EnumerateArray()
-            .Select(t => t.GetProperty("expr").GetString()!.Replace("$service", AllServices, StringComparison.Ordinal))];
+            .Select(t => t.GetProperty("expr").GetString()!)
+            .Select(e => e.Replace("$service", AllServices, StringComparison.Ordinal))];
 
     private static void Walk(JsonElement panels, List<JsonElement> found)
     {
