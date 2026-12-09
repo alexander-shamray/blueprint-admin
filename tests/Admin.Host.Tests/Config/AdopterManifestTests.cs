@@ -110,7 +110,7 @@ public sealed class AdopterManifestTests : IDisposable
     public void Every_failure_is_collected_so_one_refusal_names_them_all()
     {
         JsonObject manifest = Loyalty();
-        manifest["schemaVersion"] = 2;
+        manifest["schemaVersion"] = 3;
         Service(manifest)["name"] = "catalog";
         Service(manifest, 1)["colour"] = "blue";
 
@@ -125,7 +125,7 @@ public sealed class AdopterManifestTests : IDisposable
         ErrorOf("""{"schemaVersion":1,"owner":"a","owner":"b"}""").ShouldContain("twice");
 
         JsonObject version = Loyalty();
-        version["schemaVersion"] = 2;
+        version["schemaVersion"] = 3;
         ShouldRefuse(version, "schemaVersion");
 
         JsonObject unknown = Loyalty();
