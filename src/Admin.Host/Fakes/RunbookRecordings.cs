@@ -4,11 +4,11 @@ namespace Admin.Host.Fakes;
 
 /// <summary>
 /// The game day (run-locally.md, "Game day") in FakePlatform mode. <see cref="Catalogue"/> is entries of
-/// <c>game_day.py --list --json</c> as the backend printed it at the commit the drift pin names, one for each confirmation the
-/// tool names (<c>none</c>, <c>confirm</c>, a runbook with two phases, <c>typed</c>) and one runbook with no script. The runbook
-/// texts are three of the backend's <c>docs/runbooks/</c> files as they stood on 2026-10-17. A cause puts its alert in
-/// <see cref="FakeStack.CausedAlerts"/>, which <see cref="FakeGrafana.Rules"/> answers firing, and a restore takes it back: the
-/// tool waits for the alert on a stack and the fake answers at once.
+/// <c>game_day.py --list --json</c> as the backend printed it at the commit the drift pin names, one for each
+/// confirmation the tool names (<c>none</c>, <c>confirm</c>, a runbook with two phases, <c>typed</c>) and one runbook
+/// with no script. The runbook texts are three of the backend's <c>docs/runbooks/</c> files as they stood on
+/// 2026-10-17. A cause puts its alert in <see cref="FakeStack.CausedAlerts"/>, which <see cref="FakeGrafana.Rules"/>
+/// answers firing, and a restore takes it back: the tool waits for the alert on a stack and the fake answers at once.
 /// </summary>
 public static class RunbookRecordings
 {

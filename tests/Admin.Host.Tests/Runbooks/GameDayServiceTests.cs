@@ -31,7 +31,11 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         RunbookCatalogue catalogue = GameDayService.Parse(RunbookRecordings.Catalogue.Split('\n'));
 
         catalogue.Error.ShouldBeNull();
-        catalogue.Runbooks.Select(r => r.Runbook).ShouldBe(["contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue", "stuck-saga"]);
+        catalogue.Runbooks.Select(r => r.Runbook).ShouldBe(
+            [
+                "contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue",
+                "stuck-saga"
+            ]);
         catalogue.Runbooks.Single(r => r.Runbook == "contact-refused").Phases.Single().ConfirmWith.ShouldBe("contact-refused");
         catalogue.Runbooks.Single(r => r.Runbook == "outbox-growth").Phases.Single().ConfirmWith.ShouldBe(GameDayService.CauseConfirm);
         catalogue.Runbooks.Single(r => r.Runbook == "error-rate").Phases.Select(p => p.Alert).ShouldBe(["ErrorRateGateway", "ErrorRateService"]);
