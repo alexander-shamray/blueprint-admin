@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { exhaustMap, firstValueFrom, lastValueFrom, takeUntil, takeWhile, tap, timer } from 'rxjs';
+import { exhaustMap, firstValueFrom, lastValueFrom, takeUntil, takeWhile, tap, timeout, timer } from 'rxjs';
 import {
   ApiOperation,
   Identity,
@@ -265,8 +265,8 @@ export class ScenarioWaits {
 
   /**
    * The saga's own word on the order, read straight after the BFF's so the strip can set the two side by side. It
-   * belongs to no step: a read that fails leaves no mark on one, and the strip says so instead. Null where the catalog
-   * has no such read. A token the proxy refused is unreadable too, since the BFF's read just used the same grant.
+   * belongs to no step: a read that fails, or is unanswered after a poll interval, leaves no mark on one, and the strip
+   * says so instead. Null where the catalog has no such read. A token the proxy refused is unreadable too.
    */
   private async readSaga(
     read: ApiOperation | undefined,
@@ -279,7 +279,9 @@ export class ScenarioWaits {
     const url = buildUrl(read.url, { [read.pathParameters[0]?.name ?? 'id']: orderId }, {});
     try {
       const result = await firstValueFrom(
-        this.calls.host.proxy({ method: read.method, url, headers: {}, body: null, identity, correlationId }),
+        this.calls.host
+          .proxy({ method: read.method, url, headers: {}, body: null, identity, correlationId })
+          .pipe(timeout(DRAIN_POLL_MS)),
       );
       return result.outcome === 'responded'
         ? sagaWord(result.status, result.body)
@@ -291,8 +293,8 @@ export class ScenarioWaits {
 
   /**
    * A manifest process's word on the run's order (adopter manifest design §6.1): one `GET` of its read with `{id}`
-   * filled, sent as the run sends and under the watch's correlation id, read whether or not the catalog holds the
-   * saga's read. Like the saga's, it belongs to no step, so a read that fails is said on the strip and fails nothing.
+   * filled, as the run sends and under the watch's id, with or without the saga's read. Like the saga's, it belongs to
+   * no step and gets one poll interval, so a read that fails or hangs is said on the strip and fails or delays nothing.
    */
   private async readProcess(
     process: ManifestProcess,
@@ -304,7 +306,9 @@ export class ScenarioWaits {
     const url = buildUrl(process.url, { id: orderId }, {});
     try {
       const result = await firstValueFrom(
-        this.calls.host.proxy({ method: 'GET', url, headers: {}, body: null, identity, correlationId }),
+        this.calls.host
+          .proxy({ method: 'GET', url, headers: {}, body: null, identity, correlationId })
+          .pipe(timeout(DRAIN_POLL_MS)),
       );
       return read(
         result.outcome === 'responded'

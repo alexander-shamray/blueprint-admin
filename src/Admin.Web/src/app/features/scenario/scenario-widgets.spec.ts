@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, Subject, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import {
   ApiCatalogView,
@@ -771,6 +771,35 @@ describe('ScenarioWidget', () => {
         // The expiry read answered for the award process: not its own, so not a state.
         { kind: 'unreadable', status: 200, named: 'points-award' },
       ]);
+    });
+
+    it('gives a read that never answers one poll interval, so it holds the order watch up no longer', async () => {
+      host.manifest.mockReturnValue(of(manifestWith([award, expiry])));
+      host.proxy.mockImplementation((request: ProxyRequest) => {
+        if (request.url.endsWith('/award')) return NEVER;
+        return of(
+          request.url.endsWith(`/expiries/${orderId}`)
+            ? responded(404, '', request.correlationId ?? '')
+            : platform(request),
+        );
+      });
+      vi.useFakeTimers();
+      try {
+        const page = render().componentInstance.runner;
+        const run = page.run();
+
+        // Three order reads, each passing at once, each waiting out one hung process read.
+        await vi.advanceTimersByTimeAsync(3 * DRAIN_POLL_MS);
+        await run;
+
+        expect(page.steps().every((s) => s.state === 'ok')).toBe(true);
+        expect(page.strip()!.processes.map((p) => p.word)).toEqual([
+          { kind: 'unreadable', status: null },
+          { kind: 'none' },
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('sends no process read and shows no process table with no manifest, or one with no processes', async () => {
