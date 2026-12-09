@@ -133,7 +133,8 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
         stack.QueueOf("loyalty-order-events_error")!.Consumer.ShouldBe("Loyalty's points on paid orders");
         stack.QueueOf("loyalty-order-events_skipped")!.Service.ShouldBe("points");
         StackServices.Platform.QueueOf("loyalty-order-events").ShouldBeNull();
-        stack.QueuesOf(stack.All.Single(s => s.Name == "points")).Select(q => q.Name).ShouldBe(["loyalty-order-events"]);
+        stack.QueuesOf(stack.All.Single(s => s.Name == "points")).Select(q => q.Name)
+            .ShouldBe(["loyalty-order-events"]);
         stack.QueuesOf(stack.All.Single(s => s.Name == "loyalty")).ShouldBeEmpty();
         stack.QueuesOf(PlatformServices.All.Single(s => s.Name == "ordering")).ShouldNotContain(q => q.Service != null);
     }
@@ -173,7 +174,13 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
         JsonArray rows = [];
         for (int i = 0; i <= AdopterManifest.MaxQueues; i++)
         {
-            rows.Add(new JsonObject { ["name"] = $"q{i}", ["consumer"] = "c", ["service"] = "points", ["owner"] = "o" });
+            rows.Add(new JsonObject
+            {
+                ["name"] = $"q{i}",
+                ["consumer"] = "c",
+                ["service"] = "points",
+                ["owner"] = "o",
+            });
         }
 
         many["queues"] = rows;
@@ -265,7 +272,8 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
             """,{"name":"ordering-commands_error","messages":1}""",
             "]");
         IOptions<AdminOptions> options = Options.Create(new AdminOptions());
-        BrokerService broker = new(new ComposeService(runner, Paths, time), options, new StackServices(Read(Loyalty())));
+        StackServices stack = new(Read(Loyalty()));
+        BrokerService broker = new(new ComposeService(runner, Paths, time), options, stack);
 
         QueuesView view = await broker.QueuesAsync(TestContext.Current.CancellationToken);
 
@@ -302,14 +310,15 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
             .ShouldBe(queues);
         view.Disagreements.ShouldContain(
             "loyalty-order-events is in the service manifest's queue table but the broker does not list it.");
-        view.Disagreements.ShouldNotContain(d => d.StartsWith("loyalty-order-events_skipped", StringComparison.Ordinal));
+        view.Disagreements
+            .ShouldNotContain(d => d.StartsWith("loyalty-order-events_skipped", StringComparison.Ordinal));
         view.Disagreements.ShouldNotContain(d => d.Contains("/api/v1/loyalty/", StringComparison.Ordinal));
     }
 
     [Fact]
     public void The_fakes_list_an_empty_row_per_manifest_queue()
     {
-        IReadOnlyList<string> lines = FakePlatformScripts.QueueLines(new StackServices(Read(Loyalty())).Manifest.Queues);
+        IReadOnlyList<string> lines = FakePlatformScripts.QueueLines(Read(Loyalty()).Queues);
 
         lines[^1].ShouldBe("]");
         lines[^2].ShouldBe(""",{"name":"loyalty-order-events","messages":0}""");
