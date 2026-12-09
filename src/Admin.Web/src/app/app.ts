@@ -15,7 +15,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { catchError, of } from 'rxjs';
 import { AssistantPanel } from './assistant/assistant-panel';
 import { AssistantService } from './assistant/assistant-service';
-import { HostClient, WORKSPACE_EXPORT_URL } from './core/host/host-client';
+import { HostClient, MANIFEST_URL, WORKSPACE_EXPORT_URL } from './core/host/host-client';
 import { LanguageService } from './core/i18n/language-service';
 import { THEME_CHOICES, ThemeService } from './core/theme/theme-service';
 import { CommandPalette } from './shared/command-palette/command-palette';
@@ -91,6 +91,9 @@ export class App {
   readonly pendingImport = signal<{ name: string; document: unknown } | null>(null);
   /** On error, fall back to undefined so the shell (nav, router outlet) still renders without the backend-dir hint. */
   readonly config = toSignal(this.host.config().pipe(catchError(() => of(undefined))));
+  /** A refused adopter manifest is one notice naming its path and linking the read; a loaded or absent one is quiet. */
+  readonly manifest = toSignal(this.host.manifest().pipe(catchError(() => of(undefined))));
+  readonly manifestUrl = MANIFEST_URL;
 
   constructor() {
     this.workspace.load();

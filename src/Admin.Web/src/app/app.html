@@ -161,6 +161,18 @@
     }
   </mat-button-toggle-group>
 </mat-toolbar>
+@if (manifest(); as m) {
+  @if (m.state === 'refused') {
+    <div class="notice error manifest-refused" role="alert">
+      <span i18n
+        >The service manifest {{ m.path }} was refused, so the console shows the platform's services alone.</span
+      >
+      <a [href]="manifestUrl" target="_blank" rel="noopener" i18n="opens the read that lists each check it failed"
+        >Why it was refused</a
+      >
+    </div>
+  }
+}
 @if (pendingImport(); as pending) {
   <div class="notice warn" role="alert">
     <span i18n>Replace every page and widget with the ones in "{{ pending.name }}"? What is saved now is lost.</span>

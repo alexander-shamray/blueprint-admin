@@ -58,7 +58,7 @@ const stack = {
     reachable: true,
     error: null,
     services: [
-      { service: 'gateway', state: 'running', health: 'healthy', exitCode: 0, publishedPorts: [5000] },
+      { service: 'gateway', state: 'running', health: 'healthy', exitCode: 0, publishedPorts: [5000], name: 'gateway' },
       { service: 'catalog-migrator', state: 'exited', health: null, exitCode: 0, publishedPorts: [] },
     ],
   },
@@ -314,7 +314,7 @@ describe('StackWidgets', () => {
     vi.useRealTimers();
   });
 
-  it('lists services with state, health and ports, and the reachability strip', async () => {
+  it('lists services with their names, state, health and ports, and the reachability strip', async () => {
     const fixture = TestBed.createComponent(StackWidgets);
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(0);
@@ -322,8 +322,8 @@ describe('StackWidgets', () => {
 
     const rows = Array.from(fixture.nativeElement.querySelectorAll('table.services tbody tr')) as HTMLElement[];
     expect(rows.map((r) => r.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'gateway running healthy 5000',
-      'catalog-migrator exited — —',
+      'gateway gateway running healthy 5000',
+      'catalog-migrator — exited — —',
     ]);
     expect(fixture.nativeElement.querySelector('.reachability')?.textContent).toContain('gateway');
   });

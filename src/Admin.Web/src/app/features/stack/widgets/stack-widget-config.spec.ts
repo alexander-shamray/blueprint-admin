@@ -96,7 +96,7 @@ describe('a Stack widget with a config', () => {
 
   it('lists only the Compose services it names, and every one for none', async () => {
     const named = await render(ComposeServicesWidget, { services: ['sql'] });
-    expect(named('table.services tbody tr')).toEqual(['sql running healthy 1433']);
+    expect(named('table.services tbody tr')).toEqual(['sql — running healthy 1433']);
 
     const every = await render(ComposeServicesWidget, { services: [] });
     expect(every('table.services tbody tr').map((r) => r.split(' ')[0])).toEqual(['gateway', 'sql']);
