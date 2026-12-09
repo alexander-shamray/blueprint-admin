@@ -1,9 +1,10 @@
 # Adopter's service manifest: the services a stack adds, as data
 
 Status: approved direction (#1098), 2026-12-09; this note fixes the contract.
-Built in part (#1099, #1100, #1101): the services, queues and routes and
-their load checks; the Compose files of §4.5 in every Compose line's `-f`
-list, with their checks and Compose's own of the model they make (§5.7);
+Built (#1099, #1100, #1101, #1102): the services, queues, routes and span
+labels and their load checks; the Compose files of §4.5 in every Compose
+line's `-f` list, with their checks and Compose's own of the model they make
+(§5.7);
 the readiness probe, health operations, API catalogue, proxy allow-list,
 platform map, Stack screen's `ps` row names and assistant's
 platform reads taking the services; the Broker screen's consumers, the
@@ -11,9 +12,9 @@ platform map's routes, queues and disagreements, the API catalogue's policies
 and the Trace screen's crossed queues taking the queues and routes, a
 document's operations sent to the service's own `url` when it has no
 `gatewayPrefix`; the fakes' `ps` row per service and empty queue row per
-queue; §7's read and the shell's notice; and §11's readers test for those
-three tables, which the span table joins when its merge is built. A manifest
-with span rows is refused until those are built. Builds on the console design
+queue; the Trace screen's timeline taking the span labels, between the
+platform's labelled rows and its generic ones (§6); §7's read and the shell's
+notice; and §11's readers test for all four tables. Builds on the console design
 (`2026-09-14-blueprint-admin-design.md`, "the spec" below) and the widget
 workspace (`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10
 says what it changes in either; the PR that lands this note amends them in the
