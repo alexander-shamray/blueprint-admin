@@ -14,9 +14,9 @@ document's operations sent to the service's own `url` when it has no
 `gatewayPrefix`; the fakes' `ps` row per service and empty queue row per
 queue; the Trace screen's timeline taking the span labels, between the
 platform's labelled rows and its generic ones (§6); §7's read and the shell's
-notice; and §11's readers test for all four tables. Designed and not yet
-built (#1102): the process table of §4.6, its checks, and the Scenario
-screen's process strip that reads it (§6). Builds on the console design
+notice; §11's readers test for all four tables; and the process table of §4.6,
+its checks, the fakes' 404 to each read, and the Scenario screen's process
+strip that reads it (§6.1). Builds on the console design
 (`2026-09-14-blueprint-admin-design.md`, "the spec" below) and the widget
 workspace (`2026-10-21-widget-workspace-design.md`, "the workspace note"). §10
 says what it changes in either; the PR that lands this note amends them in the
@@ -419,7 +419,9 @@ running side lacks (spec §5.15): said, not resolved.
 
 ### 6.1 The process strip
 
-Not built (#1102); this is its contract. Beside the saga's column on the
+Built (#1102): the rows reach the SPA in §7's read, each with the URL of its
+read, and sit in the Saga strip widget below the saga's column; the Scenario
+export carries them (§12). Beside the saga's column on the
 Scenario screen, one row per manifest process whose `key` the run holds,
 which for `order` is every run that has placed an order. Each poll of a watch
 (spec §5.13's order read) reads each process too, whether or not the catalog
@@ -452,8 +454,9 @@ saga ends in, and a manifest row names no state a process ends in (§4.6).
 ## 7. Status
 
 `GET /api/manifest` answers `{ "state": "absent" | "loaded" | "refused",
-"path", "counts", "errors" }`: the counts per table for a loaded manifest, and
-every failure of §5 for a refused one. The shell shows a refused manifest as
+"path", "counts", "errors", "processes" }`: the counts per table for a loaded
+manifest, every failure of §5 for a refused one, and a loaded one's processes,
+each with the URL its read is sent to, for the strip of §6.1. The shell shows a refused manifest as
 one notice naming the path and linking the read; a loaded one is quiet.
 Nothing in the manifest is a secret, so the read holds the path and the
 failures whole.
@@ -521,10 +524,9 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
   out: no deployment, login, listener or credential store, and no edit to a
   sibling.
 
-The spec's §5.1 table and §5.10 endpoint list gain `Admin:ServiceManifest`
-and `GET /api/manifest` in the change that builds them, not here: until then
-the code has neither. So does the spec's §5.13 the process strip (§6.1), in
-the change that builds it.
+The spec's §5.1 table and §5.10 endpoint list gained `Admin:ServiceManifest`
+and `GET /api/manifest` in the change that built them, and its §5.13 the
+process strip (§6.1) in the change that built that.
 
 ## 11. Testing
 

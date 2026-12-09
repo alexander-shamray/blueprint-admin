@@ -62,7 +62,8 @@ its status line says). Where `Admin:ServiceManifest` names a
 manifest that passes that note's §5, the services, queues, gateway routes and
 span labels it adds join the tables below and their owners in code, after the
 platform's rows (the span labels after its labelled rows, that note's §6) and
-never in their place: each such service is listed and mapped, each with a URL
+never in their place, and the processes it names are read on the Scenario
+screen beside the saga (§5.13): each such service is listed and mapped, each with a URL
 probed and proxied, every URL it adds is loopback, and none of them
 is started or stopped by a command of its own, since the manifest adds no
 command to §2.1: the Compose files it names join the `-f` list of every
@@ -1026,7 +1027,7 @@ All under `/api`, JSON, loopback only.
 | `GET /identity/users`, `POST /identity/token`, `POST /identity/clock` | §5.6 |
 | `GET /catalog/operations`, `POST /catalog/reload` | §5.7 |
 | `POST /catalog/baseline/{service}` | makes that service's last fetched document its baseline, then reloads; 404 for a name the catalog has not fetched |
-| `GET /manifest` | what became of `Admin:ServiceManifest` at start (adopter manifest design §7): `{ state, path, counts, errors }`, `state` one of `absent`, `loaded` or `refused`, the rows per table a loaded one added, and every check a refused one failed. The shell shows a refused one as one notice naming the path and linking this read |
+| `GET /manifest` | what became of `Admin:ServiceManifest` at start (adopter manifest design §7): `{ state, path, counts, errors, processes }`, `state` one of `absent`, `loaded` or `refused`, the rows per table a loaded one added, every check a refused one failed, and a loaded one's processes, each with the URL its read is sent to (§5.13). The shell shows a refused one as one notice naming the path and linking this read |
 | `POST /proxy` | §5.7 |
 | `POST /product-images/upload` | body `{ uploadUrl, headers }`; §5.7's `PUT` of the sample image, in the proxy's result shape; 400 for a URL that is not the configured object store |
 | `GET /trace/{correlationId}?window=15m` | §5.9. `window` is `90s`/`15m`/`2h` bounded to `[1m, 24h]`, default `15m`; a window outside it, and an id outside the backend's adoptable alphabet (the id reaches a LogQL string, so this is the injection boundary), are 400 problem details. |
@@ -1173,6 +1174,27 @@ delivered and one that stops at despatched; the stall mark is covered there too,
 by holding the order read at confirmed with a route and running the page's clock
 forward, since no fake saga stands still for `STALL_AFTER_MS` of its own accord,
 and `sagaStrip`'s unit tests hold its edges.
+
+**The process strip (#1102).** Below the saga's column, one row per process a
+loaded manifest names (the manifest note §4.6, §6.1), each keyed by the run's
+order id. The SPA learns them from `GET /manifest`'s `processes`, each with the
+URL of its read: through the gateway under its service's `gatewayPrefix`, or on
+its service's own `url` where it has none. Each poll of a watch reads each process
+beside the saga's read, whether or not the catalog holds that: one `GET` with
+`{id}` filled, sent as the identity the run sends as and under the step's
+correlation id, and belonging to no step, as the saga's read is. A row shows
+what the read answered in blueprint-backend's `ProcessState` shape (ADR-277),
+read by `processWord` in `scenario-processes.ts`: `state`, `since` (the
+platform's clock; a null one is said as unknown) and `waitsFor`, the codes as the
+service wrote them; a 404 is *no instance kept*; an answer for another process, a
+body not of that shape, a refusal (passed through as answered) or any other
+failure is *unreadable*, never a state and never a failed run. No process is
+marked late: a state's limit is the adopter's, and the strip names the
+backend's `StuckProcess` rule over `business.process.overdue` as where to look.
+With no manifest, or one with no processes, the strip is absent. The export
+carries the rows. FakePlatform answers every process read 404 (the manifest note
+§8); the Playwright spec finds the fixture manifest's two processes on the
+manifest host, one answered by a route and one left to the fakes.
 
 **The export.** A finished run is one Markdown document for an issue. The page
 writes it from what it holds (`buildExport`: the transcript script from where the run
