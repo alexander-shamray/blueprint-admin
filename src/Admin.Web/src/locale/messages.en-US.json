@@ -625,7 +625,7 @@
     "5719190754205604037": "Exporting…",
     "3332917177525316331": "Export Markdown",
     "7339999466187670485": "Export failed: {$INTERPOLATION}",
-    "1115517405764983235": "\n    {$INTERPOLATION} Each step carries its own correlation id, so each call that leaves the console has its own\n    trace.\n  ",
+    "1056702262766989733": "\n    {$INTERPOLATION} Each call and wait carries its own correlation id, so each request that leaves the console has\n    its own trace.\n  ",
     "1419505872302493260": "\n    These steps are the adopter's, from the service manifest, not the platform's, and claim nothing of a platform\n    script: {$INTERPOLATION}.\n  ",
     "6587648275090622655": "\n    {$INTERPOLATION} As run-locally.md does it by hand: each step carries its own correlation id, so each call that\n    leaves the console has its own trace.\n  ",
     "4781345137733406754": "\n      Run causes these through the game day, as the Runbooks screen does, and restores each when the run ends, is\n      cancelled or fails:\n    ",
