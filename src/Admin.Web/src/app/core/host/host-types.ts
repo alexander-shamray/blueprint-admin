@@ -28,6 +28,17 @@ export interface ServiceStatus {
   publishedPorts: number[];
   /** The Compose files its container was created from, by name; null when `ps` printed no labels. */
   configFiles?: string[] | null;
+  /** The console's name for the service whose Compose service this is, platform's or manifest's; null for none. */
+  name?: string | null;
+}
+
+/** What became of the adopter's service manifest at start (adopter manifest design §7). */
+export interface ManifestView {
+  state: 'absent' | 'loaded' | 'refused';
+  path: string | null;
+  counts: { services: number; queues: number; routes: number; spans: number };
+  /** Every check a refused manifest failed. */
+  errors: string[];
 }
 
 export interface ComposeStatus {
