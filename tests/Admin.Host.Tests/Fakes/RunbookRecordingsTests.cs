@@ -85,7 +85,8 @@ public sealed class RunbookRecordingsTests
         stack.Cause(alerts);
 
         using HttpResponseMessage response = FakeGrafana.Rules(stack);
-        using JsonDocument rules = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        using JsonDocument rules = JsonDocument.Parse(body);
         string[] firing = [.. rules.RootElement.GetProperty("data").GetProperty("groups").EnumerateArray()
             .SelectMany(g => g.GetProperty("rules").EnumerateArray())
             .Where(r => r.GetProperty("state").GetString() == "firing")
