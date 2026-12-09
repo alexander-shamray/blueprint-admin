@@ -63,6 +63,7 @@ tools/token-usage/         Transcript report for the token plan
 | Which files are managed | `.harness/manifest.json`; `.harness/config.json`'s `local` list names what stays here |
 | Ports, sibling dirs, FakePlatform | `AdminOptions.cs` |
 | Which services the platform has, and what hangs from each | `PlatformServices.All` in `src/Admin.Host/Config/PlatformServices.cs` |
+| An adopter's manifest: its checks, and the service list with its rows merged | `AdopterManifest` and `StackServices` in `src/Admin.Host/Config/` |
 | SPA dev server and `/api` proxy | `src/Admin.Web/angular.json`, `proxy.conf.json` |
 | Compose service list | backend `deploy/compose/` |
 | Fake recordings | `src/Admin.Host/Fakes/` |
