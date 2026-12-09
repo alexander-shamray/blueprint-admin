@@ -1,12 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json;
-using Admin.Host.Config;
 using Admin.Host.Telemetry;
 using Admin.Host.Tests.TestSupport;
-using Microsoft.Extensions.Options;
 using Shouldly;
+using static Admin.Host.Tests.Telemetry.PrometheusScript;
 
 namespace Admin.Host.Tests.Telemetry;
 
@@ -14,40 +12,18 @@ public sealed class OutboxSignalsTests(AdminHostFactory factory) : IClassFixture
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private const string Datasources = """[{"uid":"loki","type":"loki"},{"uid":"tempo","type":"tempo"},{"uid":"prometheus","type":"prometheus"}]""";
-
-    private static HttpResponseMessage FakeJson(string json) => new(HttpStatusCode.OK)
-    {
-        Content = new StringContent(json, Encoding.UTF8, "application/json"),
-    };
-
-    private static string Vector(params string[] series) =>
-        $$$"""{"status":"success","data":{"resultType":"vector","result":[{{{string.Join(',', series)}}}]}}""";
-
-    private static string Series(string service, string value) =>
-        $$$"""{"metric":{"service_name":"{{{service}}}"},"value":[1789532580,"{{{value}}}"]}""";
-
-    private static string Series(string service, string lane, string value) =>
-        $$$"""{"metric":{"service_name":"{{{service}}}","lane":"{{{lane}}}"},"value":[1789532580,"{{{value}}}"]}""";
-
     private static OutboxSignalsService Service(Func<string, HttpResponseMessage> prometheus) =>
-        new(new GrafanaClient(
-            new HttpClient(new ScriptedHandler(request => request.RequestUri!.AbsolutePath == "/api/datasources"
-                ? FakeJson(Datasources)
-                : prometheus(Uri.UnescapeDataString(request.RequestUri!.Query["?query=".Length..])))),
-            Options.Create(new AdminOptions())));
-
-    /// <summary>Each query named answers its vector; any other answers an empty one, as Prometheus does for no series.</summary>
-    private static Func<string, HttpResponseMessage> Answering(Dictionary<string, string> vectors) =>
-        promQl => FakeJson(vectors.GetValueOrDefault(promQl) ?? Vector());
+        new(Grafana(prometheus));
 
     [Fact]
     public async Task Each_lane_takes_its_age_panel_and_its_own_depth_series()
     {
         OutboxSignalsService outbox = Service(Answering(new()
         {
-            [OutboxSignals.PendingCount] = Vector(Series("Ordering.Api", "Broker", "3"), Series("Ordering.Api", "Local", "2")),
-            [OutboxSignals.AbandonedCount] = Vector(Series("Ordering.Api", "Broker", "1"), Series("Ordering.Api", "Local", "0")),
+            [OutboxSignals.PendingCount] =
+                Vector(Laned("Ordering.Api", "Broker", "3"), Laned("Ordering.Api", "Local", "2")),
+            [OutboxSignals.AbandonedCount] =
+                Vector(Laned("Ordering.Api", "Broker", "1"), Laned("Ordering.Api", "Local", "0")),
             [OutboxSignals.BrokerOldestAge] = Vector(Series("Ordering.Api", "120")),
             [OutboxSignals.LocalOldestAge] = Vector(Series("Ordering.Api", "1.5")),
             [OutboxSignals.DeliveryLagP95] = Vector(Series("Ordering.Api", "0.2")),
@@ -59,7 +35,8 @@ public sealed class OutboxSignalsTests(AdminHostFactory factory) : IClassFixture
         ServiceOutbox ordering = view.Services.ShouldHaveSingleItem();
         ordering.Service.ShouldBe("Ordering.Api");
         ordering.DeliveryLagP95Seconds.ShouldBe(0.2);
-        ordering.Lanes.ShouldBe([new OutboxLaneSignals("Broker", 120, 3, 1), new OutboxLaneSignals("Local", 1.5, 2, 0)]);
+        ordering.Lanes.ShouldBe(
+            [new OutboxLaneSignals("Broker", 120, 3, 1), new OutboxLaneSignals("Local", 1.5, 2, 0)]);
     }
 
     [Fact]
@@ -67,7 +44,7 @@ public sealed class OutboxSignalsTests(AdminHostFactory factory) : IClassFixture
     {
         OutboxSignalsService outbox = Service(Answering(new()
         {
-            [OutboxSignals.PendingCount] = Vector(Series("Loyalty.Api", "Broker", "4")),
+            [OutboxSignals.PendingCount] = Vector(Laned("Loyalty.Api", "Broker", "4")),
             [OutboxSignals.BrokerOldestAge] = Vector(Series("Loyalty.Api", "9")),
         }));
 
@@ -84,7 +61,8 @@ public sealed class OutboxSignalsTests(AdminHostFactory factory) : IClassFixture
     {
         OutboxSignalsService outbox = Service(Answering(new()
         {
-            [OutboxSignals.DeliveryLagP95] = Vector(Series("Notifications.Worker", "0.45"), Series("Payments.Api", "NaN")),
+            [OutboxSignals.DeliveryLagP95] =
+                Vector(Series("Notifications.Worker", "0.45"), Series("Payments.Api", "NaN")),
         }));
 
         OutboxView view = await outbox.ReadAsync(Token);
@@ -100,7 +78,7 @@ public sealed class OutboxSignalsTests(AdminHostFactory factory) : IClassFixture
     {
         OutboxSignalsService outbox = Service(promQl => promQl == failing
             ? new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("upstream down") }
-            : FakeJson(Vector(Series("Catalog.Api", "Broker", "1"))));
+            : FakeJson(Vector(Laned("Catalog.Api", "Broker", "1"))));
 
         OutboxView view = await outbox.ReadAsync(Token);
 
