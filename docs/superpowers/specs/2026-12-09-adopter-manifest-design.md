@@ -358,8 +358,8 @@ the code has neither.
   is reached), and `GatewayRoutes.PolicyFor` answers every platform path as
   it did.
 - A test whose subject is the readers, not what they found: outside the
-  merge and the drift tests, no code names the four compiled-in arrays, so a
-  new reader cannot skip the manifest silently.
+  merge, the load checks of §5 and the drift tests, no code names the four
+  compiled-in arrays, so a new reader cannot skip the manifest silently.
 - The Playwright smoke runs the fakes with a fixture manifest and finds its
   service on the Stack screen and the platform map.
 
