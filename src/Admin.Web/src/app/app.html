@@ -171,6 +171,15 @@
         >Why it was refused</a
       >
     </div>
+  } @else if (refusedScenarios().length > 0) {
+    <div class="notice error manifest-scenarios-refused" role="alert">
+      <span i18n
+        >The service manifest {{ m.path }} has scenarios that cannot be run: {{ refusedScenarios().join(', ') }}.</span
+      >
+      <a [href]="manifestUrl" target="_blank" rel="noopener" i18n="opens the read that lists each check it failed"
+        >Why they cannot</a
+      >
+    </div>
   }
 }
 @if (pendingImport(); as pending) {

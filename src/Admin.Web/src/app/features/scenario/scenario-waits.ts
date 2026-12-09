@@ -219,10 +219,7 @@ export class ScenarioWaits {
           this.readSaga(sagaRead, orderId, identity, correlationId),
           Promise.all(this.processes.map((p) => this.readProcess(p, orderId, identity, correlationId))),
         ]);
-        this.sagaReads.update((all) => [
-          ...all.slice(-(SAGA_READS_KEPT - 1)),
-          { readAt, status: order.status, asOf: order.asOf, timeline: order.timeline, saga, processes },
-        ]);
+        this.keepRead({ readAt, status: order.status, asOf: order.asOf, timeline: order.timeline, saga, processes });
         if (this.calls.cancelled) return false;
 
         const v = verdict(key, order);
@@ -263,12 +260,17 @@ export class ScenarioWaits {
     }
   }
 
+  /** One order read for the strip, the oldest dropped past the cap. */
+  keepRead(read: SagaRead): void {
+    this.sagaReads.update((all) => [...all.slice(-(SAGA_READS_KEPT - 1)), read]);
+  }
+
   /**
    * The saga's own word on the order, read straight after the BFF's so the strip can set the two side by side. It
    * belongs to no step: a read that fails, or is unanswered after a poll interval, leaves no mark on one, and the strip
    * says so instead. Null where the catalog has no such read. A token the proxy refused is unreadable too.
    */
-  private async readSaga(
+  async readSaga(
     read: ApiOperation | undefined,
     orderId: string,
     identity: Identity,
@@ -296,7 +298,7 @@ export class ScenarioWaits {
    * run sends and under the watch's id. Like the saga's, it belongs to no step: a read that fails or hangs is said on
    * the strip, fails nothing, and holds a poll up by one interval at most.
    */
-  private async readProcess(
+  async readProcess(
     process: ManifestProcess,
     orderId: string,
     identity: Identity,

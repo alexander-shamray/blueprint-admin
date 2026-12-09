@@ -31,11 +31,17 @@ export interface ExportInput {
   /** The broker's queues at the drain step, and when the export was made; null where there was no read. */
   queuesBefore: QueuesView | null;
   queuesAfter: QueuesView | null;
+  /**
+   * A manifest scenario's run (adopter manifest design §6.2): whose steps they are, from the manifest's `owner` and the
+   * scenario's, and whether it saved an order, without which it has no strip. Absent for a platform script.
+   */
+  scenario?: { owner: string; savesOrder: boolean };
 }
 
 /** The `mail` step's own count, as the page said it, or the line that says the script does not count one. */
 function mailSection(steps: readonly StepView[]): string[] {
-  const step = steps.find((s) => s.key === 'mail');
+  // A manifest scenario's step named `mail` is not the platform's count: a scenario never has one (§4.7).
+  const step = steps.find((s) => s.key === 'mail' && !s.kind);
   if (!step) return [MAIL_OMITTED];
   // A step that never ran has no count; its detail is the run's reason for stopping, not the sink's answer.
   return step.state === 'skipped' || step.state === 'pending'
@@ -100,8 +106,10 @@ function stepsSection(steps: readonly StepView[]): string[] {
   return lines;
 }
 
-function sagaSection(strip: SagaStrip | null): string[] {
+function sagaSection(strip: SagaStrip | null, savesOrder = true): string[] {
   const lines = ['## The order, as the platform reported it', ''];
+  if (strip === null && !savesOrder)
+    return [...lines, 'Omitted: this scenario saves no order, so it has no strip (adopter manifest design §4.7).'];
   if (strip === null) return [...lines, 'No order read was made, so there is no state to report.'];
   lines.push(
     `The last read answered \`${strip.status}\` at ${clock(strip.readAt)} on the console's clock, the BFF knowing it as of ${strip.asOf}; ${strip.reads} read${strip.reads === 1 ? '' : 's'} in all. This is the last state read, not the order's state now.`,
@@ -199,6 +207,9 @@ export function buildExport(input: ExportInput): string {
     `# Scenario run ${input.run}: ${input.title}`,
     '',
     `- Run as: ${input.username}`,
+    ...(input.scenario
+      ? [`- Steps: the adopter's, from the service manifest, not the platform's (${input.scenario.owner})`]
+      : []),
     `- Exported: ${input.exportedAt}`,
     `- Outcome: ${outcome(input.steps)}`,
     '',
@@ -216,7 +227,7 @@ export function buildExport(input: ExportInput): string {
     '',
     ...stepsSection(input.steps),
     '',
-    ...sagaSection(input.strip),
+    ...sagaSection(input.strip, input.scenario?.savesOrder ?? true),
     '',
     '## Correlation ids',
     '',

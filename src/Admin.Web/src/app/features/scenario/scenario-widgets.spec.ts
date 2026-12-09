@@ -27,6 +27,7 @@ import {
   REVIEW_POLL_MS,
   REVIEW_WATCH_MS,
   SCRIPTS,
+  ScriptKey,
 } from './scenario-run';
 import { Component } from '@angular/core';
 
@@ -66,9 +67,12 @@ function manifestWith(processes: ManifestProcess[]): ManifestView {
   return {
     state: processes.length === 0 ? 'absent' : 'loaded',
     path: processes.length === 0 ? null : 'C:/stack/console-manifest.json',
-    counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: processes.length },
+    counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: processes.length, scenarios: 0 },
     errors: [],
     processes,
+    name: null,
+    owner: null,
+    scenarios: [],
   };
 }
 
@@ -411,7 +415,7 @@ describe('ScenarioWidget', () => {
     const page = fixture.componentInstance.runner;
     const pick = page.pick.bind(page);
     page.pick = (key) => {
-      sinkMail = SCRIPTS[key].mail ?? DELIVERED_MAIL;
+      sinkMail = SCRIPTS[key as ScriptKey]?.mail ?? DELIVERED_MAIL;
       pick(key);
     };
     return fixture;

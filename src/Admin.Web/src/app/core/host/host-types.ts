@@ -36,12 +36,63 @@ export interface ServiceStatus {
 export interface ManifestView {
   state: 'absent' | 'loaded' | 'refused';
   path: string | null;
-  counts: { services: number; queues: number; routes: number; spans: number; processes: number };
+  counts: { services: number; queues: number; routes: number; spans: number; processes: number; scenarios: number };
   /** Every check a refused manifest failed. */
   errors: string[];
   /** A loaded manifest's processes, which the Scenario screen's process strip reads (§6.1); empty otherwise. */
   processes: ManifestProcess[];
+  /** The manifest's own name, which marks its scenarios in the library (§6.2); null at schemaVersion 1. */
+  name: string | null;
+  /** A loaded manifest's own `owner`, which the page names beside a chosen scenario (§6.2); null otherwise. */
+  owner: string | null;
+  /** A loaded manifest's scenarios, each as the manifest writes it (§4.7); empty otherwise. */
+  scenarios: ManifestScenario[];
 }
+
+/**
+ * A manifest scenario as the host gives it (adopter manifest design §4.7, §7): its fields as written, `steps` the array as
+ * written, and every failure the host's load checks (§5.8) found in it. One with no `errors` can be run; one with any
+ * cannot, and its fields may be missing or of any shape.
+ */
+export interface ManifestScenario {
+  name: string | null;
+  title: string | null;
+  intro: string | null;
+  owner: string | null;
+  steps: ScenarioStepSpec[] | null;
+  errors: string[];
+}
+
+/** A value a step sends: a literal, or the name of one an earlier step saved (§4.7). */
+export type ScenarioValue = { value: string | number | boolean | null } | { from: string };
+
+/** The fields a `call` and an operation `wait` share (§4.7). */
+export interface ScenarioOperationSpec {
+  operation: string;
+  as?: string;
+  path?: Record<string, ScenarioValue>;
+  query?: Record<string, ScenarioValue>;
+  expect?: number;
+}
+
+/** One step of a scenario, of the four kinds §4.7 names; the host's checks hold a runnable one to these shapes. */
+export type ScenarioStepSpec =
+  | ({
+      id: string;
+      kind: 'call';
+      set?: ({ field: string } & ScenarioValue)[];
+      save?: Record<string, string>;
+    } & ScenarioOperationSpec)
+  | { id: string; kind: 'wait'; process: string; state: string; within: number }
+  | ({
+      id: string;
+      kind: 'wait';
+      field: string;
+      equals: string | number | boolean | null;
+      within: number;
+    } & ScenarioOperationSpec)
+  | { id: string; kind: 'cause'; runbook: string; phase?: string; within: number }
+  | { id: string; kind: 'restore'; runbook: string; within: number };
 
 /** A manifest process as the host gives it: `url` is its read's, with the one segment `{id}` still to fill (§4.6). */
 export interface ManifestProcess {

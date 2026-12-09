@@ -7,20 +7,14 @@ import { RunningWork } from '../../workspace/running-work';
 import { UUID } from '../api/api-client';
 import { buildUrl, withFreshCommandId } from '../api/request-builder';
 import { hasField, hasShippingPostalCode, withField, withProductId, withShippingPostalCode } from './scenario-bodies';
-import { ScenarioCalls, describe, initialSteps } from './scenario-calls';
+import { ScenarioCalls, describe } from './scenario-calls';
 import { TraceRead, buildExport } from './scenario-export';
 import { checkThumbnail, uploadImage } from './scenario-image';
 import { ScenarioLease } from './scenario-lease';
-import {
-  SCRIPTS,
-  SCRIPT_KEYS,
-  ScenarioOperations,
-  Script,
-  ScriptKey,
-  StepKey,
-  resolveOperations,
-  stepCorrelationId,
-} from './scenario-run';
+import { ScenarioLibrary } from './scenario-library';
+import { RunnableScenario } from './scenario-manifest';
+import { ManifestScenarioRun } from './scenario-manifest-run';
+import { SCRIPTS, ScenarioOperations, Script, ScriptKey, StepKey, stepCorrelationId } from './scenario-run';
 import { sagaStrip } from './scenario-saga';
 import { isAlreadyShipped } from './scenario-verdicts';
 import { ScenarioWaits } from './scenario-waits';
@@ -45,15 +39,25 @@ export class ScenarioRunner {
   private readonly calls = new ScenarioCalls(this.host);
   private readonly waits = new ScenarioWaits(this.calls);
   private readonly lease = new ScenarioLease(this.calls);
+  private readonly manifestRun = new ManifestScenarioRun(this.calls, this.waits, () => this.uuid());
 
   /** Set while Cancel is going, so a second press does nothing and the button says so. */
   readonly cancelling = signal(false);
 
   readonly identity = inject(IdentityState);
-  readonly scripts = SCRIPT_KEYS.map((key) => ({ key, title: SCRIPTS[key].title }));
-  readonly script = signal<ScriptKey>('deliver');
-  readonly intro = computed(() => SCRIPTS[this.script()].intro);
+  private readonly library = new ScenarioLibrary(this.host);
+  /** The adopter's manifest as the host read it, whose scenarios the library lists after the platform's scripts (§6.2). */
+  readonly manifest = this.library.manifest;
+  /** The library: the platform's scripts, then the manifest's scenarios, a refused one with its failures (§6.2). */
+  readonly scripts = this.library.entries;
+  readonly script = this.library.script;
+  readonly scenario = this.library.scenario;
+  readonly intro = computed(() => this.scenario()?.intro ?? this.library.platformScript()?.intro ?? '');
   readonly catalog = signal<ApiCatalogView | null>(null);
+  readonly runbooks = this.library.runbooks;
+  readonly confirmations = this.library.confirmations;
+  readonly causes = this.library.causes;
+  readonly confirmed = this.library.confirmed;
   /** The manifest's processes keyed by an order, which each of a run's order reads reads too. */
   readonly processes = signal<ManifestProcess[]>([]);
   readonly error = signal<string | null>(null);
@@ -67,7 +71,9 @@ export class ScenarioRunner {
   readonly exportError = signal<string | null>(null);
   /** True once a run has ended, so there is a finished run to write up. */
   readonly finished = signal(false);
-  private exportedScript: ScriptKey = 'deliver';
+  private exportedScript = 'deliver';
+  /** The manifest scenario the last run took, for the export; null when it was a platform script. */
+  private exportedScenario: RunnableScenario | null = null;
   private exportedUser = '';
   /** The transcript's highest sequence when the run began, so the export carries the run's lines and not the session's; null where it could not be read. */
   private transcriptAfter: number | null = null;
@@ -76,7 +82,12 @@ export class ScenarioRunner {
 
   readonly resolved = computed(() => {
     const view = this.catalog();
-    return view ? resolveOperations(view, SCRIPTS[this.script()]) : null;
+    return view
+      ? this.library.resolve(
+          view,
+          this.identity.users().map((u) => u.username),
+        )
+      : null;
   });
 
   /** Who the run sends as: a realm user, since publishing, ordering and cancelling each need a permission. */
@@ -87,9 +98,14 @@ export class ScenarioRunner {
   });
 
   /** What Run will change in the stack and for how long; empty for a script that changes nothing. */
-  readonly leaseNote = computed(() => this.lease.note(SCRIPTS[this.script()]));
+  readonly leaseNote = computed(() => {
+    const script = this.library.platformScript();
+    return script ? this.lease.note(script) : '';
+  });
 
-  readonly canRun = computed(() => !this.running() && this.resolved()?.operations != null && this.runAs() !== '');
+  readonly canRun = computed(
+    () => !this.running() && this.resolved()?.operations != null && this.runAs() !== '' && this.confirmed(),
+  );
 
   /** One line for the polite live region, so a screen reader hears each step start and the run end. */
   readonly announcement = computed(() => {
@@ -135,8 +151,14 @@ export class ScenarioRunner {
     });
     // The processes a run's order keys (adopter manifest design §6.1); with none, or no answer, the strip is absent.
     this.host.manifest().subscribe({
-      next: (view) => this.processes.set(view.processes.filter((p) => p.key === 'order')),
-      error: () => this.processes.set([]),
+      next: (view) => {
+        this.library.setManifest(view);
+        this.processes.set(view.processes.filter((p) => p.key === 'order'));
+      },
+      error: () => {
+        this.library.setManifest(null);
+        this.processes.set([]);
+      },
     });
   }
 
@@ -154,7 +176,8 @@ export class ScenarioRunner {
       // Everything the report says of the run is read before the first await: Run stays enabled while exporting, and a run
       // started meanwhile resets these fields.
       const steps = this.steps();
-      const title = SCRIPTS[this.exportedScript].title;
+      const scenario = this.exportedScenario;
+      const title = scenario ? this.library.titleOf(scenario.key) : SCRIPTS[this.exportedScript as ScriptKey].title;
       const username = this.exportedUser;
       const strip = this.strip();
       const queuesBefore = this.waits.queuesBefore;
@@ -179,6 +202,12 @@ export class ScenarioRunner {
         traces: read,
         queuesBefore,
         queuesAfter,
+        scenario: scenario
+          ? {
+              owner: scenario.owner,
+              savesOrder: scenario.steps.some((s) => s.kind === 'call' && 'order' in (s.save ?? {})),
+            }
+          : undefined,
       });
       const scrubbed = await firstValueFrom(this.host.scenarioExport(markdown));
       this.download(`scenario-${run}.md`, scrubbed);
@@ -209,10 +238,11 @@ export class ScenarioRunner {
   }
 
   /** A script picked between runs shows its own steps; the last run's results go with the old one. */
-  pick(script: ScriptKey): void {
+  pick(script: string): void {
     if (this.running() || script === this.script()) return;
     this.script.set(script);
-    this.steps.set(initialSteps(script));
+    this.confirmations.set({});
+    this.steps.set(this.library.stepsOf(script));
     this.runId.set(null);
     this.projection.set(null);
     this.waits.sagaReads.set([]);
@@ -226,6 +256,7 @@ export class ScenarioRunner {
    */
   reload(): void {
     this.identity.load();
+    if ((this.manifest()?.scenarios.length ?? 0) > 0) this.library.loadRunbooks();
     this.host.reloadOperations().subscribe({
       next: (view) => {
         this.error.set(null);
@@ -241,6 +272,10 @@ export class ScenarioRunner {
     if (!operations || !username || this.running()) return;
 
     const script = this.script();
+    const scenario = this.scenario();
+    // A confirmation answers one Run: taken here, and cleared so the next Run asks again.
+    const confirmations = this.confirmations();
+    this.confirmations.set({});
     const run = this.uuid().slice(0, 8);
     const identity: Identity = { username, password: null };
     this.runId.set(run);
@@ -254,16 +289,23 @@ export class ScenarioRunner {
     this.finished.set(false);
     this.exportError.set(null);
     this.exportedScript = script;
+    this.exportedScenario = scenario;
     this.exportedUser = username;
     this.transcriptAfter = await this.transcriptMark();
-    this.steps.set(initialSteps(script));
+    this.steps.set(this.library.stepsOf(script));
 
     try {
-      await this.runSteps(SCRIPTS[script], operations, run, identity);
+      if (scenario) {
+        const catalog = this.catalog();
+        const resolved = operations as Record<string, ApiOperation>;
+        await this.manifestRun.run({ scenario, operations: resolved, run, identity, confirmations, catalog });
+      } else {
+        await this.runSteps(SCRIPTS[script as ScriptKey], operations as ScenarioOperations, run, identity);
+      }
     } finally {
       // Whatever ended the steps, a change to the stack is undone before the run is over: the `restore` step does not wait
-      // for the steps before it to have succeeded, and Cancel does not stop it.
-      await this.lease.restore(SCRIPTS[script]);
+      // for the steps before it to have succeeded, and Cancel does not stop it. A scenario's restores are its own steps.
+      if (!scenario) await this.lease.restore(SCRIPTS[script as ScriptKey]);
       const why = this.calls.cancelled
         ? $localize`The run was cancelled.`
         : $localize`An earlier step did not succeed.`;
