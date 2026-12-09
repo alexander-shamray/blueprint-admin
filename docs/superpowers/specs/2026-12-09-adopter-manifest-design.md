@@ -253,8 +253,9 @@ service.
   between two manifest rows. Manifest routes are placed after the platform's,
   so with no overlap the first-match order (`GatewayRoutes.PolicyFor`) gives
   every platform path the policy it has today.
-- A span `messageUrn` that a platform row matches, or that another row has,
-  is a clash.
+- A span `messageUrn` that a labelled platform row (a step row of
+  `SpanRecogniser.Table`) matches for any platform service, or that another
+  row has, is a clash.
 
 ### 5.5 Consistent
 
@@ -307,8 +308,8 @@ reader at run time takes the merged view. The span table is the one
 exception to that order: it is first-match, and its generic rows decide any
 `process` span, so a manifest's span rows sit after the platform's labelled
 consume rows and before its generic ones, where the platform's own labels
-still match first (§5.4 keeps a manifest URN off every platform row). Built once, it is never written
-again.
+still match first (§5.4 keeps a manifest URN off every labelled platform
+row). Built once, it is never written again.
 
 What a manifest row gets, by the reader that enumerates it today (spec §5.1,
 §5.5, §5.9, §5.15):
