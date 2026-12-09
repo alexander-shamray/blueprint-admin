@@ -13,8 +13,15 @@ namespace Admin.Host.Trace;
 /// every consume, saga step and later handover. The terminal <see cref="TraceEventKind.Queued"/> event
 /// is the broker as of now: the depth of each queue the timeline crossed and anything parked beside it.
 /// </summary>
-public sealed class EventTraceService(GrafanaClient grafana, BrokerService broker, IOptions<AdminOptions> options, TimeProvider time)
+public sealed class EventTraceService(
+    GrafanaClient grafana,
+    BrokerService broker,
+    IOptions<AdminOptions> options,
+    TimeProvider time,
+    StackServices? services = null)
 {
+    private readonly StackServices stack = services ?? StackServices.Platform;
+
     /// <summary>A correlation id reused across many requests must not turn one screen into a hundred Tempo fetches.</summary>
     public const int MaxTraces = 10;
 
@@ -113,7 +120,8 @@ public sealed class EventTraceService(GrafanaClient grafana, BrokerService broke
 
         // Appended after the sort, never sorted into the middle: it is the end of what this id can see.
         bool handedToTheBroker = ordered.Any(e => e.Kind is TraceEventKind.Outbox or TraceEventKind.Publish);
-        string[] crossed = Crossed(traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans));
+        string[] crossed = Crossed(
+            traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans), stack.Queues);
         bool consumed = traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans).Any(SpanRecogniser.IsConsumeSide);
         ordered.Add(new TraceEvent(snapshotAt, "broker", BrokerService.Service, TraceEventKind.Queued, QueuedSummary(queues, crossed, handedToTheBroker, consumed), null, null));
 
@@ -165,15 +173,15 @@ public sealed class EventTraceService(GrafanaClient grafana, BrokerService broke
             || level.Equals("Fatal", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// The platform queues the timeline's spans name, in <see cref="PlatformQueues.Table"/>'s order. A span's
-    /// destination may be an exchange, and only a name the table holds is a queue this console knows. The projection
-    /// queue is left out even when a span named it, because the snapshot always shows it first.
+    /// The queues the timeline's spans name, in <see cref="StackServices.Queues"/>' order. A span's destination may be
+    /// an exchange, and only a name the table holds is a queue this console knows. The projection queue is left out
+    /// even when a span named it, because the snapshot always shows it first.
     /// </summary>
-    internal static string[] Crossed(IEnumerable<TempoSpan> spans)
+    internal static string[] Crossed(IEnumerable<TempoSpan> spans, IEnumerable<PlatformQueue> table)
     {
         HashSet<string> named = [.. spans.Select(SpanRecogniser.Queue).OfType<string>()];
 
-        return [.. PlatformQueues.Table.Select(q => q.Name).Where(q => q != PlatformQueues.Projection && named.Contains(q))];
+        return [.. table.Select(q => q.Name).Where(q => q != PlatformQueues.Projection && named.Contains(q))];
     }
 
     /// <summary>

@@ -10,8 +10,11 @@ namespace Admin.Host.Broker;
 /// The four broker inspections run-locally.md gives, through rabbitmqctl inside the Compose rabbitmq
 /// container (spec §5.5): the management UI on 15672 has no login, so the console does not use it.
 /// </summary>
-public sealed class BrokerService(ComposeService compose, IOptions<AdminOptions> options)
+public sealed class BrokerService(
+    ComposeService compose, IOptions<AdminOptions> options, StackServices? services = null)
 {
+    private readonly StackServices stack = services ?? StackServices.Platform;
+
     /// <summary>The Compose service, owned by blueprint-backend deploy/compose/infrastructure.yml.</summary>
     public const string Service = "rabbitmq";
 
@@ -34,16 +37,23 @@ public sealed class BrokerService(ComposeService compose, IOptions<AdminOptions>
         return new QueuesView(true, null, queues, IsDrained(queues, PlatformQueues.Projection));
     }
 
+    /// <summary>
+    /// A parked queue's runbook is the backend's, so a manifest queue's twin links none: the adopter's runbooks have no
+    /// address here (adopter manifest design §6).
+    /// </summary>
     private BrokerQueue Describe(string name, long? messages)
     {
         ParkedKind? kind = ParkedQueues.KindOf(name);
+        PlatformQueue? row = stack.QueueOf(name);
 
         return new BrokerQueue(
             name,
             messages,
-            PlatformQueues.ConsumerOf(name),
+            row?.Consumer,
             kind?.Name,
-            kind is null ? null : $"{options.Value.BackendRunbooksUrl.TrimEnd('/')}/{kind.Runbook}");
+            kind is null || row?.Service is not null
+                ? null
+                : $"{options.Value.BackendRunbooksUrl.TrimEnd('/')}/{kind.Runbook}");
     }
 
     public async Task<ExchangesView> ExchangesAsync(CancellationToken cancellationToken)

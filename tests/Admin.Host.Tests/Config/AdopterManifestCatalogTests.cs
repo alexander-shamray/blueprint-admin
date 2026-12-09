@@ -33,7 +33,8 @@ public sealed class AdopterManifestCatalogTests : IDisposable
         using JsonDocument document = JsonDocument.Parse(Document);
 
         ApiOperation get = OpenApiReader
-            .Read("loyalty", document.RootElement, "http://localhost:5000", "http://localhost:5110/")
+            .Read(
+                "loyalty", document.RootElement, "http://localhost:5000", StackServices.Platform, "http://localhost:5110/")
             .ShouldHaveSingleItem();
 
         get.Url.ShouldBe("http://localhost:5110/v1/orders/{id}");

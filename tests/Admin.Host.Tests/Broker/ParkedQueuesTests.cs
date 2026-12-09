@@ -1,4 +1,5 @@
 using Admin.Host.Broker;
+using Admin.Host.Config;
 using Shouldly;
 
 namespace Admin.Host.Tests.Broker;
@@ -32,7 +33,7 @@ public sealed class ParkedQueuesTests
     [InlineData("not-a-platform-queue_skipped", null)]
     public void A_parked_queue_has_its_endpoints_consumer(string queue, string? consumer)
     {
-        PlatformQueues.ConsumerOf(queue).ShouldBe(consumer);
+        StackServices.Platform.QueueOf(queue)?.Consumer.ShouldBe(consumer);
     }
 
     [Fact]
