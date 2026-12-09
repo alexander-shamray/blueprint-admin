@@ -3,7 +3,8 @@
 Status: approved direction (#1098), 2026-12-09; this note fixes the contract.
 Built in part (#1099): the services, their load checks, and the readiness
 probe, health operations, API catalogue, proxy allow-list and assistant's
-platform reads taking them; a manifest with queue, route or span rows is
+platform reads taking them, a document's operations sent to the service's own
+`url` until its routes are read; a manifest with queue, route or span rows is
 refused until those are built, and so is a service's `gatewayPrefix`, which
 §5.5 ties to a route. Builds on the console design
 (`2026-09-14-blueprint-admin-design.md`, "the spec" below) and the widget
