@@ -169,8 +169,8 @@ Confirm button then shown beside it sends it; one it lists as `typed` takes the
 runbook's name typed, as the
 wipe takes `down -v`. The job's output names the alert a cause or restore
 awaits, from the tool's own lines, and counts down the listing's window for it.
-Against FakePlatform four runbooks are listed and a cause fires its alert in
-the alert read until Undo. Spec §5.14 has the rest.
+Against FakePlatform the runbooks `RunbookRecordings` replays are listed and a
+cause fires its alert in the alert read until Undo. Spec §5.14 has the rest.
 The Mail page lists what Notifications sent, newest first, as the mail sink
 (Mailpit) holds it: when, to whom, the subject, and the message's
 `X-Correlation-Id` as a link into its Trace timeline; a correlation id typed
