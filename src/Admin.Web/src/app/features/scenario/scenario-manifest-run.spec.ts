@@ -410,4 +410,33 @@ describe('ManifestScenarioRun', () => {
     expect(stateOf(r)).toEqual(['lag:ok', 'unlag:failed', 'after:pending']);
     expect(sent).toEqual([]);
   });
+
+  it('sends no read after a Cancel pressed while the strip was reading, and sends a null as as the run', async () => {
+    let r: ReturnType<typeof runner> | null = null;
+    const { host, sent } = stubHost((request) => {
+      if (request.url.endsWith('PlaceOrder')) return responded(201, orderId);
+      if (request.url.endsWith('/award')) r?.calls.cancel();
+      return responded(200, { points: 0 });
+    });
+    r = runner(host, [awardProcess]);
+
+    await start(
+      r,
+      scenario([
+        { id: 'place', kind: 'call', operation: 'ordering:PlaceOrder', as: null, save: { order: '' } },
+        {
+          id: 'points',
+          kind: 'wait',
+          operation: 'loyalty:GetAward',
+          path: { id: { from: 'order' } },
+          field: 'points',
+          equals: 20,
+          within: 60,
+        },
+      ]),
+    );
+
+    expect(sent[0].identity?.username).toBe('admin');
+    expect(sent.some((s) => s.url.endsWith('/points'))).toBe(false);
+  });
 });

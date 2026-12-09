@@ -91,9 +91,12 @@ export class ManifestScenarioRun {
     }
   }
 
-  /** The identity a step sends as: its `as`, a realm user the host holds the password of, or the run's own. */
-  private identityOf(as: string | undefined, input: ScenarioRunInput): Identity {
-    return as === undefined ? input.identity : { username: as, password: null };
+  /**
+   * The identity a step sends as: its `as`, a realm user the host holds the password of, or the run's own where it has
+   * none, a null `as` included, which the host's load checks read as absent.
+   */
+  private identityOf(as: string | null | undefined, input: ScenarioRunInput): Identity {
+    return as == null ? input.identity : { username: as, password: null };
   }
 
   /** The URL a step sends to, or the step's failure for a required path parameter left unfilled. */
@@ -270,6 +273,8 @@ export class ManifestScenarioRun {
 
     return this.calls.poll(step.id, this.timing(step, waiting), async (): Promise<PollVerdict | null> => {
       await this.strip(input, input.identity, correlationId);
+      // A Cancel while the strip's reads were out sends nothing more (§6.2).
+      if (this.calls.cancelled) return null;
       const result = await this.calls.exchange(step.id, operation.method, url, '', identity, correlationId, sent);
       if (result === null || this.calls.cancelled) return null;
       sent = true;
