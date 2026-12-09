@@ -33,6 +33,7 @@ export const COMPOSE_SERVICES = [
   'notifications-worker',
   'notifications-api',
   'push-simulator',
+  'sms-simulator',
   'privacy-migrator',
   'privacy-api',
   'object-store',

@@ -16,7 +16,6 @@ public static class WaitingAlerts
 {
     public static readonly WaitingAlert[] Table =
     [
-        new("StuckSaga", ["ordering_saga_oldest_unfinalised_age_seconds"]),
         new("OrdersAwaitingReview", ["ordering_order_reviews_oldest_age_seconds"]),
         new("CacheHitRatioCollapse", ["hybrid_cache_hits_total", "hybrid_cache_misses_total"]),
     ];

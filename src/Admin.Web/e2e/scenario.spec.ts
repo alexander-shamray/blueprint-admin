@@ -138,7 +138,7 @@ test('the in-transit script orders to SIM-TRANSIT and reads the order back despa
 });
 
 // The saga strip beside the steps (spec §5.13): the order's state as the BFF last read it, the time each transition took
-// from the platform's own stamps, and what it is: the last read, and the only stuck-saga detector a workstation has.
+// from the platform's own stamps, and what it is: the last read, which marks a stall long before any alert does.
 test('the saga strip follows a saga that advances to delivered and says it is the last read', async ({ page }) => {
   await page.goto('/scenario');
   await expect(page.locator('aside.saga .saga-none')).toBeVisible();
@@ -151,7 +151,7 @@ test('the saga strip follows a saga that advances to delivered and says it is th
   await expect(strip.locator('.transitions li').first()).toContainText('placed → confirmed:');
   await expect(strip.locator('.transitions li').last()).toContainText('dispatched → delivered:');
   await expect(strip.locator('.saga-read')).toContainText('Not reading now: this is the last state read');
-  await expect(strip.locator('.saga-caveat')).toContainText('only stuck-saga detector a workstation has');
+  await expect(strip.locator('.saga-caveat')).toContainText('marks a stall long before any alert does');
   await expect(strip.locator('.saga-stalled')).toHaveCount(0);
   // The saga's own word beside the buyer's (the fake's saga finalises at despatch, so it has no row by delivery): an agreeing pair.
   await expect(strip.locator('.saga-columns th[scope="col"]', { hasText: 'Saga (Ordering)' })).toBeVisible();
