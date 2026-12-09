@@ -214,10 +214,9 @@ export interface ScenarioResolution {
 }
 
 /**
- * What the load could not know, checked against the reads the page makes anyway (§5.8): each operation in the catalogue and
- * available, each `as` a realm user the host lists, each runbook and phase one the game day lists with a script, and each
- * `set` reaching into its operation's example. A scenario that fails one cannot start, with the reasons, as
- * `resolveOperations` says of a platform script.
+ * What the load could not know, checked against the page's own reads (§5.8): each operation in the catalogue and
+ * available, each `as` a listed realm user, each runbook and phase scripted on the game day, and each `set` reaching
+ * into its operation's example. One failing any cannot start, with the reasons, as `resolveOperations` says.
  */
 export function resolveScenario(
   scenario: RunnableScenario,
