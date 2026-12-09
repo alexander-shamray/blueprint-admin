@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures';
 import { MANIFEST_URL } from './hosts';
+import { answerProxiedGet } from './proxy-answer';
 
 // The fakes with the invented adopter's manifest (adopter manifest design §11): its service is on the Stack screen,
 // its ps row named and its readiness probed, and on the platform map with its route and queue, and its queue's consumer
@@ -52,32 +53,13 @@ test('a loaded manifest is quiet, and its service is on the Stack screen, the pl
 // The fakes answer every process read 404, no instance kept (§8), and invent no state, so the award process's state is
 // the route's, as the saga's disagreeing pair is; the refund process is left to the fakes.
 test('the Scenario screen reads each fixture process by the run order, beside the saga', async ({ page }) => {
-  await page.route('**/api/proxy', async (route) => {
-    const sent = route.request().postDataJSON() as { method?: string; url?: string; correlationId?: string };
-    const award = /\/api\/v1\/loyalty\/orders\/([0-9a-f-]{36})\/award$/.exec(sent.url ?? '');
-    if (sent.method === 'GET' && award) {
-      await route.fulfill({
-        json: {
-          outcome: 'responded',
-          status: 200,
-          headers: {},
-          body: JSON.stringify({
-            process: 'points-award',
-            id: award[1],
-            state: 'AwaitingLedger',
-            since: null,
-            waitsFor: ['ledger.posted'],
-          }),
-          bodyTruncated: false,
-          bodyError: null,
-          elapsedMs: 1,
-          correlationId: sent.correlationId ?? null,
-        },
-      });
-    } else {
-      await route.continue();
-    }
-  });
+  await answerProxiedGet(page, /\/api\/v1\/loyalty\/orders\/([0-9a-f-]{36})\/award$/, (award) => ({
+    process: 'points-award',
+    id: award[1],
+    state: 'AwaitingLedger',
+    since: null,
+    waitsFor: ['ledger.posted'],
+  }));
   await page.goto('/scenario');
   await page.getByRole('button', { name: 'Run' }).click();
 
