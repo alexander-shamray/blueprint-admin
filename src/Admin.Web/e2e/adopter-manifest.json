@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "owner": "an invented adopter, for the Playwright smoke (adopter manifest design §11)",
+  "services": [
+    {
+      "name": "loyalty",
+      "composeService": "loyalty-api",
+      "url": "http://localhost:5390",
+      "openApi": true,
+      "owner": "an invented adopter's deploy/compose/services/loyalty.yml"
+    }
+  ]
+}
