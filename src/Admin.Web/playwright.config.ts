@@ -1,5 +1,6 @@
+import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { OFF_PORT, OFF_URL } from './e2e/hosts';
+import { MANIFEST_PORT, MANIFEST_URL, OFF_PORT, OFF_URL } from './e2e/hosts';
 
 const url = 'http://127.0.0.1:5300';
 
@@ -30,6 +31,19 @@ export default defineConfig({
       command: `dotnet run --project ../Admin.Host --no-build -- --Admin:FakePlatform=true --Admin:Port=${OFF_PORT} --Admin:Assistant:Provider=off`,
       cwd: __dirname,
       url: `${OFF_URL}/api/config`,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+    },
+    {
+      // A third fake host with the invented adopter's manifest (adopter manifest design §11), for manifest.spec.ts. The
+      // path is absolute: a relative one resolves against the main checkout, as the clones do, not this worktree.
+      command: [
+        'dotnet run --project ../Admin.Host --no-build --',
+        `--Admin:FakePlatform=true --Admin:Port=${MANIFEST_PORT}`,
+        `--Admin:ServiceManifest=${resolve(__dirname, 'e2e', 'adopter-manifest.json')}`,
+      ].join(' '),
+      cwd: __dirname,
+      url: `${MANIFEST_URL}/api/config`,
       reuseExistingServer: !process.env['CI'],
       timeout: 120_000,
     },
