@@ -50,6 +50,17 @@ public sealed record ManifestLoad(
     /// process strip reads each (§6.1). The platform's own process is no row of it (§1).
     /// </summary>
     public IReadOnlyList<ManifestProcess> Processes { get; init; } = [];
+
+    /// <summary>The manifest's own name, which marks its scenarios in the library (adopter manifest design §4, §6.2).</summary>
+    public string? Name { get; init; }
+
+    /// <summary>Where in the adopter's stack the manifest is written down, which the page names beside a scenario (§6.2).</summary>
+    public string? Owner { get; init; }
+
+    /// <summary>
+    /// A loaded manifest's scenarios in its order (§4.7), each with what §5.8 found in it; a refused manifest has none.
+    /// </summary>
+    public IReadOnlyList<ManifestScenario> Scenarios { get; init; } = [];
 }
 
 /// <summary>
@@ -72,7 +83,8 @@ public sealed record ManifestProcess(string Name, string Service, string Read, s
 
 /// <summary>
 /// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues, routes,
-/// span labels and processes. Every failure is collected, and any one refuses the whole file. A queue's
+/// span labels, processes and scenarios. Every failure is collected, and any one refuses the whole file, but for one
+/// inside a scenario, which refuses that scenario (§5.8). A queue's
 /// <see cref="PlatformQueue.BackendSymbol"/> is its owner, which is in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
@@ -99,7 +111,10 @@ public static partial class AdopterManifest
     public const string OrderKey = "order";
 
     private static readonly string[] TopKeys =
-        ["schemaVersion", "owner", "composeFiles", "services", "queues", "routes", "spans", "processes"];
+        ["schemaVersion", "name", "owner", "composeFiles", "services", "queues", "routes", "spans", "processes", "scenarios"];
+
+    // What schemaVersion 2 adds, which a 1 may not hold (§4).
+    private static readonly string[] VersionTwoKeys = ["name", "scenarios"];
 
     // What Compose reads as a Compose file by its name (§4.5).
     private static readonly string[] ComposeExtensions = [".yml", ".yaml"];
@@ -187,7 +202,8 @@ public static partial class AdopterManifest
             }
 
             Dictionary<string, JsonElement> top = Fields(root, "The manifest", TopKeys, errors);
-            Header(top, errors);
+            string? name = Header(top, errors, out string? owner);
+            JsonElement? scenarios = ScenarioArray(top, errors);
             List<string> composeFiles = ComposeFilesOf(top, path, errors);
             List<PlatformService> services = Rows(top, "services", MaxServices, ServiceKeys, ServiceOf, errors);
             List<PlatformQueue> queues = Rows(top, "queues", MaxQueues, QueueKeys, QueueOf, errors);
@@ -211,24 +227,68 @@ public static partial class AdopterManifest
                     Spans = [.. spans.Select(s => SpanRecogniser.Consumes(
                         s.Urn, services.FirstOrDefault(v => v.Name == s.Service)?.SpanService, s.Label, s.Why))],
                     Processes = processes,
+                    Name = name,
+                    Owner = owner,
+                    Scenarios = scenarios is { } array ? ScenariosOf(array, processes) : [],
                 }
                 : ManifestLoad.Refused(path, errors);
         }
     }
 
-    // §5.1: the schema version and the owner.
-    private static void Header(Dictionary<string, JsonElement> top, List<string> errors)
+    // §4 and §5.1: the schema version, the owner, and at 2 the manifest's name; a 1 holds no name and no scenarios, so
+    // a manifest says which step kinds it was written for.
+    private static string? Header(Dictionary<string, JsonElement> top, List<string> errors, out string? owner)
     {
+        int number = 0;
+
         if (!top.TryGetValue("schemaVersion", out JsonElement version))
         {
             errors.Add("The manifest has no schemaVersion.");
         }
-        else if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int number) || number != 1)
+        else if (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out number) || number is not (1 or 2))
         {
-            errors.Add($"schemaVersion is {version.GetRawText()}; this console reads 1.");
+            errors.Add($"schemaVersion is {version.GetRawText()}; this console reads 1 and 2.");
         }
 
-        _ = Text(top, "owner", "The manifest", required: true, errors);
+        owner = Text(top, "owner", "The manifest", required: true, errors);
+
+        if (number == 1)
+        {
+            foreach (string key in VersionTwoKeys.Where(top.ContainsKey))
+            {
+                errors.Add($"The manifest holds {key}, which schemaVersion 1 does not; they come with 2.");
+            }
+
+            return null;
+        }
+
+        string? name = Text(top, "name", "The manifest", required: number == 2, errors);
+        IdentifierOnly(name, "The manifest's name", errors);
+
+        return name;
+    }
+
+    // §5.1: of the scenarios, the array and its bound alone; what each holds is §5.8's, read once the rest has passed.
+    private static JsonElement? ScenarioArray(Dictionary<string, JsonElement> top, List<string> errors)
+    {
+        if (!top.TryGetValue("scenarios", out JsonElement array))
+        {
+            return null;
+        }
+
+        if (array.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add("scenarios is not an array.");
+
+            return null;
+        }
+
+        if (array.GetArrayLength() > MaxScenarios)
+        {
+            errors.Add($"scenarios has {array.GetArrayLength()} rows; a manifest holds at most {MaxScenarios}.");
+        }
+
+        return array;
     }
 
     // §4.5 and §5.1: each file is relative to the manifest's directory and inside it, a Compose file by its name,
@@ -800,7 +860,12 @@ public static partial class AdopterManifest
     }
 
     private static string? Text(
-        Dictionary<string, JsonElement> fields, string key, string where, bool required, List<string> errors)
+        Dictionary<string, JsonElement> fields,
+        string key,
+        string where,
+        bool required,
+        List<string> errors,
+        int max = MaxString)
     {
         if (!fields.TryGetValue(key, out JsonElement value) || value.ValueKind == JsonValueKind.Null)
         {
@@ -821,9 +886,9 @@ public static partial class AdopterManifest
 
         string text = value.GetString()!;
 
-        if (text.Length is 0 or > MaxString)
+        if (text.Length == 0 || text.Length > max)
         {
-            errors.Add($"{where}.{key} is {text.Length} characters; it takes 1 to {MaxString}.");
+            errors.Add($"{where}.{key} is {text.Length} characters; it takes 1 to {max}.");
 
             return null;
         }
@@ -848,7 +913,13 @@ public static partial class AdopterManifest
                 load.Routes.Count,
                 load.Spans.Count,
                 load.ComposeFiles.Count,
-                load.Processes.Count);
+                load.Processes.Count,
+                load.Scenarios.Count);
+
+            foreach (ManifestScenario scenario in load.Scenarios.Where(s => s.Errors.Count > 0))
+            {
+                LogScenarioRefused(logger, load.Path, scenario.Name, string.Join(" ", scenario.Errors));
+            }
         }
     }
 
@@ -860,7 +931,7 @@ public static partial class AdopterManifest
     [LoggerMessage(
         Level = LogLevel.Information,
         Message = "The service manifest {Path} added {Services} services, {Queues} queues, {Routes} routes, "
-            + "{Spans} span labels, {ComposeFiles} Compose files and {Processes} processes")]
+            + "{Spans} span labels, {ComposeFiles} Compose files, {Processes} processes and {Scenarios} scenarios")]
     private static partial void LogLoaded(
         ILogger logger,
         string? path,
@@ -869,7 +940,13 @@ public static partial class AdopterManifest
         int routes,
         int spans,
         int composeFiles,
-        int processes);
+        int processes,
+        int scenarios);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The service manifest {Path} has the scenario {Scenario}, which cannot be run: {Errors}")]
+    private static partial void LogScenarioRefused(ILogger logger, string? path, string? scenario, string errors);
 
     [GeneratedRegex(@"^[a-z][a-z0-9-]*\z")]
     private static partial Regex Identifier();
