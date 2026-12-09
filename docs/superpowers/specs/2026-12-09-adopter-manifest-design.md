@@ -1,9 +1,11 @@
 # Adopter's service manifest: the services a stack adds, as data
 
 Status: approved direction (#1098), 2026-12-09; this note fixes the contract.
-Built in part (#1099, #1100): the services, queues and routes and their load
-checks; the readiness probe, health operations, API catalogue, proxy
-allow-list, platform map, Stack screen's `ps` row names and assistant's
+Built in part (#1099, #1100, #1101): the services, queues and routes and
+their load checks; the Compose files of §4.5 in every Compose line's `-f`
+list, with their checks and Compose's own of the model they make (§5.7);
+the readiness probe, health operations, API catalogue, proxy allow-list,
+platform map, Stack screen's `ps` row names and assistant's
 platform reads taking the services; the Broker screen's consumers, the
 platform map's routes, queues and disagreements, the API catalogue's policies
 and the Trace screen's crossed queues taking the queues and routes, a
@@ -58,10 +60,12 @@ the console is exactly what it is today.
 
 **Non-goals**
 
-- **A command.** The manifest names no Compose file, npm script, executable
-  or `run-locally.md` line, and adds no operation. Up, Down, logs and status
-  stay the spec §2.1 lines; a manifest service is only a further argument
-  to the ones that already take a service name (§6).
+- **A command.** The manifest names no npm script, executable or
+  `run-locally.md` line, and adds no operation. Up, Down, logs and status
+  stay the spec §2.1 lines; the Compose files a manifest names are only
+  further `-f` files on each of them (§4.5), the one part of a command line
+  a manifest changes, and a manifest service is only a further argument to
+  the ones that already take a service name (§6).
 - **Code.** No expression, template, regular expression or script: a span
   label is matched by one fixed data shape (§4.4), never a predicate.
 - Changing a platform row, removing one, or reordering the tables' platform
@@ -105,6 +109,7 @@ refusal, so a misspelt field fails loudly instead of being ignored.
 {
   "schemaVersion": 1,
   "owner": "acme/shop-stack deploy/console-manifest.json",
+  "composeFiles": ["compose/loyalty.yml"],
   "services": [
     {
       "name": "loyalty",
@@ -144,8 +149,8 @@ refusal, so a misspelt field fails loudly instead of being ignored.
 ```
 
 `schemaVersion` is `1`; any other value is refused. Every array may be empty
-or missing. The bounds: 32 services, 128 queues, 128 routes, 64 spans, and 256
-characters for any string.
+or missing. The bounds: 8 Compose files, 32 services, 128 queues, 128 routes,
+64 spans, and 256 characters for any string.
 
 ### 4.1 A service
 
@@ -181,10 +186,32 @@ share: a `process` span whose `messaging.masstransit.message_types` lists
 reason, as `SpanRule.Why` is. A broker other than MassTransit, or a span the
 shape does not describe, gets the generic rows' decision as it does today.
 
+### 4.5 Compose files
+
+The adopter's own Compose files, the ones that define the containers its
+services run in. Each is a path relative to the manifest's directory, which
+resolves inside that directory, ends `.yml` or `.yaml`, is there at load, and
+is named once. Every Compose line the console runs (spec §2.1, the Stack's
+up, down, status, log follow, exec, stop, start and recreate, and the
+doctor's `config` and `images` reads) adds them to its `-f` list after the
+platform's file, in the manifest's order, so Compose's model, and with it
+`ps` and `logs -f`, holds their containers. The Scenario's short-timeouts
+file stays last on the one line that takes it, so the waits it sets are the
+ones Ordering runs with. Nothing else on any line changes. The load and
+stress runs' blocks are `run-locally.md`'s, run as written, and take none.
+
+Compose resolves every relative path in a later `-f` file against the first
+file's directory, here the backend's `deploy/compose/`, not the adopter's
+file's own. An adopter whose file builds from or mounts its own tree writes
+those paths absolute, or names a file whose `include:` loads its own with
+their own project directory; the console reads neither.
+
 ## 5. The checks at load
 
-Every check runs on every load, and every failure is collected, so one
-refusal names them all. Any failure refuses the whole manifest.
+Every check of §5.1 to §5.5 runs on every load, and every failure is
+collected, so one refusal names them all. Any failure refuses the whole
+manifest. §5.7's runs only after those pass, since a file they refuse is not
+one to hand Compose.
 
 ### 5.1 Shape
 
@@ -250,6 +277,22 @@ operator cannot tell which half from the screens. All or nothing keeps a
 refused manifest and an absent one the same behaviour, with the reason one
 read away.
 
+### 5.7 The Compose model
+
+Against a stack, once §5.1 to §5.5 pass and before the first request,
+the host asks Compose for the model twice, with the doctor's
+`config --format json` line: from the platform's file alone, and with the
+manifest's Compose files after it. The manifest is refused, as by any check,
+when Compose cannot read the platform's file (the files went unchecked),
+refuses the files, or answers a merged model that holds any entry of the
+platform's other than as it is: a service, network or volume the platform's
+model has, compared as a JSON value, or a top-level value such as the
+project's `name`. The files add containers; one that changes the platform's
+would make a platform row mean something different (§2's anti-goals), and
+one Compose refuses would fail every Compose line, the platform's included.
+The fakes have no Compose, so they run the checks of §5.1 to §5.6 alone
+(§8).
+
 ## 6. The merge
 
 The four compiled-in arrays stay exactly as they are: they are the drift
@@ -281,16 +324,19 @@ What it does not get: a Scenario lease (spec §5.3, whose service changes are
 `run-locally.md`'s causes alone), a runbook, a golden signal (`GoldenSignals`
 is copied from the backend), a dead-letter replay (the backend's tool and its
 drift test name the platform's queues), and a recording (`Record` writes the
-fixtures `FixtureRecordings.cs` names, which are the platform's). A manifest
+fixtures `FixtureRecordings.cs` names, which are the platform's; with Compose
+files loaded, Compose's lines match none of its recordings, whose `-f` list is
+the platform's file alone, so `Record` writes no Compose answer that holds the
+adopter's containers). A manifest
 queue's parked twins resolve to its row and carry its consumer text, as a
 platform queue's do (`ParkedQueues.EndpointOf`), and link no runbook: the
 link a parked queue carries is the backend's runbook, and the manifest names
 no base address for the adopter's.
 
-The manifest names no Compose file. Its `composeService` is a service of the
-Compose model the console already runs (`Admin:ComposeFile`); one the stack
-does not have is shown as the platform map shows any table row the running
-side lacks (spec §5.15): said, not resolved.
+Its `composeService` is a service of the Compose model the console runs:
+`Admin:ComposeFile` with the manifest's Compose files after it (§4.5). One
+that model does not have is shown as the platform map shows any table row the
+running side lacks (spec §5.15): said, not resolved.
 
 ## 7. Status
 
@@ -303,11 +349,13 @@ failures whole.
 
 ## 8. FakePlatform
 
-The fakes load the manifest through the same checks. They answer a loaded
-manifest's rows generically, with no recording: `ps` a running row per
-service, `/health/ready` 200 per `url`, depth 0 and no bindings per queue, and
-an OpenAPI document with no paths per `openApi` service. So every screen
-renders a manifest service with no stack, as `CLAUDE.md` asks of every
+The fakes load the manifest through the same checks, but §5.7's, which needs
+Compose. Every fake Compose answer is keyed on the `-f` list with a loaded
+manifest's Compose files in it, as the stack's lines carry them (§4.5). They
+answer a loaded manifest's rows generically, with no recording: `ps` a running
+row per service, `/health/ready` 200 per `url`, depth 0 and no bindings per
+queue, and an OpenAPI document with no paths per `openApi` service. So every
+screen renders a manifest service with no stack, as `CLAUDE.md` asks of every
 endpoint.
 
 ## 9. Security
@@ -323,14 +371,21 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
   user information is refused, and an unknown key is refused, so none can be
   added beside the schema.
 - **It is not code.** Every row is data in a fixed shape; nothing in it is
-  run, evaluated or passed to a shell.
+  run, evaluated or passed to a shell. The Compose files it names (§4.5) are
+  the adopter's Compose, which the console never reads but hands to Compose,
+  each path one argv element, on the lines it already runs.
 - **Who writes it.** A manifest in an adopter's clone is text the operator
   may not have written, so the checks assume it hostile. What a hostile one
   can do, all checks passed, is point a proxied service at a loopback port
   the host does not already know; a request the operator sends there carries
   the realm token they chose, a 300-second local development token, as a
   request to a platform service does. The API screen shows the URL each
-  request goes to.
+  request goes to. A Compose file it names starts whatever containers it
+  defines, on the operator's next Up, with what Docker grants any container;
+  that is what adopting a stack is, and the console bounds it only as far as
+  it can: the files sit inside the manifest's directory (§4.5), change
+  nothing of the platform's model (§5.7), and are added only where the
+  operator set `Admin:ServiceManifest`.
 - The assistant's tool results carry manifest rows like any other read, so
   they pass the host's redactor (AI assistant note §10) like any other.
 
@@ -339,7 +394,8 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
 - **The spec, §2.** What the console operates: the platform, and, where
   `Admin:ServiceManifest` names one that loads, the services an adopter's
   manifest adds, each listed and mapped, each with a `url` probed and
-  proxied, and none started or stopped by a command of its own.
+  proxied, and none started or stopped by a command of its own; the spec's
+  §2.1 Compose lines carry its Compose files in their `-f` list (§4.5).
 - **The workspace note, §2's anti-goals.** "No new surface the host reaches"
   gains a second exception beside the assistant's provider: the loopback
   services a loaded manifest names. They are the stack's surfaces, not the
@@ -360,7 +416,9 @@ the code has neither.
   loaded one puts the platform's rows first and the manifest's after (the
   span table's between its labelled and generic rows, where a manifest label
   is reached), and `GatewayRoutes.PolicyFor` answers every platform path as
-  it did.
+  it did; every Compose line carries a loaded manifest's Compose files after
+  the platform's file and differs in nothing else, and §5.7's model check
+  refuses a changed platform entry and a file Compose refuses.
 - A test whose subject is the readers, not what they found: outside the
   merge, the load checks of §5 and the drift tests, no code names the four
   compiled-in arrays, so a new reader cannot skip the manifest silently.
