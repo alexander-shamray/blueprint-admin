@@ -83,12 +83,14 @@ public sealed class ApiCatalog(
             }
 
             AdminOptions o = options.Value;
-            (string Name, string BaseUrl)[] services = [.. stack.WithOpenApi.Select(s => (s.Name, s.Url!(o)))];
+            // A service the gateway does not front, as a manifest's is until its routes are read, is sent to directly.
+            (string Name, string BaseUrl, bool Direct)[] services =
+                [.. stack.WithOpenApi.Select(s => (s.Name, s.Url!(o), s.GatewayPrefix is null))];
 
             // One grant for every document: concurrent loads would each miss the empty cache and mint once apiece.
             (string? bearer, string? tokenError) = await BearerAsync(o, cancellationToken);
             (ApiSource Source, IReadOnlyList<ApiOperation>? Operations)[] loads =
-                await Task.WhenAll(services.Select(s => LoadAsync(s.Name, s.BaseUrl, o, bearer, tokenError, cancellationToken)));
+                await Task.WhenAll(services.Select(s => LoadAsync(s, o, bearer, tokenError, cancellationToken)));
             List<ApiOperation> operations = [];
 
             foreach ((ApiSource source, IReadOnlyList<ApiOperation>? loaded) in loads)
@@ -136,8 +138,13 @@ public sealed class ApiCatalog(
     }
 
     private async Task<(ApiSource, IReadOnlyList<ApiOperation>?)> LoadAsync(
-        string name, string baseUrl, AdminOptions o, string? bearer, string? tokenError, CancellationToken cancellationToken)
+        (string Name, string BaseUrl, bool Direct) service,
+        AdminOptions o,
+        string? bearer,
+        string? tokenError,
+        CancellationToken cancellationToken)
     {
+        (string name, string baseUrl, bool direct) = service;
         string documentUrl = baseUrl.TrimEnd('/') + "/openapi/v1.json";
         (ApiSource, IReadOnlyList<ApiOperation>?) Unavailable(string error) => (new ApiSource(name, documentUrl, false, error), null);
 
@@ -167,7 +174,8 @@ public sealed class ApiCatalog(
 
             string text = await response.Content.ReadAsStringAsync(timeout.Token);
             using JsonDocument document = JsonDocument.Parse(text);
-            IReadOnlyList<ApiOperation> operations = OpenApiReader.Read(name, document.RootElement, o.GatewayUrl);
+            IReadOnlyList<ApiOperation> operations =
+                OpenApiReader.Read(name, document.RootElement, o.GatewayUrl, direct ? baseUrl : null);
 
             // Only a document the reader accepted is kept or compared: one it refused is the error above, not a contract.
             lastDocument[name] = text;
