@@ -81,8 +81,8 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
 
         return new PlatformMapView(queues.Reachable && bindings.Reachable, error, services, disagreements);
 
-        // The service whose gateway prefix is the longest one the route falls under, as a manifest route may sit under a
-        // platform prefix for a method the platform row does not take.
+        // The service with the longest gateway prefix the route falls under: a manifest route may sit under a platform
+        // prefix for a method the platform row does not take.
         string? ReachedBy(string prefix) => stack.All
             .Where(s => s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal))
             .MaxBy(s => s.GatewayPrefix!.Length)?.Name;
