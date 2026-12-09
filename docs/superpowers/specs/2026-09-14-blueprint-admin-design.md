@@ -249,14 +249,17 @@ service, URL selector, whether it serves an OpenAPI document, its gateway
 route prefix (§2.3) and the backend namespace its queues live under (§5.5),
 and the `service.name` the span table (§5.9) reads where it needs one. The
 proxy's allow-list, the readiness probe, the health operations, the API
-catalogue (§5.7) and the assistant's platform reads enumerate it through
-`StackServices` (`src/Admin.Host/Config/StackServices.cs`), which puts a
-loaded manifest's services after it; the fakes' OpenAPI documents and
-recordings and the drift gates enumerate it alone (the fakes' workstation
-recordings and the Scenario lease's Compose names still name services by
-hand), so adding a service is one record plus its fixtures, and
-`PlatformServiceDriftTests` fails for a record whose gateway prefix or queues
-the other tables do not carry.
+catalogue (§5.7), the platform map (§5.15), the stress run's unpublished
+rows, the names on `ps` rows and the assistant's platform reads enumerate it
+through `StackServices` (`src/Admin.Host/Config/StackServices.cs`), which
+puts a loaded manifest's services after it; the fakes' OpenAPI documents and
+recordings take its `Platform`, the platform's rows alone, and the drift
+gates enumerate the list itself (the fakes' workstation recordings and the
+Scenario lease's Compose names still name services by hand).
+`StackServicesReadersTests` fails for any other code that names the list, so
+a new reader cannot skip a manifest silently. Adding a service is one record
+plus its fixtures, and `PlatformServiceDriftTests` fails for a record whose
+gateway prefix or queues the other tables do not carry.
 
 ### 5.2 ProcessRunner and Jobs
 
@@ -1008,6 +1011,7 @@ All under `/api`, JSON, loopback only.
 | `GET /identity/users`, `POST /identity/token`, `POST /identity/clock` | §5.6 |
 | `GET /catalog/operations`, `POST /catalog/reload` | §5.7 |
 | `POST /catalog/baseline/{service}` | makes that service's last fetched document its baseline, then reloads; 404 for a name the catalog has not fetched |
+| `GET /manifest` | what became of `Admin:ServiceManifest` at start (adopter manifest design §7): `{ state, path, counts, errors }`, `state` one of `absent`, `loaded` or `refused`, the rows per table a loaded one added, and every check a refused one failed. The shell shows a refused one as one notice naming the path and linking this read |
 | `POST /proxy` | §5.7 |
 | `POST /product-images/upload` | body `{ uploadUrl, headers }`; §5.7's `PUT` of the sample image, in the proxy's result shape; 400 for a URL that is not the configured object store |
 | `GET /trace/{correlationId}?window=15m` | §5.9. `window` is `90s`/`15m`/`2h` bounded to `[1m, 24h]`, default `15m`; a window outside it, and an id outside the backend's adoptable alphabet (the id reaches a LogQL string, so this is the injection boundary), are 400 problem details. |
