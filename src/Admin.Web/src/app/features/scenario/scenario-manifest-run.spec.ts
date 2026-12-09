@@ -78,9 +78,19 @@ const awardProcess: ManifestProcess = {
 };
 
 /** A host that answers the proxy from `answer`, the token clock with nothing held, and the game day's jobs. */
-function stubHost(answer: (request: ProxyRequest) => ProxyResult, jobs: { cause?: boolean; exit?: number } = {}) {
+/**
+ * A host that answers the proxy from `answer`, the token clock, and the game day's jobs: the cause's job `j1` reads
+ * Running for `causeRuns` reads, and while it does the host refuses a restore 409, as `ComposeGate` does; the restore's
+ * job `j2` exits `restoreExit`, and any job `exit` otherwise.
+ */
+function stubHost(
+  answer: (request: ProxyRequest) => ProxyResult,
+  jobs: { cause?: boolean; exit?: number; causeRuns?: number; restoreExit?: number } = {},
+) {
   const sent: ProxyRequest[] = [];
   const posted: string[] = [];
+  let causeReads = 0;
+  const causeRunning = () => causeReads < (jobs.causeRuns ?? 0);
   const host = {
     proxy: (request: ProxyRequest): Observable<ProxyResult> => {
       sent.push(request);
@@ -100,6 +110,10 @@ function stubHost(answer: (request: ProxyRequest) => ProxyResult, jobs: { cause?
           });
     },
     runbookRestore: (name: string) => {
+      if (causeRunning()) {
+        posted.push(`refused restore ${name}`);
+        return throwError(() => ({ status: 409, error: { detail: 'A game day cause is still running.' } }));
+      }
       posted.push(`restore ${name}`);
       return of({
         id: 'j2',
@@ -109,11 +123,21 @@ function stubHost(answer: (request: ProxyRequest) => ProxyResult, jobs: { cause?
         startedAt: '',
       });
     },
-    job: (id: string): Observable<JobView> =>
-      of({
-        summary: { id, commandLine: '', state: 'Exited', exitCode: jobs.exit ?? 0, startedAt: '' },
+    job: (id: string): Observable<JobView> => {
+      if (id === 'j1') causeReads += 1;
+      const running = id === 'j1' && causeReads <= (jobs.causeRuns ?? 0);
+      const exit = id === 'j2' && jobs.restoreExit !== undefined ? jobs.restoreExit : (jobs.exit ?? 0);
+      return of({
+        summary: {
+          id,
+          commandLine: '',
+          state: running ? 'Running' : 'Exited',
+          exitCode: running ? null : exit,
+          startedAt: '',
+        },
         lines: [],
-      } as JobView),
+      } as JobView);
+    },
   };
   return { host: host as unknown as HostClient, sent, posted };
 }
@@ -345,5 +369,45 @@ describe('ManifestScenarioRun', () => {
     );
 
     expect(stateOf(r)).toEqual(['lag:failed', 'unlag:failed']);
+  });
+
+  it("waits for a cancelled cause's job to end before it restores, so the host does not refuse the restore", async () => {
+    vi.useFakeTimers();
+    const { host, posted } = stubHost(() => responded(200, {}), { causeRuns: 4 });
+    const r = runner(host);
+    const done = start(
+      r,
+      scenario([
+        { id: 'lag', kind: 'cause', runbook: 'outbox-growth', within: 600 },
+        { id: 'unlag', kind: 'restore', runbook: 'outbox-growth', within: 60 },
+      ]),
+      { lag: 'cause' },
+    );
+    await vi.advanceTimersByTimeAsync(JOB_POLL_MS);
+    r.calls.cancel();
+    await vi.advanceTimersByTimeAsync(JOB_POLL_MS * 6);
+    await done;
+
+    expect(posted).toEqual(['cause outbox-growth null cause', 'restore outbox-growth']);
+    expect(r.calls.steps()[1].state).toBe('ok');
+  });
+
+  it('sends no call or wait after a restore that failed, and still takes the later restores', async () => {
+    const { host, sent, posted } = stubHost(() => responded(200, {}), { restoreExit: 1 });
+    const r = runner(host);
+
+    await start(
+      r,
+      scenario([
+        { id: 'lag', kind: 'cause', runbook: 'outbox-growth', within: 60 },
+        { id: 'unlag', kind: 'restore', runbook: 'outbox-growth', within: 60 },
+        { id: 'after', kind: 'call', operation: 'catalog:PublishProduct' },
+      ]),
+      { lag: 'cause' },
+    );
+
+    expect(posted).toEqual(['cause outbox-growth null cause', 'restore outbox-growth']);
+    expect(stateOf(r)).toEqual(['lag:ok', 'unlag:failed', 'after:pending']);
+    expect(sent).toEqual([]);
   });
 });

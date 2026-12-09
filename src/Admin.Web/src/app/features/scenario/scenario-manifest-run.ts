@@ -21,6 +21,13 @@ import { ScenarioWaits } from './scenario-waits';
 /** How often a cause's or a restore's job is read for its end. */
 export const JOB_POLL_MS = 2000;
 
+/**
+ * The longest a cause's job is waited for before its restore is sent: the host's own cap on a game-day half
+ * (`GameDayService.Cap`), past which it has stopped the job itself. Until the cause's job ends it holds `ComposeGate`, and
+ * the host would refuse the restore 409.
+ */
+export const CAUSE_CAP_MS = 10 * 60_000;
+
 type CallStep = Extract<ScenarioStepSpec, { kind: 'call' }>;
 type OperationWait = Extract<ScenarioStepSpec, { kind: 'wait'; operation: string }>;
 type ProcessWait = Extract<ScenarioStepSpec, { kind: 'wait'; process: string }>;
@@ -48,8 +55,8 @@ export interface ScenarioRunInput {
  */
 export class ManifestScenarioRun {
   private readonly saved = new Map<string, string | number>();
-  /** The runbooks whose cause the host took: only those are restored. */
-  private readonly caused = new Set<string>();
+  /** The runbooks whose cause the host took, each with its job: only those are restored, once that job has ended. */
+  private readonly caused = new Map<string, string>();
 
   constructor(
     private readonly calls: ScenarioCalls,
@@ -64,7 +71,8 @@ export class ManifestScenarioRun {
 
     for (const step of input.scenario.steps) {
       if (step.kind === 'restore') {
-        await this.restore(step);
+        // A restore that fails fails the run: no call or wait after it is sent, but later restores still are.
+        if (!(await this.restore(step))) stopped = true;
         continue;
       }
       if (stopped || this.calls.cancelled) continue;
@@ -341,22 +349,25 @@ export class ManifestScenarioRun {
       if (!this.calls.cancelled) this.calls.patch(step.id, { state: 'failed', detail: describe(e) });
       return false;
     }
-    this.caused.add(step.runbook);
+    this.caused.set(step.runbook, job.id);
     return this.followJob(step, job, false);
   }
 
   /**
    * The runbook's restore (§4.7), whatever happened before it and whatever Cancel said, for a runbook whose cause the host
-   * took; a restore that fails fails the run.
+   * took, once the cause's job has ended: a cause cut short by Cancel or by its `within` still holds `ComposeGate`, and a
+   * restore sent beside it would be refused. A restore that fails fails the run.
    */
-  private async restore(step: RestoreStep): Promise<void> {
-    if (!this.caused.has(step.runbook)) {
+  private async restore(step: RestoreStep): Promise<boolean> {
+    const causeJob = this.caused.get(step.runbook);
+    if (causeJob === undefined) {
       this.calls.patch(step.id, {
         state: 'skipped',
         detail: $localize`The host never took the cause of ${step.runbook}:runbook:, so nothing was changed.`,
       });
-      return;
+      return true;
     }
+    await this.causeEnded(step, causeJob);
     this.calls.patch(step.id, {
       state: 'running',
       request: `POST /api/runbooks/${step.runbook}/restore`,
@@ -370,10 +381,32 @@ export class ManifestScenarioRun {
         state: 'failed',
         detail: $localize`The restore was refused: ${describe(e)}:error: The Runbooks screen has Restore.`,
       });
-      return;
+      return false;
     }
     this.caused.delete(step.runbook);
-    await this.followJob(step, job, true);
+    return this.followJob(step, job, true);
+  }
+
+  /**
+   * Reads the cause's job until it has exited, whatever Cancel said, for at most the host's own cap on it; a read that
+   * fails ends the wait, and the restore is sent to say what the host makes of it.
+   */
+  private async causeEnded(step: RestoreStep, job: string): Promise<void> {
+    const deadline = Date.now() + CAUSE_CAP_MS;
+    for (;;) {
+      let state: JobSummary['state'];
+      try {
+        state = (await firstValueFrom(this.calls.host.job(job))).summary.state;
+      } catch {
+        return;
+      }
+      if (state === 'Exited' || Date.now() >= deadline) return;
+      this.calls.patch(step.id, {
+        state: 'running',
+        detail: $localize`Waiting for the cause's job ${job}:job: to end before restoring ${step.runbook}:runbook:.`,
+      });
+      await firstValueFrom(timer(JOB_POLL_MS), { defaultValue: undefined });
+    }
   }
 
   /**
