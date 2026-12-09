@@ -110,6 +110,15 @@ describe('LogsWidget', () => {
     expect(render(['gateway']).nativeElement.querySelector('.error')).toBeNull();
   });
 
+  it('does not call a service the diagram pointed it at unknown, a manifest service from ps among them', () => {
+    const fixture = render(['gateway']);
+    fixture.componentInstance.pointed.set(['points-worker']);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.unknown()).toEqual([]);
+    expect(fixture.nativeElement.querySelector('.error')).toBeNull();
+  });
+
   it('enables Stop only while there is something to stop, and disables Follow while the request is out', () => {
     const post = new Subject<JobSummary>();
     host.followLogs.mockReturnValueOnce(post.asObservable());
