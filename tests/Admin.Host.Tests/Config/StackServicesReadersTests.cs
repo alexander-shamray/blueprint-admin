@@ -5,10 +5,9 @@ using Shouldly;
 namespace Admin.Host.Tests.Config;
 
 /// <summary>
-/// The merged tables' readers, not what they found (adopter manifest design §11): no code outside the merge names
-/// <c>PlatformServices.All</c>, <c>PlatformQueues.Table</c> or <c>GatewayRoutes.Routes</c>, or a read of one, so none
-/// skips a manifest silently; the platform's rows alone are <c>StackServices.Platform</c>. The span table joins when
-/// its merge is built.
+/// The merged tables' readers, not what they found (adopter manifest design §11): no code outside the merge names the
+/// compiled-in service, queue or route table, so none skips a manifest silently; the platform's rows alone are
+/// <c>StackServices.Platform</c>. The span table joins when its merge is built.
 /// </summary>
 public sealed partial class StackServicesReadersTests
 {

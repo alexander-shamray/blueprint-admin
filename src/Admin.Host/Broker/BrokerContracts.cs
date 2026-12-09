@@ -1,11 +1,9 @@
 namespace Admin.Host.Broker;
 
-/// <summary>
-/// A queue and its depth. <see cref="Messages"/> is ready plus unacknowledged, as rabbitmqctl reports it;
-/// <see cref="Consumer"/> is what <c>StackServices.Queues</c> says consumes it, null for a queue it does not name.
-/// <see cref="Parked"/> is the <see cref="ParkedKind.Name"/> of a parked queue and <see cref="Runbook"/> the URL of the
-/// backend runbook that owns it; both are null for a queue that is not one, and the runbook for a manifest's.
-/// </summary>
+/// <summary>A queue and its depth, ready plus unacknowledged as rabbitmqctl reports it. <see cref="Consumer"/> is what
+/// <c>StackServices.Queues</c> says consumes it, null for a queue it does not name. <see cref="Parked"/> is the
+/// <see cref="ParkedKind.Name"/> of a parked queue and <see cref="Runbook"/> the URL of the backend runbook that owns
+/// it; both are null for a queue that is not one, and the runbook for a manifest's.</summary>
 public sealed record BrokerQueue(string Name, long? Messages, string? Consumer = null, string? Parked = null, string? Runbook = null);
 
 /// <summary>Whether a queue has caught up: declared and empty. A queue that is not declared is not drained.</summary>

@@ -34,10 +34,9 @@ public sealed record ManifestLoad(
 }
 
 /// <summary>
-/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5). Its services, queues and
-/// routes are read, and a span row refuses it rather than half read; every failure is collected, and any one refuses
-/// the whole file. A service's <see cref="PlatformService.BackendNamespace"/> is empty and a queue's
-/// <see cref="PlatformQueue.BackendSymbol"/> is its owner: both owners are in the adopter's code.
+/// The adopter's service manifest, read once at start (adopter manifest design §3 to §5): services, queues and routes,
+/// a span row refusing it rather than half read. Every failure is collected, and any one refuses the whole file. A
+/// queue's <see cref="PlatformQueue.BackendSymbol"/> is its owner, which is in the adopter's code.
 /// </summary>
 public static partial class AdopterManifest
 {
