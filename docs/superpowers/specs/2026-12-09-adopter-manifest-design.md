@@ -141,7 +141,9 @@ absent one: the operator asked for it.
 ## 4. The file
 
 JSON, UTF-8, at most 256 KiB, no comments. An unknown key anywhere is a
-refusal, so a misspelt field fails loudly instead of being ignored.
+refusal, so a misspelt field fails loudly instead of being ignored: of the
+whole manifest, but for one inside a scenario, which refuses that scenario
+(§5.8).
 
 ```json
 {
