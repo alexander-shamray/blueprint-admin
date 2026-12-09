@@ -64,8 +64,9 @@ describe('App', () => {
       .flush({
         state,
         path,
-        counts: { services: 0, queues: 0, routes: 0, spans: 0 },
+        counts: { services: 0, queues: 0, routes: 0, spans: 0, processes: 0 },
         errors: state === 'refused' ? ['services[0].url is not loopback.'] : [],
+        processes: [],
       });
     await fixture.whenStable();
     fixture.detectChanges();

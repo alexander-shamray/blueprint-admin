@@ -13,7 +13,7 @@ test('a loaded manifest is quiet, and its service is on the Stack screen, the pl
   await page.goto('/stack');
   expect(await (await manifest).json()).toMatchObject({
     state: 'loaded',
-    counts: { services: 1, queues: 1, routes: 1, spans: 1 },
+    counts: { services: 1, queues: 1, routes: 1, spans: 1, processes: 2 },
     errors: [],
   });
   await expect(page.locator('.manifest-refused')).toHaveCount(0);
@@ -46,4 +46,53 @@ test('a loaded manifest is quiet, and its service is on the Stack screen, the pl
       .filter({ hasText: /^\s*loyalty-order-events\s/ })
       .locator('td.consumer'),
   ).toHaveText("Loyalty's points on paid orders");
+});
+
+// The process strip (adopter manifest design §6.1, §11): each of the run's order reads reads each fixture process too.
+// The fakes answer every process read 404, no instance kept (§8), and invent no state, so the award process's state is
+// the route's, as the saga's disagreeing pair is; the refund process is left to the fakes.
+test('the Scenario screen reads each fixture process by the run order, beside the saga', async ({ page }) => {
+  await page.route('**/api/proxy', async (route) => {
+    const sent = route.request().postDataJSON() as { method?: string; url?: string; correlationId?: string };
+    const award = /\/api\/v1\/loyalty\/orders\/([0-9a-f-]{36})\/award$/.exec(sent.url ?? '');
+    if (sent.method === 'GET' && award) {
+      await route.fulfill({
+        json: {
+          outcome: 'responded',
+          status: 200,
+          headers: {},
+          body: JSON.stringify({
+            process: 'points-award',
+            id: award[1],
+            state: 'AwaitingLedger',
+            since: null,
+            waitsFor: ['ledger.posted'],
+          }),
+          bodyTruncated: false,
+          bodyError: null,
+          elapsedMs: 1,
+          correlationId: sent.correlationId ?? null,
+        },
+      });
+    } else {
+      await route.continue();
+    }
+  });
+  await page.goto('/scenario');
+  await page.getByRole('button', { name: 'Run' }).click();
+
+  const strip = page.locator('aside.saga');
+  await expect(strip.locator('.saga-status')).toHaveText('delivered', { timeout: 20_000 });
+  const rows = strip.locator('table.processes tbody tr');
+  await expect(rows).toHaveCount(2);
+  const award = rows.filter({ has: page.locator('.process-name', { hasText: /^points-award$/ }) });
+  await expect(award.locator('.process-service')).toHaveText('(loyalty)');
+  await expect(award.locator('.process-state')).toHaveText('AwaitingLedger');
+  await expect(award.locator('.process-since')).toHaveText('unknown (the service does not say)');
+  await expect(award.locator('.process-waits')).toHaveText('ledger.posted');
+  const refund = rows.filter({ has: page.locator('.process-name', { hasText: /^points-refund$/ }) });
+  await expect(refund.locator('.process-state')).toContainText('no instance kept');
+  await expect(strip.locator('.processes-caveat')).toContainText('StuckProcess');
+  // A process read belongs to no step: the run passes whatever the strip says.
+  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(9, { timeout: 20_000 });
 });

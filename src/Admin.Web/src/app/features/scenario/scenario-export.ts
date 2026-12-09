@@ -1,4 +1,5 @@
 import { QueuesView, TraceView } from '../../core/host/host-types';
+import { processText, sinceText, waitsForText } from './scenario-processes';
 import { SagaStrip, pairingText, sagaText } from './scenario-saga';
 import type { StepView } from './scenario-calls';
 
@@ -114,6 +115,19 @@ function sagaSection(strip: SagaStrip | null): string[] {
       `| Last changed | ${strip.sagaSeenAt === null ? '' : `first seen so at ${clock(strip.sagaSeenAt)} (the console's clock; the saga stores no time of entering a state)`} | ${strip.statusChangedAt ?? 'no stamp on the order read'} (the platform's clock) |`,
       '',
       `${strip.pairing === 'differs' ? '**[disagree]** ' : strip.pairing === 'ahead' ? '[ahead] ' : ''}${pairingText(strip.pairing)}`,
+    );
+  }
+  if (strip.processes.length > 0) {
+    lines.push(
+      '',
+      "The adopter manifest's processes for the same order, as each one's read last answered. None is marked late: the backend's `StuckProcess` rule says when an instance stayed too long.",
+      '',
+      '| Process | Service | State | Since | Waits for |',
+      '|---|---|---|---|---|',
+      ...strip.processes.map(
+        (p) =>
+          `| \`${p.name}\` | ${p.service} | ${processText(p.word)} | ${sinceText(p.word)} | ${waitsForText(p.word)} |`,
+      ),
     );
   }
   if (strip.transitions.length > 0) {

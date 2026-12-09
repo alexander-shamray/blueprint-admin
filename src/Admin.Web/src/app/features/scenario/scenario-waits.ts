@@ -4,6 +4,7 @@ import {
   ApiOperation,
   Identity,
   MailListView,
+  ManifestProcess,
   ProjectionDrain,
   ProxyResult,
   QueuesView,
@@ -27,6 +28,7 @@ import {
   WatchKey,
   stepCorrelationId,
 } from './scenario-run';
+import { ProcessRead, ProcessWord, processWord } from './scenario-processes';
 import { SagaRead, SagaWord, sagaWord } from './scenario-saga';
 import {
   CarrierEntry,
@@ -63,6 +65,8 @@ export class ScenarioWaits {
   readonly sagaReads = signal<SagaRead[]>([]);
   /** The broker's queues as the drain step first read them, kept for the export's depths. */
   queuesBefore: QueuesView | null = null;
+  /** The manifest's processes keyed by the run's order, each read beside the saga's at every order read (§6.1). */
+  processes: readonly ManifestProcess[] = [];
 
   constructor(private readonly calls: ScenarioCalls) {}
 
@@ -211,10 +215,13 @@ export class ScenarioWaits {
         }
 
         const readAt = Date.now();
-        const saga = await this.readSaga(sagaRead, orderId, identity, correlationId);
+        const [saga, processes] = await Promise.all([
+          this.readSaga(sagaRead, orderId, identity, correlationId),
+          Promise.all(this.processes.map((p) => this.readProcess(p, orderId, identity, correlationId))),
+        ]);
         this.sagaReads.update((all) => [
           ...all.slice(-(SAGA_READS_KEPT - 1)),
-          { readAt, status: order.status, asOf: order.asOf, timeline: order.timeline, saga },
+          { readAt, status: order.status, asOf: order.asOf, timeline: order.timeline, saga, processes },
         ]);
         if (this.calls.cancelled) return false;
 
@@ -279,6 +286,33 @@ export class ScenarioWaits {
         : { kind: 'unreadable', status: result.outcome === 'tokenRejected' ? result.status : null };
     } catch {
       return { kind: 'unreadable', status: null };
+    }
+  }
+
+  /**
+   * A manifest process's word on the run's order (adopter manifest design §6.1): one `GET` of its read with `{id}`
+   * filled, sent as the run sends and under the watch's correlation id, read whether or not the catalog holds the
+   * saga's read. Like the saga's, it belongs to no step, so a read that fails is said on the strip and fails nothing.
+   */
+  private async readProcess(
+    process: ManifestProcess,
+    orderId: string,
+    identity: Identity,
+    correlationId: string,
+  ): Promise<ProcessRead> {
+    const read = (word: ProcessWord): ProcessRead => ({ name: process.name, service: process.service, word });
+    const url = buildUrl(process.url, { id: orderId }, {});
+    try {
+      const result = await firstValueFrom(
+        this.calls.host.proxy({ method: 'GET', url, headers: {}, body: null, identity, correlationId }),
+      );
+      return read(
+        result.outcome === 'responded'
+          ? processWord(process.name, result.status, result.body)
+          : { kind: 'unreadable', status: result.outcome === 'tokenRejected' ? result.status : null },
+      );
+    } catch {
+      return read({ kind: 'unreadable', status: null });
     }
   }
 

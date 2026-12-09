@@ -63,6 +63,37 @@
         >The saga's own read is not in the operation catalog, so only the buyer's status is shown.</p
       >
     }
+    @if (s.processes.length > 0) {
+      <table class="processes">
+        <caption i18n> The adopter's processes for the same order, as each one's read answered </caption>
+        <thead>
+          <tr>
+            <th scope="col" i18n>Process</th>
+            <th scope="col" i18n>State</th>
+            <th scope="col" i18n>Since</th>
+            <th scope="col" i18n>Waits for</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of s.processes; track p.name) {
+            <tr>
+              <th scope="row">
+                <span class="process-name">{{ p.name }}</span>&ngsp;<span class="process-service"
+                  >({{ p.service }})</span
+                >
+              </th>
+              <td class="process-state">{{ processText(p.word) }}</td>
+              <td class="process-since">{{ sinceText(p.word) }}</td>
+              <td class="process-waits">{{ waitsForText(p.word) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <p class="processes-caveat" i18n>
+        No process is marked late here: a state's limit is the adopter's. The backend's <code>StuckProcess</code> rule,
+        over <code>business.process.overdue</code>, is where an instance that stayed too long shows.
+      </p>
+    }
     @if (s.transitions.length > 0) {
       <ul class="transitions">
         @for (t of s.transitions; track t.to) {

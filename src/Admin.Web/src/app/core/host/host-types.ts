@@ -36,9 +36,21 @@ export interface ServiceStatus {
 export interface ManifestView {
   state: 'absent' | 'loaded' | 'refused';
   path: string | null;
-  counts: { services: number; queues: number; routes: number; spans: number };
+  counts: { services: number; queues: number; routes: number; spans: number; processes: number };
   /** Every check a refused manifest failed. */
   errors: string[];
+  /** A loaded manifest's processes, which the Scenario screen's process strip reads (§6.1); empty otherwise. */
+  processes: ManifestProcess[];
+}
+
+/** A manifest process as the host gives it: `url` is its read's, with the one segment `{id}` still to fill (§4.6). */
+export interface ManifestProcess {
+  name: string;
+  service: string;
+  url: string;
+  /** The id the read is filled with; `order`, the run's order id, is the one a screen holds. */
+  key: string;
+  owner: string;
 }
 
 export interface ComposeStatus {

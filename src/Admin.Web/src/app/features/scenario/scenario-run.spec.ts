@@ -966,6 +966,7 @@ describe('sagaStrip', () => {
       asOf: '2026-10-05T12:00:09Z',
       timeline: { ...none, placed: '2026-10-05T12:00:00Z', ...timeline },
       saga,
+      processes: [],
     };
   }
 

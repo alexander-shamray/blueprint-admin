@@ -1,3 +1,4 @@
+import { ProcessRead } from './scenario-processes';
 import { CANCELLATIONS, TIMELINE_STEPS, TimelineStep, secondsBetween } from './scenario-verdicts';
 
 /** One successful order read of a run, with the console's own clock beside the platform's, so the strip can say when it last looked. */
@@ -10,6 +11,8 @@ export interface SagaRead {
   timeline: Record<TimelineStep, string | null>;
   /** The saga's own word on the order, read straight after the BFF's; null where the catalog has no such read. */
   saga: SagaWord | null;
+  /** Each manifest process's word on the order, read beside the saga's (adopter manifest design §6.1); empty with none. */
+  processes: ProcessRead[];
 }
 
 /**
@@ -129,6 +132,8 @@ export interface SagaStrip {
   /** When the console first saw the saga in this state (or no row), in the trailing reads: the backend stores no time of entering a state. */
   sagaSeenAt: number | null;
   pairing: Pairing | null;
+  /** The manifest's processes as the last read answered them; none is ever marked late (adopter manifest design §6.1). */
+  processes: ProcessRead[];
 }
 
 /** The step of an order read's timeline that a buyer status stands at: the two refusals are cancellations. */
@@ -174,6 +179,7 @@ export function sagaStrip(reads: readonly SagaRead[]): SagaStrip | null {
     // An unreadable answer saw no state, so it has no "seen so" to claim.
     sagaSeenAt: last.saga === null || last.saga.kind === 'unreadable' ? null : sagaFirst.readAt,
     pairing: last.saga === null ? null : pairing(last.saga, last.status),
+    processes: last.processes,
     status: last.status,
     readAt: last.readAt,
     asOf: last.asOf,
