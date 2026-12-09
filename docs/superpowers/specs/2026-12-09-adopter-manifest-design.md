@@ -198,8 +198,8 @@ in between.
 
 A service `url` whose origin (scheme, host and port) is any surface the host
 already knows is refused: every URL `AdminOptions` holds, `Admin:Port`'s own
-origin, and every other manifest service's. `localhost` and `127.0.0.1` on
-one port are one origin for this check. This is what stops a manifest from
+origin, and every other manifest service's. `localhost`, `127.0.0.1` and
+`[::1]` on one port are one origin for this check. This is what stops a manifest from
 re-labelling the mail sink, which the spec §8 keeps off the proxy on purpose,
 or Keycloak, Grafana, the object store or the console itself as a proxied
 service.
