@@ -180,9 +180,9 @@ refusal names them all. Any failure refuses the whole manifest.
 
 The schema of §4: required fields present, types right, no unknown key,
 every bound kept. `name` and `composeService` match `[a-z][a-z0-9-]*`, since
-`composeService` becomes an argument of `docker compose logs -f` and `ps`
-(passed as one argv element, never through a shell, as every command the host
-runs is), and the pattern keeps it an identifier. A queue name matches
+`composeService` becomes an argument of `docker compose logs -f` (passed as
+one argv element, never through a shell, as every command the host runs is),
+and the pattern keeps it an identifier. A queue name matches
 `[A-Za-z0-9._:-]+`, a route prefix starts with `/`, a URN with `urn:`.
 
 ### 5.2 Loopback
