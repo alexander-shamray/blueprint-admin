@@ -422,6 +422,7 @@
     "5694906057623295082": "The host never took the cause of {$runbook}, so nothing was changed.",
     "1981254285118668902": "Asking the host to restore {$runbook}.",
     "2446417280717521376": "The restore was refused: {$error} The Runbooks screen has Restore.",
+    "7132853881592252528": "Waiting for the cause's job {$job} to end before restoring {$runbook}.",
     "6642527191232208376": "Job {$job} running: {$command}",
     "7045338821900906701": "Job {$job} ended: {$command}",
     "5558222508674692254": "Job {$job} exited {$code}: {$command}",

@@ -551,8 +551,9 @@ to confirm than the tool made it. A manifest adds no row to
 `ScenarioControl.Table` and takes no lease. Every cause is followed, later in the
 scenario, by a restore of its runbook, which the load checks hold (the manifest
 note §5.8); the runner takes each restore whatever happened before it, as it
-takes a lease's `restore` step, for a runbook whose cause the host took, and a
-restore that fails fails the run.
+takes a lease's `restore` step, for a runbook whose cause the host took, once
+that cause's job has ended (a cause cut short by Cancel still holds
+`ComposeGate`), and a restore that fails fails the run.
 
 **The load run.** The golden-signal strip (§5.8) had only ever shown a platform
 nobody was loading. `LoadRunService` runs the backend's §13.7 SLO run,
