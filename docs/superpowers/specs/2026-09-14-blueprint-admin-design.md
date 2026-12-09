@@ -383,14 +383,15 @@ is kept (`ComposeService.ExecListedAsync`).
 
 `WorkstationDoctor` reads the workstation before Up, so a failure Compose
 would report late is named first. Every read is a line of `run-locally.md`'s
-step 0, run as written and bounded to 30 s like `ps` (the Frontend install row
-below is the one exception: two files the host reads itself); none changes anything,
-none leaves the machine, and none fetches, so a clone is judged against its
-last fetch. Each row is ok, a problem, or could-not-tell where the row cannot
-be judged — a read that did not answer, or nothing yet to compare — never a
-guess. Docker, Node or Python not answering is a problem rather than
-could-not-tell, because that silence is itself what Up (or the dead-letter
-workbench, for Python) will meet:
+step 0, run as written, `config` and `images` with a loaded manifest's Compose
+files in their `-f` list (adopter manifest design §4.5), and bounded to 30 s
+like `ps` (the Frontend install row below is the one exception: two files the
+host reads itself); none changes anything, none leaves the machine, and none
+fetches, so a clone is judged against its last fetch. Each row is ok, a
+problem, or could-not-tell where the row cannot be judged — a read that did
+not answer, or nothing yet to compare — never a guess. Docker, Node or Python
+not answering is a problem rather than could-not-tell, because that silence is
+itself what Up (or the dead-letter workbench, for Python) will meet:
 
 - Docker: `docker info` answers.
 - Ports: the published ports of the resolved Compose model, against every
