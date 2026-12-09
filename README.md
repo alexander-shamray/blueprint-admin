@@ -214,7 +214,10 @@ state as the BFF last reported it beside the saga's own (Ordering's `/saga` read
 when each was read, how long each transition took, and whether the pair agrees, has the buyer running ahead
 of the saga, or is a disagreement; it says it is the
 last state read and marks a stall long before the backend's `StuckProcess`
-alert would; **Export Markdown** writes a finished run, with its transcript,
+alert would. Where a loaded adopter's manifest names processes, the strip reads
+each by the run's order beside the saga's, and shows its state, since when and
+what it waits for as its service answered, or that no instance is kept, marking
+none late; **Export Markdown** writes a finished run, with its transcript,
 steps, correlation ids, trace timelines and queue depths, as one document
 scrubbed by the host, to paste into an issue.
 
