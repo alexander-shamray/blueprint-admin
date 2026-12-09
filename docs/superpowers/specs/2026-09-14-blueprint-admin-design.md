@@ -692,9 +692,11 @@ default exchange) bound to a queue or to another exchange, with its routing
 key, sorted by source. It marks queues whose name ends in `_error` or
 `_skipped` (`ParkedQueues`, a cited copy of the dead-letter tool's suffixes
 and the runbook that owns each kind), links the runbook of one that holds a
-message, names each queue's consumer from `PlatformQueues.Table` (a cited
-copy of the backend's queue constants, which the drift gate reads both ways;
-a parked queue is named by its endpoint's consumer), and answers
+message, names each queue's consumer from `StackServices.Queues`
+(`PlatformQueues.Table`, a cited copy of the backend's queue constants, which
+the drift gate reads both ways, then a loaded manifest's queues; a parked
+queue is named by its endpoint's consumer, and a manifest queue's links no
+runbook, since the runbooks are the backend's), and answers
 `IsDrained(queues, PlatformQueues.Projection)` — declared and holding no
 messages — which `GET /broker/queues` carries as `projection` for the Broker
 screen and the API screen's "wait for the projection" affordance. The drain
@@ -928,7 +930,7 @@ sets from each host's service name.
    Catalog sets it to the product id.)
 3. Broker: the current queue snapshot from §5.5, rendered as the timeline's
    terminal event: the projection queue, then every other queue of
-   `PlatformQueues.Table` a span of the timeline named (a receive's endpoint
+   `StackServices.Queues` a span of the timeline named (a receive's endpoint
    or a send's destination; an exchange is not in the table and is left
    out), each with its depth. A message still waiting in one of them or
    parked in its `_error` or `_skipped` queue shows there rather than as
@@ -1263,9 +1265,10 @@ one, read from the tool's source on 2026-10-28; the real stack was not up for it
 
 ### 5.15 The platform map
 
-`GET /api/platform/map` joins what the console already reads: `StackServices.All` (§5.1, the platform's services then a loaded manifest's) for the services, `GatewayRoutes.Routes`
-for the routes that reach each one by its prefix, `PlatformQueues.Table` for the queues it consumes (a queue belongs to the
-service whose backend namespace its constant lives under), and `BrokerService`'s queue and binding listings for depth and the
+`GET /api/platform/map` joins what the console already reads: `StackServices.All` (§5.1, the platform's services then a loaded manifest's) for the services, `StackServices.Routes`
+(`GatewayRoutes.Routes`, then a loaded manifest's) for the routes that reach each one by its prefix, `StackServices.Queues`
+(`PlatformQueues.Table`, then a loaded manifest's) for the queues it consumes (a platform queue belongs to the service whose
+backend namespace its constant lives under, a manifest's to the service it names), and `BrokerService`'s queue and binding listings for depth and the
 exchanges bound to each queue. It runs `rabbitmqctl` through `BrokerService` and nothing else: the management API stays unused
 (§5.5). The map keeps no list of its own and is built at request time, so it is the backend's fitness report seen from the
 running side.
