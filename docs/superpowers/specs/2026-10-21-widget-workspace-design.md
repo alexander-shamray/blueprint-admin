@@ -228,6 +228,7 @@ column is the built-in page that places the widget.
 | Compose services | Stack | services shown | Stack |
 | Reachability | Stack | surfaces shown | Stack |
 | Golden signals | Stack | services shown | Stack |
+| Outbox (#1097) | — | services shown | Stack |
 | Alerts | Stack | firing only | Stack |
 | Load run | Stack | — | Stack |
 | Stress run | Stack | — | Stack |

@@ -588,6 +588,31 @@ export interface TelemetryHealthView {
 }
 
 /**
+ * One outbox lane of one service, a value per panel of the backend's outbox dashboard: the oldest unprocessed row's age
+ * in seconds and the pending and abandoned rows. Null where the panel has no series for the lane.
+ */
+export interface OutboxLaneSignals {
+  lane: string;
+  oldestAgeSeconds: number | null;
+  pending: number | null;
+  abandoned: number | null;
+}
+
+/** One service's outbox lanes and its consumers' delivery-lag p95 in seconds, which is the service's, not a lane's. */
+export interface ServiceOutbox {
+  service: string;
+  lanes: OutboxLaneSignals[];
+  deliveryLagP95Seconds: number | null;
+}
+
+/** The outbox strip, every service by `service_name`. A Grafana that does not answer is a state, as `TraceView` does it. */
+export interface OutboxView {
+  reachable: boolean;
+  error: string | null;
+  services: ServiceOutbox[];
+}
+
+/**
  * One loaded alerting rule as Prometheus reports it: `state` is `inactive`, `pending` or `firing`, `health` is whether
  * its last evaluation worked, and `alerts` counts the instances alight. `severity` and `summary` are null where the rule has none.
  */

@@ -139,6 +139,19 @@ export const STACK_WIDGETS = {
     minSize: { cols: 6, rows: 3 },
     dataServices: ['StackFeed'],
   }),
+  outbox: listing('services', $localize`All services`, {
+    type: 'outbox',
+    title: $localize`Outbox`,
+    help:
+      "Each service's outbox from Grafana, lane by lane (Broker and Local): the age of its oldest unprocessed row, its " +
+      'pending and abandoned rows, and the p95 delivery lag its consumers measured, for the services chosen. It lists ' +
+      "every service that records these metrics, the console's own tables naming it or not. Use it to see a lane that " +
+      'has stopped or is falling behind, and rows nothing will retry. It retries and replays nothing; Broker does.',
+    component: () => import('../features/stack/widgets/outbox-widget').then((m) => m.OutboxWidget),
+    defaultSize: { cols: 14, rows: 8 },
+    minSize: { cols: 6, rows: 3 },
+    dataServices: ['StackFeed'],
+  }),
   alerts: {
     type: 'alerts',
     title: $localize`Alerts`,

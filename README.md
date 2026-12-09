@@ -102,7 +102,12 @@ the reference
 client's `npm start` with start, stop and its output; a table of each
 service's golden signals from Prometheus, one column per panel of the
 backend golden-signals dashboard: request rate, 5xx share, p99 latency, the
-422 and 401 refusals, and §13.7's command and query p95; beside it, the alert rules Prometheus
+422 and 401 refusals, and §13.7's command and query p95; under the reference
+client, each service's outbox from the backend outbox dashboard, a row per
+lane with its oldest unprocessed row's age and its pending and abandoned rows,
+and the service's delivery-lag p95 beside them, for every `service_name` the
+queries answer, so a service the console's tables do not list shows too;
+beside the golden signals, the alert rules Prometheus
 loaded, firing first, and the backend's `awaiting-signal.yaml` rules listed apart
 as waiting, each with the metric it lacks; and the load run, the backend's
 §13.7 SLO run as one job, block by block as `run-locally.md`'s "Load run
@@ -377,6 +382,10 @@ what it speaks.
   service; Grafana's panel shows the split. Its command and query p95 are
   quantiles over the backend's `request.duration` histogram, so they are only
   as fine as that histogram's bucket boundaries.
+- The outbox strip's fake answers are written by hand, not recorded: no live
+  outbox recording has been made (`OutboxAnswers`). Its
+  delivery lag is where a message is consumed, so it does not cover a
+  broker-fed read model, as the backend's own panel says.
 - The load run's Stop ends the step going by killing its process tree, not by
   k6's own Ctrl+C: a Stop before k6 drives no load, and a Stop during k6 skips
   its `teardown()`, so that run has no verdict. A run leaves its
