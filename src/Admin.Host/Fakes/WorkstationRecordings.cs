@@ -177,6 +177,15 @@ internal static class WorkstationRecordings
                 }
               ]
             },
+            "sms-simulator": {
+              "ports": [
+                {
+                  "target": 80,
+                  "published": "5193",
+                  "host_ip": "127.0.0.1"
+                }
+              ]
+            },
             "rabbitmq": {
               "ports": [
                 {

@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 test('the stack screen lists the fake services and runs up', async ({ page }) => {
   await page.goto('/stack');
 
-  await expect(page.locator('table.services tbody tr')).toHaveCount(33);
+  await expect(page.locator('table.services tbody tr')).toHaveCount(34);
   // As recorded: SQL Server has a healthcheck and the carrier simulator has none, so ps gives it a state and no health.
   const service = (name: string) =>
     page
@@ -89,12 +89,12 @@ test('the stack screen lists a firing, a pending and a quiet rule, and the waiti
   await expect(loaded.filter({ hasText: 'ErrorRateGateway' })).toHaveClass('state-inactive');
 
   const waiting = alerts.locator('table.waiting tbody tr');
-  await expect(waiting).toHaveCount(3);
-  await expect(waiting.filter({ hasText: 'StuckSaga' }).locator('td')).toHaveText([
-    'StuckSaga',
-    'ordering_saga_oldest_unfinalised_age_seconds',
+  await expect(waiting).toHaveCount(2);
+  await expect(waiting.filter({ hasText: 'OrdersAwaitingReview' }).locator('td')).toHaveText([
+    'OrdersAwaitingReview',
+    'ordering_order_reviews_oldest_age_seconds',
   ]);
-  await expect(alerts.locator('table.alerts')).not.toContainText('StuckSaga');
+  await expect(alerts.locator('table.alerts')).not.toContainText('OrdersAwaitingReview');
 });
 
 // FakePlatformScripts replays this workstation's answers to the doctor's reads, with the host RabbitMQ that

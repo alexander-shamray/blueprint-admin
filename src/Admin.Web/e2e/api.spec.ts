@@ -140,7 +140,7 @@ test("the token clock shows the held token's time left and its grants, which exp
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(clock).toContainText(
-    'Grants catalog:write, orders:write, orders:cancel, inventory:admin, payments:admin, orders:saga-read.',
+    'Grants catalog:write, orders:write, orders:cancel, inventory:admin, payments:admin, orders:saga-read, orders:list.',
   );
   await expect(clock).not.toContainText('.ey');
 });
