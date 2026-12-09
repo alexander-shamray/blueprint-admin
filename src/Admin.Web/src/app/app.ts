@@ -91,7 +91,7 @@ export class App {
   readonly pendingImport = signal<{ name: string; document: unknown } | null>(null);
   /** On error, fall back to undefined so the shell (nav, router outlet) still renders without the backend-dir hint. */
   readonly config = toSignal(this.host.config().pipe(catchError(() => of(undefined))));
-  /** A refused adopter manifest is one notice naming its path and linking the read; a loaded or absent one is quiet. */
+  /** A refused adopter manifest is one notice naming its path and linking the read; an absent one is quiet. */
   readonly manifest = toSignal(this.host.manifest().pipe(catchError(() => of(undefined))));
   readonly manifestUrl = MANIFEST_URL;
   /** A loaded manifest's scenarios that cannot be run, named in one notice (adopter manifest design §7); empty is quiet. */
