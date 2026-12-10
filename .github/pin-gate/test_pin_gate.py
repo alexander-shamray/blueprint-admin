@@ -637,6 +637,91 @@ class TheCiWiring(unittest.TestCase):
         self.assertEqual(sorted(set(others) - set(needs)), ["e2e_2"])
 
 
+class TheWorkflowLintReach(unittest.TestCase):
+    """`workflow-lint` is skipped only when its reach step saw a change that reaches no workflow."""
+
+    def test_the_lint_runs_unless_the_reach_read_false(self) -> None:
+        # A reach that failed sets no output, and an empty one lints; only cancelling the run stops it.
+        block = job("workflow-lint")
+        self.assertIn("    needs: workflow-lint-reach\n", block)
+        self.assertIn("    if: ${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}\n", block)
+        self.assertIn("      lint: ${{ steps.reach.outputs.lint }}\n", job("workflow-lint-reach"))
+
+    def decide(self, event: str, *, merge: bool = True, before: str | None = None, **changes: str) -> str:
+        """The step's `lint` for a change of each path in `changes` ("add" or "move:<to>"), in a real repository."""
+        bash = find_bash()
+        self.assertIsNotNone(bash, "bash is required: the step under test is bash")
+        whole = step(job("workflow-lint-reach"), "id: reach")
+        self.assertIn("        env:\n          EVENT: ${{ github.event_name }}\n"
+                      "          BEFORE: ${{ github.event.before }}\n", whole)
+        body = textwrap.dedent(whole.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = Path(scratch) / "repo"
+            repo.mkdir()
+            (Path(scratch) / "gitconfig").write_bytes(b"")
+            env = os.environ | {"GIT_CONFIG_GLOBAL": str(Path(scratch) / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
+                                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                                "GIT_COMMITTER_EMAIL": "t@t"}
+
+            def git(*args: str) -> str:
+                return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, encoding="utf-8",
+                                      check=True).stdout.strip()
+
+            git("init", "--quiet", "--initial-branch=main")
+            for path in [*changes, ".github/workflows/ci.yml"]:
+                (repo / path).parent.mkdir(parents=True, exist_ok=True)
+                (repo / path).write_text("base\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "--quiet", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            git("switch", "--quiet", "-c", "change")
+            for path, how in changes.items():
+                if how.startswith("move:"):
+                    (repo / how[5:]).parent.mkdir(parents=True, exist_ok=True)
+                    git("mv", path, how[5:])
+                else:
+                    (repo / path).write_text("changed\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "--quiet", "--allow-empty", "-m", "change")
+            if merge:
+                git("switch", "--quiet", "main")
+                git("merge", "--quiet", "--no-ff", "-m", "merge", "change")
+            (Path(scratch) / "step.sh").write_bytes(body.encode())
+            output = Path(scratch) / "output"
+            done = subprocess.run([bash, str(Path(scratch) / "step.sh")], cwd=repo, capture_output=True,
+                                  encoding="utf-8", check=False,
+                                  env=env | {"EVENT": event, "BEFORE": base if before is None else before,
+                                             "GITHUB_OUTPUT": str(output)})
+            self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+            lines = output.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(1, len(lines), lines)
+        return lines[0]
+
+    def test_a_pull_request_reaching_a_workflow_an_action_or_the_fixture_lints(self) -> None:
+        for path in (".github/workflows/ci.yml", ".github/workflows/new.yml", ".github/actions/setup/action.yml",
+                     ".github/workflow-lint/broken-reference.yml"):
+            with self.subTest(path=path):
+                self.assertEqual("lint=true", self.decide("pull_request", **{path: "add"}))
+
+    def test_a_pull_request_reaching_none_of_them_skips(self) -> None:
+        self.assertEqual("lint=false", self.decide("pull_request", **{"src/Admin.Host/Program.cs": "add",
+                                                                      ".github/pin-gate/pin_gate.py": "add"}))
+
+    def test_a_workflow_moved_out_lints_by_the_side_it_left(self) -> None:
+        self.assertEqual("lint=true", self.decide("pull_request", **{".github/workflows/old.yml": "move:docs/old.yml"}))
+
+    def test_what_the_step_cannot_read_lints(self) -> None:
+        # No merge commit to compare, an empty change, a `before` no fetch finds, an event it does not know.
+        self.assertEqual("lint=true", self.decide("pull_request", merge=False, **{"src/a.cs": "add"}))
+        self.assertEqual("lint=true", self.decide("pull_request"))
+        self.assertEqual("lint=true", self.decide("push", before="0" * 40, **{"src/a.cs": "add"}))
+        self.assertEqual("lint=true", self.decide("workflow_dispatch", **{"src/a.cs": "add"}))
+
+    def test_a_push_reads_what_it_moved_main_by(self) -> None:
+        self.assertEqual("lint=false", self.decide("push", **{"src/a.cs": "add"}))
+        self.assertEqual("lint=true", self.decide("push", **{"src/a.cs": "add", ".github/workflows/x.yml": "add"}))
+
+
 class TheEnforcingWorkflow(unittest.TestCase):
     """pin-gate.yml: the base commit's judges, from a workflow the pull request cannot alter."""
 

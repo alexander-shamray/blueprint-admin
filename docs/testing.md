@@ -172,7 +172,10 @@ py -3.12 .github/comment-gate/comment_gate.py --base origin/main --head HEAD
 
 The `workflow-lint` job in `ci.yml` runs `actionlint` over the workflows, after
 requiring it to fail on `.github/workflow-lint/broken-reference.yml`. What it
-reads and claims is [its README](../.github/workflow-lint/README.md)'s.
+reads and claims is [its README](../.github/workflow-lint/README.md)'s. It runs
+only when the `workflow-lint-reach` job before it says the change reaches a
+workflow; that job's comment says what reaches one, and `TheWorkflowLintReach`
+in `.github/pin-gate/test_pin_gate.py` runs its step.
 
 ## Commit gate
 
