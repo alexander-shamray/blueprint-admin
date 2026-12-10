@@ -79,8 +79,10 @@ reason.
 Notes:
 
 - **A touch set widened mid-work carries its reason beside the token**,
-  before the pull request opens; once it is open both rows are final, and a
-  file outside them is narrowed away or its fix filed. A
+  before the pull request opens; once it is open the class is final, the
+  `| Touch set |` row grows only as `.claude/commands/pr.md` *The class and
+  the touch set* allows, and any other file outside it is narrowed away or
+  its fix filed. A
   file added after the first edit joins the `| Touch set |` row backticked,
   with its reason after the closing backtick, as
   `` `docs/x.md` (added: why) ``: the form `/pr` prescribes, which both
