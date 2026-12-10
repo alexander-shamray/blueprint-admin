@@ -97,9 +97,26 @@ public sealed partial class ComposeDriftTests
     [Fact]
     public void The_Redis_user_mount_goes_into_the_directory_the_platforms_two_Redis_instances_include()
     {
-        HashSet<string> infrastructure = [.. Compose.Services().Where(s => s.Unit.Length == 0).Select(s => s.Name)];
+        // The services that read users.conf are the ones that mount it, as infrastructure.yml writes each.
+        string? service = null;
+        List<string> reading = [];
 
-        ComposeModelCheck.RedisUserServices.Where(s => !infrastructure.Contains(s)).ShouldBeEmpty();
+        foreach (string line in Backend.Read("deploy", "compose", "infrastructure.yml").Split('\n'))
+        {
+            Match key = ComposeServiceKey().Match(line);
+
+            if (key.Success)
+            {
+                service = key.Groups[1].Value;
+            }
+            else if (service is not null && line.Contains("redis/users.conf:", StringComparison.Ordinal))
+            {
+                reading.Add(service);
+            }
+        }
+
+        reading.Order(StringComparer.Ordinal)
+            .ShouldBe(ComposeModelCheck.RedisUserServices.Order(StringComparer.Ordinal));
         Backend.Read("deploy", "compose", "redis", "users.conf").Split('\n').Select(l => l.Trim())
             .ShouldContain($"include {ComposeModelCheck.RedisUserDirectory}*.conf");
     }
@@ -149,4 +166,7 @@ public sealed partial class ComposeDriftTests
 
     [GeneratedRegex(@"'([a-z0-9-]+)'")]
     private static partial Regex QuotedName();
+
+    [GeneratedRegex(@"^  ([a-z0-9-]+):\s*$")]
+    private static partial Regex ComposeServiceKey();
 }
