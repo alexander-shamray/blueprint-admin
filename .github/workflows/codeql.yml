@@ -15,8 +15,8 @@ on:
 permissions:
   contents: read
 
-# No concurrency group: a rerun of an older head's run would cancel the newest,
-# as gates.yml says, leaving that head unanalysed.
+# No concurrency group: in a cancelling group that a ref's runs share, a rerun
+# of an older head's run would cancel the newest, leaving that head unanalysed.
 jobs:
   languages:
     runs-on: ubuntu-latest
