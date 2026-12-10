@@ -33,8 +33,8 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
         JsonElement permission = token.GetProperty("claims").GetProperty("permission");
         permission.EnumerateArray().Select(p => p.GetString()).ShouldBe(
         [
-            "catalog:write", "orders:write", "orders:cancel", "inventory:admin", "payments:admin", "orders:saga-read",
-            "orders:list"
+            "catalog:write", "catalog:admin", "orders:write", "orders:cancel", "inventory:admin", "payments:admin",
+            "orders:saga-read", "orders:list"
         ]);
     }
 
