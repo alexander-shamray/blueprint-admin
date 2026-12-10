@@ -17,8 +17,8 @@ internal static class FakeKeycloak
     {
         ["demo"] = ("demo",
         [
-            "catalog:write", "orders:write", "orders:cancel", "inventory:admin", "payments:admin", "orders:saga-read",
-            "orders:list"
+            "catalog:write", "catalog:admin", "orders:write", "orders:cancel", "inventory:admin", "payments:admin",
+            "orders:saga-read", "orders:list"
         ]),
         ["browser"] = ("browser", []),
         ["privacy"] = ("privacy", ["privacy:erase"]),
