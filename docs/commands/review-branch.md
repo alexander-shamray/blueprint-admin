@@ -65,7 +65,8 @@ cannot be true of the system described — not pure style taste. Prefer:
    `.claude/commands/pr.md` *The class and the touch set* allows it, or by
    filing the fix the path needs. A different class is an answer only
    before the pull request opens: once it is open the class is final, and
-   `gh-pr-body.sh` refuses a description that changes it
+   `gh-pr-body.sh` refuses a description that changes it, or that changes
+   the Touch set row beyond what `/pr` allows
    (`docs/change-locality.md` §3). Where the helper prints nothing or
    cannot run — a `--local` review with no PR yet, or a body carrying
    neither row — say so
