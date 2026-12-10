@@ -477,12 +477,57 @@ jobs:
       - name: Every plan written after the planning rule is under its size
         run: python .github/plan-size-gate/plan_size_gate.py
 
+  # Whether the change reaches what `workflow-lint` reads: a workflow, a local
+  # action one calls, or the lint's own fixture. A pull request reads its
+  # merge commit against the base it merges onto, a push to `main` what it moved
+  # `main` by. A change it cannot read lints, so only one seen to reach none of
+  # them skips; test_pin_gate.py's TheWorkflowLintReach runs this step.
+  workflow-lint-reach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      lint: ${{ steps.reach.outputs.lint }}
+    steps:
+      # Depth 2 keeps the merge commit's parents, which the decision compares.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      # NUL-separated, so a quoted or odd path name still opens its line.
+      - name: Decide whether the change reaches a workflow
+        id: reach
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -uo pipefail
+          base=""
+          case "$EVENT" in
+            pull_request)
+              if git rev-parse --verify --quiet 'HEAD^2' > /dev/null; then base=$(git rev-parse 'HEAD^1'); fi ;;
+            push)
+              if git cat-file -e "$BEFORE^{commit}" 2> /dev/null || git fetch --quiet --depth=1 origin "$BEFORE"; then
+                base=$BEFORE
+              fi ;;
+          esac
+          lint=true
+          if [ -n "$base" ] && paths=$(git diff --name-only --no-renames -z "$base" HEAD | tr '\0' '\n') && [ -n "$paths" ]; then
+            case $'\n'"$paths" in
+              *$'\n.github/workflows/'* | *$'\n.github/actions/'* | *$'\n.github/workflow-lint/'*) ;;
+              *) lint=false ;;
+            esac
+          fi
+          echo "lint=$lint" | tee -a "$GITHUB_OUTPUT"
+
   # actionlint reads what the text gates do not: expression syntax, step-output
   # references, action input names and, through the runner's shellcheck, the
   # shell in a `run:` block; .github/workflow-lint/README.md owns the claim. The
-  # binary is pinned by version and checked against its release's published
-  # digest, so the download is the one that was read.
+  # binary is pinned and checked against its release's digest, so the download is
+  # the one that was read. It runs unless the reach read `false`; a failed one lints.
   workflow-lint:
+    needs: workflow-lint-reach
+    if: ${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}
     runs-on: ubuntu-latest
     # Bounds a step that never exits. Headroom over the usual run, not a duration.
     timeout-minutes: 5
@@ -517,7 +562,7 @@ jobs:
   # other job, this one is rerun with the failed jobs and reports the attempt by
   # main-red.yml's issue and tip rule; pin-gate's TheCiWiring holds `needs`.
   main-red:
-    needs: [host, drift, web, smoke-shard, smoke, commits, harness, harness-windows, gate-suites, workflow-lint]
+    needs: [host, drift, web, smoke-shard, smoke, commits, harness, harness-windows, gate-suites, workflow-lint-reach, workflow-lint]
     if: always() && github.event_name == 'push' && github.run_attempt != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 5
