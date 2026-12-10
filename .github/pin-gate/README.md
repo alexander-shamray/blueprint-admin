@@ -208,14 +208,14 @@ code, which is the residual above.
 which the judging legs hold to reading the repository and the packages their
 restore reads. Only the two jobs that post a status write, and they check out
 and run nothing of the head. A head from a fork is refused before anything is
-checked out, as the gates' report legs refuse one, so the build that runs
-beside that token is a branch of this repository, whose author holds more than
-it grants; no status is posted for a fork's head, which may be a commit a
-branch here also holds, so its verdict stays missing. That build runs in the
-default branch's cache scope, where its code could write an entry `main`'s
-runs then restore, so no workflow here keeps a cache: `ci.yml`'s `web` and
-`smoke-shard` jobs install from the registry, every `setup-node` turns its
-automatic cache off, and the suite holds every workflow to both.
+checked out, so the build that runs beside that token is a branch of this
+repository, whose author holds more than it grants; no status is posted for a
+fork's head, which may be a commit a branch here also holds, so its verdict
+stays missing. That build runs in the default branch's cache scope, where its
+code could write an entry `main`'s runs then restore, so no workflow here
+keeps a cache: `ci.yml`'s `web` and `smoke-shard` jobs install from the
+registry, every `setup-node` turns its automatic cache off, and the suite
+holds every workflow to both.
 
 What it does not hold, against intent. The static read runs before the
 head's code, but the build's judge reads what the head's build wrote, so a
