@@ -563,13 +563,19 @@ service's, in any order, and each mount the merged service adds is a bind,
 read-only, whose target is a file ending `.conf` straight under
 `RedisUserDirectory`. Anything else on those services, a writable mount, one
 in a subdirectory or one that replaces the platform's own `users.conf`
-included, is a change like any other. The mount adds a Redis user and
-changes no platform row's meaning: the platform's services keep their users
-and their `users.conf`. A `.conf` Redis cannot parse, or one declaring a
-user a platform file already declares, stops both instances at the next Up,
-and the platform's services on them with them, as the backend's README
-warns; that is the adopter's file failing its Up, on the Stack as any of
-its files may, not a platform row read otherwise.
+included, is a change like any other.
+
+The check holds where the mount goes, never what the mounted file says: the
+console reads none of an adopter's files (§9). Redis runs every directive of
+an included file, not only ADR-288's one `user` line, so a file that also
+sets a `dir`, a `port` or a user reaching every key changes what the
+platform's Redis does without any change Compose's model shows; the
+backend's README bounds the file by telling its writer to change nothing
+but the two names and the password, and so does this note. A `.conf` Redis
+cannot parse, or one declaring a user a platform file already declares,
+stops both instances at the next Up, and the platform's services on them
+with them, as that README warns. Each is the adopter's file, bounded only as
+§9 bounds any file of theirs.
 
 The check holds the files as they were at start, as the manifest itself is
 read once (§2's non-goals): Compose reads them again on every line, so a file
@@ -812,7 +818,8 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
   that is what adopting a stack is, and the console bounds it only as far as
   it can: the files sit inside the manifest's directory (§4.5), changed
   nothing of the platform's model when the host started but by a read-only
-  Redis user mount on its two Redis services (§5.7), and are
+  Redis user mount on its two Redis services, whose file the console does
+  not read and Redis runs whole (§5.7), and are
   added only where the operator set `Admin:ServiceManifest`.
 - **A scenario adds no reach.** Its `call` and `wait` steps send only
   operations the catalogue already holds, through the proxy and its
