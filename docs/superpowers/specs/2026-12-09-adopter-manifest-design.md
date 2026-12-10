@@ -566,16 +566,16 @@ in a subdirectory or one that replaces the platform's own `users.conf`
 included, is a change like any other.
 
 The check holds where the mount goes, never what the mounted file says: the
-console reads none of an adopter's files (§9). Redis runs every directive of
-an included file, not only ADR-288's one `user` line, so a file that also
-sets a `dir`, a `port` or a user reaching every key changes what the
-platform's Redis does without any change Compose's model shows; the
-backend's README bounds the file by telling its writer to change nothing
-but the two names and the password, and so does this note. A `.conf` Redis
-cannot parse, or one declaring a user a platform file already declares,
-stops both instances at the next Up, and the platform's services on them
-with them, as that README warns. Each is the adopter's file, bounded only as
-§9 bounds any file of theirs.
+console reads neither an adopter's Compose files nor what they mount (§9).
+Redis runs every directive of an included file, not only ADR-288's one
+`user` line, so a file that also sets a `dir`, a `port` or a user reaching
+every key changes what the platform's Redis does without any change
+Compose's model shows; the backend's README bounds the file by telling its
+writer to change nothing but the two names and the password, and so does
+this note. A `.conf` Redis cannot parse, or one declaring a user a platform
+file already declares, stops both instances at the next Up, and the
+platform's services on them with them, as that README warns. Each is the
+adopter's file, bounded only as §9 bounds any file of theirs.
 
 The check holds the files as they were at start, as the manifest itself is
 read once (§2's non-goals): Compose reads them again on every line, so a file
