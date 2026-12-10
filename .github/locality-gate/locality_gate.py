@@ -688,8 +688,9 @@ def check(payload: dict, class_map: dict[str, list[str]], policy: Policy) -> lis
         if not any(match(path) for match in own):
             problems.append(
                 f"`{path}` is outside the declared touch set; docs/change-locality.md section 3: "
-                f"the Touch set row is final once the pull request is open, so narrow the diff or file the change "
-                f"this path needs"
+                f"once the pull request is open the Touch set row only grows, for a fix the pull request needs in a "
+                f"file its class admits, the token appended with its reason as `{path}` (added: why); otherwise "
+                f"narrow the diff or file the change this path needs"
             )
     return problems
 

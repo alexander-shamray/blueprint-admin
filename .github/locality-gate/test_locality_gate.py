@@ -707,6 +707,13 @@ class Verdicts(unittest.TestCase):
         self.assertIn("src/Services/Ordering/Y.cs", problems[0])
         self.assertIn("declared touch set", problems[0])
 
+    def test_the_touch_set_refusal_offers_widening_the_row_with_its_reason(self) -> None:
+        # #1147: an open pull request's row may grow for a path its class admits,
+        # so the refusal names that remedy and no longer calls the row final.
+        problems = check(payload(["src/Services/Catalog/X.cs", "src/Services/Ordering/Y.cs"]), self.map)
+        self.assertIn("`src/Services/Ordering/Y.cs` (added: why)", problems[0])
+        self.assertNotIn("Touch set row is final", problems[0])
+
     def test_a_file_outside_both_reports_both(self) -> None:
         problems = check(payload(["docs/testing.md"]), self.map)
         self.assertEqual(len(problems), 2)
