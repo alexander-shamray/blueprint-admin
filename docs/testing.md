@@ -181,10 +181,10 @@ in `.github/pin-gate/test_pin_gate.py` runs its step.
 
 `python -m unittest` in `.github/commit-gate/` is the gate's own suite, and
 the `harness` job runs it too. The `gates` job in `gates.yml` enforces the
-**base** copy of the gate on every pull request and runs the suite after it,
-and the workflow posts the verdict as `commit-gate`,
-for the reason `gates.yml` argues. The gate reads git rather than
-`gh`, so a branch can run it once its pull request exists:
+**base** copy of the gate on every pull request and posts the verdict as
+`commit-gate`, and the separate `gate-suites` job in `gates.yml` runs the
+suite after it, for the reason `gates.yml` argues. The gate reads git rather
+than `gh`, so a branch can run it once its pull request exists:
 
 ```bash
 git fetch origin main
