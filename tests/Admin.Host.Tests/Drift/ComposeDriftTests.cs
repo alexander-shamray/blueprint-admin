@@ -95,6 +95,16 @@ public sealed partial class ComposeDriftTests
     }
 
     [Fact]
+    public void The_Redis_user_mount_goes_into_the_directory_the_platforms_two_Redis_instances_include()
+    {
+        HashSet<string> infrastructure = [.. Compose.Services().Where(s => s.Unit.Length == 0).Select(s => s.Name)];
+
+        ComposeModelCheck.RedisUserServices.Where(s => !infrastructure.Contains(s)).ShouldBeEmpty();
+        Backend.Read("deploy", "compose", "redis", "users.conf").Split('\n').Select(l => l.Trim())
+            .ShouldContain($"include {ComposeModelCheck.RedisUserDirectory}*.conf");
+    }
+
+    [Fact]
     public void The_short_timeouts_override_is_a_compose_file_that_sets_the_saga_waits_of_the_service_the_lease_recreates()
     {
         string file = Backend.Read("deploy", "compose", ComposeService.ShortTimeoutsFileName);
