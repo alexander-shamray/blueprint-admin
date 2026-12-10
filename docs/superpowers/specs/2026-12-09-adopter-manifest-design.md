@@ -109,6 +109,13 @@ the platform, which the screen's own runner takes.
 - Changing a platform row, removing one, or reordering the tables' platform
   rows. An adopter that disagrees with a platform fact raises it with the
   backend, as the spec §13 says of this repository.
+- **An adopter's runbooks and dashboards.** The manifest names neither, so
+  the console links none of them: a manifest queue's parked twins carry no
+  runbook link (§6), and a manifest service no dashboard link on any
+  screen. The adopter keeps its alert rules, runbooks and dashboards beside
+  the platform's, and its operator reaches them outside the console. A field for
+  them is a new `schemaVersion` (§4), not a key an adopter adds ahead of it,
+  since §5.1 refuses a key §4 does not name (#1152).
 - Watching the file. It is read at start; a change takes a restart.
 - Drift tests against the adopter's code. The adopter owns those facts and
   this repository has no clone of theirs; the load checks (§5) are what this
@@ -674,7 +681,7 @@ adopter's containers). A manifest
 queue's parked twins resolve to its row and carry its consumer text, as a
 platform queue's do (`ParkedQueues.EndpointOf`), and link no runbook: the
 link a parked queue carries is the backend's runbook, and the manifest names
-no base address for the adopter's.
+no base address for the adopter's (§2, *Non-goals*).
 
 Its `composeService` is a service of the Compose model the console runs:
 `Admin:ComposeFile` with the manifest's Compose files after it (§4.5). One
