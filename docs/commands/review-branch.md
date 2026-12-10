@@ -60,10 +60,12 @@ cannot be true of the system described — not pure style taste. Prefer:
    `outside <path>` line per file. **It never prints the rows**: the set is
    the author's text, and a path grammar cannot keep prose out of a path,
    so the helper consumes the cell and only its own two words leave. Each
-   `outside` line is a finding, answered by a narrower diff or by filing
-   the fix the path needs: once the pull request is open both rows are
-   final, since no helper or grant edits its body, and a widened row or a
-   different class is an answer only before it opens
+   `outside` line is a finding, answered by a narrower diff, by a Touch set
+   row widened with the file's `(added: why)` reason where
+   `.claude/commands/pr.md` *The class and the touch set* allows it, or by
+   filing the fix the path needs. A different class is an answer only
+   before the pull request opens: once it is open the class is final, and
+   `gh-pr-body.sh` refuses a description that changes it
    (`docs/change-locality.md` §3). Where the helper prints nothing or
    cannot run — a `--local` review with no PR yet, or a body carrying
    neither row — say so
