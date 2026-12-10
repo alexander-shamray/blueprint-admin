@@ -477,11 +477,11 @@ jobs:
       - name: Every plan written after the planning rule is under its size
         run: python .github/plan-size-gate/plan_size_gate.py
 
-  # Whether the change reaches what `workflow-lint` reads: a workflow, a local
-  # action one calls, or the lint's own fixture. A pull request reads its
-  # merge commit against the base it merges onto, a push to `main` what it moved
-  # `main` by. A change it cannot read lints, so only one seen to reach none of
-  # them skips; test_pin_gate.py's TheWorkflowLintReach runs this step.
+  # Whether the change reaches what `workflow-lint` reads: a workflow, an action
+  # under .github/actions/, actionlint's config or the lint's fixture. A pull
+  # request reads its merge commit against its base, a push to `main` what it
+  # moved `main` by. A change it cannot read lints, so only one seen to reach
+  # none of them skips; test_pin_gate.py's TheWorkflowLintReach runs this step.
   workflow-lint-reach:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -514,7 +514,8 @@ jobs:
           lint=true
           if [ -n "$base" ] && paths=$(git diff --name-only --no-renames -z "$base" HEAD | tr '\0' '\n') && [ -n "$paths" ]; then
             case $'\n'"$paths" in
-              *$'\n.github/workflows/'* | *$'\n.github/actions/'* | *$'\n.github/workflow-lint/'*) ;;
+              *$'\n.github/workflows/'* | *$'\n.github/actions/'* | *$'\n.github/actionlint.'* | \
+                *$'\n.github/workflow-lint/'*) ;;
               *) lint=false ;;
             esac
           fi

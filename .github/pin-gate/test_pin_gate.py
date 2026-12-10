@@ -697,9 +697,9 @@ class TheWorkflowLintReach(unittest.TestCase):
         self.assertEqual(1, len(lines), lines)
         return lines[0]
 
-    def test_a_pull_request_reaching_a_workflow_an_action_or_the_fixture_lints(self) -> None:
+    def test_a_pull_request_reaching_a_workflow_an_action_the_config_or_the_fixture_lints(self) -> None:
         for path in (".github/workflows/ci.yml", ".github/workflows/new.yml", ".github/actions/setup/action.yml",
-                     ".github/workflow-lint/broken-reference.yml"):
+                     ".github/actionlint.yaml", ".github/workflow-lint/broken-reference.yml"):
             with self.subTest(path=path):
                 self.assertEqual("lint=true", self.decide("pull_request", **{path: "add"}))
 
