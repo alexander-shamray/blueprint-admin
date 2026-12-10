@@ -32,6 +32,7 @@ public sealed class DriftCoverageTests
         ["src/Admin.Host/Config/AdopterManifest.cs"] = typeof(ProcessStateDriftTests),
         ["src/Admin.Web/src/app/features/scenario/scenario-processes.ts"] = typeof(ProcessStateDriftTests),
         ["src/Admin.Host/Api/SampleImage.cs"] = typeof(ObjectStoreDriftTests),
+        ["src/Admin.Host/Compose/ComposeModelCheck.cs"] = typeof(ComposeDriftTests),
         ["src/Admin.Host/Fakes/FakeErasures.cs"] = typeof(ErasureHoldersDriftTests),
         ["src/Admin.Host/Fakes/FakeKeycloak.cs"] = typeof(LiteralDriftTests),
         ["src/Admin.Host/Fakes/FakeObjectStore.cs"] = typeof(ObjectStoreDriftTests),
