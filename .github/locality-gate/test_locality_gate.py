@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Negative cases: a defect the gate must find, an input it must refuse, or one it must pass.
-The last blocks read what ships here: the map, the policy, the ignore rules, and gates.yml for its absent concurrency group.
+The last blocks read what ships here: the map, the policy, the ignore rules, and gates.yml for a concurrency group no rerun shares.
     py -3.12 -m unittest discover -s .github/locality-gate
 """
 
@@ -1266,13 +1266,59 @@ def concurrency_keys(workflow: str) -> list[str]:
             if not line.lstrip().startswith("#") and re.match(r"\s*concurrency\s*:", line)]
 
 
-class TheGatesConcurrency(unittest.TestCase):
-    """No concurrency group on gates.yml: a cancelled run leaves its gates unposted and the merge refused."""
+def workflow_group(workflow: str) -> str:
+    """The workflow-level `concurrency:` block up to the next top-level key, comments dropped; empty with none."""
+    lines = [line for line in workflow.splitlines() if not line.lstrip().startswith("#")]
+    for at, line in enumerate(lines):
+        if re.match(r"concurrency\s*:", line):
+            block = [line]
+            for rest in lines[at + 1:]:
+                if rest[:1].strip():
+                    break
+                block.append(rest)
+            return "\n".join(block)
+    return ""
 
-    def test_the_shipped_gate_sets_no_concurrency_group(self) -> None:
+
+def rerun_cancels_newest(workflow: str) -> bool:
+    """Whether a rerun of an older head's run could share, and so cancel, the newest head's run's group."""
+    keys = concurrency_keys(workflow)
+    return bool(keys) and (keys != ["concurrency:"] or "github.run_id" not in workflow_group(workflow))
+
+
+# What harness 19d51e2 ships in gates.yml: a rerun's group is keyed by its own run.
+RERUN_KEYED_GROUP = (
+    "concurrency:\n  group: >-\n    gates-${{ github.ref }}${{\n"
+    "    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}\n"
+    "  cancel-in-progress: true\n\njobs:\n  gates:\n    runs-on: ubuntu-latest\n")
+
+
+class TheGatesConcurrency(unittest.TestCase):
+    """A rerun of an older head never shares the newest head's gates.yml group: a cancelled run leaves its gates
+    unposted and the merge refused. No group holds this, and so does one a rerun keys by its run."""
+
+    def test_the_shipped_gate_lets_no_rerun_cancel_the_newest_head(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "gates.yml").read_text(encoding="utf-8")
         self.assertIn("edited", workflow)
-        self.assertEqual([], concurrency_keys(workflow))
+        self.assertFalse(rerun_cancels_newest(workflow))
+
+    def test_no_group_cancels_nothing(self) -> None:
+        self.assertFalse(rerun_cancels_newest("on:\n  pull_request:\n# No concurrency group here.\njobs: {}\n"))
+
+    def test_a_group_a_rerun_keys_by_its_run_passes(self) -> None:
+        self.assertFalse(rerun_cancels_newest(RERUN_KEYED_GROUP))
+
+    def test_a_group_a_rerun_shares_is_refused(self) -> None:
+        workflow = "concurrency:\n  group: gate-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n"
+        self.assertTrue(rerun_cancels_newest(workflow))
+
+    def test_a_run_id_outside_the_group_does_not_key_it(self) -> None:
+        workflow = ("concurrency:\n  group: gates-${{ github.ref }}\n  # github.run_id\n"
+                    "jobs:\n  gates:\n    env:\n      RUN: ${{ github.run_id }}\n")
+        self.assertTrue(rerun_cancels_newest(workflow))
+
+    def test_a_job_level_group_is_refused(self) -> None:
+        self.assertTrue(rerun_cancels_newest(RERUN_KEYED_GROUP + "    concurrency: gate\n"))
 
     def test_a_workflow_level_group_is_named(self) -> None:
         workflow = "concurrency:\n  group: gate-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n"
