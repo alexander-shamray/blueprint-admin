@@ -114,9 +114,10 @@ is the job, so the residual is stated and not closed: the unattended chain's
 only input is the branch it works on, the review reads the diff before the
 merge, and `/ship` step 6 merges only once every check on the pushed head has
 passed. `main`'s ruleset (id 23805274) carries the required checks, so a merge
-outside `/ship` waits on them too (#530). A required check is matched by its
-job's name, so it holds a red or missing job and not one a pull request rewrote
-under the same name: that is the review's to read.
+outside `/ship` waits on them too (#530). A required check is a job's name or a
+commit status's context, matched by that name, so it holds a red or missing
+check and not one a pull request rewrote under the same name: that is the
+review's to read.
 
 **A project file stays editable, and the pin gate is what holds it** (#542,
 #547). `*.csproj` is MSBuild that `host-checks.sh` runs, the same class of input
