@@ -1267,26 +1267,37 @@ def concurrency_keys(workflow: str) -> list[str]:
 
 
 def workflow_group(workflow: str) -> str:
-    """The workflow-level `concurrency:` block up to the next top-level key, comments dropped; empty with none."""
+    """The `group:` value of the workflow-level `concurrency:` block, its continuation lines joined, comments
+    dropped; empty with none."""
     lines = [line for line in workflow.splitlines() if not line.lstrip().startswith("#")]
-    for at, line in enumerate(lines):
-        if re.match(r"concurrency\s*:", line):
-            block = [line]
+    block_at = next((at for at, line in enumerate(lines) if re.match(r"concurrency\s*:", line)), None)
+    if block_at is None:
+        return ""
+    for at in range(block_at + 1, len(lines)):
+        line = lines[at]
+        if line[:1].strip():
+            break
+        if re.match(r"\s+group\s*:", line):
+            indent = len(line) - len(line.lstrip())
+            group = [line]
             for rest in lines[at + 1:]:
-                if rest[:1].strip():
+                if rest.strip() and len(rest) - len(rest.lstrip()) <= indent:
                     break
-                block.append(rest)
-            return "\n".join(block)
+                group.append(rest)
+            return " ".join(part.strip() for part in group)
     return ""
 
 
 def rerun_cancels_newest(workflow: str) -> bool:
-    """Whether a rerun of an older head's run could share, and so cancel, the newest head's run's group."""
+    """Whether a rerun of an older head's run could share, and so cancel, the newest head's run's group: true
+    unless the workflow sets no group, or one workflow-level group whose key gives a rerun its own run's id."""
     keys = concurrency_keys(workflow)
-    return bool(keys) and (keys != ["concurrency:"] or "github.run_id" not in workflow_group(workflow))
+    group = workflow_group(workflow)
+    return bool(keys) and (keys != ["concurrency:"]
+                           or not re.search(r"github\.run_attempt\s*!=\s*'1'\s*&&[^|]*github\.run_id", group))
 
 
-# What harness 19d51e2 ships in gates.yml: a rerun's group is keyed by its own run.
+# The form `ci.yml`'s `concurrency:` group takes: a rerun's group is keyed by its own run.
 RERUN_KEYED_GROUP = (
     "concurrency:\n  group: >-\n    gates-${{ github.ref }}${{\n"
     "    github.run_attempt != '1' && format('-{0}', github.run_id) || '' }}\n"
@@ -1316,6 +1327,14 @@ class TheGatesConcurrency(unittest.TestCase):
         workflow = ("concurrency:\n  group: gates-${{ github.ref }}\n  # github.run_id\n"
                     "jobs:\n  gates:\n    env:\n      RUN: ${{ github.run_id }}\n")
         self.assertTrue(rerun_cancels_newest(workflow))
+
+    def test_a_run_id_beside_the_group_does_not_key_it(self) -> None:
+        workflow = ("concurrency:\n  group: gates-${{ github.ref }}\n  cancel-in-progress: "
+                    "${{ github.run_attempt != '1' && github.run_id != '' }}\n")
+        self.assertTrue(rerun_cancels_newest(workflow))
+
+    def test_a_group_that_keys_the_first_attempt_by_its_run_is_refused(self) -> None:
+        self.assertTrue(rerun_cancels_newest(RERUN_KEYED_GROUP.replace("!= '1'", "== '1'")))
 
     def test_a_job_level_group_is_refused(self) -> None:
         self.assertTrue(rerun_cancels_newest(RERUN_KEYED_GROUP + "    concurrency: gate\n"))
