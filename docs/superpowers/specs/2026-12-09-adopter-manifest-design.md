@@ -302,6 +302,16 @@ is resolved against the same directory, so it is written absolute too (or
 interpolated from the environment), and only then does the included file
 keep its own project directory. The console reads none of this.
 
+The files add containers and change none of the platform's (§5.7), with one
+exception, which blueprint-backend's ADR-288 prescribes: a service on the
+platform's Redis declares its Redis user in a `.conf` file of its own, which
+its file mounts read-only into both of the platform's Redis services, in the
+directory their `users.conf` includes
+(`deploy/compose/rabbitmq/README.md` there, *Give it a Redis user*). That
+mount, on those two services, is the one change of a platform service a
+manifest's file may make; `ComposeModelCheck.RedisUserServices` and
+`RedisUserDirectory` name them.
+
 ### 4.6 A process
 
 A process of the adopter's that outlives a request, and whose read its
@@ -545,6 +555,22 @@ model has, compared as a JSON value, or a top-level value such as the
 project's `name`. The files add containers; one that changes the platform's
 would make a platform row mean something different (§2's anti-goals), and
 one Compose refuses would fail every Compose line, the platform's included.
+
+The one exception is §4.5's Redis user mount. A platform Redis service of
+`ComposeModelCheck.RedisUserServices` is held as it is when every key of it
+but `volumes` is, every mount of its own is still among the merged
+service's, in any order, and each mount the merged service adds is a bind,
+read-only, whose target is a file ending `.conf` straight under
+`RedisUserDirectory`. Anything else on those services, a writable mount, one
+in a subdirectory or one that replaces the platform's own `users.conf`
+included, is a change like any other. The mount adds a Redis user and
+changes no platform row's meaning: the platform's services keep their users
+and their `users.conf`. A `.conf` Redis cannot parse, or one declaring a
+user a platform file already declares, stops both instances at the next Up,
+and the platform's services on them with them, as the backend's README
+warns; that is the adopter's file failing its Up, on the Stack as any of
+its files may, not a platform row read otherwise.
+
 The check holds the files as they were at start, as the manifest itself is
 read once (§2's non-goals): Compose reads them again on every line, so a file
 edited or removed later reaches the next line unchecked, and is checked again
@@ -785,7 +811,8 @@ the `Sec-Fetch-Site` rule, the framing denial, no login.
   names starts whatever containers it defines, on the operator's next Up, with what Docker grants any container;
   that is what adopting a stack is, and the console bounds it only as far as
   it can: the files sit inside the manifest's directory (§4.5), changed
-  nothing of the platform's model when the host started (§5.7), and are
+  nothing of the platform's model when the host started but by a read-only
+  Redis user mount on its two Redis services (§5.7), and are
   added only where the operator set `Admin:ServiceManifest`.
 - **A scenario adds no reach.** Its `call` and `wait` steps send only
   operations the catalogue already holds, through the proxy and its
@@ -835,7 +862,10 @@ scenario's game-day `cause` and `restore` (§4.7), run as §5.14's jobs under
   is reached), and `GatewayRoutes.PolicyFor` answers every platform path as
   it did; every Compose line carries a loaded manifest's Compose files after
   the platform's file and differs in nothing else, and §5.7's model check
-  refuses a changed platform entry and a file Compose refuses.
+  refuses a changed platform entry and a file Compose refuses, loads §4.5's
+  Redis user mount, and refuses every other change of a Redis service; a
+  drift test holds `RedisUserServices` and `RedisUserDirectory` to the
+  backend's Compose tree and `users.conf`.
 - A test whose subject is the readers, not what they found: outside the
   merge, the load checks of §5 and the drift tests, no code names the four
   compiled-in arrays, so a new reader cannot skip the manifest silently.

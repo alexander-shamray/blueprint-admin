@@ -201,6 +201,12 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
                     ["image"] = "gateway",
                     ["ports"] = new JsonArray(new JsonObject { ["target"] = 8080 }),
                 },
+                ["redis-cache"] = new JsonObject
+                {
+                    ["image"] = "redis",
+                    ["volumes"] = new JsonArray(
+                        Mount("/repo/backend/deploy/compose/redis/users.conf", "/usr/local/etc/redis/users.conf")),
+                },
             },
             ["volumes"] = new JsonObject { ["sql-data"] = new JsonObject() },
         };
@@ -208,6 +214,19 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
 
         return model.ToJsonString();
     }
+
+    // A bind mount as Compose renders `source:target:ro` in its model.
+    private static JsonObject Mount(string source, string target, bool readOnly = true) => new()
+    {
+        ["type"] = "bind",
+        ["source"] = source,
+        ["target"] = target,
+        ["read_only"] = readOnly,
+        ["bind"] = new JsonObject(),
+    };
+
+    private static void AddRedisMount(JsonObject model, JsonObject mount) =>
+        model["services"]!["redis-cache"]!["volumes"]!.AsArray().Add(mount);
 
     private async Task<ManifestLoad> CheckAsync(string merged, int exit = 0)
     {
@@ -261,6 +280,73 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
         }));
 
         ShouldRefuse(load, $"composeFiles change the platform's {changed};");
+    }
+
+    [Fact]
+    public async Task A_Redis_user_mounted_into_the_platforms_Redis_loads()
+    {
+        // ADR-288's mount, which Compose appends to the platform's own; the platform's is written last here.
+        ManifestLoad load = await CheckAsync(Model(model =>
+        {
+            JsonArray mounts = model["services"]!["redis-cache"]!["volumes"]!.AsArray();
+            JsonNode platform = mounts[0]!;
+            mounts.Clear();
+            mounts.Add(Mount("/abs/loyalty-redis.conf", "/usr/local/etc/redis/outside/loyalty.conf"));
+            mounts.Add(platform);
+        }));
+
+        load.State.ShouldBe(ManifestState.Loaded, string.Join(Environment.NewLine, load.Errors));
+    }
+
+    [Theory]
+    [InlineData("writable")]
+    [InlineData("not a .conf")]
+    [InlineData("below the directory")]
+    [InlineData("a bare directory")]
+    [InlineData("over the platform's users")]
+    [InlineData("with a key changed")]
+    public async Task A_Redis_change_other_than_a_user_mount_is_refused(string change)
+    {
+        ManifestLoad load = await CheckAsync(Model(model =>
+        {
+            const string Outside = "/usr/local/etc/redis/outside/";
+            JsonObject redis = model["services"]!["redis-cache"]!.AsObject();
+
+            switch (change)
+            {
+                case "writable":
+                    AddRedisMount(model, Mount("/abs/loyalty-redis.conf", Outside + "loyalty.conf", readOnly: false));
+                    break;
+                case "not a .conf":
+                    AddRedisMount(model, Mount("/abs/loyalty-redis.conf", Outside + "loyalty.sh"));
+                    break;
+                case "below the directory":
+                    AddRedisMount(model, Mount("/abs/loyalty-redis.conf", Outside + "more/loyalty.conf"));
+                    break;
+                case "a bare directory":
+                    AddRedisMount(model, Mount("/abs", Outside + ".conf"));
+                    break;
+                case "over the platform's users":
+                    redis["volumes"]![0]!["source"] = "/abs/loyalty-redis.conf";
+                    break;
+                default:
+                    AddRedisMount(model, Mount("/abs/loyalty-redis.conf", Outside + "loyalty.conf"));
+                    redis["image"] = "redis:latest";
+                    break;
+            }
+        }));
+
+        ShouldRefuse(load, "composeFiles change the platform's services.redis-cache;");
+    }
+
+    [Fact]
+    public async Task A_user_mount_on_a_service_other_than_Redis_is_refused()
+    {
+        ManifestLoad load = await CheckAsync(Model(model =>
+            model["services"]!["gateway"]!["volumes"] = new JsonArray(
+                Mount("/abs/loyalty-redis.conf", "/usr/local/etc/redis/outside/loyalty.conf"))));
+
+        ShouldRefuse(load, "composeFiles change the platform's services.gateway;");
     }
 
     [Fact]
