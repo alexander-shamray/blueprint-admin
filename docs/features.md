@@ -12,8 +12,9 @@ port, count or version.
   `src/Admin.Web/src/app/screens.ts`, `src/Admin.Host/Workspace/`).
 - Work keeps running when its page is left, and the top bar shows it
   (`src/Admin.Host/Jobs/`).
-- A command palette for pages, the scenario and a pasted correlation id.
-- English and Russian.
+- A command palette for pages, the scenario and a pasted correlation id
+  (`src/Admin.Web/src/app/shared/command-palette/`).
+- English and Russian (`src/Admin.Web/src/app/core/i18n/`).
 - Loopback only, with an origin guard, a content security policy and framing
   protection (`src/Admin.Host/Security/`, the design's §8).
 
