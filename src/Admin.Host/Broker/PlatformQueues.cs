@@ -8,10 +8,9 @@ namespace Admin.Host.Broker;
 public sealed record PlatformQueue(string Name, string Consumer, string BackendSymbol, string? Service = null);
 
 /// <summary>
-/// The platform's consumer queues, each copied from the blueprint-backend constant that names it (in the
-/// services' Messaging/DependencyInjection.cs, and Catalog's StockLevelConsumer). The drift gate reads every
-/// one of those constants against this table and fails on a queue in either list that the other lacks
-/// (tests/Admin.Host.Tests/Drift/QueueDriftTests.cs).
+/// The platform's consumer queues, each copied from the blueprint-backend constant that names it. The drift
+/// gate reads every one of those constants against this table and fails on a queue in either list that the
+/// other lacks (tests/Admin.Host.Tests/Drift/QueueDriftTests.cs).
 /// </summary>
 public static class PlatformQueues
 {
@@ -33,7 +32,8 @@ public static class PlatformQueues
         new("payments-events", "Payments' order events", "Payments.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("catalog-inventory-events", "Catalog's stock levels", "Catalog.Infrastructure.Messaging.StockLevelConsumer.Queue"),
         new("shipping-events", "Shipping's despatch and cancel", "Shipping.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
-        new("shipping-packing-events", "Shipping's packed orders", "Shipping.Infrastructure.Messaging.DependencyInjection.PackingQueue"),
+        new("shipping-packing-events", "Shipping's packed orders",
+            "Shipping.Infrastructure.Messaging.DependencyInjection.PackingQueue"),
         new(BffProjection, "the BFF's order projection", "Web.Bff.Messaging.DependencyInjection.EventsQueue"),
         new("bff-product-names", "the BFF's product names", "Web.Bff.Messaging.DependencyInjection.ProductNamesQueue"),
         new("notifications-events", "Notifications' order and shipment events", "Notifications.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
