@@ -70,6 +70,7 @@ port, count or version.
 
 ## Without a platform
 
-- FakePlatform replays every process and HTTP surface from scrubbed
-  recordings, with no Docker and no clones, and the Playwright smoke runs
+- FakePlatform answers every process and HTTP surface from fixtures, most of
+  them scrubbed recordings (`FixtureRecordings` names which), with no Docker
+  and no clones, and the Playwright smoke runs
   against it (`src/Admin.Host/Fakes/`, [`testing.md`](testing.md)).
