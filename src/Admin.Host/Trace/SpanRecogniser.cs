@@ -35,14 +35,14 @@ public static class SpanRecogniser
     /// <summary>
     /// The URNs MassTransit stamps in <c>messaging.masstransit.message_types</c>, <c>urn:message:</c> then the
     /// contract's namespace and name. Owner of each contract: blueprint-backend
-    /// <c>Common.Contracts.Inventory.V1.ReserveStock</c> and <c>Common.Contracts.Payments.V1.AuthorisePayment</c>.
+    /// <c>Common.Contracts.Inventory.V2.ReserveStock</c> and <c>Common.Contracts.Payments.V1.AuthorisePayment</c>.
     /// </summary>
-    internal const string ReserveStockUrn = "urn:message:Common.Contracts.Inventory.V1:ReserveStock";
+    internal const string ReserveStockUrn = "urn:message:Common.Contracts.Inventory.V2:ReserveStock";
 
     internal const string AuthorisePaymentUrn = "urn:message:Common.Contracts.Payments.V1:AuthorisePayment";
 
-    /// <summary>Owner: blueprint-backend <c>Common.Contracts.Ordering.V1.OrderConfirmed</c>, which Shipping despatches on.</summary>
-    internal const string OrderConfirmedUrn = "urn:message:Common.Contracts.Ordering.V1:OrderConfirmed";
+    /// <summary>Owner: blueprint-backend <c>Common.Contracts.Ordering.V2.OrderConfirmed</c>, which Shipping despatches on.</summary>
+    internal const string OrderConfirmedUrn = "urn:message:Common.Contracts.Ordering.V2:OrderConfirmed";
 
     /// <summary>
     /// Shipping's <c>service.name</c>: blueprint-backend's <c>AddCommonWebDefaults</c> names a service after its

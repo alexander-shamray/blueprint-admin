@@ -3,6 +3,7 @@
 ,{"name":"catalog-inventory-events","messages":0}
 ,{"name":"inventory-commands","messages":0}
 ,{"name":"shipping-events","messages":0}
+,{"name":"shipping-packing-events","messages":0}
 ,{"name":"payments-commands","messages":0}
 ,{"name":"ordering-commands","messages":0}
 ,{"name":"ordering-stock-events","messages":0}
@@ -11,6 +12,7 @@
 ,{"name":"notifications-events","messages":0}
 ,{"name":"ordering-catalog-events","messages":0}
 ,{"name":"bff-order-events","messages":0}
+,{"name":"bff-product-names","messages":0}
 ,{"name":"privacy-completions","messages":0}
 ,{"name":"ordering-privacy","messages":0}
 ,{"name":"payments-privacy","messages":0}
