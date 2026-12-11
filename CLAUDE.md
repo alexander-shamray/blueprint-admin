@@ -9,6 +9,7 @@ whole.
 | | |
 |---|---|
 | [`README.md`](README.md) | How to run it, what the screens do today, known limits |
+| [`docs/FEATURES.md`](docs/FEATURES.md), [`docs/TECH-STACK.md`](docs/TECH-STACK.md) | What the console does, by area, and what it is built with, each citing its owner |
 | `.todo/blueprint-admin.md` in the main checkout's parent directory (local) | The task list, for the user; `.harness/agent-rules.md` says when it changes |
 | [`docs/working-rules.md`](docs/working-rules.md) | Build policy, style, what only this repository adds to the shared rules, precedence, commands |
 | [`docs/change-locality.md`](docs/change-locality.md) | The operating contract: trust order, classes, touch sets; the gate reads `.github/locality-gate/classes.yml` |
@@ -45,20 +46,22 @@ runs is a line from `run-locally.md`; if the console needs something that
 document does not do, change that document's owner first.
 
 ```
-src/Admin.Host/            .NET 10 minimal API: Compose, npm as children, HTTP
-                           proxy, SSE. Composition root: Program.cs
+src/Admin.Host/            ASP.NET Core minimal API: Compose, npm as children,
+                           HTTP proxy, SSE. Composition root: Program.cs
 src/Admin.Mcp/             the MCP route: stdio to an agent, HTTP to the host's /api
-src/Admin.Web/             Angular 22 standalone SPA, built into Host/wwwroot
+src/Admin.Web/             Angular standalone SPA, built into Host/wwwroot
 tests/Admin.Host.Tests/    xunit
 src/Admin.Web/e2e/         Playwright (FakePlatform)
-tools/token-usage/         Transcript report for the token plan
-.github/workflows/         host, web, smoke
+tools/                     game-day/ (real failures against the stack),
+                           token-usage/ (transcript report for the token plan)
+.github/                   the workflows, the gates and their suites
 ```
 
 ### Owners of facts you will be tempted to restate
 
 | Fact | Owner |
 |---|---|
+| What the console does, as an overview; what it is built with | `docs/FEATURES.md`; `docs/TECH-STACK.md`, which cites the pins' files for every version |
 | A rule every repository on the harness shares | `.harness/agent-rules.md`, and `docs/harness/` for its detail |
 | Which files are managed | `.harness/manifest.json`; `.harness/config.json`'s `local` list names what stays here |
 | Ports, sibling dirs, FakePlatform | `AdminOptions.cs` |
