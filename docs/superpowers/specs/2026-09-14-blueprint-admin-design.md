@@ -983,8 +983,8 @@ handover (`Publish`). A row may name a step of the platform as well as a kind
 of span: the fulfilment saga's step (`Saga`, with the states it moved
 between), Inventory's reservation and Payments' authorisation (`Consume`,
 matched on the contract's message URN), and Shipping's despatch (`Consume`,
-matched on the URN and Shipping's service name, since Notifications consumes
-the same event). The tag values are those of the
+matched on the `OrderPacked` URN and Shipping's service name, so another
+service's consumer is not named as Shipping's). The tag values are those of the
 MassTransit version `SpanRecogniser.MassTransitVersion` names, and the drift
 gate holds that version to the backend's pin. The timeline walks
 `StackServices.Spans`: that table, with a loaded manifest's span labels (the

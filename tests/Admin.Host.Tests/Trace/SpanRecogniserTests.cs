@@ -124,16 +124,16 @@ public sealed class SpanRecogniserTests
     }
 
     [Fact]
-    public void Shippings_consume_of_an_order_confirmed_is_the_despatch_and_another_services_is_a_plain_consume()
+    public void Shippings_consume_of_an_order_packed_is_the_despatch_and_another_services_is_a_plain_consume()
     {
-        TempoSpan confirmed = Span("OrderConfirmed process", "SPAN_KIND_CONSUMER",
-            $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.OrderConfirmedUrn}");
-        TempoSpan Confirmed(string service) => confirmed with { Service = service };
+        TempoSpan packed = Span("OrderPacked process", "SPAN_KIND_CONSUMER",
+            $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.OrderPackedUrn}");
+        TempoSpan Packed(string service) => packed with { Service = service };
 
-        Describe(Confirmed(SpanRecogniser.ShippingService))
-            .ShouldBe("Shipping despatches the order: OrderConfirmed process (5 ms)");
-        Describe(Confirmed("Notifications.Worker")).ShouldBe("OrderConfirmed process (5 ms)");
-        Kind(Confirmed("Notifications.Worker")).ShouldBe(TraceEventKind.Consume);
+        Describe(Packed(SpanRecogniser.ShippingService))
+            .ShouldBe("Shipping despatches the order: OrderPacked process (5 ms)");
+        Describe(Packed("Loyalty.Worker")).ShouldBe("OrderPacked process (5 ms)");
+        Kind(Packed("Loyalty.Worker")).ShouldBe(TraceEventKind.Consume);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class SpanRecogniserTests
     {
         SpanRecogniser.PlatformLabels(SpanRecogniser.ReserveStockUrn).ShouldBeTrue();
         SpanRecogniser.PlatformLabels(SpanRecogniser.AuthorisePaymentUrn).ShouldBeTrue();
-        SpanRecogniser.PlatformLabels(SpanRecogniser.OrderConfirmedUrn).ShouldBeTrue("Shipping's row takes it");
+        SpanRecogniser.PlatformLabels(SpanRecogniser.OrderPackedUrn).ShouldBeTrue("Shipping's row takes it");
         SpanRecogniser.PlatformLabels("urn:message:Common.Contracts.Inventory.V1:ReleaseStock").ShouldBeFalse();
         SpanRecogniser.PlatformLabels("urn:message:Loyalty.Contracts:AwardPoints").ShouldBeFalse();
     }
