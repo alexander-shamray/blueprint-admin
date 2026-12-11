@@ -43,9 +43,11 @@ Selected by what the diff touched:
   `package.json` or the lockfile is dirty.
 - **`bash .claude/scripts/harness-checks.sh`** whenever it reaches `.claude/**`,
   `.harness/**`, `.github/locality-gate/**`, `.github/commit-gate/**`,
-  `.github/pin-gate/**`, `.github/issue-form-gate/**` or `tools/**`. It runs
-  what the change reaches of the payload's suite, through
-  `shard-harness-suite.py --selective`, then those roots; CI runs it whole.
+  `.github/pin-gate/**`, `.github/issue-form-gate/**` or
+  `tools/token-usage/**`. It runs what the change reaches of the payload's
+  suite, through `shard-harness-suite.py --selective`, then those roots; CI
+  runs it whole. `tools/game-day/`'s suite is `game-day.yml`'s, not this
+  script's.
 - A docs-only change runs `fast` or nothing and says which.
 - **The Playwright suite is CI's `smoke` job and is not run here**: it needs the
   host under FakePlatform and a browser, and a suite that passed because nothing
