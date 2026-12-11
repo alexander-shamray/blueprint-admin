@@ -1,17 +1,11 @@
 # Features
 
-`blueprint-admin` is a local operations console for
-[`blueprint-backend`](https://github.com/alexander-shamray/blueprint-backend),
-a microservices platform: one loopback-only page that starts, stops, observes
-and exercises the whole stack, doing verbatim what the platform's
-`run-locally.md` tells a developer to do by hand. Its screens are pages of
-configurable widgets, an assistant answers questions about them, and an
-external AI agent can ask the same read-only questions. Everything it does
-also runs offline against recorded fakes. This file lists what it does;
-[`TECH-STACK.md`](TECH-STACK.md) lists what it is built with,
-[`README.md`](../README.md) owns how to run it and each screen's detail, and the
-[design spec](superpowers/specs/2026-09-14-blueprint-admin-design.md)
-owns why.
+What `blueprint-admin` does, by area, each item linked to the code that
+owns it. What the console is, and how to run it, is
+[`README.md`](../README.md)'s, as is each screen's detail, *What it does
+today*; why it is shaped so is the
+[design spec](superpowers/specs/2026-09-14-blueprint-admin-design.md)'s; and
+what it is built with is [`TECH-STACK.md`](TECH-STACK.md)'s.
 
 ## Platform control
 
@@ -24,11 +18,10 @@ owns why.
   projection rebuild, game-day causes, the stress run and Scenario leases
   share a single claim, so two jobs can never interleave half-applied
   Compose commands. [`ComposeGate`](../src/Admin.Host/Compose/ComposeGate.cs)
-- **Workstation doctor.** Before Up, it checks Docker, published ports and
-  what holds them, the gateway's CORS origins, Node against the client's
-  `.nvmrc`, Python and k6, both sibling clones against their last fetch,
-  image age and the object store's provisioning.
-  [`WorkstationDoctor`](../src/Admin.Host/Stack/WorkstationDoctor.cs)
+- **Workstation doctor.** Before Up, it reads the workstation for what
+  Up, a run or a call would meet, from the tools and ports the platform
+  needs to the state of both sibling clones; `WorkstationDoctor` owns the
+  rows. [`WorkstationDoctor`](../src/Admin.Host/Stack/WorkstationDoctor.cs)
 - **Reference client supervision.** Starts and stops the sibling
   frontend's dev server with live output, refusing Start while its
   `node_modules` is missing or differs from its lockfile, since the console
@@ -64,10 +57,10 @@ owns why.
   operations, response codes and schema fields added or removed since then.
   [`OpenApiChanges`](../src/Admin.Host/Api/OpenApiChanges.cs),
   [`OpenApiBaselines`](../src/Admin.Host/Api/OpenApiBaselines.cs)
-- **Scenario runner.** A library of end-to-end scripts (happy path, cancel,
-  declined payment, out of stock, carrier failures, saga timeouts, image
-  upload) that drive the platform as a user and stop at the first step that
-  does not succeed, each step linked to its trace.
+- **Scenario runner.** A library of end-to-end scripts, from the happy
+  path to failures caused on purpose, that drive the platform as a user and
+  stop at the first step that does not succeed, each step linked to its
+  trace; the scenario-scripts spec owns the library.
   [`scenario-scripts spec`](superpowers/specs/2026-10-15-scenario-scripts.md),
   [`features/scenario/`](../src/Admin.Web/src/app/features/scenario/)
 - **Saga strip.** Shows the order's state as the buyer sees it beside the
@@ -109,9 +102,9 @@ owns why.
 
 ## Observability
 
-- **Golden signals and outbox health.** Per-service request rate, error
-  share, latency and refusal counts, and each outbox lane's age and backlog,
-  queried from Prometheus with the backend dashboards' own expressions.
+- **Golden signals and outbox health.** Each service's golden signals and
+  each outbox lane's backlog, queried from Prometheus with the backend
+  dashboards' own expressions, which these two files copy and cite.
   [`GoldenSignals`](../src/Admin.Host/Telemetry/GoldenSignals.cs),
   [`OutboxSignals`](../src/Admin.Host/Telemetry/OutboxSignals.cs)
 - **Alert strip.** The rules Prometheus loaded, firing first, and the rules
@@ -187,9 +180,8 @@ owns why.
 ## FakePlatform: offline mode
 
 - **Full replay without Docker.** One flag swaps every process and HTTP
-  surface — gateway, Keycloak, Grafana, broker, mail sink, object store,
-  carrier, runbooks, load runs — for recordings, so the whole UI runs and
-  is tested with no stack and no clones.
+  surface for recordings and scripted fakes, so the whole UI runs and is
+  tested with no stack and no clones.
   [`Fakes/`](../src/Admin.Host/Fakes/),
   [`FakePlatformHandler`](../src/Admin.Host/Fakes/FakePlatformHandler.cs),
   [`FakeProcessRunner`](../src/Admin.Host/Fakes/FakeProcessRunner.cs)
