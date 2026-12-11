@@ -1,6 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+// Static, not `await import` in a test: unbundled, Mermaid is over a thousand modules, which on a loaded machine take
+// longer to load than a test's timeout (#1171). Loaded here, they load before any test's clock starts.
+import mermaid from 'mermaid';
 import { WIDGET_CONTEXT } from '../../widget-context';
 import { WorkspaceService } from '../../workspace-service';
 import { DIAGRAM_RENDERER } from './mermaid-diagram';
@@ -124,9 +127,7 @@ describe('NoteWidget', () => {
     expect(MERMAID_CONFIG.flowchart?.htmlLabels).toBe(false);
   });
 
-  it("keeps Mermaid's own secure keys and refuses a diagram's directive the styling ones (#618)", async () => {
-    const mermaid = (await import('mermaid')).default;
-
+  it("keeps Mermaid's own secure keys and refuses a diagram's directive the styling ones (#618)", () => {
     expect(MERMAID_CONFIG.secure).toEqual(expect.arrayContaining(mermaid.mermaidAPI.defaultConfig.secure ?? []));
     expect(MERMAID_CONFIG.secure).toEqual(
       expect.arrayContaining(['themeCSS', 'themeVariables', 'fontFamily', 'altFontFamily', 'dompurifyConfig']),
@@ -134,7 +135,6 @@ describe('NoteWidget', () => {
   });
 
   it('drops a themeCSS directive from the config a diagram renders with (#618)', async () => {
-    const mermaid = (await import('mermaid')).default;
     mermaid.initialize(MERMAID_CONFIG);
 
     await mermaid.parse('%%{init:{"themeCSS":"} body{visibility:hidden} g{"}}%%\nsequenceDiagram\nA->>B: hi');
