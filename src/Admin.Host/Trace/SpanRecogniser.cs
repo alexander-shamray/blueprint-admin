@@ -41,7 +41,9 @@ public static class SpanRecogniser
 
     internal const string AuthorisePaymentUrn = "urn:message:Common.Contracts.Payments.V1:AuthorisePayment";
 
-    /// <summary>Owner: blueprint-backend <c>Common.Contracts.Ordering.V2.OrderConfirmed</c>, which Shipping despatches on.</summary>
+    /// <summary>
+    /// Owner: blueprint-backend <c>Common.Contracts.Ordering.V2.OrderConfirmed</c>, which Shipping despatches on.
+    /// </summary>
     internal const string OrderConfirmedUrn = "urn:message:Common.Contracts.Ordering.V2:OrderConfirmed";
 
     /// <summary>
