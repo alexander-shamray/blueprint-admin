@@ -111,10 +111,10 @@ and [`.nvmrc`](../.nvmrc) Node.
 
 ## Security
 
-- Loopback-only bind enforced against configuration, no CORS, an
-  `Origin`/`Sec-Fetch-Site` guard against cross-site requests, framing
-  denied, and a Content-Security-Policy with script hashes read from the
-  build. [`Security/`](../src/Admin.Host/Security/)
+- A loopback-only console with no login: binding, cross-site refusal,
+  framing and Content-Security-Policy are
+  [spec §8](superpowers/specs/2026-09-14-blueprint-admin-design.md#8-security-posture)'s,
+  and [`Security/`](../src/Admin.Host/Security/) holds them.
 - A credential scrubber shared by fixtures, the transcript and exports, and
   a redactor in front of the language model.
   [`FixtureScrubber`](../src/Admin.Host/Fakes/FixtureScrubber.cs),
@@ -136,28 +136,28 @@ and [`.nvmrc`](../.nvmrc) Node.
 - **Python `unittest`** suites for each gate and tool, and a game-day
   runner that causes real failures against the stack.
   [`tools/game-day/`](../tools/game-day/)
-- [`docs/testing.md`](testing.md) owns what runs where.
+- [`testing.md`](testing.md) owns what runs where and what each suite
+  needs.
 
 ## CI/CD and quality gates
 
-- **GitHub Actions**: host tests on Linux and Windows, SPA lint, format,
-  test and build, sharded Playwright in a digest-pinned image, a build of
-  every commit, a pinned-backend drift job, and red-`main` handling.
-  [`workflows/`](../.github/workflows/)
-- **Repository gates**: change locality, commit form, closure, comments,
-  duplication and harness drift run from the base commit's copy, in
-  [`gates.yml`](../.github/workflows/gates.yml), and package pins in
-  [`pin-gate.yml`](../.github/workflows/pin-gate.yml); build output, issue
-  forms, plan size and the Playwright image run in
-  [`ci.yml`](../.github/workflows/ci.yml), and workflow lint runs actionlint.
+- **GitHub Actions**: host tests on Linux and Windows, the SPA's checks,
+  a sharded Playwright smoke and a drift job against a pinned backend
+  commit; [`ci.yml`](../.github/workflows/ci.yml) owns the jobs and
+  [`testing.md`](testing.md) what each needs.
+- **Repository gates**: each is a `*-gate` directory under
+  [`.github/`](../.github/) whose `README.md` states its claim, beside the
+  test suite that holds it; [`gates.yml`](../.github/workflows/gates.yml) runs the
+  enforcing copy of several from the base commit, so a pull request cannot
+  weaken the gate that judges it.
 - **Supply chain**: exact pins on both toolchains, `npm ci` from the
-  lockfile, actions pinned by commit, Dependabot for NuGet, npm and Actions,
-  and CodeQL. [`dependabot.yml`](../.github/dependabot.yml),
+  lockfile, actions pinned by commit, Dependabot updates and CodeQL.
+  [`dependabot.yml`](../.github/dependabot.yml),
   [`codeql.yml`](../.github/workflows/codeql.yml)
-- **Build policy**: .NET analysers with warnings as errors, `.editorconfig`
-  style enforced at build, ESLint and Prettier for the SPA.
-  [`Directory.Build.props`](../Directory.Build.props),
-  [`.editorconfig`](../.editorconfig), [`eslint.config.js`](../src/Admin.Web/eslint.config.js)
+- **Build policy**: .NET analysers with warnings as errors and code style
+  enforced at build, ESLint and Prettier for the SPA; the policy is
+  [`working-rules.md`](working-rules.md)'s *Build policy* and
+  [`style-guide.md`](style-guide.md)'s.
 
 ## Architecture and practices
 
