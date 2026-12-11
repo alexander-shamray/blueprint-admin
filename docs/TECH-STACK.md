@@ -145,9 +145,9 @@ and [`.nvmrc`](../.nvmrc) Node.
   a sharded Playwright smoke and a drift job against a pinned backend
   commit; [`ci.yml`](../.github/workflows/ci.yml) owns the jobs and
   [`testing.md`](testing.md) what each needs.
-- **Repository gates**: each is a `*-gate` directory under
-  [`.github/`](../.github/) whose `README.md` states its claim, beside the
-  test suite that holds it; [`gates.yml`](../.github/workflows/gates.yml) runs the
+- **Repository gates**: each has a directory under
+  [`.github/`](../.github/) whose `README.md` states its claim;
+  [`gates.yml`](../.github/workflows/gates.yml) runs the
   enforcing copy of several from the base commit, so a pull request cannot
   weaken the gate that judges it.
 - **Supply chain**: exact pins on both toolchains, `npm ci` from the
