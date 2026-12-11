@@ -1,7 +1,7 @@
 # Features
 
-What `blueprint-admin` does, by area, each item linked to the code that
-owns it. What the console is, and how to run it, is
+What `blueprint-admin` does, by area, each item linked to the code or
+section that owns it. What the console is, and how to run it, is
 [`README.md`](../README.md)'s, as is each screen's detail, *What it does
 today*; why it is shaped so is the
 [design spec](superpowers/specs/2026-09-14-blueprint-admin-design.md)'s; and
