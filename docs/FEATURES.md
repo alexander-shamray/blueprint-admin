@@ -30,8 +30,11 @@ owns why.
   image age and the object store's provisioning.
   [`WorkstationDoctor`](../src/Admin.Host/Stack/WorkstationDoctor.cs)
 - **Reference client supervision.** Starts and stops the sibling
-  frontend's dev server with live output, and installs it when needed.
-  [`FrontendSupervisor`](../src/Admin.Host/Frontend/FrontendSupervisor.cs)
+  frontend's dev server with live output, refusing Start while its
+  `node_modules` is missing or differs from its lockfile, since the console
+  never runs `npm ci` there.
+  [`FrontendSupervisor`](../src/Admin.Host/Frontend/FrontendSupervisor.cs),
+  [`FrontendInstall`](../src/Admin.Host/Frontend/FrontendInstall.cs)
 - **Load and stress runs.** The backend's k6 SLO run and its stepped stress
   run, executed block by block as written, drawn live as elapsed time and
   users, with the stress run's staircase, knee and first service to give up.
