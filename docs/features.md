@@ -25,7 +25,8 @@ port, count or version.
   confirmation, and the reference client's dev server
   (`src/Admin.Host/Compose/`, `ResetService` in `src/Admin.Host/Stack/`,
   `src/Admin.Host/Frontend/`).
-- Load and stepped stress runs that name the service that gave up first
+- A load run, and a stepped stress run that names the service that gave up
+  first
   (`src/Admin.Host/Stack/`).
 - Game-day runbooks: cause a failure, watch its alert, undo it
   (`src/Admin.Host/Runbooks/`).
