@@ -108,7 +108,7 @@ public sealed partial class LiteralDriftTests
     public void Each_contract_the_trace_recognises_by_urn_is_declared_under_that_namespace_and_name(string urn, string service)
     {
         string[] parts = urn.Split(':');
-        string commands = Backend.Read("src", "BuildingBlocks", "Common.Contracts", service, "V1", "Commands.cs");
+        string commands = Backend.Read("src", "BuildingBlocks", "Common.Contracts", service, parts[2].Split('.')[^1], "Commands.cs");
 
         commands.ShouldContain($"namespace {parts[2]};");
         commands.ShouldContain($"public sealed record {parts[3]}(");
@@ -118,7 +118,7 @@ public sealed partial class LiteralDriftTests
     public void The_event_the_trace_reads_as_shippings_despatch_is_declared_under_that_namespace_and_name()
     {
         string[] parts = SpanRecogniser.OrderConfirmedUrn.Split(':');
-        string contract = Backend.Read("src", "BuildingBlocks", "Common.Contracts", "Ordering", "V1", $"{parts[3]}.cs");
+        string contract = Backend.Read("src", "BuildingBlocks", "Common.Contracts", "Ordering", parts[2].Split('.')[^1], $"{parts[3]}.cs");
 
         contract.ShouldContain($"namespace {parts[2]};");
         contract.ShouldContain($"public sealed record {parts[3]} ");
