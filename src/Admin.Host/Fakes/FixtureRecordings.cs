@@ -45,10 +45,9 @@ public static class FixtureRecordings
     ];
 
     /// <summary>
-    /// The reads ComposeService and BrokerService make, each in the form run-locally.md gives it. Record the broker's
-    /// exchanges and bindings from a fresh broker volume, after traffic: a kept volume holds the exchanges of contracts
-    /// since renamed, and MassTransit binds a message type's exchange to its base types' only when that type is first
-    /// published.
+    /// The reads ComposeService and BrokerService make, each in the form run-locally.md gives it. Record the two
+    /// topology reads after traffic on a fresh volume: a kept one holds renamed contracts' exchanges, and MassTransit
+    /// binds a message type's exchange to its base types' only when that type is first published.
     /// </summary>
     public static readonly ProcessRecording[] Process =
     [
