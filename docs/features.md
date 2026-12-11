@@ -23,7 +23,8 @@ port, count or version.
   (`src/Admin.Host/Stack/WorkstationDoctor.cs`).
 - Compose services up and down, a destructive reset behind a typed
   confirmation, and the reference client's dev server
-  (`src/Admin.Host/Compose/`, `src/Admin.Host/Frontend/`).
+  (`src/Admin.Host/Compose/`, `ResetService` in `src/Admin.Host/Stack/`,
+  `src/Admin.Host/Frontend/`).
 - Load and stepped stress runs that name the service that gave up first
   (`src/Admin.Host/Stack/`).
 - Game-day runbooks: cause a failure, watch its alert, undo it
