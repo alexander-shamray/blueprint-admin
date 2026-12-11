@@ -91,7 +91,7 @@ test('an error queue opens into its message, dry-runs a replay, then replays it 
 test('the broker screen lists queues, exchanges, bindings and permissions', async ({ page }) => {
   await page.goto('/broker');
 
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(20);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(22);
   await expect(page.locator('table.queues tbody tr.error-queue')).toHaveCount(1);
   await expect(page.locator('table.queues tbody tr.error-queue')).toContainText(
     '[error] ordering-catalog-events_error',
@@ -123,7 +123,7 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
   await expect(page.locator('table.permissions tbody tr')).toHaveCount(9);
 
   await page.getByRole('article', { name: 'Queues' }).getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(20);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(22);
 
   // Auto-refresh is each widget's own, off until switched on in its settings: here the Permissions widget's.
   const reread = page.waitForRequest('**/api/broker/permissions');
