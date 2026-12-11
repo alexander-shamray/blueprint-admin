@@ -98,8 +98,8 @@ public sealed class AdopterManifestSpansTests
         foreach (TempoSpan span in new[]
         {
             Process("Inventory.Api", SpanRecogniser.ReserveStockUrn),
-            Process(SpanRecogniser.ShippingService, SpanRecogniser.OrderConfirmedUrn),
-            Process("Loyalty.Api", SpanRecogniser.OrderConfirmedUrn),
+            Process(SpanRecogniser.ShippingService, SpanRecogniser.OrderPackedUrn),
+            Process("Loyalty.Api", SpanRecogniser.OrderPackedUrn),
         })
         {
             SpanRecogniser.Describe(span, stack.Spans).ShouldBe(SpanRecogniser.Describe(span, SpanRecogniser.Table));
@@ -150,7 +150,7 @@ public sealed class AdopterManifestSpansTests
     [Theory]
     [InlineData(SpanRecogniser.ReserveStockUrn)]
     [InlineData(SpanRecogniser.AuthorisePaymentUrn)]
-    [InlineData(SpanRecogniser.OrderConfirmedUrn)]
+    [InlineData(SpanRecogniser.OrderPackedUrn)]
     public void A_contract_a_labelled_platform_row_takes_is_a_clash(string urn)
     {
         JsonObject manifest = Loyalty();

@@ -118,13 +118,26 @@ public sealed partial class LiteralDriftTests
     [Fact]
     public void The_event_the_trace_reads_as_shippings_despatch_is_declared_under_that_namespace_and_name()
     {
-        string[] parts = SpanRecogniser.OrderConfirmedUrn.Split(':');
+        string[] parts = SpanRecogniser.OrderPackedUrn.Split(':');
         string version = parts[2].Split('.')[^1];
         string contract = Backend.Read("src", "BuildingBlocks", "Common.Contracts", "Ordering", version,
             $"{parts[3]}.cs");
 
         contract.ShouldContain($"namespace {parts[2]};");
         contract.ShouldContain($"public sealed record {parts[3]} ");
+    }
+
+    [Fact]
+    public void Shipping_creates_the_shipment_on_the_event_the_trace_reads_as_its_despatch()
+    {
+        string name = SpanRecogniser.OrderPackedUrn.Split(':')[3];
+        string handler = Backend.Read("src", "Services", "Shipping", "Shipping.Application", "Orders",
+            "RecordOrderConfirmed", $"{name}Handler.cs");
+
+        handler.ShouldContain($"IIntegrationEventHandler<{name}>");
+        handler.ShouldContain("new CreateShipmentCommand(");
+        Backend.Read("src", "Services", "Shipping", "Shipping.Infrastructure", "Messaging", "DependencyInjection.cs")
+            .ShouldContain($"x.AddConsumer<IntegrationEventConsumer<{name}>>();");
     }
 
     [Fact]
