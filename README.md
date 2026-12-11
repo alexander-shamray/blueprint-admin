@@ -7,6 +7,8 @@ what the workspace's `run-locally.md` says a developer does by hand.
 It runs on the developer's workstation, binds loopback only, and holds the
 realm passwords, so it is never deployed and never shared. The design is
 `docs/superpowers/specs/2026-09-14-blueprint-admin-design.md`.
+[`docs/features.md`](docs/features.md) lists what it does, each line with its
+owner.
 
 ## Prerequisites
 
