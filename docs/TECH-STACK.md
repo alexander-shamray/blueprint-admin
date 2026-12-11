@@ -144,11 +144,12 @@ and [`.nvmrc`](../.nvmrc) Node.
   test and build, sharded Playwright in a digest-pinned image, a build of
   every commit, a pinned-backend drift job, and red-`main` handling.
   [`workflows/`](../.github/workflows/)
-- **Repository gates**, each with its own suite and taken from the base
-  commit: change locality, commit form, closure, comments, duplication,
-  package pins, build output, issue forms, plan size, Playwright image,
-  harness drift and workflow lint (actionlint).
-  [`gates.yml`](../.github/workflows/gates.yml)
+- **Repository gates**: change locality, commit form, closure, comments,
+  duplication and harness drift run from the base commit's copy, in
+  [`gates.yml`](../.github/workflows/gates.yml), and package pins in
+  [`pin-gate.yml`](../.github/workflows/pin-gate.yml); build output, issue
+  forms, plan size and the Playwright image run in
+  [`ci.yml`](../.github/workflows/ci.yml), and workflow lint runs actionlint.
 - **Supply chain**: exact pins on both toolchains, `npm ci` from the
   lockfile, actions pinned by commit, Dependabot for NuGet, npm and Actions,
   and CodeQL. [`dependabot.yml`](../.github/dependabot.yml),
