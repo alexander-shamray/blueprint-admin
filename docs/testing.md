@@ -82,7 +82,9 @@ only when every shard did, and `.github/playwright-image-gate/README.md` says
 how the image moves with `@playwright/test`. A green unit suite is not a green
 smoke. `playwright.config.ts` starts
 a second fake host, with the assistant off, on the port `e2e/hosts.ts` names;
-only `assistant-off.spec.ts` reads it. Every spec takes `test` and `expect`
+only `assistant-off.spec.ts` reads it. A third, which loads
+`e2e/adopter-manifest.json` on the port `e2e/hosts.ts` names, is read only
+by `manifest.spec.ts`. Every spec takes `test` and `expect`
 from `e2e/fixtures.ts`, whose `test` fails one in which a page logged a
 Content-Security-Policy violation: the smoke is the browser run that holds
 the host's policy to what each screen needs.
