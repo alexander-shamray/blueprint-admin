@@ -42,14 +42,15 @@ public static class SpanRecogniser
     internal const string AuthorisePaymentUrn = "urn:message:Common.Contracts.Payments.V1:AuthorisePayment";
 
     /// <summary>
-    /// Owner: blueprint-backend <c>Common.Contracts.Ordering.V2.OrderConfirmed</c>, which Shipping despatches on.
+    /// Owner: blueprint-backend <c>Common.Contracts.Ordering.V2.OrderPacked</c>, which Shipping creates the shipment
+    /// on (its ADR-314).
     /// </summary>
-    internal const string OrderConfirmedUrn = "urn:message:Common.Contracts.Ordering.V2:OrderConfirmed";
+    internal const string OrderPackedUrn = "urn:message:Common.Contracts.Ordering.V2:OrderPacked";
 
     /// <summary>
     /// Shipping's <c>service.name</c>: blueprint-backend's <c>AddCommonWebDefaults</c> names a service after its
-    /// application, and Shipping's host is the <c>Shipping.Worker</c> project. Notifications consumes the same event,
-    /// so the service is what tells the despatch apart.
+    /// application, and Shipping's host is the <c>Shipping.Worker</c> project. The despatch row asks for it, so
+    /// another service's consumer of the same event is never named as Shipping's.
     /// </summary>
     internal static string ShippingService => PlatformServices.Shipping.SpanService!;
 
@@ -88,8 +89,8 @@ public static class SpanRecogniser
             span => Processes(span, AuthorisePaymentUrn),
             TraceEventKind.Consume,
             "Payments authorises the payment"),
-        new("Shipping despatching a confirmed order: Shipping's process span of OrderConfirmed.",
-            span => span.Service == ShippingService && Processes(span, OrderConfirmedUrn),
+        new("Shipping despatching a packed order: Shipping's process span of OrderPacked.",
+            span => span.Service == ShippingService && Processes(span, OrderPackedUrn),
             TraceEventKind.Consume,
             "Shipping despatches the order"),
         new("A broker receive or process on the consuming side.",
