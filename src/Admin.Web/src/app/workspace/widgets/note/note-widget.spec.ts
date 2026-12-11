@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 // Static, not `await import` in a test: unbundled, Mermaid is over a thousand modules, which on a loaded machine take
-// longer to load than a test's timeout (#1171). Loaded here, they load before any test's clock starts.
+// longer to load than a test's timeout. Loaded here, they load before any test's clock starts.
 import mermaid from 'mermaid';
 import { WIDGET_CONTEXT } from '../../widget-context';
 import { WorkspaceService } from '../../workspace-service';
