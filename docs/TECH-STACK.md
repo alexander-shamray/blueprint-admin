@@ -84,9 +84,11 @@ is files.
   ([`BrokerService`](../src/Admin.Host/Broker/BrokerService.cs),
   [`DeadLetterService`](../src/Admin.Host/Broker/DeadLetterService.cs),
   [`ProjectionRebuildService`](../src/Admin.Host/Broker/ProjectionRebuildService.cs)).
-- SQL Server, where the backend's replay tool reads the outboxes; the console
-  hands it the connections and runs no query of its own
-  ([`BffReplayConnections`](../src/Admin.Host/Broker/BffReplayConnections.cs)).
+- SQL Server, where the backend's replay tool reads the outboxes over the
+  connections the console hands it, and the load and stress runs' blocks read
+  product prices through `sqlcmd`
+  ([`BffReplayConnections`](../src/Admin.Host/Broker/BffReplayConnections.cs),
+  [`LoadRunService`](../src/Admin.Host/Stack/LoadRunService.cs)).
 - The platform's object store and image edge, checked for provisioning and
   exercised by an upload and a read back
   ([`WorkstationDoctor`](../src/Admin.Host/Stack/WorkstationDoctor.cs),
