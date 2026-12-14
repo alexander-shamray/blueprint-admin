@@ -69,7 +69,7 @@ the SPA and [`.nvmrc`](../.nvmrc) Node.
 - Model Context Protocol: JSON-RPC over stdio, for an external agent
   ([`McpServer`](../src/Admin.Mcp/McpServer.cs)).
 - HTTP conditional requests: a save of the workspace needs the `If-Match` of the
-  document it was based on, while an import replaces it whatever it was
+  document it was based on, while an import needs none
   ([`WorkspaceEndpoints`](../src/Admin.Host/Workspace/WorkspaceEndpoints.cs)).
 - Pre-signed uploads: a product image is `PUT` to the URL the BFF signed
   ([`ProductImageUploader`](../src/Admin.Host/Api/ProductImageUploader.cs)).
