@@ -144,4 +144,10 @@
 ,{"source_name":"","source_kind":"exchange","destination_name":"ordering-proposal-timers","destination_kind":"queue","routing_key":"ordering-proposal-timers"}
 ,{"source_name":"ordering-proposal-timers","source_kind":"exchange","destination_name":"ordering-proposal-timers","destination_kind":"queue","routing_key":""}
 ,{"source_name":"Ordering.Infrastructure.Messaging:ProposalExpired","source_kind":"exchange","destination_name":"ordering-proposal-timers","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmended","source_kind":"exchange","destination_name":"Common.Contracts:IIntegrationEvent","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmended","source_kind":"exchange","destination_name":"bff-order-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmended","source_kind":"exchange","destination_name":"inventory-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmended","source_kind":"exchange","destination_name":"payments-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderPacked","source_kind":"exchange","destination_name":"notifications-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:AmendOrder","source_kind":"exchange","destination_name":"ordering-commands","destination_kind":"exchange","routing_key":""}
 ]
