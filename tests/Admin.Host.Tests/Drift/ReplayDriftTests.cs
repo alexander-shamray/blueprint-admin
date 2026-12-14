@@ -6,9 +6,7 @@ using Shouldly;
 namespace Admin.Host.Tests.Drift;
 
 /// <summary>
-/// What the BFF projection rebuild copies from blueprint-backend and run-locally.md, each held to its owner: the tool's
-/// keys, publishers, queues and README limits, the Compose model's databases, password, accounts and addresses, and
-/// the document's connections and queues.
+/// What the BFF projection rebuild copies from blueprint-backend and run-locally.md, each copy held to its owner.
 /// </summary>
 public sealed partial class ReplayDriftTests
 {
