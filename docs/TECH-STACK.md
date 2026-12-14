@@ -202,7 +202,8 @@ the [design](superpowers/specs/2026-09-14-blueprint-admin-design.md#13-non-goals
   [`RebuildReconciler`](../src/Admin.Host/Broker/RebuildReconciler.cs),
   [`DeadLetterPasswordReconciler`](../src/Admin.Host/Broker/DeadLetterPasswordReconciler.cs)).
 - Serialised side effects: one gate for the jobs that stop or start the
-  platform's services, and a cap on the commands such a job waits for
+  platform's services, and a cap on the commands such a job waits for, but for
+  the stress run's steps, which have a Stop instead
   ([`ComposeGate`](../src/Admin.Host/Compose/ComposeGate.cs),
   [`JobCap`](../src/Admin.Host/Jobs/JobCap.cs)).
 - Versioned documents: a saved workspace is migrated forward when it is read
