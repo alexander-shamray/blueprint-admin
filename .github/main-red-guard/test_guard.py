@@ -105,6 +105,18 @@ class MergeRef(unittest.TestCase):
         self.merge(lambda: self.write(".claude/scripts/harness-legs.py", "skip\n"))
         self.assertTrue(guard.decide(self.root)["legs"])
 
+    def test_a_reach_main_widened_after_the_fork_runs_the_legs(self) -> None:
+        # Today's reach names the touched path, and the one the pull request's own run read did not.
+        self.git("switch", "-q", "-c", "work")
+        self.mail()
+        self.commit("work")
+        self.git("switch", "-q", "main")
+        self.write(".harness/config.json", json.dumps({"local": ["src/Admin.Host/Mail/Sink.cs"]}))
+        self.commit("reach widened")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "work")
+        self.assertTrue(guard.legs.should_test("pull_request", self.root))
+        self.assertTrue(guard.decide(self.root)["legs"])
+
     def test_the_rule_is_all_harness_legs_can_load_and_the_workflow(self) -> None:
         scripts = guard.ROOT / ".claude" / "scripts"
         loaded, queue = set(), ["harness-legs"]
