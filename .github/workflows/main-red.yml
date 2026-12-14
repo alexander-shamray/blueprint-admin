@@ -11,8 +11,8 @@ on:
     types: [completed]
     branches: [main]
 
-# The scripts under `.github/main-red` are `main`'s, and nothing else is checked
-# out or executed, so the write token never meets a build or a test.
+# The scripts under `.github/main-red` are `main`'s, and nothing else in the
+# tree is executed, so the write token never meets a build or a test.
 permissions: {}
 
 jobs:
