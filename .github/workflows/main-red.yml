@@ -11,8 +11,8 @@ on:
     types: [completed]
     branches: [main]
 
-# Nothing from the run is checked out or executed, so the write token never
-# meets the failed code.
+# The scripts under `.github/main-red` are `main`'s, and nothing else is checked
+# out or executed, so the write token never meets a build or a test.
 permissions: {}
 
 jobs:
@@ -31,8 +31,10 @@ jobs:
       actions: write
       contents: read
       issues: write
+      pull-requests: read
     steps:
-      - name: Close on green, or rerun a red first attempt once
+      - name: Hear a green run, or rerun a red first attempt once
+        id: report
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -94,16 +96,50 @@ jobs:
               if [ -n "$open" ]; then
                 gh issue comment "$open" --body "$body"
               else
-                gh issue create --title "$TITLE" --label bug --label high --body "$body
+                url=$(gh issue create --title "$TITLE" --label bug --label high --body "$body
 
-          Found by \`.github/workflows/main-red.yml\`, which watches \`ci\` on every push to \`main\`. Revert the pull request that turned it red first (\`bash .claude/scripts/git-revert-pr.sh <n>\`), then fix forward. A flake is answered as \`docs/harness/working-rules.md\`, *CI*, says, which owns what a red \`main\` is owed: a comment on the flaky tracker alone leaves \`main\` blocked, because only a green run on \`main\`'s tip closes this issue."
+          Found by \`.github/workflows/main-red.yml\`, which watches \`ci\` on every push to \`main\`. Revert the pull request that turned it red first (\`bash .claude/scripts/git-revert-pr.sh <n>\`), then fix forward. A flake is answered as \`docs/harness/working-rules.md\`, *CI*, says, which owns what a red \`main\` is owed: a comment on the flaky tracker alone leaves \`main\` blocked, because only a green run on \`main\`'s tip closes this issue.")
+                echo "filed=${url##*/}" >> "$GITHUB_OUTPUT"
               fi
               ;;
             success)
-              while read -r number; do
-                if [ -n "$number" ]; then
-                  gh issue close "$number" --comment "\`ci\` is green on \`main\` again at $HEAD_SHA: $RUN_URL"
-                fi
-              done <<<"$all_open"
+              echo "green=$(tr '\n' ' ' <<<"$all_open" | sed 's/ *$//')" >> "$GITHUB_OUTPUT"
               ;;
           esac
+
+      # `main`'s own recorder and closer, fetched only once there is an issue to
+      # record or close. A filing is a new red `main`, which the tracker counts;
+      # a comment on an open issue is not.
+      - if: steps.report.outputs.filed != '' || steps.report.outputs.green != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/main-red
+          persist-credentials: false
+      - name: Record it on the red main tracker
+        if: steps.report.outputs.filed != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          WORKFLOW: ci
+          EVENT: ${{ github.event.workflow_run.event }}
+          ISSUE: ${{ steps.report.outputs.filed }}
+          # This repository's own jobs and tests: a recurring test of theirs is filed as `code`, any other as `harness`.
+          CODE_JOBS: '@(host*|drift|web|smoke*|commits)'
+          CODE_TESTS: >-
+            @(Admin|test_pin_gate|test_judge_build|test_playwright_image_gate|test_locality_gate|test_filers|test_guard|test_comment_gate_admin|test_issue_form_gate_admin|test_token_usage).*
+        run: bash .github/main-red/record.sh "$ISSUE"
+      - name: Close each red-main issue on its cause
+        if: steps.report.outputs.green != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ISSUES: ${{ steps.report.outputs.green }}
+        run: |
+          read -ra issues <<<"$ISSUES"
+          bash .github/main-red/close.sh "${issues[@]}"
