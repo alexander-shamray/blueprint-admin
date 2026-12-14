@@ -9,6 +9,7 @@ whole.
 | | |
 |---|---|
 | [`README.md`](README.md) | How to run it, what the screens do today, known limits |
+| [`docs/FEATURES.md`](docs/FEATURES.md), [`docs/TECH-STACK.md`](docs/TECH-STACK.md) | What the console does and what it is built with, a page each, every line linking its owner |
 | `.todo/blueprint-admin.md` in the main checkout's parent directory (local) | The task list, for the user; `.harness/agent-rules.md` says when it changes |
 | [`docs/working-rules.md`](docs/working-rules.md) | Build policy, style, what only this repository adds to the shared rules, precedence, commands |
 | [`docs/change-locality.md`](docs/change-locality.md) | The operating contract: trust order, classes, touch sets; the gate reads `.github/locality-gate/classes.yml` |
