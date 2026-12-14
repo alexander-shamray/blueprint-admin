@@ -68,8 +68,8 @@ the console does with it. This page restates no version, port or count:
   [`AssistantEndpoints`](../src/Admin.Host/Assistant/AssistantEndpoints.cs)).
 - Model Context Protocol: JSON-RPC over stdio, for an external agent
   ([`McpServer`](../src/Admin.Mcp/McpServer.cs)).
-- HTTP conditional requests: the workspace is written only with the `If-Match`
-  of the document it was based on
+- HTTP conditional requests: a save of the workspace needs the `If-Match` of the
+  document it was based on, while an import replaces it whatever it was
   ([`WorkspaceEndpoints`](../src/Admin.Host/Workspace/WorkspaceEndpoints.cs)).
 - Pre-signed uploads: a product image is `PUT` to the URL the BFF signed
   ([`ProductImageUploader`](../src/Admin.Host/Api/ProductImageUploader.cs)).
