@@ -5,7 +5,8 @@ namespace Admin.Host.Config;
 /// with no API of its own; <see cref="GatewayPrefix"/> is the row of <c>GatewayRoutes.Routes</c> that reaches it, null
 /// for a service the gateway does not front; <see cref="BackendNamespace"/> is the root namespace its queues'
 /// backend constants live under (<c>PlatformQueues.Table</c>); <see cref="SpanService"/> is the <c>service.name</c>
-/// its spans carry, set only for the one the span table tells apart by it.
+/// its spans carry, set only for the one the span table tells apart by it; <see cref="OtherGatewayPrefixes"/> are the
+/// further rows that reach a service the gateway fronts under more than one path.
 /// </summary>
 public sealed record PlatformService(
     string Name,
@@ -14,7 +15,13 @@ public sealed record PlatformService(
     bool OpenApi,
     string? GatewayPrefix,
     string BackendNamespace,
-    string? SpanService = null);
+    string? SpanService = null,
+    IReadOnlyList<string>? OtherGatewayPrefixes = null)
+{
+    /// <summary>Every gateway row that reaches this service, <see cref="GatewayPrefix"/> first.</summary>
+    public IEnumerable<string> GatewayPrefixes =>
+        GatewayPrefix is null ? [] : [GatewayPrefix, .. OtherGatewayPrefixes ?? []];
+}
 
 /// <summary>
 /// The services of the platform, in the order the screens list them. The proxy's allow-list, the readiness probe,
@@ -39,7 +46,8 @@ public static class PlatformServices
     [
         new("gateway", "gateway", o => o.GatewayUrl, false, null, "Gateway"),
         new("catalog", "catalog-api", o => o.CatalogUrl, true, "/api/v1/catalog/", "Catalog"),
-        new("ordering", "ordering-api", o => o.OrderingUrl, true, "/api/v1/orders/", "Ordering"),
+        new("ordering", "ordering-api", o => o.OrderingUrl, true, "/api/v1/orders/", "Ordering",
+            OtherGatewayPrefixes: ["/api/v1/packing/"]),
         new("bff", "web-bff", o => o.BffUrl, false, "/bff/v1/", "Web.Bff"),
         new("inventory", "inventory-api", o => o.InventoryUrl, true, "/api/v1/inventory/", "Inventory"),
         new("payments", "payments-api", o => o.PaymentsUrl, true, "/api/v1/payments/", "Payments"),

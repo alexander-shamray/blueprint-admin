@@ -23,9 +23,11 @@ public static class PlatformQueues
     public static readonly PlatformQueue[] Table =
     [
         new(Projection, "Ordering's price projection", "Ordering.Infrastructure.Messaging.DependencyInjection.CatalogEventsQueue"),
+        new("ordering-product-names", "Ordering's product names", "Ordering.Infrastructure.Messaging.DependencyInjection.ProductNamesQueue"),
         new("ordering-commands", "Ordering's command consumers", "Ordering.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
         new("ordering-fulfilment-saga", "the fulfilment saga", "Ordering.Infrastructure.Messaging.DependencyInjection.FulfilmentSagaQueue"),
         new("ordering-stock-events", "Ordering's stock projection", "Ordering.Infrastructure.Messaging.DependencyInjection.StockEventsQueue"),
+        new("ordering-proposal-timers", "Ordering's proposal expiry", "Ordering.Infrastructure.Messaging.DependencyInjection.ProposalTimersQueue"),
         new("inventory-commands", "Inventory's reserve and release", "Inventory.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
         new("inventory-events", "Inventory's order events", "Inventory.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("payments-commands", "Payments' authorise and void", "Payments.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
@@ -36,6 +38,8 @@ public static class PlatformQueues
             "Shipping.Infrastructure.Messaging.DependencyInjection.PackingQueue"),
         new(BffProjection, "the BFF's order projection", "Web.Bff.Messaging.DependencyInjection.EventsQueue"),
         new("bff-product-names", "the BFF's product names", "Web.Bff.Messaging.DependencyInjection.ProductNamesQueue"),
+        new("bff-packing-events", "the BFF's packed orders", "Web.Bff.Messaging.DependencyInjection.PackingsQueue"),
+        new("bff-amendment-events", "the BFF's amendment proposals", "Web.Bff.Messaging.DependencyInjection.AmendmentsQueue"),
         new("notifications-events", "Notifications' order and shipment events", "Notifications.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("privacy-completions", "Privacy's completions from every holder", "Privacy.Infrastructure.Messaging.DependencyInjection.CompletionsQueue"),
         new("ordering-privacy", "Ordering's erasure request", "Ordering.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),

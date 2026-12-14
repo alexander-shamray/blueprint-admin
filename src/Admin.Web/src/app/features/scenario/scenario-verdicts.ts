@@ -62,6 +62,7 @@ export function carrierEntries(body: string): CarrierEntry[] | null {
 const MAIL_EVENTS = [
   'order-placed=OrderPlaced',
   'order-confirmed=OrderConfirmed',
+  'order-packed=OrderPacked',
   'order-cancelled=OrderCancelled',
   'payment-declined=PaymentDeclined',
   'payment-refunded=PaymentRefunded',
