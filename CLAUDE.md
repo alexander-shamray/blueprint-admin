@@ -46,14 +46,15 @@ runs is a line from `run-locally.md`; if the console needs something that
 document does not do, change that document's owner first.
 
 ```
-src/Admin.Host/            .NET 10 minimal API: Compose, npm as children, HTTP
-                           proxy, SSE. Composition root: Program.cs
+src/Admin.Host/            ASP.NET Core minimal API: Compose, npm as children,
+                           HTTP proxy, SSE. Composition root: Program.cs
 src/Admin.Mcp/             the MCP route: stdio to an agent, HTTP to the host's /api
-src/Admin.Web/             Angular 22 standalone SPA, built into Host/wwwroot
+src/Admin.Web/             Angular standalone SPA, built into Host/wwwroot
 tests/Admin.Host.Tests/    xunit
 src/Admin.Web/e2e/         Playwright (FakePlatform)
-tools/token-usage/         Transcript report for the token plan
-.github/workflows/         host, web, smoke
+tools/                     game-day/ (real failures against the stack),
+                           token-usage/ (transcript report for the token plan)
+.github/                   the workflows, and the gates with their suites
 ```
 
 ### Owners of facts you will be tempted to restate
