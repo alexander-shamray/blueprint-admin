@@ -153,6 +153,12 @@ directories rather than listing them, fails on finding none, and then runs the
 plan-size gate itself. Each suite runs locally as `python -m unittest` in its
 directory; `harness-checks.sh` runs only the four gate suites its list names.
 
+`.github/main-red/test_filers.py` runs the steps `ci.yml` and `main-red.yml`
+file, record and close a `main is red` issue with against a stubbed `gh`, and
+`.github/main-red-guard/test_guard.py` the merge-time guard's selection on real
+merge refs; [that guard's README](../.github/main-red-guard/README.md) says
+what it runs. Both need bash, git and jq, and neither reaches the network.
+
 `.github/comment-gate/test_comment_gate_admin.py` is this repository's own
 suite beside the comment gate's: it holds every tracked C# line to the gate's
 width, against the record `width_baseline_admin.txt` keeps of the lines already
