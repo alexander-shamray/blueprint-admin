@@ -138,7 +138,7 @@ def main(argv: list[str], repo: Path = ROOT) -> int:
     parser.add_argument("--since", default="", help="the head the guard last passed on, or empty")
     args = parser.parse_args(argv)
     try:
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+        with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch) / "merge"
             lay_out(repo, args.merge, root)
             decision = decide(root, args.since)
