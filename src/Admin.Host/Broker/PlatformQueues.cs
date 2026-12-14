@@ -38,6 +38,8 @@ public static class PlatformQueues
         new("ordering-product-names", "Ordering's product names",
             "Ordering.Infrastructure.Messaging.DependencyInjection.ProductNamesQueue"),
         new("ordering-commands", "Ordering's command consumers", "Ordering.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
+        new("ordering-picking-commands", "Ordering's picking commands",
+            "Ordering.Infrastructure.Messaging.DependencyInjection.PickingCommandsQueue"),
         new("ordering-fulfilment-saga", "the fulfilment saga", "Ordering.Infrastructure.Messaging.DependencyInjection.FulfilmentSagaQueue"),
         new("ordering-stock-events", "Ordering's stock projection", "Ordering.Infrastructure.Messaging.DependencyInjection.StockEventsQueue"),
         new("ordering-proposal-timers", "Ordering's proposal expiry",
