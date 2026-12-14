@@ -156,7 +156,8 @@ the [design](superpowers/specs/2026-09-14-blueprint-admin-design.md#13-non-goals
   ([`angular.json`](../src/Admin.Web/angular.json),
   [`e2e/fixtures.ts`](../src/Admin.Web/e2e/fixtures.ts)).
 - Drift tests that read the facts copied from the backend back at their
-  source, and a coverage test that fails on a citation nothing checks
+  source, and a coverage test that fails on a file that cites the backend with
+  neither a check nor a listed reason
   ([`Drift/`](../tests/Admin.Host.Tests/Drift/),
   [`DriftCoverageTests`](../tests/Admin.Host.Tests/Drift/DriftCoverageTests.cs)).
 - FakePlatform as the test double for every process and HTTP surface
