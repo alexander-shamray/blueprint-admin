@@ -128,8 +128,8 @@ restates no port, count or version.
   issued again ([`ErasureHolders`](../src/Admin.Host/Privacy/ErasureHolders.cs),
   [`erasure/`](../src/Admin.Web/src/app/features/erasure/)).
 - A scenario library of end-to-end scripts, from the happy path to failures
-  caused on purpose, that stop at the first failed step and link each step that
-  sends a request to its trace
+  caused on purpose, that stop at the first failed step and link each step sent
+  under a correlation id to its trace
   ([`scenario-run.ts`](../src/Admin.Web/src/app/features/scenario/scenario-run.ts),
   the [scripts' spec](superpowers/specs/2026-10-15-scenario-scripts.md)).
 - A saga strip beside the steps: the order as the buyer sees it against the
