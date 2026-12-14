@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 FILERS = {"ci.yml": "main-red", "main-red.yml": "alert"}
-TIP, RED, REVERTED = "a" * 40, "b" * 40, "c" * 40
+TIP, RED, OTHER = "a" * 40, "b" * 40, "c" * 40
 URL = "https://github.com/o/r/issues/77"
 
 # Each call is written down; a read answers from a fixture, through the caller's own `--jq` where it passes one. A
@@ -35,6 +35,7 @@ gh() {
   case "$1 $2" in
     "api repos/o/r/commits/main") echo "$TIP"; return ;;
     "api repos/o/r/compare/"*) file=compare ;;
+    "api repos/o/r/commits/"*) file=commit ;;
     "issue list") file=issues ;;
     "issue view") file=issue ;;
     "issue create") echo "$NEW"; return ;;
@@ -236,10 +237,22 @@ class TheCloser(Stubbed):
     def test_another_account_s_cause_is_not(self) -> None:
         self.assertNotIn("nonsense", self.close(comments=(("stranger", "Cause: nonsense"),)))
 
-    def test_a_revert_since_names_the_commit_it_took_back(self) -> None:
-        line = self.close(messages=("fix: other", f'Revert "feat: x"\n\nThis reverts commit {REVERTED}.\n\nReverts: 4'))
-        self.assertEqual(f"Cause: `smoke`, `web` failed, at {REVERTED}, which was reverted before `main` went green",
-                         line)
+    def revert(self, sha: str, number: int) -> str:
+        return f'Revert "feat: x"\n\nThis reverts commit {sha}.\n\nReverts: #{number}\nPR: #9'
+
+    def test_a_revert_of_the_red_head_or_its_pull_request_is_named(self) -> None:
+        self.fixture("commit", {"commit": {"message": "feat: x\n\nPR: #4"}})
+        for message in (self.revert(RED, 4), self.revert(OTHER, 4), f"Revert\n\nThis reverts commit {RED}."):
+            with self.subTest(message=message):
+                self.assertEqual(f"Cause: `smoke`, `web` failed, at {RED}, which was reverted before `main` went green",
+                                 self.close(messages=("fix: other", message)))
+
+    def test_a_revert_of_anything_else_is_no_cause(self) -> None:
+        for red_head in ("feat: x\n\nPR: #4", "chore(deps): no trailer"):
+            with self.subTest(red_head=red_head):
+                self.fixture("commit", {"commit": {"message": red_head}})
+                line = self.close(messages=(self.revert(OTHER, 40), "docs: Reverts: #4 is quoted"))
+                self.assertTrue(line.startswith("Cause: not stated"), line)
 
     def test_the_red_commit_itself_green_is_a_flake(self) -> None:
         line = self.close(head=RED)
