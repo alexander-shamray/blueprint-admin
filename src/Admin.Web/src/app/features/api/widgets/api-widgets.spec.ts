@@ -6,6 +6,7 @@ import { ApiCatalogView, ApiOperation, ProxyResult } from '../../../core/host/ho
 import { IdentityState } from '../../../core/identity/identity-state';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
 import { WorkspaceService } from '../../../workspace/workspace-service';
+import { firstRender } from '../../../first-render-testing';
 import { ApiHistory, UUID } from '../api-client';
 import { ApiHistoryWidget } from './api-history-widget';
 import { ApiRequestWidget } from './api-request-widget';
@@ -54,11 +55,11 @@ const responded: ProxyResult = {
   correlationId: 'corr-1',
 };
 
-describe('the API request and API history widgets', () => {
+describe('the API request and API history widgets', async () => {
   let host: Record<string, ReturnType<typeof vi.fn>>;
   let configured: Record<string, unknown>[];
 
-  beforeEach(() => {
+  function configure(): void {
     configured = [];
     host = {
       operations: vi.fn(() => of(catalog)),
@@ -83,7 +84,9 @@ describe('the API request and API history widgets', () => {
     vi.spyOn(TestBed.inject(WorkspaceService), 'configureWidget').mockImplementation((_page, _widget, config) => {
       configured.push(config);
     });
-  });
+  }
+
+  beforeEach(configure);
 
   function request(config: Record<string, unknown> = {}) {
     const fixture = TestBed.createComponent(ApiRequestWidget);
@@ -97,6 +100,12 @@ describe('the API request and API history widgets', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    request();
+    history();
+  });
 
   describe('config', () => {
     it('starts on the operation it names once the catalog has it', () => {

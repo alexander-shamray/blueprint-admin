@@ -4,6 +4,7 @@ import { HostClient } from '../../../core/host/host-client';
 import { JobEvent, SseClient } from '../../../core/host/sse-client';
 import { PageJobs } from '../../../workspace/page-jobs';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
+import { firstRender } from '../../../first-render-testing';
 import { StackControlsWidget } from './stack-controls-widget';
 
 const stack = {
@@ -17,11 +18,11 @@ const stack = {
   upRecreatesObservability: false,
 };
 
-describe('StackControlsWidget', () => {
+describe('StackControlsWidget', async () => {
   let events: Subject<JobEvent>;
   let host: Record<string, ReturnType<typeof vi.fn>>;
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     events = new Subject<JobEvent>();
     host = {
@@ -42,7 +43,9 @@ describe('StackControlsWidget', () => {
         { provide: WIDGET_CONTEXT, useValue: { instanceId: 'controls', pageId: 'p' } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -56,6 +59,11 @@ describe('StackControlsWidget', () => {
     const q = <T extends HTMLElement>(selector: string) => fixture.nativeElement.querySelector(selector) as T;
     return { fixture, q };
   }
+
+  await firstRender(() => {
+    configure();
+    return render();
+  });
 
   it('starts the down -v confirmation empty when the widget is created again', async () => {
     const first = await render();

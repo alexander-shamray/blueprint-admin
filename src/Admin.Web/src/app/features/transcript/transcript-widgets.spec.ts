@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { TranscriptView } from '../../core/host/host-types';
+import { firstRender } from '../../first-render-testing';
 import { TRANSCRIPT_POLL_MS } from './transcript-feed';
 import { Component } from '@angular/core';
 import { TranscriptWidget } from './widgets/transcript-widget';
@@ -59,23 +60,27 @@ function text(el: Element | null): string {
   return el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-describe('TranscriptWidgets', () => {
+describe('TranscriptWidgets', async () => {
   let host: { transcript: ReturnType<typeof vi.fn>; transcriptScript: ReturnType<typeof vi.fn> };
   let writeText: ReturnType<typeof vi.fn>;
 
-  beforeEach(() => {
+  function configure(): void {
     // The poll is `timer(0, …)`; fake timers make its first tick deterministic, as the Stack screen's spec says.
     vi.useFakeTimers();
     host = {
       transcript: vi.fn(() => of(view)),
       transcriptScript: vi.fn(() => of('#!/usr/bin/env bash\n')),
     };
-    writeText = vi.fn(() => Promise.resolve());
-    vi.stubGlobal('navigator', { clipboard: { writeText } });
     TestBed.configureTestingModule({
       imports: [TranscriptWidgets],
       providers: [{ provide: HostClient, useValue: host }],
     });
+  }
+
+  beforeEach(() => {
+    configure();
+    writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
   });
 
   afterEach(() => {
@@ -90,6 +95,11 @@ describe('TranscriptWidgets', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    return render();
+  });
 
   it('lists each entry with its outcome, identity, directory and command', async () => {
     const fixture = await render();

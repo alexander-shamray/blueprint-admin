@@ -3,18 +3,21 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { QueuesView } from '../../../core/host/host-types';
+import { firstRender } from '../../../first-render-testing';
 import { BrokerFeed } from '../broker-feed';
 import { brokerHost, queues, rows } from '../broker-testing';
 import { QueuesWidget } from './queues-widget';
 
-describe('QueuesWidget', () => {
+describe('QueuesWidget', async () => {
   let host: ReturnType<typeof brokerHost>;
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     host = brokerHost();
     TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: host }] });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -26,6 +29,11 @@ describe('QueuesWidget', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    render();
+  });
 
   it('lists queues with depth, marks error queues in text, and shows the drained indicator', () => {
     const fixture = render();

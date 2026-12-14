@@ -2,18 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { PlatformMapView } from '../../../core/host/host-types';
 import { HostClient } from '../../../core/host/host-client';
+import { firstRender } from '../../../first-render-testing';
 import { MapFeed } from '../map-feed';
 import { view } from '../map-testing';
 import { MapWidget } from './map-widget';
 
-describe('MapWidget', () => {
+describe('MapWidget', async () => {
   let host: { platformMap: ReturnType<typeof vi.fn> };
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     host = { platformMap: vi.fn(() => of(view)) };
     TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: host }] });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -25,6 +28,11 @@ describe('MapWidget', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    render();
+  });
 
   it('draws a section per service with its routes and queues, and names a worker as having no API', () => {
     const el: HTMLElement = render().nativeElement;

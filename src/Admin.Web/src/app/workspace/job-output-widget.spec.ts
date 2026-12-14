@@ -5,14 +5,15 @@ import { HostClient } from '../core/host/host-client';
 import { JobEvent, SseClient } from '../core/host/sse-client';
 import { ComposeRun, StackFeed } from '../features/stack/stack-feed';
 import { OutputPane } from '../shared/output-pane/output-pane';
+import { firstRender } from '../first-render-testing';
 import { JobOutputWidget } from './job-output-widget';
 import { PageJobs } from './page-jobs';
 import { WIDGET_CONTEXT } from './widget-context';
 
-describe('JobOutputWidget', () => {
+describe('JobOutputWidget', async () => {
   let follow: ReturnType<typeof vi.fn>;
 
-  beforeEach(() => {
+  function configure(): void {
     follow = vi.fn(() => NEVER);
     TestBed.configureTestingModule({
       providers: [
@@ -20,7 +21,9 @@ describe('JobOutputWidget', () => {
         { provide: WIDGET_CONTEXT, useValue: { instanceId: 'out', pageId: 'p' } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   function render(config: Record<string, unknown>) {
     const fixture = TestBed.createComponent(JobOutputWidget);
@@ -30,6 +33,11 @@ describe('JobOutputWidget', () => {
       fixture.debugElement.query(By.directive(OutputPane))?.componentInstance as OutputPane | undefined;
     return { fixture, pane };
   }
+
+  await firstRender(() => {
+    configure();
+    render({ jobId: 'job-1' });
+  });
 
   it('says no job has started yet, then follows the job its page starts or opens', () => {
     const { fixture, pane } = render({ jobId: null });

@@ -20,6 +20,7 @@ import { ScenarioRunner } from './scenario-runner';
 import { SagaStripWidget } from './widgets/saga-strip-widget';
 import { ScenarioWidget } from './widgets/scenario-widget';
 import { RunningWork } from '../../workspace/running-work';
+import { firstRender } from '../../first-render-testing';
 import {
   CARRIER_POLL_MS,
   CARRIER_WATCH_MS,
@@ -336,7 +337,7 @@ const heldClock: TokenClockView = {
 
 // The Scenario widget, and through it the one ScenarioRunner it is a view of (#389). The screen's spec, kept under the
 // screen's name: the widget is what the screen was, less the Saga strip, which renders the same runner's strip.
-describe('ScenarioWidget', () => {
+describe('ScenarioWidget', async () => {
   let host: {
     operations: ReturnType<typeof vi.fn>;
     reloadOperations: ReturnType<typeof vi.fn>;
@@ -361,7 +362,7 @@ describe('ScenarioWidget', () => {
   /** The mail the sink holds by default: the picked script's own set, which `render` follows. */
   let sinkMail: readonly string[];
 
-  beforeEach(() => {
+  function configure(): void {
     uuids = 0;
     cancelSent = false;
     sinkMail = DELIVERED_MAIL;
@@ -404,7 +405,9 @@ describe('ScenarioWidget', () => {
         { provide: UUID, useValue: () => `abcdef12-uuid-${++uuids}` },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   // A test that fakes the clock restores it on its success path only, so a failed assertion would leave the next test faked.
   afterEach(() => vi.useRealTimers());
@@ -431,6 +434,11 @@ describe('ScenarioWidget', () => {
   function sent(): ProxyRequest[] {
     return host.proxy.mock.calls.map(([request]) => request as ProxyRequest);
   }
+
+  await firstRender(() => {
+    configure();
+    return render().componentInstance.runner.run();
+  });
 
   it('runs the deliver script in order, carrying the published product and the placed order forward', async () => {
     const page = render().componentInstance.runner;
