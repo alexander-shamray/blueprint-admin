@@ -15,11 +15,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".claude" / "scripts"
 CAUSES = ".github/main-red-guard/causes.json"
+# What the pull request's own run decided its legs by. The copy here is `main`'s, so it cannot say what an edited one
+# skipped, and a pull request that edits one runs the legs.
+RULE = (".claude/scripts/harness-legs.py", ".claude/scripts/sync_pr.py")
 RUNNERS = ("ubuntu-latest", "macos-latest", "windows-latest")
 
 
 def _legs():
-    """harness-legs.py, whose hyphen no import statement takes: the rule the pull request's own run skipped by."""
+    """harness-legs.py, whose hyphen no import statement takes."""
     sys.path.insert(0, str(SCRIPTS))
     spec = importlib.util.spec_from_file_location("harness_legs", SCRIPTS / "harness-legs.py")
     module = importlib.util.module_from_spec(spec)
@@ -77,7 +80,7 @@ def decide(root: Path, since: str = "") -> dict:
         raise GuardError("HEAD is not a merge commit, so it is not a pull request's merge ref")
     # The pull request's own run decided its legs over the whole merge, so `since` narrows what is run here, not
     # whether that run skipped them.
-    skipped = not legs.should_test("pull_request", root)
+    skipped = not legs.should_test("pull_request", root) or any(path in RULE for path in whole)
     paths = whole
     if since:
         delta = _since(root, since)
@@ -90,12 +93,13 @@ def decide(root: Path, since: str = "") -> dict:
     return {"legs": bool(paths) and skipped, "causes": causes}
 
 
-def main(argv: list[str], root: Path = ROOT) -> int:
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, required=True, help="the checkout of the pull request's merge ref")
     parser.add_argument("--since", default="", help="the head the guard last passed on, or empty")
     args = parser.parse_args(argv)
     try:
-        decision = decide(root, args.since)
+        decision = decide(args.root, args.since)
     except GuardError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1

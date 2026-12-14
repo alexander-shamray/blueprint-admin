@@ -69,10 +69,16 @@ jobs:
           [ "$head" = "$GITHUB_REPOSITORY" ] ||
             { echo "::error::the pull request's head is in another repository"; exit 1; }
 
+      # `main`'s copy decides and the merge beside it is only read, so nothing
+      # of the pull request's runs in this job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       # Whole history, so the merge's parents and `since` are both here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ steps.ref.outputs.ref }}
+          path: merge
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -88,10 +94,10 @@ jobs:
           HEAD_OID: ${{ inputs.head }}
         run: |
           set -euo pipefail
-          merged=$(git rev-parse HEAD^2)
+          merged=$(git -C merge rev-parse HEAD^2)
           [ "$merged" = "$HEAD_OID" ] ||
             { echo "::error::the merge ref merges $merged, not the reviewed head $HEAD_OID"; exit 1; }
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git -C merge rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Decide what the pull request's own run skipped
         id: decide
@@ -99,7 +105,7 @@ jobs:
           SINCE: ${{ inputs.since }}
         run: |
           set -euo pipefail
-          python .github/main-red-guard/guard.py --since "$SINCE" | tee -a "$GITHUB_OUTPUT"
+          python .github/main-red-guard/guard.py --root merge --since "$SINCE" | tee -a "$GITHUB_OUTPUT"
 
   # ci.yml's macOS and Windows `harness` legs, the ones harness-legs.py lets a
   # pull request skip; test_guard.py holds the matrix and the suite's step to
