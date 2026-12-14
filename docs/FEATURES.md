@@ -171,6 +171,7 @@ restates no port, count or version.
 - An MCP server over stdio that gives an external agent the same read-only
   tools and the console's catalogue, talks to a loopback host alone and changes
   nothing ([`McpServer`](../src/Admin.Mcp/McpServer.cs),
+  [`Program.cs`](../src/Admin.Mcp/Program.cs),
   [`ServerToolCalls`](../src/Admin.Host/Assistant/ServerToolCalls.cs)).
 
 ## Without a platform
