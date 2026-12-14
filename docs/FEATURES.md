@@ -89,7 +89,8 @@ restates no port, count or version.
   ([`trace-history.ts`](../src/Admin.Web/src/app/features/trace/trace-history.ts)).
 - A platform map of services, routes and queues, with each queue's depth and
   its rate of change, and where the tables and the broker disagree
-  ([`PlatformMapService`](../src/Admin.Host/Platform/PlatformMap.cs)).
+  ([`PlatformMapService`](../src/Admin.Host/Platform/PlatformMap.cs),
+  [`map-feed.ts`](../src/Admin.Web/src/app/features/map/map-feed.ts)).
 - The mail sink, read only, filtered by correlation id, with an HTML message in
   a frame that runs no script
   ([`MailSinkClient`](../src/Admin.Host/Mail/MailSinkClient.cs),
