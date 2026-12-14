@@ -208,7 +208,8 @@ blueprint-admin/
   tests/Admin.Host.Tests/          xunit
   .github/workflows/ci.yml         dotnet build and test; npm ci, lint, test, build
   docs/superpowers/specs/          this document
-  docs/admin-architecture.md       written once the code exists; owns what moves
+  docs/FEATURES.md                 what the console does, each line linking its owner
+  docs/TECH-STACK.md               what it is built with, likewise
 ```
 
 Ports: the host listens on `http://127.0.0.1:5300`. In development the SPA's
