@@ -5,8 +5,8 @@ practice and links where it is used; [`FEATURES.md`](FEATURES.md) lists what
 the console does with it. This page restates no version, port or count:
 [`global.json`](../global.json) pins the .NET SDK,
 [`Directory.Packages.props`](../Directory.Packages.props) every NuGet package,
-[`package.json`](../src/Admin.Web/package.json) every npm package and
-[`.nvmrc`](../.nvmrc) Node.
+[`package.json`](../src/Admin.Web/package.json) every npm package of
+the SPA and [`.nvmrc`](../.nvmrc) Node.
 
 ## Languages
 
