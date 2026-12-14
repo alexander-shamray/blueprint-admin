@@ -22,19 +22,23 @@ WORKFLOWS = guard.ROOT / ".github" / "workflows"
 CAUSE = {"issue": 7, "paths": ["src/Admin.Host/Mail/"], "os": "windows-latest", "run": "python check.py"}
 HOOK = ".claude/hooks/guard.py"
 
-# Every condition ci.yml puts on a job or a step. One that skips on a pull request what `main`'s push runs belongs in
-# the guard's difference before it belongs here; README.md says why these do not, the harness legs' own aside.
-CONDITIONS = {
-    "runner.os == 'Linux'",
-    "runner.os == 'Windows'",
-    "runner.os == 'macOS'",
-    "runner.os != 'Linux'",
-    "runner.os == 'Linux' || steps.reach.outputs.test != 'false'",
-    "matrix.os != 'windows-latest' || matrix.slice == 1",
-    "failure()",
-    "always()",
-    "${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}",
-}
+# Every condition ci.yml puts on a job or a step, with what carries it. One that skips on a pull request what `main`'s
+# push runs belongs in the guard's difference before it belongs here; README.md says why these do not, the harness
+# legs' own aside.
+CONDITIONS = [
+    ("host", "python3 .github/pin-gate/pin_gate.py", "runner.os == 'Linux'"),
+    ("host", "actions/upload-artifact", "always()"),
+    ("smoke-shard", "actions/upload-artifact", "failure()"),
+    ("smoke", "", "always()"),
+    ("harness", "Decide whether this leg tests", "runner.os != 'Linux'"),
+    ("harness", "choco install jq --no-progress -y", "runner.os == 'Windows'"),
+    ("harness", "brew install jq", "runner.os == 'macOS'"),
+    ("harness", "The payload's suite", "runner.os == 'Linux' || steps.reach.outputs.test != 'false'"),
+    ("harness", "This repository's own suites", "matrix.os != 'windows-latest' || matrix.slice == 1"),
+    ("harness", "Every issue-form choice is its owner's word and a label here", "runner.os == 'Linux'"),
+    ("harness-windows", "", "always()"),
+    ("workflow-lint", "", "${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}"),
+]
 
 
 class MergeRef(unittest.TestCase):
@@ -213,10 +217,16 @@ def steps(job: str) -> list[str]:
     return [part.rstrip() for part in re.split(r"^      - ", job, flags=re.MULTILINE)[1:]]
 
 
-def conditions(text: str) -> set[str]:
-    found = set()
-    for match in re.finditer(r"^ +(?:- )?if: (.+)$", text, re.MULTILINE):
-        found.add(match.group(1))
+def conditions(of: dict[str, str]) -> list[tuple[str, str, str]]:
+    """Each `if:` as (job, step, condition), the step by its name or else its action or command, empty for a job's."""
+    found = []
+    for name, job in of.items():
+        found += [(name, "", text) for text in re.findall(r"^    if: (.+)$", job, re.MULTILINE)]
+        for step in steps(job):
+            keys = dict(re.findall(r"^(?:        )?(if|name|uses|run): (.+)$", step, re.MULTILINE))
+            if "if" in keys:
+                label = keys.get("name") or keys.get("uses", "").split("@")[0] or keys["run"]
+                found.append((name, label, keys["if"]))
     return found
 
 
@@ -226,12 +236,17 @@ class TheDifference(unittest.TestCase):
     def test_no_other_condition_in_ci_skips_what_main_runs(self) -> None:
         ci = jobs("ci.yml")
         del ci["main-red"]
-        self.assertEqual(CONDITIONS, conditions("\n".join(ci.values())))
+        self.assertEqual(CONDITIONS, conditions(ci))
         self.assertEqual(["harness"], [name for name, job in ci.items() if "harness-legs.py" in job])
 
     def test_the_condition_reading_sees_one_added(self) -> None:
-        added = code("ci.yml").replace("  drift:\n", "  drift:\n    if: github.event_name == 'push'\n", 1)
-        self.assertIn("github.event_name == 'push'", conditions(added))
+        ci = jobs("ci.yml")
+        ci["drift"] = "    if: github.event_name == 'push'\n" + ci["drift"]
+        # A condition already listed for one step is another skip on a second.
+        listed = "runner.os == 'Linux' || steps.reach.outputs.test != 'false'"
+        ci["harness"] += f"\n      - name: More\n        if: {listed}\n        run: true\n"
+        self.assertEqual({("drift", "", "github.event_name == 'push'"), ("harness", "More", listed)},
+                         set(conditions(ci)) - set(conditions(jobs("ci.yml"))))
 
     def test_the_legs_are_ci_s_but_linux_s(self) -> None:
         def legs(job: str) -> str:
