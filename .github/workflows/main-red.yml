@@ -126,7 +126,7 @@ jobs:
           WORKFLOW: ci
           EVENT: ${{ github.event.workflow_run.event }}
           ISSUE: ${{ steps.report.outputs.filed }}
-          # This repository's own jobs and tests: a recurring test of theirs is filed as `code`, any other as `harness`.
+          # This repository's jobs, and its suites outside `.claude/`: a recurring test there is `code`, any other `harness`.
           CODE_JOBS: '@(host*|drift|web|smoke*|commits)'
           CODE_TESTS: >-
             @(Admin|test_pin_gate|test_judge_build|test_playwright_image_gate|test_locality_gate|test_filers|test_guard|test_comment_gate_admin|test_issue_form_gate_admin|test_token_usage).*
