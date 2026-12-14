@@ -47,6 +47,9 @@ restates no port, count or version.
   waits until the stack is ready
   ([`ComposeService`](../src/Admin.Host/Compose/ComposeService.cs),
   [`ResetService`](../src/Admin.Host/Stack/ResetService.cs)).
+- Whether each HTTP surface of the stack answers, a refused connection told
+  apart from a failed readiness check
+  ([`PlatformProbe`](../src/Admin.Host/Stack/PlatformProbe.cs)).
 - One gate for all that moves the stack: Up, Down, the reset, a projection
   rebuild, a game-day cause or restore, the stress run and a scenario's lease
   refuse to run over each other
@@ -64,9 +67,11 @@ restates no port, count or version.
   and the service that gave up first
   ([`LoadRunService`](../src/Admin.Host/Stack/LoadRunService.cs),
   [`StressRunService`](../src/Admin.Host/Stack/StressRunService.cs)).
-- Game-day runbooks, listed by the backend's own tool: cause a failure behind
-  the confirmation it names, watch its alert, undo it
-  ([`GameDayService`](../src/Admin.Host/Runbooks/GameDayService.cs)).
+- Game-day runbooks, listed by the backend's own tool: read the text beside its
+  alerts' state, cause a failure behind the confirmation the tool names, watch
+  its alert, undo it
+  ([`GameDayService`](../src/Admin.Host/Runbooks/GameDayService.cs),
+  [`runbooks/`](../src/Admin.Web/src/app/features/runbooks/)).
 
 ## Watching the platform
 
@@ -92,8 +97,8 @@ restates no port, count or version.
   its rate of change, and where the tables and the broker disagree
   ([`PlatformMapService`](../src/Admin.Host/Platform/PlatformMap.cs),
   [`map-feed.ts`](../src/Admin.Web/src/app/features/map/map-feed.ts)).
-- The mail sink, read only, filtered by correlation id, with an HTML message in
-  a frame that runs no script
+- The mail sink, read only, filtered by correlation id and linked to its trace,
+  with an HTML message in a frame that runs no script
   ([`MailSinkClient`](../src/Admin.Host/Mail/MailSinkClient.cs),
   [`mail/`](../src/Admin.Web/src/app/features/mail/)).
 - An operator transcript of the commands the host ran and the requests it
@@ -112,7 +117,8 @@ restates no port, count or version.
   ([`OpenApiChanges`](../src/Admin.Host/Api/OpenApiChanges.cs),
   [`OpenApiBaselines`](../src/Admin.Host/Api/OpenApiBaselines.cs)).
 - The broker's queues, exchanges, bindings and permissions, each queue named
-  with its consumer and a parked one marked
+  with its consumer, and a parked one marked and, while it holds a message,
+  linked to its runbook
   ([`BrokerService`](../src/Admin.Host/Broker/BrokerService.cs),
   [`PlatformQueues`](../src/Admin.Host/Broker/PlatformQueues.cs)).
 - A dead-letter workbench: parked messages with their fault and body, replayed
