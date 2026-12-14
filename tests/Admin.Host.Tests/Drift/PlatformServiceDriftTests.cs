@@ -58,13 +58,13 @@ public sealed partial class PlatformServiceDriftTests
     {
         HashSet<string> rows = [.. GatewayRoutes.Routes.Select(r => r.Prefix)];
 
-        PlatformServices.All.Where(s => s.GatewayPrefix is not null).Select(s => s.GatewayPrefix!).Where(p => !rows.Contains(p)).ShouldBeEmpty();
+        PlatformServices.All.SelectMany(s => s.GatewayPrefixes).Where(p => !rows.Contains(p)).ShouldBeEmpty();
     }
 
     [Fact]
     public void Every_gateway_row_that_fronts_a_service_is_named_by_a_record()
     {
-        HashSet<string> named = [.. PlatformServices.All.Select(s => s.GatewayPrefix).OfType<string>()];
+        HashSet<string> named = [.. PlatformServices.All.SelectMany(s => s.GatewayPrefixes)];
 
         GatewayRoutes.Routes.Select(r => r.Prefix)
             .Where(p => !named.Any(n => p.StartsWith(n, StringComparison.Ordinal)))

@@ -74,8 +74,10 @@ public static class FixtureRecordings
         ["rabbitmq-queues.json"] =
             "the list_queues answer recorded on 2026-10-04, plus the privacy queues PlatformQueues.Table gained since "
             + "(empty, as a live stack listed them on 2026-10-15), plus the bff-product-names and "
-            + "shipping-packing-events queues, added by hand and empty, plus an ordering-catalog-events_error queue "
-            + "holding one message, plus a bff-order-events_skipped queue holding one, so the Broker screen has one "
+            + "shipping-packing-events queues, added by hand and empty, and the queues of the backend's packing "
+            + "workspace and amendments (ADR-329, ADR-333, ADR-335), added the same way (their exchanges and "
+            + "bindings too, in those two recordings), plus an ordering-catalog-events_error queue holding one "
+            + "message, plus a bff-order-events_skipped queue holding one, so the Broker screen has one "
             + "parked queue of each kind to mark: a state a clean stack is not in",
     };
 
