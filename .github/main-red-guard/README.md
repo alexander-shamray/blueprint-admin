@@ -1,8 +1,8 @@
 # The main red guard
 
 **The claim: what `ci` runs on a push to `main` and a pull request's own run
-skipped has passed on that pull request's merge ref before it lands.** `/ship`
-step 6 starts `main-red-guard.yml` once, through
+skipped has passed on that pull request's merge ref before `/ship` lands it.**
+Its step 6 starts `main-red-guard.yml` once, through
 `.claude/scripts/main-red-guard.sh`, and lands only on its green
 (`docs/commands/ship.md`, *Step 6: the guard*). It is no required check and
 runs on no review round.
@@ -29,9 +29,11 @@ puts each of them back on the whole pull request.
 
 Nothing else in `ci.yml` is skipped. `workflow-lint` skips by the paths a change
 moves, which are the same before and after it lands, and every other condition
-there is on a leg or a result. `test_guard.py` holds `ci.yml`'s conditions to
-a list and the `legs` job to the `harness` job, so a new way to skip fails the
-suite until it is in the guard or argued here.
+there is on a leg or a result. `test_guard.py` holds each `if:` in `ci.yml`,
+with the job and step that carries it, to a list, and the `legs` job to the
+`harness` job, so a new or moved condition fails the suite until it is in the
+guard or argued here. A skip decided inside a `run:` script is the review's to
+read.
 
 ## Adding a cause
 
@@ -50,6 +52,8 @@ that setup to the `cause` job with it.
 
 ## What it does not claim
 
+- Nothing starts it for a pull request landed outside `/ship`: a Dependabot one
+  that `/deps` merges, or one merged by hand.
 - It does not test two pull requests that land one after the other on a `main`
   neither saw: each is guarded on the merge ref GitHub built for it.
 - It does not build the commits a landing replays: the `commits` job builds
