@@ -1,20 +1,17 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
-import { HostClient } from '../../../core/host/host-client';
 import { QueuesView } from '../../../core/host/host-types';
 import { firstRender } from '../../../first-render-testing';
 import { BrokerFeed } from '../broker-feed';
-import { brokerHost, queues, rows } from '../broker-testing';
+import { polledBroker, queues, rows } from '../broker-testing';
 import { QueuesWidget } from './queues-widget';
 
 describe('QueuesWidget', async () => {
-  let host: ReturnType<typeof brokerHost>;
+  let host: ReturnType<typeof polledBroker>;
 
   function configure(): void {
-    vi.useFakeTimers();
-    host = brokerHost();
-    TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: host }] });
+    host = polledBroker();
   }
 
   beforeEach(configure);
