@@ -76,8 +76,8 @@ public sealed class AdminReadTools(
             "queue_depths",
             "Reading the queues",
             "The Broker screen's queue read: each RabbitMQ queue's depth (ready plus unacknowledged), the service that "
-            + "consumes it, whether it is a parked (dead-letter) queue and its runbook, and whether the BFF's projection "
-            + "queue has drained. Says when the broker did not answer."),
+            + "consumes it, whether it is a parked (dead-letter) queue and its runbook, and whether Ordering's price "
+            + "projection queue has drained. Says when the broker did not answer."),
         Tool(
             "recent_logs",
             "Reading the log follow",
