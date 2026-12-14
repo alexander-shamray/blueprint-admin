@@ -170,17 +170,31 @@ class MergeRef(unittest.TestCase):
                 with self.assertRaises(guard.GuardError):
                     guard.load_causes(self.root)
 
-    def test_the_command_prints_one_line_per_output_and_fails_on_a_bad_list(self) -> None:
+    def test_the_command_prints_one_line_per_output_and_fails_on_a_commit_it_cannot_use(self) -> None:
         self.merge(self.mail)
+        merge = self.git("rev-parse", "HEAD")
+        # As the workflow calls it: `main` is checked out, and no ref of the clone holds the merge.
+        self.git("reset", "-q", "--hard", "HEAD^1")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(0, guard.main(["--root", str(self.root), "--since", ""]))
+            self.assertEqual(0, guard.main(["--merge", merge, "--since", ""], self.root))
         first, second = out.getvalue().splitlines()
         self.assertEqual("legs=true", first)
         self.assertEqual([CAUSE], json.loads(second.removeprefix("causes=")))
-        self.causes("not a list")
-        with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(1, guard.main(["--root", str(self.root)]))
+        for bad in ("HEAD", "1" * 40):
+            with self.subTest(bad=bad), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(1, guard.main(["--merge", bad], self.root))
+                self.assertIn("::error::", err.getvalue())
+
+    def test_the_layout_holds_the_data_files_alone(self) -> None:
+        self.merge(lambda: self.write(HOOK, "new\n"))
+        with tempfile.TemporaryDirectory() as scratch:
+            into = Path(scratch) / "merge"
+            guard.lay_out(self.root, self.git("rev-parse", "HEAD"), into)
+            held = {p.relative_to(into).as_posix() for p in into.rglob("*")
+                    if p.is_file() and ".git" not in p.relative_to(into).parts}
+            self.assertEqual({guard.CAUSES, guard.legs.MANIFEST, guard.legs.CONFIG}, held)
+            self.assertEqual(guard.decide(self.root), guard.decide(into))
 
 
 def code(workflow: str) -> str:
@@ -256,13 +270,13 @@ class TheWorkflow(unittest.TestCase):
                 [checkout] = [s for s in steps(self.jobs[name]) if "actions/checkout@" in s]
                 self.assertIn("ref: ${{ needs.decide.outputs.merge }}", checkout)
 
-    def test_main_s_copy_decides_and_the_merge_is_only_read(self) -> None:
-        ours, merge = [s for s in steps(self.jobs["decide"]) if "actions/checkout@" in s]
+    def test_main_s_copy_decides_and_the_merge_is_never_checked_out(self) -> None:
+        [ours] = [s for s in steps(self.jobs["decide"]) if "actions/checkout@" in s]
         self.assertNotIn("ref:", ours)
-        self.assertIn("ref: ${{ steps.ref.outputs.ref }}\n          path: merge\n", merge)
+        self.assertIsNone(re.search(r"git (checkout|switch|merge|pull|worktree|reset) ", self.jobs["decide"]))
         ran = re.findall(r"python (\S+)", self.jobs["decide"])
         self.assertEqual([".github/main-red-guard/guard.py"], ran)
-        self.assertIn("guard.py --root merge --since", self.jobs["decide"])
+        self.assertIn('guard.py --merge "$MERGE" --since', self.jobs["decide"])
 
     def test_no_job_holds_a_write_grant_or_a_secret(self) -> None:
         # The pull request's code runs here beside `main`'s token.
@@ -271,7 +285,7 @@ class TheWorkflow(unittest.TestCase):
 
     def test_the_head_is_held_before_anything_reads_it(self) -> None:
         order = [self.jobs["decide"].index(text) for text in
-                 ("id: ref", ".head.repo.full_name", "actions/checkout@", "rev-parse HEAD^2", "guard.py")]
+                 ("The inputs are", ".head.repo.full_name", "git fetch", '"$merge^2"', "guard.py")]
         self.assertEqual(sorted(order), order)
 
     def test_the_verdict_hears_every_other_job(self) -> None:
