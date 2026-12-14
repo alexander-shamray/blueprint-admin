@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 // Static, not `await import` in a test: unbundled, Mermaid is over a thousand modules, which on a loaded machine take
 // longer to load than a test's timeout. Loaded here, they load before any test's clock starts.
 import mermaid from 'mermaid';
+import { firstRender } from '../../../first-render-testing';
 import { WIDGET_CONTEXT } from '../../widget-context';
 import { WorkspaceService } from '../../workspace-service';
 import { DIAGRAM_RENDERER } from './mermaid-diagram';
@@ -32,10 +33,10 @@ function everyElement(root: Element): Element[] {
   ]);
 }
 
-describe('NoteWidget', () => {
+describe('NoteWidget', async () => {
   let draw: ReturnType<typeof vi.fn<(source: string) => Promise<string>>>;
 
-  beforeEach(() => {
+  function configure(): void {
     // What a Mermaid fault might return for the hostile fence: a drawing with script and handlers in it.
     draw = vi.fn(
       async () =>
@@ -49,7 +50,9 @@ describe('NoteWidget', () => {
         { provide: WIDGET_CONTEXT, useValue: { instanceId: 'n1', pageId: 'p1' } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   async function render(source: string) {
     const fixture = TestBed.createComponent(NoteWidget);
@@ -59,6 +62,11 @@ describe('NoteWidget', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    return render(HOSTILE);
+  });
 
   it('never lets a script or an event handler in the source reach the DOM', async () => {
     const element: HTMLElement = (await render(HOSTILE)).nativeElement;

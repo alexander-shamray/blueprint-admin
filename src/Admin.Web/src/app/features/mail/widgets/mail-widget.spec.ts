@@ -6,6 +6,7 @@ import { HostClient } from '../../../core/host/host-client';
 import { MailListView, MailMessageRead, MailSummary } from '../../../core/host/host-types';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
 import { WidgetSessionStore } from '../../../workspace/widget-session-store';
+import { firstRender } from '../../../first-render-testing';
 import { MailWidget, withFramePolicy } from './mail-widget';
 
 const ORDER = '01a13f79-2194-77a5-bbad-eaf2d69eacd6';
@@ -48,7 +49,7 @@ function read(over: Partial<MailMessageRead['message']> & object, html = ''): Ma
   };
 }
 
-describe('MailWidget', () => {
+describe('MailWidget', async () => {
   function render(
     list: Observable<MailListView>,
     opened: MailMessageRead = read({}),
@@ -80,6 +81,8 @@ describe('MailWidget', () => {
       (r) => r.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
   }
+
+  await firstRender(() => render(of(listed([summary({})]))));
 
   it('names the sink in the lede before the first read, as an anchor with no address to follow', () => {
     const { fixture } = render(NEVER);

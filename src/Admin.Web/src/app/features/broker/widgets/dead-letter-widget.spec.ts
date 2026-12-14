@@ -5,14 +5,15 @@ import { HostClient } from '../../../core/host/host-client';
 import { DeadLetterInspection, JobSummary } from '../../../core/host/host-types';
 import { SseClient } from '../../../core/host/sse-client';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
+import { firstRender } from '../../../first-render-testing';
 import { BrokerFeed } from '../broker-feed';
 import { brokerHost, inspection, job } from '../broker-testing';
 import { DeadLetterWidget } from './dead-letter-widget';
 
-describe('DeadLetterWidget', () => {
+describe('DeadLetterWidget', async () => {
   let host: ReturnType<typeof brokerHost>;
 
-  beforeEach(() => {
+  function configure(): void {
     host = brokerHost();
     TestBed.configureTestingModule({
       providers: [
@@ -21,7 +22,9 @@ describe('DeadLetterWidget', () => {
         { provide: SseClient, useValue: { follow: () => of() } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   type Fixture = ReturnType<typeof render>;
 
@@ -49,6 +52,11 @@ describe('DeadLetterWidget', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
+
+  await firstRender(() => {
+    configure();
+    open(render());
+  });
 
   it('counts itself as a workbench a Queues widget can open into, while it exists', () => {
     const feed = TestBed.inject(BrokerFeed);

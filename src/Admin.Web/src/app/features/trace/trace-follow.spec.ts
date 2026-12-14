@@ -1,6 +1,7 @@
 import { Component, DestroyRef, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { firstRender } from '../../first-render-testing';
 import { TraceFollow, TraceLink } from './trace-follow';
 
 @Component({
@@ -18,6 +19,12 @@ class Follower {
     inject(TraceFollow).follow(inject(DestroyRef));
   }
 }
+
+await firstRender(() => {
+  TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  TestBed.createComponent(Follower);
+  TestBed.createComponent(Links).detectChanges();
+});
 
 describe('TraceFollow', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));

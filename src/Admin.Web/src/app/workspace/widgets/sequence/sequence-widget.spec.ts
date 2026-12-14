@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { TraceEvent, TraceView } from '../../../core/host/host-types';
 import { TraceFollow } from '../../../features/trace/trace-follow';
+import { firstRender } from '../../../first-render-testing';
 import { WIDGET_CONTEXT } from '../../widget-context';
 import { DIAGRAM_RENDERER } from '../note/mermaid-diagram';
 import { SequenceWidget } from './sequence-widget';
@@ -40,11 +41,11 @@ function viewOf(
   };
 }
 
-describe('SequenceWidget', () => {
+describe('SequenceWidget', async () => {
   let host: { trace: ReturnType<typeof vi.fn> };
   let drawn: string[];
 
-  beforeEach(() => {
+  function configure(): void {
     host = { trace: vi.fn((id: string) => of(viewOf(id))) };
     drawn = [];
     TestBed.configureTestingModule({
@@ -58,7 +59,9 @@ describe('SequenceWidget', () => {
         { provide: WIDGET_CONTEXT, useValue: { instanceId: 'w1', pageId: 'p1' } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   function render(config: Record<string, unknown> = {}) {
     const fixture = TestBed.createComponent(SequenceWidget);
@@ -66,6 +69,11 @@ describe('SequenceWidget', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    render({ correlationId: 'c-1' });
+  });
 
   it('reads nothing and draws nothing until it has an id', () => {
     const fixture = render();

@@ -1,19 +1,22 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
+import { firstRender } from '../../../first-render-testing';
 import { brokerHost, rows } from '../broker-testing';
 import { BindingsWidget } from './bindings-widget';
 import { ExchangesWidget } from './exchanges-widget';
 import { PermissionsWidget } from './permissions-widget';
 
-describe('the Exchanges, Bindings and Permissions widgets', () => {
+describe('the Exchanges, Bindings and Permissions widgets', async () => {
   let host: ReturnType<typeof brokerHost>;
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     host = brokerHost();
     TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: host }] });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -25,6 +28,12 @@ describe('the Exchanges, Bindings and Permissions widgets', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    render(ExchangesWidget);
+    render(PermissionsWidget);
+  });
 
   it('lists exchanges, naming the default exchange, and permissions per user', () => {
     expect(rows(render(ExchangesWidget), 'exchanges')).toEqual([

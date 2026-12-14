@@ -4,6 +4,7 @@ import { HostClient } from '../../../core/host/host-client';
 import { AlertStripView, JobSummary, RunbookCatalogue } from '../../../core/host/host-types';
 import { SseClient } from '../../../core/host/sse-client';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
+import { firstRender } from '../../../first-render-testing';
 import { ALERT_POLL_MS, RunbooksWidget } from './runbooks-widget';
 
 const catalogue: RunbookCatalogue = {
@@ -58,10 +59,10 @@ const catalogue: RunbookCatalogue = {
 const strip: AlertStripView = { reachable: true, error: null, loaded: [], waiting: [] };
 const job: JobSummary = { id: 'job-1', commandLine: 'game-day', state: 'Running', exitCode: null, startedAt: '' };
 
-describe('RunbooksWidget', () => {
+describe('RunbooksWidget', async () => {
   let host: Record<string, ReturnType<typeof vi.fn>>;
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     host = {
       runbooks: vi.fn(() => of(catalogue)),
@@ -78,7 +79,9 @@ describe('RunbooksWidget', () => {
         { provide: WIDGET_CONTEXT, useValue: { instanceId: 'runbooks', pageId: 'p' } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => vi.useRealTimers());
 
@@ -98,6 +101,13 @@ describe('RunbooksWidget', () => {
     button!.click();
     fixture.detectChanges();
   }
+
+  await firstRender(() => {
+    configure();
+    const fixture = render({ runbook: 'error-queue' });
+    fixture.componentInstance.restore();
+    fixture.detectChanges();
+  });
 
   it('opens on the runbook its config names, and again when the config names another', () => {
     const fixture = render({ runbook: 'error-queue' });

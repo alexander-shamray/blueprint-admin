@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ProjectionDrain } from '../../core/host/host-types';
+import { firstRender } from '../../first-render-testing';
 import { DrainedIndicator } from './drained-indicator';
 
 function render(projection: ProjectionDrain): string {
@@ -8,6 +9,8 @@ function render(projection: ProjectionDrain): string {
   fixture.detectChanges();
   return (fixture.nativeElement.textContent as string).replace(/\s+/g, ' ').trim();
 }
+
+await firstRender(() => render({ queue: 'ordering-catalog-events', found: true, messages: 0, drained: true }));
 
 describe('DrainedIndicator', () => {
   it('says only that the queue is empty, not that the projection has caught up', () => {

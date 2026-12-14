@@ -7,8 +7,9 @@ import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
 import { LogFollowService } from '../log-follow';
 import { LogsWidget } from './logs-widget';
 import { BATCH_MS } from '../../../shared/line-batch';
+import { firstRender } from '../../../first-render-testing';
 
-describe('LogsWidget', () => {
+describe('LogsWidget', async () => {
   // A stream's lines are published a batch at a time (LineBatch), so a test moves the clock before it reads them.
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -27,7 +28,7 @@ describe('LogsWidget', () => {
     return fixture;
   }
 
-  beforeEach(() => {
+  function configure(): void {
     events = new Subject<JobEvent>();
     const summary: JobSummary = {
       id: 'logs-1',
@@ -43,6 +44,14 @@ describe('LogsWidget', () => {
         { provide: SseClient, useValue: { follow: () => events.asObservable() } },
       ],
     });
+  }
+
+  beforeEach(configure);
+
+  await firstRender(() => {
+    vi.useFakeTimers();
+    configure();
+    render(['gateway']);
   });
 
   it('follows the services it is configured for and shows only their lines', () => {

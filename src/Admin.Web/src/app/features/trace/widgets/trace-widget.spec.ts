@@ -4,6 +4,7 @@ import { BehaviorSubject, of } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { TraceView } from '../../../core/host/host-types';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
+import { firstRender } from '../../../first-render-testing';
 import { TraceFollow } from '../trace-follow';
 import { TraceWidget } from './trace-widget';
 
@@ -30,7 +31,7 @@ function viewOf(id: string): TraceView {
   };
 }
 
-describe('TraceWidget', () => {
+describe('TraceWidget', async () => {
   let host: { trace: ReturnType<typeof vi.fn> };
 
   function configure(extra: unknown[] = [], routeParams: Record<string, string> = {}) {
@@ -52,6 +53,12 @@ describe('TraceWidget', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    host = { trace: vi.fn((id: string) => of(viewOf(id))) };
+    configure();
+    render({ correlationId: 'configured-1' });
+  });
 
   beforeEach(() => {
     host = { trace: vi.fn((id: string) => of(viewOf(id))) };

@@ -7,6 +7,7 @@ import { PlatformMapView, StackView } from '../../../core/host/host-types';
 import { BrokerFeed } from '../../../features/broker/broker-feed';
 import { view as map } from '../../../features/map/map-testing';
 import { StackFeed } from '../../../features/stack/stack-feed';
+import { firstRender } from '../../../first-render-testing';
 import { WIDGET_CONTEXT } from '../../widget-context';
 import { WidgetSessionStore } from '../../widget-session-store';
 import { WorkspaceService } from '../../workspace-service';
@@ -24,7 +25,7 @@ function widget(id: string, type: string, config: Record<string, unknown>): Widg
   return { id, type, x: 0, y: 0, cols: 8, rows: 8, config };
 }
 
-describe('TopologyWidget', () => {
+describe('TopologyWidget', async () => {
   let host: { platformMap: ReturnType<typeof vi.fn> };
   let drawing: {
     show: ReturnType<typeof vi.fn>;
@@ -43,7 +44,7 @@ describe('TopologyWidget', () => {
   let broker: { workbenches: ReturnType<typeof signal<number>>; requestOpen: ReturnType<typeof vi.fn> };
   let onPage: WidgetInstance[];
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     host = { platformMap: vi.fn(() => of(map)) };
     drawing = { show: vi.fn(), relayout: vi.fn(), destroy: vi.fn() };
@@ -71,7 +72,9 @@ describe('TopologyWidget', () => {
         { provide: WIDGET_CONTEXT, useValue: { instanceId: 'w-diagram', pageId: 'p1' } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -92,6 +95,11 @@ describe('TopologyWidget', () => {
       .find((b) => b.textContent?.trim() === name)!
       .click();
   };
+
+  await firstRender(() => {
+    configure();
+    return render();
+  });
 
   it("draws the map into the canvas, with the operator's positions", async () => {
     const fixture = await render({ positions: { 's:gateway': { x: 5, y: 6 } } });
