@@ -118,8 +118,8 @@ restates no port, count or version.
   ([`OpenApiChanges`](../src/Admin.Host/Api/OpenApiChanges.cs),
   [`OpenApiBaselines`](../src/Admin.Host/Api/OpenApiBaselines.cs)).
 - The broker's queues, exchanges, bindings and permissions, each queue named
-  with its consumer, and a parked one marked and, while it holds a message,
-  linked to its runbook
+  with its consumer, and a parked one marked; one of the platform's that holds
+  a message is linked to its runbook
   ([`BrokerService`](../src/Admin.Host/Broker/BrokerService.cs),
   [`PlatformQueues`](../src/Admin.Host/Broker/PlatformQueues.cs)).
 - A dead-letter workbench: parked messages with their fault and body, replayed
