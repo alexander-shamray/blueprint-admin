@@ -17,8 +17,20 @@ public static class PlatformQueues
     /// <summary>The queue run-locally.md says to let drain before ordering a product just published.</summary>
     public const string Projection = "ordering-catalog-events";
 
-    /// <summary>The queue the BFF's order projection reads, whose depth a rebuild watches fall to zero (run-locally.md).</summary>
+    /// <summary>The queue the BFF reads its order events from.</summary>
     public const string BffProjection = "bff-order-events";
+
+    /// <summary>The queue the BFF reads its packed orders from.</summary>
+    public const string BffPackings = "bff-packing-events";
+
+    /// <summary>The queue the BFF reads its amendment proposals from.</summary>
+    public const string BffAmendments = "bff-amendment-events";
+
+    /// <summary>
+    /// Every queue <c>tools/bff-replay</c> sends the BFF's order projection to, its <c>Replay.Queues</c>, whose depths
+    /// a repair or rebuild watches fall to zero (run-locally.md).
+    /// </summary>
+    public static readonly IReadOnlyList<string> BffProjections = [BffProjection, BffPackings, BffAmendments];
 
     public static readonly PlatformQueue[] Table =
     [
@@ -40,9 +52,9 @@ public static class PlatformQueues
             "Shipping.Infrastructure.Messaging.DependencyInjection.PackingQueue"),
         new(BffProjection, "the BFF's order projection", "Web.Bff.Messaging.DependencyInjection.EventsQueue"),
         new("bff-product-names", "the BFF's product names", "Web.Bff.Messaging.DependencyInjection.ProductNamesQueue"),
-        new("bff-packing-events", "the BFF's packed orders",
+        new(BffPackings, "the BFF's packed orders",
             "Web.Bff.Messaging.DependencyInjection.PackingsQueue"),
-        new("bff-amendment-events", "the BFF's amendment proposals",
+        new(BffAmendments, "the BFF's amendment proposals",
             "Web.Bff.Messaging.DependencyInjection.AmendmentsQueue"),
         new("notifications-events", "Notifications' order and shipment events", "Notifications.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("privacy-completions", "Privacy's completions from every holder", "Privacy.Infrastructure.Messaging.DependencyInjection.CompletionsQueue"),

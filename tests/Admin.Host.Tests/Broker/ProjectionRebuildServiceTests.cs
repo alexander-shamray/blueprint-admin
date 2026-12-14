@@ -57,7 +57,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         [
             "$ dotnet run --project tools/bff-replay",
             "Sent 0 event(s) to bff-order-events.",
-            "bff-order-events: 0 messages (drained). Trust the projection now.",
+            Drained,
         ]);
 
         ProcessSpec spec = runner.Started.Single(s => s.FileName == "dotnet");
@@ -94,7 +94,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
             "Reset: deleted",
             $"$ docker {Prefix}start web-bff",
             "Started",
-            "bff-order-events: 0 messages (drained). Trust the projection now.",
+            Drained,
         ]);
         journal.Exists.ShouldBeFalse("the start has run, so the journal is gone");
     }
@@ -181,7 +181,9 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
 
         job.Status.ExitCode.ShouldBe(0);
         Texts(job)[^1].ShouldBe(
-            $"bff-order-events: 5 message(s) still waiting after {ProjectionRebuildService.DrainCap.TotalSeconds:0} s; watch the Broker screen and trust the projection once it is empty.");
+            $"bff-order-events: 5 message(s) still waiting after {ProjectionRebuildService.DrainCap.TotalSeconds:0} s; "
+            + "watch the Broker screen and trust the projection once "
+            + "bff-order-events, bff-packing-events, bff-amendment-events are all empty.");
         Waits(job).ShouldBe((int)(ProjectionRebuildService.DrainCap / ProjectionRebuildService.DrainInterval));
     }
 
@@ -194,7 +196,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         exit.ShouldBe(0);
-        Texts(job)[^1].ShouldStartWith("bff-order-events: the broker did not answer (");
+        Texts(job)[^1].ShouldStartWith($"{Watched}: the broker did not answer (");
     }
 
     [Fact]
@@ -205,7 +207,38 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         Job job = Service().Start(RebuildMode.Repair).Job;
         await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        Texts(job)[^1].ShouldBe("bff-order-events: queue not declared; watch the Broker screen.");
+        Texts(job)[^1].ShouldBe($"{Watched}: queue not declared; watch the Broker screen.");
+    }
+
+    [Fact]
+    public async Task A_packing_or_amendment_queue_still_holding_keeps_the_watch_going_though_the_order_queue_is_empty()
+    {
+        runner.On("dotnet", Tool, 0).On("docker", ListQueues, 0, Queues(0, packingDepth: 3, amendmentDepth: 2));
+
+        Job job = Service().Start(RebuildMode.Repair).Job;
+        await WaitUntilAsync(() => Waits(job) > 0);
+
+        Texts(job)[^1].ShouldBe("bff-packing-events: 3 message(s), bff-amendment-events: 2 message(s) waiting");
+        Texts(job).ShouldNotContain(Drained);
+    }
+
+    [Fact]
+    public async Task One_undeclared_queue_among_the_three_is_named_and_nothing_is_said_to_be_drained()
+    {
+        runner.On("dotnet", Tool, 0).On(
+            "docker",
+            ListQueues,
+            0,
+            "[",
+            """{"name":"bff-order-events","messages":0}""",
+            """,{"name":"bff-packing-events","messages":0}""",
+            "]");
+
+        Job job = Service().Start(RebuildMode.Repair).Job;
+        await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Texts(job)[^1].ShouldBe("bff-amendment-events: queue not declared; watch the Broker screen.");
+        Texts(job).ShouldNotContain(Drained);
     }
 
     [Fact]
@@ -354,7 +387,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     {
         ProjectionPlan plan = ProjectionRebuildService.Plan();
 
-        plan.Queue.ShouldBe("bff-order-events");
+        plan.Queues.ShouldBe(["bff-order-events", "bff-packing-events", "bff-amendment-events"]);
         plan.RebuildConfirm.ShouldBe("bff-replay --reset");
         plan.Limits.Count.ShouldBe(ProjectionRebuildService.Limits.Length);
         plan.Limits.ShouldAllBe(l => l.Length > 0);
@@ -483,13 +516,19 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         Options.Create(new AdminOptions()),
         time);
 
-    private static string[] Queues(long bffDepth) =>
+    private static string[] Queues(long orderDepth, long packingDepth = 0, long amendmentDepth = 0) =>
     [
         "[",
-        $$"""{"name":"bff-order-events","messages":{{bffDepth}}}""",
+        $$"""{"name":"bff-order-events","messages":{{orderDepth}}}""",
+        $$""",{"name":"bff-packing-events","messages":{{packingDepth}}}""",
+        $$""",{"name":"bff-amendment-events","messages":{{amendmentDepth}}}""",
         """,{"name":"ordering-catalog-events","messages":0}""",
         "]",
     ];
+
+    private const string Watched = "bff-order-events, bff-packing-events, bff-amendment-events";
+
+    internal const string Drained = $"{Watched}: 0 messages (drained). Trust the projection now.";
 
     private static int Waits(Job job) => Texts(job).Count(t => t.EndsWith("message(s) waiting", StringComparison.Ordinal));
 
@@ -543,7 +582,7 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
     {
         JsonElement plan = await client.GetFromJsonAsync<JsonElement>("/api/broker/projection", TestContext.Current.CancellationToken);
 
-        plan.GetProperty("queue").GetString().ShouldBe("bff-order-events");
+        plan.GetProperty("queues").EnumerateArray().Select(q => q.GetString()).ShouldBe(PlatformQueues.BffProjections);
         plan.GetProperty("rebuildConfirm").GetString().ShouldBe("bff-replay --reset");
         plan.GetProperty("limits").EnumerateArray().Select(l => l.GetString()).ShouldBe(ProjectionRebuildService.Limits.Select(l => l.Text));
     }
@@ -560,7 +599,7 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
         string output = await FinishedOutputAsync(job.GetProperty("id").GetString()!);
 
         output.ShouldContain("Skipped 24 event(s) the BFF's inbox had handled.");
-        output.ShouldContain("bff-order-events: 0 messages (drained). Trust the projection now.");
+        output.ShouldContain(ProjectionRebuildServiceTests.Drained);
         output.ShouldNotContain("web-bff");
     }
 
@@ -593,7 +632,7 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
         stop.ShouldBeGreaterThan(-1);
         reset.ShouldBeGreaterThan(stop);
         start.ShouldBeGreaterThan(reset);
-        output.ShouldContain("Sent 24 event(s) to bff-order-events.");
+        output.ShouldContain("Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events.");
     }
 
     [Fact]

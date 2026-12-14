@@ -394,7 +394,7 @@ export interface BrokerQueue {
  * person types before a rebuild deletes the projection.
  */
 export interface ProjectionPlan {
-  queue: string;
+  queues: string[];
   rebuildConfirm: string;
   limits: string[];
 }
