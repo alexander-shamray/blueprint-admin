@@ -5,18 +5,18 @@ import { provideRouter } from '@angular/router';
 import { clearTranslations, loadTranslations } from '@angular/localize';
 import { App } from './app';
 import { AssistantService } from './assistant/assistant-service';
+import { firstRender } from './first-render-testing';
 import { SCREENS } from './screens';
 import { defaultWorkspace } from './workspace/built-in-pages';
 import { WorkspaceService } from './workspace/workspace-service';
 
-// The shell shown once as the file loads: a first render is the slow one, most of all jsdom parsing the components'
-// stylesheets, and no test's timeout runs here.
-TestBed.configureTestingModule({
-  imports: [App],
-  providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+await firstRender(() => {
+  TestBed.configureTestingModule({
+    imports: [App],
+    providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+  });
+  TestBed.createComponent(App).detectChanges();
 });
-TestBed.createComponent(App).detectChanges();
-TestBed.resetTestingModule();
 
 describe('App', () => {
   it('shows the backend directory from the host config', async () => {
