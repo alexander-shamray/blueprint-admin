@@ -77,7 +77,8 @@ public static class FixtureRecordings
             + "shipping-packing-events queues, added by hand and empty, and the queues of the backend's packing "
             + "workspace and amendments (ADR-329, ADR-333, ADR-335, ADR-336), added the same way (their exchanges and "
             + "bindings too, and the bindings those add to older queues, in those two "
-            + "recordings), plus an ordering-catalog-events_error queue holding one "
+            + "recordings), and Ordering's picking commands queue (ADR-338), added the same way, with its message "
+            + "bindings moved off ordering-commands, plus an ordering-catalog-events_error queue holding one "
             + "message, plus a bff-order-events_skipped queue holding one, so the Broker screen has one "
             + "parked queue of each kind to mark: a state a clean stack is not in",
     };

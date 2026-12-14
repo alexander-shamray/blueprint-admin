@@ -81,4 +81,5 @@
 ,{"name":"Common.Contracts.Ordering.V2:OrderAmended","type":"fanout"}
 ,{"name":"Common.Contracts.Ordering.V2:AmendOrder","type":"fanout"}
 ,{"name":"notifications-amendment-events","type":"fanout"}
+,{"name":"ordering-picking-commands","type":"fanout"}
 ]
