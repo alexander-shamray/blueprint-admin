@@ -1,5 +1,7 @@
+import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
+import { HostClient } from '../../core/host/host-client';
 import {
   BindingsView,
   DeadLetterInspection,
@@ -162,6 +164,14 @@ export function brokerHost() {
     deadLetters: vi.fn(() => of(inspection)),
     deadLetterMove: vi.fn(() => of(job)),
   };
+}
+
+/** Gives TestBed a mocked HostClient, the clock faked first since the widgets' feed polls on a timer. */
+export function polledBroker() {
+  vi.useFakeTimers();
+  const host = brokerHost();
+  TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: host }] });
+  return host;
 }
 
 /** The text of each body row of `table.<name>`, whitespace collapsed. */
