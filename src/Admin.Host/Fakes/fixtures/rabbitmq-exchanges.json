@@ -70,4 +70,12 @@
 ,{"name":"amq.fanout","type":"fanout"}
 ,{"name":"Common.Contracts.Payments.V1:PaymentRefunded","type":"fanout"}
 ,{"name":"payments-events","type":"fanout"}
+,{"name":"bff-packing-events","type":"fanout"}
+,{"name":"bff-amendment-events","type":"fanout"}
+,{"name":"Common.Contracts.Ordering.V2:OrderAmendmentAccepted","type":"fanout"}
+,{"name":"Common.Contracts.Ordering.V2:OrderAmendmentClosed","type":"fanout"}
+,{"name":"Common.Contracts.Ordering.V2:OrderAmendmentProposed","type":"fanout"}
+,{"name":"ordering-product-names","type":"fanout"}
+,{"name":"ordering-proposal-timers","type":"fanout"}
+,{"name":"Ordering.Infrastructure.Messaging:ProposalExpired","type":"fanout"}
 ]

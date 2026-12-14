@@ -34,7 +34,8 @@ public sealed class PlatformMapEndpointTests : IClassFixture<AdminHostFactory>
         JsonElement map = await MapAsync();
         JsonElement ordering = map.GetProperty("services").EnumerateArray().Single(s => s.GetProperty("name").GetString() == "ordering");
 
-        ordering.GetProperty("routes").EnumerateArray().Single().GetProperty("prefix").GetString().ShouldBe("/api/v1/orders/");
+        ordering.GetProperty("routes").EnumerateArray().Select(r => r.GetProperty("prefix").GetString())
+            .ShouldBe(["/api/v1/orders/", "/api/v1/packing/"]);
         JsonElement[] queues = [.. ordering.GetProperty("queues").EnumerateArray()];
         queues.Select(q => q.GetProperty("name").GetString()).ShouldContain("ordering-catalog-events");
         JsonElement parked = queues.Single(q => q.GetProperty("name").GetString() == "ordering-catalog-events_error");

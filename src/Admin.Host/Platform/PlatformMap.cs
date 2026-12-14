@@ -84,8 +84,11 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
         // The service with the longest gateway prefix the route falls under: a manifest route may sit under a platform
         // prefix for a method the platform row does not take.
         string? ReachedBy(string prefix) => stack.All
-            .Where(s => s.GatewayPrefix is not null && prefix.StartsWith(s.GatewayPrefix, StringComparison.Ordinal))
-            .MaxBy(s => s.GatewayPrefix!.Length)?.Name;
+            .SelectMany(s => s.GatewayPrefixes, (service, reached) => (service.Name, Prefix: reached))
+            .Where(x => prefix.StartsWith(x.Prefix, StringComparison.Ordinal))
+            .OrderByDescending(x => x.Prefix.Length)
+            .Select(x => x.Name)
+            .FirstOrDefault();
     }
 
     /// <summary>The table's queue, listed whether or not the broker has it, then whichever parked twins the broker lists.</summary>
