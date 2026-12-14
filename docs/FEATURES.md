@@ -58,7 +58,8 @@ restates no port, count or version.
   [`FrontendInstall`](../src/Admin.Host/Frontend/FrontendInstall.cs)).
 - The reference client built for the Android emulator, and what its first run
   on a device would fail on; the emulator and the app are started by hand
-  ([`DeviceReads`](../src/Admin.Host/Frontend/DeviceReads.cs)).
+  ([`FrontendSupervisor`](../src/Admin.Host/Frontend/FrontendSupervisor.cs),
+  [`DeviceReads`](../src/Admin.Host/Frontend/DeviceReads.cs)).
 - A load run, and a stepped stress run drawn as a staircase that names the knee
   and the service that gave up first
   ([`LoadRunService`](../src/Admin.Host/Stack/LoadRunService.cs),
