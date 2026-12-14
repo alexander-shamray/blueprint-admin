@@ -28,10 +28,14 @@ import {
 } from './widgets';
 import { GRID_COLUMNS, MAX_ROWS, WidgetInstance, Workspace } from './workspace-types';
 
+// Loaded here, not `await`ed in a test: between them the lazy imports load most of the SPA, which on a loaded machine
+// takes longer than a test's timeout. No test's clock runs while the file itself loads.
+const LOADED = await Promise.all(WIDGETS.map(async (kind) => ({ kind, component: await kind.component() })));
+
 describe('the widget registry', () => {
-  it('gives every type a component, sizes that fit the grid and a preset', async () => {
-    for (const kind of WIDGETS) {
-      expect(await kind.component()).toBeTypeOf('function');
+  it('gives every type a component, sizes that fit the grid and a preset', () => {
+    for (const { kind, component } of LOADED) {
+      expect(component).toBeTypeOf('function');
       expect(kind.minSize.cols).toBeLessThanOrEqual(kind.defaultSize.cols);
       expect(kind.minSize.rows).toBeLessThanOrEqual(kind.defaultSize.rows);
       expect(kind.defaultSize.cols).toBeLessThanOrEqual(GRID_COLUMNS);
