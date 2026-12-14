@@ -5,8 +5,7 @@ namespace Admin.Host.Config;
 /// with no API of its own; <see cref="GatewayPrefix"/> is the row of <c>GatewayRoutes.Routes</c> that reaches it, null
 /// for a service the gateway does not front; <see cref="BackendNamespace"/> is the root namespace its queues'
 /// backend constants live under (<c>PlatformQueues.Table</c>); <see cref="SpanService"/> is the <c>service.name</c>
-/// its spans carry, set only for the one the span table tells apart by it; <see cref="OtherGatewayPrefixes"/> are the
-/// further rows that reach a service the gateway fronts under more than one path.
+/// its spans carry, set only for the one the span table tells apart by it.
 /// </summary>
 public sealed record PlatformService(
     string Name,
@@ -18,7 +17,7 @@ public sealed record PlatformService(
     string? SpanService = null,
     IReadOnlyList<string>? OtherGatewayPrefixes = null)
 {
-    /// <summary>Every gateway row that reaches this service, <see cref="GatewayPrefix"/> first.</summary>
+    /// <summary>Every gateway row that reaches this service: <see cref="GatewayPrefix"/>, then the others.</summary>
     public IEnumerable<string> GatewayPrefixes =>
         GatewayPrefix is null ? [] : [GatewayPrefix, .. OtherGatewayPrefixes ?? []];
 }
