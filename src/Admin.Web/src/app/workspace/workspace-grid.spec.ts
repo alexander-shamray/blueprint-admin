@@ -29,6 +29,9 @@ const unknown: WidgetInstance = {
   config: { a: 1 },
 };
 
+// The note's lazy code, loaded before any test's clock starts.
+await NOTE.component();
+
 describe('WorkspaceGrid', async () => {
   function configure(): void {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
