@@ -150,4 +150,7 @@
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderAmended","source_kind":"exchange","destination_name":"payments-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPacked","source_kind":"exchange","destination_name":"notifications-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:AmendOrder","source_kind":"exchange","destination_name":"ordering-commands","destination_kind":"exchange","routing_key":""}
+,{"source_name":"","source_kind":"exchange","destination_name":"notifications-amendment-events","destination_kind":"queue","routing_key":"notifications-amendment-events"}
+,{"source_name":"notifications-amendment-events","source_kind":"exchange","destination_name":"notifications-amendment-events","destination_kind":"queue","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmendmentProposed","source_kind":"exchange","destination_name":"notifications-amendment-events","destination_kind":"exchange","routing_key":""}
 ]
