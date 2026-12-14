@@ -9,13 +9,14 @@ runs on no review round.
 
 ## The difference
 
-`guard.py` reads it on the merge ref:
+`main`'s `guard.py` reads it from the merge ref:
 
 - **The macOS and Windows legs of `ci.yml`'s `harness` job.** On a pull request
   `harness-legs.py` lets them skip the payload's suite; a push to `main` always
   runs it. Where that rule skipped them, the guard's `legs` job runs them. It
   is a job here rather than a call of `ci.yml`, which would run every other job
-  a second time.
+  a second time. A pull request that edits that rule runs them whatever
+  `main`'s copy says, since the edited one may have skipped them.
 - **Each cause in `causes.json` whose paths the pull request touches.**
 
 A pull request that needs neither passes after the `decide` job. `since`, the
@@ -51,8 +52,10 @@ that setup to the `cause` job with it.
 - It does not build the commits a landing replays: the `commits` job builds
   them on the push, onto a `main` the pull request may never have met
   (`docs/testing.md`, *Commit gate*).
-- The pull request's code decides and is tested, its own `guard.py`,
-  `harness-legs.py` and `causes.json` included, so a change to them is the
-  review's to read. The workflow file is `main`'s. Its jobs hold read grants
-  alone and no secret, and a fork's pull request is refused before a checkout.
+- The workflow and `guard.py` are `main`'s, and `causes.json` is the merge
+  ref's, so a pull request that cuts a cause is the review's to read.
+- The `legs` and `cause` jobs run the pull request's code in `main`'s cache
+  scope. They hold read grants alone and no secret, a fork's pull request is
+  refused before a checkout, and no workflow here restores a cache that code
+  could have written, which `.github/pin-gate/test_pin_gate.py` holds.
 - A flake the guard meets is red, and stops the landing as any red check does.
