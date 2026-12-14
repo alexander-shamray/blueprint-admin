@@ -5,6 +5,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { ApiCatalogView, ApiOperation, ProxyResult, QueuesView, TokenView } from '../../core/host/host-types';
 import { IdentityState } from '../../core/identity/identity-state';
+import { firstRender } from '../../first-render-testing';
 import { ApiHistory, UUID, clockText } from './api-client';
 import { ApiRequestWidget } from './widgets/api-request-widget';
 import { Component } from '@angular/core';
@@ -110,7 +111,7 @@ const waitingView: QueuesView = {
   projection: { queue: 'ordering-catalog-events', found: true, messages: 2, drained: false },
 };
 
-describe('ApiWidgets', () => {
+describe('ApiWidgets', async () => {
   let host: {
     operations: ReturnType<typeof vi.fn>;
     reloadOperations: ReturnType<typeof vi.fn>;
@@ -122,7 +123,7 @@ describe('ApiWidgets', () => {
     brokerQueues: ReturnType<typeof vi.fn>;
   };
 
-  beforeEach(() => {
+  function configure(): void {
     host = {
       operations: vi.fn(() => of(catalog)),
       reloadOperations: vi.fn(() => of(catalog)),
@@ -150,7 +151,9 @@ describe('ApiWidgets', () => {
         { provide: UUID, useValue: () => 'fresh-uuid' },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => vi.useRealTimers());
 
@@ -174,6 +177,11 @@ describe('ApiWidgets', () => {
     button!.click();
     fixture.detectChanges();
   }
+
+  await firstRender(() => {
+    configure();
+    render();
+  });
 
   describe('token clock', () => {
     const now = Date.parse('2026-10-04T08:00:00Z');
