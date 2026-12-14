@@ -100,6 +100,13 @@ class MergeRef(unittest.TestCase):
         self.merge(lambda: self.write(HOOK, "new\n"))
         self.assertEqual({"legs": False, "causes": []}, guard.decide(self.root))
 
+    def test_a_pull_request_that_edits_the_rule_its_run_skipped_by_runs_the_legs(self) -> None:
+        # `main`'s copy reads it as tested, and the edited one may have skipped every leg.
+        for path in guard.RULE:
+            self.assertTrue((guard.ROOT / path).is_file(), path)
+        self.merge(lambda: self.write(guard.RULE[0], "skip\n"))
+        self.assertTrue(guard.decide(self.root)["legs"])
+
     def test_a_cause_runs_only_where_the_pull_request_touches_its_paths(self) -> None:
         self.merge(self.mail)
         self.assertEqual([CAUSE], guard.decide(self.root)["causes"])
@@ -138,13 +145,13 @@ class MergeRef(unittest.TestCase):
         self.merge(self.mail)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self.assertEqual(0, guard.main(["--since", ""], self.root))
+            self.assertEqual(0, guard.main(["--root", str(self.root), "--since", ""]))
         first, second = out.getvalue().splitlines()
         self.assertEqual("legs=true", first)
         self.assertEqual([CAUSE], json.loads(second.removeprefix("causes=")))
         self.causes("not a list")
         with contextlib.redirect_stderr(io.StringIO()):
-            self.assertEqual(1, guard.main([], self.root))
+            self.assertEqual(1, guard.main(["--root", str(self.root)]))
 
 
 def code(workflow: str) -> str:
@@ -213,22 +220,29 @@ class TheWorkflow(unittest.TestCase):
         self.assertEqual(["pr", "head", "since", "nonce"], inputs)
 
     def test_each_job_that_runs_the_pull_request_s_code_checks_out_the_merge_decide_held(self) -> None:
-        # By its commit after `decide`: the ref moves on a push, to a merge nobody held to the reviewed head.
+        # By its commit: the ref moves on a push, to a merge nobody held to the reviewed head.
         self.assertIn("      merge: ${{ steps.merge.outputs.sha }}\n", self.jobs["decide"])
-        for name, ref in (("decide", "steps.ref.outputs.ref"), ("legs", "needs.decide.outputs.merge"),
-                          ("cause", "needs.decide.outputs.merge")):
+        for name in ("legs", "cause"):
             with self.subTest(job=name):
                 [checkout] = [s for s in steps(self.jobs[name]) if "actions/checkout@" in s]
-                self.assertIn(f"ref: ${{{{ {ref} }}}}", checkout)
+                self.assertIn("ref: ${{ needs.decide.outputs.merge }}", checkout)
+
+    def test_main_s_copy_decides_and_the_merge_is_only_read(self) -> None:
+        ours, merge = [s for s in steps(self.jobs["decide"]) if "actions/checkout@" in s]
+        self.assertNotIn("ref:", ours)
+        self.assertIn("ref: ${{ steps.ref.outputs.ref }}\n          path: merge\n", merge)
+        ran = re.findall(r"python (\S+)", self.jobs["decide"])
+        self.assertEqual([".github/main-red-guard/guard.py"], ran)
+        self.assertIn("guard.py --root merge --since", self.jobs["decide"])
 
     def test_no_job_holds_a_write_grant_or_a_secret(self) -> None:
         # The pull request's code runs here beside `main`'s token.
         self.assertIsNone(re.search(r"^ +[a-z-]+: write$", self.text, re.MULTILINE))
         self.assertNotIn("secrets.", self.text)
 
-    def test_the_head_is_held_before_any_of_its_code_runs(self) -> None:
+    def test_the_head_is_held_before_anything_reads_it(self) -> None:
         order = [self.jobs["decide"].index(text) for text in
-                 ("id: ref", ".head.repo.full_name", "actions/checkout@", "git rev-parse HEAD^2", "guard.py")]
+                 ("id: ref", ".head.repo.full_name", "actions/checkout@", "rev-parse HEAD^2", "guard.py")]
         self.assertEqual(sorted(order), order)
 
     def test_the_verdict_hears_every_other_job(self) -> None:
