@@ -164,7 +164,7 @@
     "8435284325791217938": "The buyer's order list is built from the events on",
     "8511413163353747612": "[drained] {$INTERPOLATION} is empty.",
     "2663336886149621308": "[waiting] {$INTERPOLATION} holds some messages.",
-    "5966251820254299279": "[waiting] {$INTERPOLATION} holds\n                    {$ICU}.",
+    "8480033933133989960": "[waiting] {$INTERPOLATION} holds\n                      {$ICU}.",
     "6127764744093161629": "{VAR_PLURAL, plural, =1 {1 message} other {{INTERPOLATION} messages}}",
     "4317537146769309312": "Send what the BFF's inbox has not recorded; nothing is deleted",
     "2955903656284773523": "Repair",

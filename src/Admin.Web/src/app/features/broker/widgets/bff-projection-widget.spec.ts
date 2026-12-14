@@ -10,8 +10,18 @@ import { BffProjectionWidget } from './bff-projection-widget';
 describe('BffProjectionWidget', () => {
   let host: ReturnType<typeof brokerHost>;
 
+  /** The shared listing with the two queues the BFF reads beside its order events, all empty. */
+  const listed: QueuesView = {
+    ...queues,
+    queues: [
+      ...queues.queues,
+      ...plan.queues.slice(1).map((name) => ({ name, messages: 0, consumer: 'the BFF', parked: null, runbook: null })),
+    ],
+  };
+
   beforeEach(() => {
     host = brokerHost();
+    host.brokerQueues.mockReturnValue(of(listed));
     TestBed.configureTestingModule({
       providers: [
         { provide: HostClient, useValue: host },
@@ -26,9 +36,15 @@ describe('BffProjectionWidget', () => {
     return fixture;
   }
 
-  function withBffDepth(messages: number): QueuesView {
-    return { ...queues, queues: queues.queues.map((q) => (q.name === 'bff-order-events' ? { ...q, messages } : q)) };
+  function withDepth(messages: number, name = 'bff-order-events'): QueuesView {
+    return { ...listed, queues: listed.queues.map((q) => (q.name === name ? { ...q, messages } : q)) };
   }
+
+  function depthText(fixture: { nativeElement: HTMLElement }): string | undefined {
+    return fixture.nativeElement.querySelector('.depth')?.textContent?.replace(/\s+/g, ' ').trim();
+  }
+
+  const allDrained = plan.queues.map((q) => `[drained] ${q} is empty.`).join(' ');
 
   function type(
     fixture: { nativeElement: HTMLElement; whenStable: () => Promise<unknown>; detectChanges: () => void },
@@ -40,22 +56,36 @@ describe('BffProjectionWidget', () => {
     return fixture.whenStable().then(() => fixture.detectChanges());
   }
 
-  it("states the projection tool's limits and the queue's depth before anything runs", () => {
+  it("states the projection tool's limits and every queue's depth before anything runs", () => {
     const fixture = render();
     const panel = fixture.nativeElement.querySelector('section.projection') as HTMLElement;
 
     expect(Array.from(panel.querySelectorAll('ul.limits li')).map((li) => li.textContent?.trim())).toEqual(plan.limits);
-    expect(panel.querySelector('.depth')?.textContent?.trim()).toBe('[drained] bff-order-events is empty.');
+    expect(depthText(fixture)).toBe(allDrained);
+    expect(panel.querySelector('.depth')?.classList).toContain('drained');
+    expect(Array.from(panel.querySelectorAll('p code')).map((c) => c.textContent)).toEqual(plan.queues);
     expect(fixture.nativeElement.querySelector('app-output-pane')).toBeNull();
   });
 
-  it('says how many messages the projection queue holds while it is not empty', () => {
-    host.brokerQueues.mockReturnValue(of(withBffDepth(3)));
+  it.each(['bff-order-events', 'bff-packing-events', 'bff-amendment-events'])(
+    'says how many messages %s holds and does not mark the projection drained',
+    (queue) => {
+      host.brokerQueues.mockReturnValue(of(withDepth(3, queue)));
+      const fixture = render();
+
+      expect(depthText(fixture)).toContain(`[waiting] ${queue} holds 3 messages.`);
+      expect(depthText(fixture)).not.toContain(`[drained] ${queue}`);
+      expect(fixture.nativeElement.querySelector('.depth')?.classList).not.toContain('drained');
+    },
+  );
+
+  it('draws no depth line while one of the queues is not listed, so two empty ones never read as drained', () => {
+    host.brokerQueues.mockReturnValue(
+      of({ ...listed, queues: listed.queues.filter((q) => q.name !== 'bff-amendment-events') }),
+    );
     const fixture = render();
 
-    expect(fixture.nativeElement.querySelector('.depth')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '[waiting] bff-order-events holds 3 messages.',
-    );
+    expect(fixture.nativeElement.querySelector('.depth')).toBeNull();
   });
 
   it('repair starts the job without a confirmation, shows its output and reads the queues again', () => {
@@ -74,20 +104,18 @@ describe('BffProjectionWidget', () => {
   it("reads the depth line again when the run's job exits, so it does not keep the queue as the run found it", () => {
     const events = new Subject<JobEvent>();
     TestBed.overrideProvider(SseClient, { useValue: { follow: () => events } });
-    host.brokerQueues.mockReturnValue(of(withBffDepth(3)));
+    host.brokerQueues.mockReturnValue(of(withDepth(3)));
     const fixture = render();
     (fixture.nativeElement.querySelector('button.repair') as HTMLButtonElement).click();
     fixture.detectChanges();
     host.brokerQueues.mockClear();
-    host.brokerQueues.mockReturnValue(of(withBffDepth(0)));
+    host.brokerQueues.mockReturnValue(of(withDepth(0)));
 
     events.next({ kind: 'exited', exitCode: 0 });
     fixture.detectChanges();
 
     expect(host.brokerQueues).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelector('.depth')?.textContent?.trim()).toBe(
-      '[drained] bff-order-events is empty.',
-    );
+    expect(depthText(fixture)).toBe(allDrained);
   });
 
   it('polls the queues while its run goes, so the depth line follows it, and stops when the run ends', async () => {

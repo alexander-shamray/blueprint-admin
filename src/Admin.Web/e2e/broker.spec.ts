@@ -7,19 +7,23 @@ test.afterEach(async ({ page }) => {
 });
 
 // The BFF projection panel against the fake platform's recordings of run-locally.md's lines: the repair finds every
-// row already in the BFF's inbox, and the rebuild stops the BFF, replays the 24 events, starts it, and sees the queue empty.
+// row already in the BFF's inbox, and the rebuild stops the BFF, replays the 24 events, starts it, and sees every queue empty.
 test('the projection panel states its limits, then runs a repair and a confirmed rebuild', async ({ page }) => {
   await page.goto('/broker');
   const panel = page.getByRole('article', { name: 'BFF projection' });
 
   await expect(panel.locator('ul.limits li')).toHaveCount(4);
   await expect(panel.locator('ul.limits')).toContainText('A replay reaches back one outbox window and no further');
-  await expect(panel.locator('.depth')).toContainText('[drained] bff-order-events is empty.');
+  for (const queue of ['bff-order-events', 'bff-packing-events', 'bff-amendment-events']) {
+    await expect(panel.locator('.depth')).toContainText(`[drained] ${queue} is empty.`);
+  }
 
   await panel.getByRole('button', { name: 'Repair' }).click();
   const log = panel.getByRole('log', { name: 'Job output' });
   await expect(log).toContainText('Skipped 24 event(s) the BFF');
-  await expect(log).toContainText('bff-order-events: 0 messages (drained). Trust the projection now.');
+  await expect(log).toContainText(
+    'bff-order-events, bff-packing-events, bff-amendment-events: 0 messages (drained). Trust the projection now.',
+  );
   await expect(log).toContainText('exited 0');
   await expect(log).not.toContainText('web-bff');
 
@@ -29,7 +33,9 @@ test('the projection panel states its limits, then runs a repair and a confirmed
   await expect(rebuild).toBeEnabled();
   await rebuild.click();
 
-  await expect(log).toContainText('Sent 24 event(s) to bff-order-events.');
+  await expect(log).toContainText(
+    'Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events.',
+  );
   await expect(log).toContainText('exited 0');
   const text = (await log.textContent()) ?? '';
   expect(text.indexOf('stop web-bff')).toBeGreaterThan(-1);

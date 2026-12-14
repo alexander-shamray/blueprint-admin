@@ -7,9 +7,8 @@ namespace Admin.Host.Tests.Drift;
 
 /// <summary>
 /// What the BFF projection rebuild copies from blueprint-backend and run-locally.md, each held to its owner: the tool's
-/// environment keys and publishers, the databases, the sa password and the BFF's broker account Compose gives, the
-/// loopback addresses Compose publishes them on, the words of the tool's README the screen repeats before it runs, and the
-/// six <c>$env:</c> lines of the document against the connections the host hands the tool.
+/// keys, publishers, queues and README limits, the Compose model's databases, password, accounts and addresses, and
+/// the document's connections and queues.
 /// </summary>
 public sealed partial class ReplayDriftTests
 {
@@ -25,6 +24,37 @@ public sealed partial class ReplayDriftTests
         Constant(settings, "BrokerKey").ShouldBe(BffReplayConnections.BrokerKey);
         publisher.ShouldContain("$\"ConnectionStrings__{Name}Outbox\"", Case.Sensitive, "the tool no longer derives a publisher's key from its name");
         PublisherName().Matches(publisher).Select(m => m.Groups[1].Value).ShouldBe(BffReplayConnections.Publishers);
+    }
+
+    [Fact]
+    public void The_queues_a_run_watches_are_the_ones_the_tool_sends_to()
+    {
+        string tool = Backend.Read("tools", "bff-replay", "Replay.cs");
+
+        Match list = QueueList().Match(tool);
+        list.Success.ShouldBeTrue("the tool no longer declares its queues as one list");
+        tool.ShouldContain(
+            "foreach (string queue in Queues)",
+            Case.Sensitive,
+            "the tool no longer opens its endpoints from that list");
+        string[] names = list.Groups[1].Value.Split(
+            ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        string[] sent = [.. names.Select(name => Constant(tool, name))];
+
+        PlatformQueues.BffProjections.ShouldBe(sent, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void The_document_names_every_queue_a_run_watches()
+    {
+        string document = File.ReadAllText(Backend.RunLocally);
+        Match section = RebuildSection().Match(document);
+        section.Success.ShouldBeTrue("run-locally.md no longer has the rebuild's section");
+
+        foreach (string queue in PlatformQueues.BffProjections)
+        {
+            section.Value.ShouldContain($"`{queue}`", Case.Sensitive);
+        }
     }
 
     [Fact]
@@ -86,6 +116,14 @@ public sealed partial class ReplayDriftTests
 
     private static string Constant(string source, string name) =>
         Regex.Match(source, $@"const string {name} = ""([^""]+)"";").Groups[1].Value;
+
+    [GeneratedRegex(@"IReadOnlyList<string> Queues = \[([^\]]+)\];")]
+    private static partial Regex QueueList();
+
+    [GeneratedRegex(
+        @"^## Rebuild the BFF's order projection\r?$.*?(?=^## |\z)",
+        RegexOptions.Multiline | RegexOptions.Singleline)]
+    private static partial Regex RebuildSection();
 
     [GeneratedRegex(@"new\(""(\w+)"", ""\w+""\)")]
     private static partial Regex PublisherName();

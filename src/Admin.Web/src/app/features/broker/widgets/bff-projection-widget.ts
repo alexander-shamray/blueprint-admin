@@ -7,8 +7,8 @@ import { widgetSession } from '../../../workspace/widget-session-store';
 import { BrokerFeed, describeError } from '../broker-feed';
 
 /**
- * The BFF order projection (widget-workspace spec §5.2): the backend tool's limits, the depth of `bff-order-events`,
- * Repair, and Rebuild behind its typed confirmation. The confirmation lives here and is empty on every render (§4.2);
+ * The BFF order projection (widget-workspace spec §5.2): the backend tool's limits, the depth of every queue it sends
+ * to, Repair, and Rebuild behind its typed confirmation. The confirmation lives here and is empty on every render (§4.2);
  * the job being shown is kept for the widget, so leaving the page and coming back finds its output.
  */
 @Component({
@@ -18,23 +18,26 @@ import { BrokerFeed, describeError } from '../broker-feed';
     @if (feed.projectionPlan(); as p) {
       <section class="projection">
         <p>
-          <ng-container i18n>The buyer's order list is built from the events on</ng-container>&ngsp;<code>{{
-            p.queue
-          }}</code
-          >.
-          @if (depth(); as d) {
-            <span class="depth" role="status" [class.drained]="d.messages === 0">
-              @if (d.messages === 0) {
-                <ng-container i18n>[drained] {{ p.queue }} is empty.</ng-container>
-              } @else {
-                @if (d.messages === null) {
-                  <ng-container i18n>[waiting] {{ p.queue }} holds some messages.</ng-container>
+          <ng-container i18n>The buyer's order list is built from the events on</ng-container>&ngsp;
+          @for (queue of p.queues; track queue; let last = $last) {
+            <code>{{ queue }}</code>{{ last ? '.' : ',' }}
+          }
+          @if (depths(); as all) {
+            <span class="depth" role="status" [class.drained]="drained()">
+              @for (d of all; track d.name) {
+                @if (d.messages === 0) {
+                  <ng-container i18n>[drained] {{ d.name }} is empty.</ng-container>
                 } @else {
-                  <ng-container i18n
-                    >[waiting] {{ p.queue }} holds
-                    {d.messages, plural, =1 {1 message} other {{{ d.messages }} messages}}.</ng-container
-                  >
+                  @if (d.messages === null) {
+                    <ng-container i18n>[waiting] {{ d.name }} holds some messages.</ng-container>
+                  } @else {
+                    <ng-container i18n
+                      >[waiting] {{ d.name }} holds
+                      {d.messages, plural, =1 {1 message} other {{{ d.messages }} messages}}.</ng-container
+                    >
+                  }
                 }
+                &ngsp;
               }
             </span>
           }
@@ -103,13 +106,20 @@ export class BffProjectionWidget {
     return confirm !== undefined && this.confirmText() === confirm;
   });
 
-  /** The queue the BFF's projection reads, from the listing the Queues feed holds; null until it is listed. */
-  readonly depth = computed(() => {
-    const queue = this.feed.projectionPlan()?.queue;
-    return queue ? (this.feed.queues.value()?.queues.find((q) => q.name === queue) ?? null) : null;
+  /**
+   * The plan's queues from the listing the Queues feed holds; null until every one is listed, so a missing queue never
+   * leaves the others reading as drained.
+   */
+  readonly depths = computed(() => {
+    const names = this.feed.projectionPlan()?.queues ?? [];
+    const listed = this.feed.queues.value()?.queues ?? [];
+    const found = names.flatMap((name) => listed.filter((q) => q.name === name));
+    return found.length > 0 && found.length === names.length ? found : null;
   });
 
-  /** A run started here and not seen to end: while it goes the queue's depth changes, so the depth line follows it. */
+  readonly drained = computed(() => this.depths()?.every((d) => d.messages === 0) ?? false);
+
+  /** A run started here and not seen to end: while it goes the depths change, so the depth line follows them. */
   private readonly running = signal(false);
 
   constructor() {
@@ -120,7 +130,7 @@ export class BffProjectionWidget {
     });
   }
 
-  /** The run has ended, so read the queues again: otherwise the depth line keeps the queue as the run found it. */
+  /** The run has ended, so read the queues again: otherwise the depth line keeps them as the run found them. */
   ended(): void {
     this.running.set(false);
     this.feed.readQueuesAgain();
@@ -145,7 +155,7 @@ export class BffProjectionWidget {
     });
   }
 
-  /** Shows the new job's output and reads the queues now: the run's first effect on `bff-order-events` is its stop. */
+  /** Shows the new job's output and reads the queues now: the run's first effect on their depths is its stop. */
   private started(job: JobSummary): void {
     this.error.set(null);
     this.jobId.set(job.id);

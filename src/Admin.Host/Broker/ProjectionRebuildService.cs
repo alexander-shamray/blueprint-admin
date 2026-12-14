@@ -7,12 +7,8 @@ using Microsoft.Extensions.Options;
 namespace Admin.Host.Broker;
 
 /// <summary>
-/// The BFF's order projection put right, as one job (run-locally.md, "Rebuild the BFF's order projection"). A repair is
-/// the tool with no argument. A rebuild stops the BFF, runs the tool with <c>--reset</c> and starts the BFF again, in the
-/// order that document gives, because the tool's README says a reset needs the BFF's consumption stopped. Either ends by
-/// watching <see cref="PlatformQueues.BffProjection"/> until it is empty, as the document says to before trusting the
-/// projection. Every step is a command a person types; the job owns no process and carries its steps' output, in order,
-/// under one id, as <see cref="Stack.ResetService"/> does.
+/// The BFF's order projection put right, as one job (run-locally.md, "Rebuild the BFF's order projection"): a repair,
+/// or a rebuild between a stop and a start of the BFF, ended by watching <see cref="PlatformQueues.BffProjections"/>.
 /// </summary>
 public sealed class ProjectionRebuildService(
     ComposeService compose,
@@ -35,7 +31,10 @@ public sealed class ProjectionRebuildService(
     /// </summary>
     public static readonly TimeSpan ReplayCap = TimeSpan.FromMinutes(10);
 
-    /// <summary>The Compose service that consumes <see cref="PlatformQueues.BffProjection"/>, owned by deploy/compose/services/web-bff.yml.</summary>
+    /// <summary>
+    /// The Compose service that consumes <see cref="PlatformQueues.BffProjections"/>, owned by
+    /// deploy/compose/services/web-bff.yml.
+    /// </summary>
     public const string BffService = "web-bff";
 
     /// <summary>What a person types to confirm a rebuild, spelled as the command is.</summary>
@@ -68,7 +67,8 @@ public sealed class ProjectionRebuildService(
     private readonly Lock gate = new();
     private Claim? current;
 
-    public static ProjectionPlan Plan() => new(PlatformQueues.BffProjection, RebuildConfirm, [.. Limits.Select(l => l.Text)]);
+    public static ProjectionPlan Plan() =>
+        new(PlatformQueues.BffProjections, RebuildConfirm, [.. Limits.Select(l => l.Text)]);
 
     /// <summary>
     /// Starts a run. Two at once would delete and send over each other, so a run still going answers instead: the same
@@ -274,12 +274,14 @@ public sealed class ProjectionRebuildService(
     }
 
     /// <summary>
-    /// Reads the queue until it is empty or the cap runs out. Neither outcome fails the run: the tool succeeded, and a queue
-    /// still draining or a broker that did not answer is a state to watch on the Broker screen, which the line says.
+    /// Reads the queues until every one is empty or the cap runs out. Neither outcome fails the run: the tool
+    /// succeeded, and a queue still draining or a broker that did not answer is a state to watch on the Broker screen,
+    /// which the line says.
     /// </summary>
     private async Task WatchDrainAsync(Job job)
     {
         DateTimeOffset deadline = time.GetUtcNow() + DrainCap;
+        string watched = string.Join(", ", PlatformQueues.BffProjections);
 
         while (true)
         {
@@ -287,38 +289,58 @@ public sealed class ProjectionRebuildService(
 
             if (!view.Reachable)
             {
-                job.Append(OutputStream.Stderr, $"{PlatformQueues.BffProjection}: the broker did not answer ({view.Error}); watch the Broker screen.");
+                job.Append(
+                    OutputStream.Stderr,
+                    $"{watched}: the broker did not answer ({view.Error}); watch the Broker screen.");
                 return;
             }
 
-            BrokerQueue? queue = view.Queues.FirstOrDefault(q => q.Name == PlatformQueues.BffProjection);
+            (string Name, BrokerQueue? Queue)[] read =
+            [
+                .. PlatformQueues.BffProjections.Select(
+                    name => (name, view.Queues.FirstOrDefault(q => q.Name == name))),
+            ];
+            string[] undeclared = [.. read.Where(r => r.Queue is null).Select(r => r.Name)];
 
-            if (queue is null)
+            if (undeclared.Length > 0)
             {
-                job.Append(OutputStream.Stderr, $"{PlatformQueues.BffProjection}: queue not declared; watch the Broker screen.");
+                string missing = string.Join(", ", undeclared);
+                job.Append(OutputStream.Stderr, $"{missing}: queue not declared; watch the Broker screen.");
                 return;
             }
 
-            if (queue.Messages is 0)
+            // One listing holds all of them, so none is called drained on a depth read before another's.
+            string holding =
+                string.Join(", ", read.Where(r => r.Queue!.Messages is not 0).Select(r => Depth(r.Queue!)));
+
+            if (holding.Length == 0)
             {
-                job.Append(OutputStream.Stdout, $"{PlatformQueues.BffProjection}: 0 messages (drained). Trust the projection now.");
+                job.Append(OutputStream.Stdout, $"{watched}: 0 messages (drained). Trust the projection now.");
                 return;
             }
-
-            string depth = queue.Messages is { } waiting ? waiting.ToString(CultureInfo.InvariantCulture) : "an unknown number of";
 
             if (time.GetUtcNow() >= deadline)
             {
                 job.Append(
                     OutputStream.Stderr,
-                    $"{PlatformQueues.BffProjection}: {depth} message(s) still waiting after {DrainCap.TotalSeconds:0} s; watch the Broker screen and trust the projection once it is empty.");
+                    $"{holding} still waiting after {DrainCap.TotalSeconds:0} s; watch the Broker screen "
+                    + $"and trust the projection once {watched} are all empty.");
                 return;
             }
 
             // The delay starts before the line is written, so anything that reads the line sees a wait already under way.
             Task interval = Task.Delay(DrainInterval, time);
-            job.Append(OutputStream.Stdout, $"{PlatformQueues.BffProjection}: {depth} message(s) waiting");
+            job.Append(OutputStream.Stdout, $"{holding} waiting");
             await interval;
         }
+    }
+
+    private static string Depth(BrokerQueue queue)
+    {
+        string depth = queue.Messages is { } waiting
+            ? waiting.ToString(CultureInfo.InvariantCulture)
+            : "an unknown number of";
+
+        return $"{queue.Name}: {depth} message(s)";
     }
 }
