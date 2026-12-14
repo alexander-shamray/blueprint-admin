@@ -11,6 +11,7 @@ import importlib.util
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,13 +117,31 @@ def decide(root: Path, since: str = "") -> dict:
     return {"legs": bool(paths) and skipped, "causes": causes}
 
 
-def main(argv: list[str]) -> int:
+def lay_out(repo: Path, merge: str, into: Path) -> None:
+    """`into` becomes a clone whose HEAD is `merge`, holding on disk only the data files the decision reads.
+
+    The merge is the pull request's, so no file of it that could run is ever written here.
+    """
+    if (legs._git(repo, "clone", "--quiet", "--shared", "--no-checkout", str(repo), str(into)) is None
+            or legs._git(into, "update-ref", "--no-deref", "HEAD", merge) is None):
+        raise GuardError(f"{merge} could not be read")
+    for path in (legs.MANIFEST, legs.CONFIG, CAUSES):
+        text = legs._git(into, "show", f"HEAD:{path}")
+        if text is not None:
+            (into / path).parent.mkdir(parents=True, exist_ok=True)
+            (into / path).write_text(text, encoding="utf-8", errors="surrogateescape")
+
+
+def main(argv: list[str], repo: Path = ROOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, required=True, help="the checkout of the pull request's merge ref")
+    parser.add_argument("--merge", required=True, help="the commit of the pull request's merge ref, already fetched")
     parser.add_argument("--since", default="", help="the head the guard last passed on, or empty")
     args = parser.parse_args(argv)
     try:
-        decision = decide(args.root, args.since)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
+            root = Path(scratch) / "merge"
+            lay_out(repo, args.merge, root)
+            decision = decide(root, args.since)
     except GuardError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
