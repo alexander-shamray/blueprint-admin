@@ -72,6 +72,18 @@ def edits_the_rule(path: str) -> bool:
         and re.fullmatch(r"\.claude/scripts/(test_[^/]*\.py|[^/]*\.sh)", path) is None)
 
 
+def _rule_moved(root: Path) -> bool:
+    """Whether `main` changed the skip rule, or the reach it reads, since the branch forked, or that cannot be read.
+
+    The pull request's own run may have decided by the older one, on a merge built before the change.
+    """
+    fork = legs._git(root, "merge-base", "HEAD^1", "HEAD^2")
+    out = fork and legs._git(root, "diff", "--name-only", "--no-renames", "-z", fork.strip(), "HEAD^1")
+    if out is None:
+        return True
+    return any(path in (legs.MANIFEST, legs.CONFIG) or edits_the_rule(path) for path in out.split("\0"))
+
+
 def _since(root: Path, since: str) -> list[str] | None:
     """What the head changed after `since`, or None where that pass cannot narrow this one.
 
@@ -90,7 +102,8 @@ def decide(root: Path, since: str = "") -> dict:
         raise GuardError("HEAD is not a merge commit, so it is not a pull request's merge ref")
     # The pull request's own run decided its legs over the whole merge, so `since` narrows what is run here, not
     # whether that run skipped them.
-    skipped = not legs.should_test("pull_request", root) or any(edits_the_rule(path) for path in whole)
+    skipped = (not legs.should_test("pull_request", root) or any(edits_the_rule(path) for path in whole)
+               or _rule_moved(root))
     paths = whole
     if since:
         delta = _since(root, since)
