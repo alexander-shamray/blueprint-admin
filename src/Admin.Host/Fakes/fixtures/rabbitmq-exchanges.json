@@ -78,4 +78,6 @@
 ,{"name":"ordering-product-names","type":"fanout"}
 ,{"name":"ordering-proposal-timers","type":"fanout"}
 ,{"name":"Ordering.Infrastructure.Messaging:ProposalExpired","type":"fanout"}
+,{"name":"Common.Contracts.Ordering.V2:OrderAmended","type":"fanout"}
+,{"name":"Common.Contracts.Ordering.V2:AmendOrder","type":"fanout"}
 ]
