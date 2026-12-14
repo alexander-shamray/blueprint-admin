@@ -87,10 +87,17 @@ has stay here.
   [`main-red.yml`](../.github/workflows/main-red.yml)**, which reruns the
   failed jobs of a red first attempt of `ci` on `main`'s tip once, writing it
   on the flaky tests tracker, and `ci.yml`'s `main-red` job turns a red later
-  attempt into one, which outlives the run and the mail; whichever hears the
-  next green run closes it. A revert runs `git-revert-pr.sh` by hand, as
-  neither `.claude/settings.json` nor a command grants it, and so does any
-  rerun past the one the workflow starts.
+  attempt into one, which outlives the run and the mail. Whichever files one
+  records it on the *Red main tracker* through `.github/main-red/record.sh`,
+  and whichever hears the next green run closes it through
+  `.github/main-red/close.sh`, whose comment carries the `Cause:` line *CI*
+  asks for: the owner's, from a comment on the issue, or else what the run and
+  the commits since can say, so state a better one there before the green run.
+  What a pull request's run skips and `main`'s does not runs once before the
+  landing, by [the main red guard](../.github/main-red-guard/README.md). A
+  revert runs `git-revert-pr.sh` by hand, as neither `.claude/settings.json`
+  nor a command grants it, and so does any rerun past the one the workflow
+  starts.
 
 ## One owner per fact
 
