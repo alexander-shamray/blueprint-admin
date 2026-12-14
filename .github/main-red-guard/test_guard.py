@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""What the merge-time guard decides on real merge refs, and its workflow held to the ci.yml it answers for.
+
+    py -3.12 -m unittest discover -s .github/main-red-guard
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import guard
+
+WORKFLOWS = guard.ROOT / ".github" / "workflows"
+CAUSE = {"issue": 7, "paths": ["src/Admin.Host/Mail/"], "os": "windows-latest", "run": "python check.py"}
+HOOK = ".claude/hooks/guard.py"
+
+# Every condition ci.yml puts on a job or a step. One that skips on a pull request what `main`'s push runs belongs in
+# the guard's difference before it belongs here; README.md says why these do not, the harness legs' own aside.
+CONDITIONS = {
+    "runner.os == 'Linux'",
+    "runner.os == 'Windows'",
+    "runner.os == 'macOS'",
+    "runner.os != 'Linux'",
+    "runner.os == 'Linux' || steps.reach.outputs.test != 'false'",
+    "matrix.os != 'windows-latest' || matrix.slice == 1",
+    "failure()",
+    "always()",
+    "${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}",
+}
+
+
+class MergeRef(unittest.TestCase):
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        config = self.root / "gitconfig"
+        config.write_bytes(b"")
+        self.env = os.environ | {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
+                                 "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        self.git("init", "-q", "-b", "main")
+        self.write("README.md", "base\n")
+        self.write("src/Admin.Host/Mail/Sink.cs", "base\n")
+        # What harness-legs.py reads its reach from; without them every leg tests.
+        self.write(".harness/manifest.json", json.dumps({"files": {}}))
+        self.write(".harness/config.json", json.dumps({"local": []}))
+        self.causes([CAUSE])
+        self.commit("base")
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, encoding="utf-8",
+                              env=self.env).stdout.strip()
+
+    def write(self, rel: str, text: str) -> None:
+        path = self.root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+    def causes(self, causes: object) -> None:
+        self.write(guard.CAUSES, json.dumps({"causes": causes}))
+
+    def commit(self, subject: str) -> str:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", subject)
+        return self.git("rev-parse", "HEAD")
+
+    def merge(self, *changes, main_moves: bool = True) -> list[str]:
+        """HEAD becomes the merge ref of a branch committing each change in turn; returns each commit."""
+        self.git("switch", "-q", "-c", "work")
+        heads = []
+        for change in changes:
+            change()
+            heads.append(self.commit("work"))
+        self.git("switch", "-q", "main")
+        if main_moves:
+            self.write("base-moved.md", "other\n")
+            self.commit("base moved")
+        self.git("merge", "-q", "--no-ff", "-m", "merge", "work")
+        return heads
+
+    def docs(self) -> None:
+        self.write("README.md", "docs\n")
+
+    def mail(self) -> None:
+        self.write("src/Admin.Host/Mail/Sink.cs", "changed\n")
+
+    def test_a_pull_request_whose_own_run_skipped_the_legs_runs_them(self) -> None:
+        self.merge(self.docs)
+        self.assertEqual({"legs": True, "causes": []}, guard.decide(self.root))
+
+    def test_a_pull_request_whose_own_run_tested_every_leg_runs_nothing(self) -> None:
+        self.merge(lambda: self.write(HOOK, "new\n"))
+        self.assertEqual({"legs": False, "causes": []}, guard.decide(self.root))
+
+    def test_a_cause_runs_only_where_the_pull_request_touches_its_paths(self) -> None:
+        self.merge(self.mail)
+        self.assertEqual([CAUSE], guard.decide(self.root)["causes"])
+
+    def test_since_runs_only_what_changed_after_it(self) -> None:
+        first, second = self.merge(self.mail, self.docs, main_moves=False)
+        self.assertEqual({"legs": True, "causes": []}, guard.decide(self.root, first))
+        self.assertEqual({"legs": False, "causes": []}, guard.decide(self.root, second))
+
+    def test_a_cause_added_after_since_runs_on_the_whole_pull_request(self) -> None:
+        later = {**CAUSE, "issue": 8, "paths": ["src/Admin.Host/"]}
+        first, _ = self.merge(self.mail, lambda: self.causes([CAUSE, later]), main_moves=False)
+        self.assertEqual([CAUSE, later], guard.decide(self.root, first)["causes"])
+
+    def test_a_since_that_cannot_narrow_runs_the_whole_pull_request(self) -> None:
+        # `main` moved after the guarded head, or a rebase left that head out of this clone.
+        (head,) = self.merge(self.mail)
+        for since in (head, "1" * 40):
+            with self.subTest(since=since):
+                self.assertEqual({"legs": True, "causes": [CAUSE]}, guard.decide(self.root, since))
+
+    def test_a_head_that_is_not_a_merge_is_refused(self) -> None:
+        with self.assertRaisesRegex(guard.GuardError, "not a merge commit"):
+            guard.decide(self.root)
+
+    def test_an_entry_the_matrix_could_not_run_is_refused(self) -> None:
+        for bad in ({**CAUSE, "os": "self-hosted"}, {**CAUSE, "paths": []}, {**CAUSE, "paths": [""]},
+                    {**CAUSE, "issue": "7"}, {**CAUSE, "run": " "}, {**CAUSE, "extra": 1},
+                    {k: v for k, v in CAUSE.items() if k != "run"}):
+            with self.subTest(bad=bad):
+                self.causes([bad])
+                with self.assertRaises(guard.GuardError):
+                    guard.load_causes(self.root)
+
+    def test_the_command_prints_one_line_per_output_and_fails_on_a_bad_list(self) -> None:
+        self.merge(self.mail)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(0, guard.main(["--since", ""], self.root))
+        first, second = out.getvalue().splitlines()
+        self.assertEqual("legs=true", first)
+        self.assertEqual([CAUSE], json.loads(second.removeprefix("causes=")))
+        self.causes("not a list")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(1, guard.main([], self.root))
+
+
+def code(workflow: str) -> str:
+    """A workflow less its comment lines, so a commented-out key no longer counts."""
+    text = (WORKFLOWS / workflow).read_text(encoding="utf-8")
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")) + "\n"
+
+
+def jobs(workflow: str) -> dict[str, str]:
+    body = code(workflow).split("\njobs:\n", 1)[1]
+    parts = re.split(r"^  ([A-Za-z0-9_-]+):\n", body, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
+def steps(job: str) -> list[str]:
+    return [part.rstrip() for part in re.split(r"^      - ", job, flags=re.MULTILINE)[1:]]
+
+
+def conditions(text: str) -> set[str]:
+    found = set()
+    for match in re.finditer(r"^ +(?:- )?if: (.+)$", text, re.MULTILINE):
+        found.add(match.group(1))
+    return found
+
+
+class TheDifference(unittest.TestCase):
+    """The guard's one leg job is all ci.yml lets a pull request skip, and runs it as ci.yml does."""
+
+    def test_no_other_condition_in_ci_skips_what_main_runs(self) -> None:
+        ci = jobs("ci.yml")
+        del ci["main-red"]
+        self.assertEqual(CONDITIONS, conditions("\n".join(ci.values())))
+        self.assertEqual(["harness"], [name for name, job in ci.items() if "harness-legs.py" in job])
+
+    def test_the_condition_reading_sees_one_added(self) -> None:
+        added = code("ci.yml").replace("  drift:\n", "  drift:\n    if: github.event_name == 'push'\n", 1)
+        self.assertIn("github.event_name == 'push'", conditions(added))
+
+    def test_the_legs_are_ci_s_but_linux_s(self) -> None:
+        def legs(job: str) -> str:
+            return job.split("        include:\n", 1)[1].split("    runs-on:", 1)[0]
+        self.assertEqual(legs(jobs("ci.yml")["harness"]).replace("          - os: ubuntu-latest\n", ""),
+                         legs(jobs("main-red-guard.yml")["legs"]))
+
+    def test_the_legs_run_the_suite_as_ci_does(self) -> None:
+        theirs, ours = steps(jobs("ci.yml")["harness"]), steps(jobs("main-red-guard.yml")["legs"])
+        for text in ("actions/setup-python@", "choco install jq", "brew install jq", "shard-harness-suite.py"):
+            with self.subTest(step=text):
+                [ci_step] = [s for s in theirs if text in s]
+                [our_step] = [s for s in ours if text in s]
+                self.assertEqual(ci_step.replace(
+                    "        if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'\n", ""), our_step)
+
+
+class TheWorkflow(unittest.TestCase):
+    def setUp(self) -> None:
+        self.text = code("main-red-guard.yml")
+        self.jobs = jobs("main-red-guard.yml")
+
+    def test_the_committed_causes_load(self) -> None:
+        guard.load_causes(guard.ROOT)
+
+    def test_the_run_is_found_by_the_nonce_its_name_ends_in(self) -> None:
+        self.assertRegex(self.text, r"(?m)^run-name: .* \(\$\{\{ inputs\.nonce \}\}\)$")
+        inputs = re.findall(r"^      (\w+):$", self.text.split("\nrun-name:", 1)[0], re.MULTILINE)
+        self.assertEqual(["pr", "head", "since", "nonce"], inputs)
+
+    def test_each_job_that_runs_the_pull_request_s_code_checks_out_the_merge_decide_held(self) -> None:
+        # By its commit after `decide`: the ref moves on a push, to a merge nobody held to the reviewed head.
+        self.assertIn("      merge: ${{ steps.merge.outputs.sha }}\n", self.jobs["decide"])
+        for name, ref in (("decide", "steps.ref.outputs.ref"), ("legs", "needs.decide.outputs.merge"),
+                          ("cause", "needs.decide.outputs.merge")):
+            with self.subTest(job=name):
+                [checkout] = [s for s in steps(self.jobs[name]) if "actions/checkout@" in s]
+                self.assertIn(f"ref: ${{{{ {ref} }}}}", checkout)
+
+    def test_no_job_holds_a_write_grant_or_a_secret(self) -> None:
+        # The pull request's code runs here beside `main`'s token.
+        self.assertIsNone(re.search(r"^ +[a-z-]+: write$", self.text, re.MULTILINE))
+        self.assertNotIn("secrets.", self.text)
+
+    def test_the_head_is_held_before_any_of_its_code_runs(self) -> None:
+        order = [self.jobs["decide"].index(text) for text in
+                 ("id: ref", ".head.repo.full_name", "actions/checkout@", "git rev-parse HEAD^2", "guard.py")]
+        self.assertEqual(sorted(order), order)
+
+    def test_the_verdict_hears_every_other_job(self) -> None:
+        needs = re.search(r"^    needs: \[(.+)\]$", self.jobs["verdict"], re.MULTILINE)
+        self.assertEqual(sorted(set(self.jobs) - {"verdict"}), sorted(n.strip() for n in needs.group(1).split(",")))
+        self.assertIn("    if: always()\n", self.jobs["verdict"])
+
+    def test_no_expression_is_spliced_into_a_script(self) -> None:
+        scripts = [s.split("run: ", 1)[1] for job in self.jobs.values() for s in steps(job) if "run: " in s]
+        self.assertGreater(len(scripts), 5)
+        self.assertEqual([], [script for script in scripts if "${{" in script])
+
+
+if __name__ == "__main__":
+    unittest.main()
