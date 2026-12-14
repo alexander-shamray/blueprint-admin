@@ -47,7 +47,7 @@ restates no port, count or version.
   waits until the stack is ready
   ([`ComposeService`](../src/Admin.Host/Compose/ComposeService.cs),
   [`ResetService`](../src/Admin.Host/Stack/ResetService.cs)).
-- Whether the services that publish a port, the image store and its edge,
+- Whether the gateway and the services behind it, the image store and its edge,
   Keycloak, Grafana and the reference client answer, a refused connection told
   apart from a failed readiness check
   ([`PlatformProbe`](../src/Admin.Host/Stack/PlatformProbe.cs)).
