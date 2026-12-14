@@ -15,9 +15,11 @@ runs on no review round.
   `harness-legs.py` lets them skip the payload's suite; a push to `main` always
   runs it. Where that rule skipped them, the guard's `legs` job runs them. It
   is a job here rather than a call of `ci.yml`, which would run every other job
-  a second time. A pull request that edits `ci.yml` or a script that
-  rule can load runs them whatever `main`'s copy says, since the edited one may
-  have skipped them, and at the cost of a second run where it did not.
+  a second time. A change to `ci.yml`, or to a script that rule can
+  load, runs them whatever `main`'s copy says, whether the pull request makes it
+  or `main` has since the branch forked, and so does one `main` made to the
+  manifest or config the rule reads. The pull request's own run may have
+  skipped them by the other version; where it did not, they run a second time.
 - **Each cause in `causes.json` whose paths the pull request touches.**
 
 A pull request that needs neither passes after the `decide` job. `since`, the
