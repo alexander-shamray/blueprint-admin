@@ -22,9 +22,9 @@ WORKFLOWS = guard.ROOT / ".github" / "workflows"
 CAUSE = {"issue": 7, "paths": ["src/Admin.Host/Mail/"], "os": "windows-latest", "run": "python check.py"}
 HOOK = ".claude/hooks/guard.py"
 
-# Every condition ci.yml puts on a job or a step, with what carries it. One that skips on a pull request what `main`'s
-# push runs belongs in the guard's difference before it belongs here; README.md says why these do not, the harness
-# legs' own aside.
+# Every condition ci.yml puts on a job or a step, with what carries it, but for `main-red`, which tests nothing and only
+# reports a push run. One that skips on a pull request what `main`'s push runs belongs in the guard's difference before
+# it belongs here; README.md says why these do not, the harness legs' own aside.
 CONDITIONS = [
     ("host", "python3 .github/pin-gate/pin_gate.py", "runner.os == 'Linux'"),
     ("host", "actions/upload-artifact", "always()"),
