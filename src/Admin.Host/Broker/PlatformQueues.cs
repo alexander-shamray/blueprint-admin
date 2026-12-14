@@ -57,6 +57,8 @@ public static class PlatformQueues
         new(BffAmendments, "the BFF's amendment proposals",
             "Web.Bff.Messaging.DependencyInjection.AmendmentsQueue"),
         new("notifications-events", "Notifications' order and shipment events", "Notifications.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
+        new("notifications-amendment-events", "Notifications' amendment proposals",
+            "Notifications.Infrastructure.Messaging.DependencyInjection.AmendmentsQueue"),
         new("privacy-completions", "Privacy's completions from every holder", "Privacy.Infrastructure.Messaging.DependencyInjection.CompletionsQueue"),
         new("ordering-privacy", "Ordering's erasure request", "Ordering.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
         new("payments-privacy", "Payments' erasure request", "Payments.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
