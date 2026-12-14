@@ -80,4 +80,5 @@
 ,{"name":"Ordering.Infrastructure.Messaging:ProposalExpired","type":"fanout"}
 ,{"name":"Common.Contracts.Ordering.V2:OrderAmended","type":"fanout"}
 ,{"name":"Common.Contracts.Ordering.V2:AmendOrder","type":"fanout"}
+,{"name":"notifications-amendment-events","type":"fanout"}
 ]
