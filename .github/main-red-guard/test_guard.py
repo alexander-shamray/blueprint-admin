@@ -102,10 +102,27 @@ class MergeRef(unittest.TestCase):
 
     def test_a_pull_request_that_edits_the_rule_its_run_skipped_by_runs_the_legs(self) -> None:
         # `main`'s copy reads it as tested, and the edited one may have skipped every leg.
-        for path in guard.RULE:
-            self.assertTrue((guard.ROOT / path).is_file(), path)
-        self.merge(lambda: self.write(guard.RULE[0], "skip\n"))
+        self.merge(lambda: self.write(".claude/scripts/harness-legs.py", "skip\n"))
         self.assertTrue(guard.decide(self.root)["legs"])
+
+    def test_the_rule_is_all_harness_legs_can_load_and_the_workflow(self) -> None:
+        scripts = guard.ROOT / ".claude" / "scripts"
+        loaded, queue = set(), ["harness-legs"]
+        while queue:
+            name = queue.pop()
+            if name in loaded or not (scripts / f"{name}.py").is_file():
+                continue
+            loaded.add(name)
+            text = (scripts / f"{name}.py").read_text(encoding="utf-8")
+            queue += re.findall(r"^\s*(?:from|import) (\w+)", text, re.MULTILINE)
+        self.assertLessEqual({"harness-legs", "sync_pr", "dispatch_board"}, loaded)
+        for path in [*(f".claude/scripts/{name}.py" for name in loaded), ".claude/scripts/json.py",
+                     ".claude/scripts/json/__init__.py", ".claude/Scripts/json.py", ".github/workflows/ci.yml"]:
+            with self.subTest(path=path):
+                self.assertTrue(guard.edits_the_rule(path))
+        for path in (".claude/scripts/test_sync_pr.py", ".claude/hooks/guard.py", ".claude/scripts/gh-pr-body.sh"):
+            with self.subTest(path=path):
+                self.assertFalse(guard.edits_the_rule(path))
 
     def test_a_cause_runs_only_where_the_pull_request_touches_its_paths(self) -> None:
         self.merge(self.mail)
