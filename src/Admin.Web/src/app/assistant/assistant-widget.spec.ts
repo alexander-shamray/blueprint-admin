@@ -1,6 +1,7 @@
 import { AssistantStatus } from '@alexander-shamray/blueprint-assistant';
 import { Component, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { firstRender } from '../first-render-testing';
 import { AssistantPanel, STATUS_REASON_TEXT } from './assistant-panel';
 import { AssistantService } from './assistant-service';
 import { AssistantWidget } from './assistant-widget';
@@ -28,6 +29,8 @@ async function render(status: AssistantStatus | null) {
   await fixture.whenStable();
   return { fixture, assistant, element: fixture.nativeElement as HTMLElement };
 }
+
+await firstRender(() => render({ enabled: true, provider: 'fake', model: 'scripted', reason: null }));
 
 describe('AssistantWidget', () => {
   it('shows the conversation, embedded, when the assistant is on', async () => {

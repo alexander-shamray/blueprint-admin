@@ -2,27 +2,28 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ScenarioLauncher } from '../../features/scenario/scenario-launcher';
 import { SCREENS } from '../../screens';
+import { firstRender } from '../../first-render-testing';
 import { CommandPalette } from './command-palette';
 
-describe('CommandPalette', () => {
+describe('CommandPalette', async () => {
   // jsdom has no modal dialog; these stand in for the browser's, which Playwright drives for real.
-  beforeAll(() => {
-    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-    };
-  });
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
 
   let navigate: ReturnType<typeof vi.fn>;
 
-  beforeEach(() => {
+  function configure(): void {
     TestBed.configureTestingModule({ imports: [CommandPalette], providers: [provideRouter([])] });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) as unknown as ReturnType<
       typeof vi.fn
     >;
-  });
+  }
+
+  beforeEach(configure);
 
   function render() {
     const fixture = TestBed.createComponent(CommandPalette);
@@ -41,6 +42,12 @@ describe('CommandPalette', () => {
     fixture.detectChanges();
     return input;
   }
+
+  await firstRender(() => {
+    configure();
+    render();
+    key(document, { key: 'k', ctrlKey: true });
+  });
 
   it('opens on Ctrl+K and on Cmd+K, with the input focused, and not on Ctrl+Alt+K', () => {
     const fixture = render();

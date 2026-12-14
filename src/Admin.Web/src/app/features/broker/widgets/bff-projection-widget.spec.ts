@@ -4,10 +4,11 @@ import { HostClient } from '../../../core/host/host-client';
 import { QueuesView } from '../../../core/host/host-types';
 import { JobEvent, SseClient } from '../../../core/host/sse-client';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
+import { firstRender } from '../../../first-render-testing';
 import { brokerHost, plan, queues } from '../broker-testing';
 import { BffProjectionWidget } from './bff-projection-widget';
 
-describe('BffProjectionWidget', () => {
+describe('BffProjectionWidget', async () => {
   let host: ReturnType<typeof brokerHost>;
 
   /** The shared listing with the two queues the BFF reads beside its order events, all empty. */
@@ -19,7 +20,7 @@ describe('BffProjectionWidget', () => {
     ],
   };
 
-  beforeEach(() => {
+  function configure(): void {
     host = brokerHost();
     host.brokerQueues.mockReturnValue(of(listed));
     TestBed.configureTestingModule({
@@ -28,7 +29,9 @@ describe('BffProjectionWidget', () => {
         { provide: SseClient, useValue: { follow: () => of() } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   function render() {
     const fixture = TestBed.createComponent(BffProjectionWidget);
@@ -55,6 +58,11 @@ describe('BffProjectionWidget', () => {
     input.dispatchEvent(new Event('input'));
     return fixture.whenStable().then(() => fixture.detectChanges());
   }
+
+  await firstRender(() => {
+    configure();
+    render();
+  });
 
   it("states the projection tool's limits and every queue's depth before anything runs", () => {
     const fixture = render();

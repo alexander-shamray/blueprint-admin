@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { OutboxView } from '../../../core/host/host-types';
+import { firstRender } from '../../../first-render-testing';
 import { OutboxWidget } from './outbox-widget';
 
 const outbox: OutboxView = {
@@ -29,14 +30,16 @@ function text(el: Element | null): string {
   return el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-describe('OutboxWidget', () => {
+describe('OutboxWidget', async () => {
   let telemetryOutbox: ReturnType<typeof vi.fn>;
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     telemetryOutbox = vi.fn(() => of(outbox));
     TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: { telemetryOutbox } }] });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -51,6 +54,11 @@ describe('OutboxWidget', () => {
     const element = fixture.nativeElement as HTMLElement;
     return { fixture, element, rows: () => [...element.querySelectorAll('table.outbox tbody tr')].map(text) };
   }
+
+  await firstRender(() => {
+    configure();
+    return render();
+  });
 
   it('prints a row per lane, the service and its delivery lag once beside its lanes, and a dash where unknown', async () => {
     const { element, rows } = await render();

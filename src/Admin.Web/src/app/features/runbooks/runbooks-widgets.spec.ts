@@ -3,6 +3,7 @@ import { of, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { AlertStripView, JobSummary, RunbookCatalogue } from '../../core/host/host-types';
 import { SseClient } from '../../core/host/sse-client';
+import { firstRender } from '../../first-render-testing';
 import { By } from '@angular/platform-browser';
 import { ALERT_POLL_MS, RunbooksWidget } from './widgets/runbooks-widget';
 import { Component } from '@angular/core';
@@ -137,7 +138,7 @@ function strip(state: string): AlertStripView {
 
 const job: JobSummary = { id: 'j-1', command: 'py', state: 'Running', exitCode: null } as unknown as JobSummary;
 
-describe('RunbooksWidgets', () => {
+describe('RunbooksWidgets', async () => {
   let host: {
     runbooks: ReturnType<typeof vi.fn>;
     runbookText: ReturnType<typeof vi.fn>;
@@ -146,7 +147,7 @@ describe('RunbooksWidgets', () => {
     telemetryAlerts: ReturnType<typeof vi.fn>;
   };
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     host = {
       runbooks: vi.fn(() => of(catalogue)),
@@ -162,7 +163,9 @@ describe('RunbooksWidgets', () => {
         { provide: SseClient, useValue: { follow: () => of() } },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -198,6 +201,11 @@ describe('RunbooksWidgets', () => {
   function button(fixture: ReturnType<typeof render>, selector: string): HTMLButtonElement {
     return el(fixture).querySelector(selector) as HTMLButtonElement;
   }
+
+  await firstRender(() => {
+    configure();
+    render();
+  });
 
   it('lists every runbook the tool lists and marks one with no script in text', () => {
     const fixture = render();
