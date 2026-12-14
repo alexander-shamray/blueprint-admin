@@ -13,6 +13,6 @@ public enum RebuildMode
 public sealed record ReplayLimit(string Text, string Anchor);
 
 /// <summary>What the Broker screen says before either button is pressed (<c>GET /api/broker/projection</c>).</summary>
-public sealed record ProjectionPlan(string Queue, string RebuildConfirm, IReadOnlyList<string> Limits);
+public sealed record ProjectionPlan(IReadOnlyList<string> Queues, string RebuildConfirm, IReadOnlyList<string> Limits);
 
 public sealed record RebuildRequest(string? Confirm);
