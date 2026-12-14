@@ -1,19 +1,16 @@
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { HostClient } from '../../../core/host/host-client';
 import { firstRender } from '../../../first-render-testing';
-import { brokerHost, rows } from '../broker-testing';
+import { polledBroker, rows } from '../broker-testing';
 import { BindingsWidget } from './bindings-widget';
 import { ExchangesWidget } from './exchanges-widget';
 import { PermissionsWidget } from './permissions-widget';
 
 describe('the Exchanges, Bindings and Permissions widgets', async () => {
-  let host: ReturnType<typeof brokerHost>;
+  let host: ReturnType<typeof polledBroker>;
 
   function configure(): void {
-    vi.useFakeTimers();
-    host = brokerHost();
-    TestBed.configureTestingModule({ providers: [{ provide: HostClient, useValue: host }] });
+    host = polledBroker();
   }
 
   beforeEach(configure);
