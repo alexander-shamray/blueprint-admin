@@ -113,8 +113,8 @@ the [design](superpowers/specs/2026-09-14-blueprint-admin-design.md#13-non-goals
 - Keycloak for the platform's identities, and k6 for its load and stress runs
   ([`TokenService`](../src/Admin.Host/Identity/TokenService.cs),
   [`StressRunService`](../src/Admin.Host/Stack/StressRunService.cs)).
-- Process control: a whole tree killed on Stop, a Win32 job object so that no
-  descendant outlives the host on Windows, and `PATHEXT` resolution for
+- Process control: a whole tree killed on Stop, a Win32 job object that ends a
+  command's tree with the host on Windows, and `PATHEXT` resolution for
   `npm.cmd` ([`ProcessRunner`](../src/Admin.Host/Jobs/ProcessRunner.cs),
   [`WindowsJobObject`](../src/Admin.Host/Jobs/WindowsJobObject.cs),
   [`ExecutableResolver`](../src/Admin.Host/Jobs/ExecutableResolver.cs)).
