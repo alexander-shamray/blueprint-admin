@@ -2,6 +2,7 @@ import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
+import { firstRender } from '../../../first-render-testing';
 import { AlertsWidget } from './alerts-widget';
 import { ComposeServicesWidget } from './compose-services-widget';
 import { GoldenSignalsWidget } from './golden-signals-widget';
@@ -55,10 +56,10 @@ function text(el: Element): string {
 }
 
 // Each widget against a mocked host, with the config its saved instance carries (widget-workspace spec §11).
-describe('a Stack widget with a config', () => {
+describe('a Stack widget with a config', async () => {
   let alerts: { reachable: boolean; error: null; loaded: ReturnType<typeof rule>[]; waiting: never[] };
 
-  beforeEach(() => {
+  function configure(): void {
     vi.useFakeTimers();
     alerts = {
       reachable: true,
@@ -79,7 +80,9 @@ describe('a Stack widget with a config', () => {
         },
       ],
     });
-  });
+  }
+
+  beforeEach(configure);
 
   afterEach(() => {
     vi.useRealTimers();
@@ -93,6 +96,11 @@ describe('a Stack widget with a config', () => {
     fixture.detectChanges();
     return (selector: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll(selector)].map(text);
   }
+
+  await firstRender(() => {
+    configure();
+    return render(ComposeServicesWidget, { services: ['sql'] });
+  });
 
   it('lists only the Compose services it names, and every one for none', async () => {
     const named = await render(ComposeServicesWidget, { services: ['sql'] });

@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { ErasureRequestView, HoldersView, ProxyResult } from '../../../core/host/host-types';
+import { firstRender } from '../../../first-render-testing';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
 import { ErasureRun, PRIVACY_IDENTITY } from '../erasure-run';
 import { ErasureWidget } from './erasure-widget';
@@ -49,7 +50,7 @@ function responded(status: number, body: string): ProxyResult {
   };
 }
 
-describe('ErasureWidget', () => {
+describe('ErasureWidget', async () => {
   let proxy: ReturnType<typeof vi.fn>;
 
   function render(answers: ProxyResult[]) {
@@ -72,6 +73,8 @@ describe('ErasureWidget', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => render([]));
 
   function text(fixture: { nativeElement: HTMLElement }, selector: string): string[] {
     return (Array.from(fixture.nativeElement.querySelectorAll(selector)) as HTMLElement[]).map(

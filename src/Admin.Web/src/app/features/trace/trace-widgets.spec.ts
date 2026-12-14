@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { TraceView } from '../../core/host/host-types';
+import { firstRender } from '../../first-render-testing';
 import { TraceWidget } from './widgets/trace-widget';
 import { Component } from '@angular/core';
 
@@ -64,7 +65,7 @@ function rows(fixture: { nativeElement: HTMLElement }): string[] {
   );
 }
 
-describe('TraceWidgets', () => {
+describe('TraceWidgets', async () => {
   let host: { trace: ReturnType<typeof vi.fn> };
   let paramMap: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
@@ -96,6 +97,12 @@ describe('TraceWidgets', () => {
       typeof TestBed.createComponent<TraceWidget>
     >;
   }
+
+  await firstRender(() => {
+    host = { trace: vi.fn(() => of(view)) };
+    configure('demo-trace-0001');
+    render();
+  });
 
   beforeEach(() => {
     host = { trace: vi.fn(() => of(view)) };

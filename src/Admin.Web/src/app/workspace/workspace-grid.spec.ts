@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { Gridster, GridsterItem } from 'angular-gridster2';
+import { firstRender } from '../first-render-testing';
 import { WIDGET_CONTEXT } from './widget-context';
 import { JOB_OUTPUT, NOTE } from './widgets';
 import { WorkspaceGrid } from './workspace-grid';
@@ -28,10 +29,12 @@ const unknown: WidgetInstance = {
   config: { a: 1 },
 };
 
-describe('WorkspaceGrid', () => {
-  beforeEach(() =>
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] }),
-  );
+describe('WorkspaceGrid', async () => {
+  function configure(): void {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
+  }
+
+  beforeEach(configure);
 
   function render(widgets: WidgetInstance[], editing: boolean) {
     const fixture = TestBed.createComponent(WorkspaceGrid);
@@ -41,6 +44,11 @@ describe('WorkspaceGrid', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  await firstRender(() => {
+    configure();
+    render([known, unknown], true);
+  });
 
   it('frames each widget under the title its type gives it, and keeps an unknown type', () => {
     const element: HTMLElement = render([known, unknown], false).nativeElement;

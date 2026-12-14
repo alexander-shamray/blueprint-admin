@@ -1,8 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { JobEvent, SseClient } from '../../core/host/sse-client';
+import { firstRender } from '../../first-render-testing';
 import { MAX_ENTRIES, OutputPane } from './output-pane';
 import { BATCH_MS } from '../line-batch';
+
+await firstRender(() => {
+  vi.useFakeTimers();
+  const events = new Subject<JobEvent>();
+  const sse = { follow: () => events.asObservable() };
+  TestBed.configureTestingModule({ imports: [OutputPane], providers: [{ provide: SseClient, useValue: sse }] });
+  const fixture = TestBed.createComponent(OutputPane);
+  fixture.componentRef.setInput('jobId', 'j1');
+  fixture.detectChanges();
+  events.next({ kind: 'line', line: { sequence: 0, at: '', stream: 'Stderr', text: 'one' } });
+  events.next({ kind: 'exited', exitCode: 3 });
+  vi.advanceTimersByTime(BATCH_MS);
+  fixture.detectChanges();
+});
 
 describe('OutputPane', () => {
   // A stream's lines are published a batch at a time (LineBatch), so a test moves the clock before it reads them.

@@ -9,6 +9,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { routes } from '../app.routes';
+import { firstRender } from '../first-render-testing';
 import { AssistantPanel, END_REASON_TEXT, STATUS_REASON_TEXT, toolLabel } from './assistant-panel';
 import { AssistantService } from './assistant-service';
 
@@ -47,6 +48,8 @@ async function render(assistant = stub()) {
   await fixture.whenStable();
   return { fixture, assistant, element: fixture.nativeElement as HTMLElement };
 }
+
+await firstRender(render);
 
 describe('AssistantPanel', () => {
   it('says in an alert that a failed Stop did not stop the answer, and still offers Stop', async () => {
