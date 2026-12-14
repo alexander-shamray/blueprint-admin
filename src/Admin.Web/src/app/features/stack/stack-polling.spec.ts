@@ -33,20 +33,42 @@ function fakeHost() {
 // file loads, so no hook's timeout runs while they do.
 await Promise.all(WIDGETS.map((w) => w.component()));
 
+function configure(host: ReturnType<typeof fakeHost>): void {
+  vi.useFakeTimers();
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: HostClient, useValue: host },
+      { provide: SseClient, useValue: { follow: () => NEVER } },
+    ],
+  });
+}
+
+async function showPage() {
+  const page = TestBed.createComponent(WorkspaceGrid);
+  page.componentRef.setInput('pageId', 'stack');
+  page.componentRef.setInput('widgets', builtInWidgets('stack'));
+  page.detectChanges();
+  await vi.advanceTimersByTimeAsync(0);
+  page.detectChanges();
+  await vi.advanceTimersByTimeAsync(0);
+  return page;
+}
+
+// The page shown once as the file loads: a first render is the slow one, most of all jsdom parsing the components'
+// stylesheets, and no test's timeout runs here.
+configure(fakeHost());
+await showPage();
+TestBed.resetTestingModule();
+vi.useRealTimers();
+
 // Issue #385: a page that is not showing polls nothing. Leaving a page destroys the page and the grid that holds its
 // widgets, which is what this does to the built-in Stack page as the console ships it.
 describe('the Stack page', () => {
   let host: ReturnType<typeof fakeHost>;
 
   beforeEach(() => {
-    vi.useFakeTimers();
     host = fakeHost();
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: HostClient, useValue: host },
-        { provide: SseClient, useValue: { follow: () => NEVER } },
-      ],
-    });
+    configure(host);
   });
 
   afterEach(() => {
@@ -54,13 +76,7 @@ describe('the Stack page', () => {
   });
 
   it('polls the stack, the signals, the alerts and the outbox while it shows, and nothing once it is left', async () => {
-    const page = TestBed.createComponent(WorkspaceGrid);
-    page.componentRef.setInput('pageId', 'stack');
-    page.componentRef.setInput('widgets', builtInWidgets('stack'));
-    page.detectChanges();
-    await vi.advanceTimersByTimeAsync(0);
-    page.detectChanges();
-    await vi.advanceTimersByTimeAsync(0);
+    const page = await showPage();
     expect(page.nativeElement.querySelectorAll('.ws-body > *').length).toBe(11);
 
     const reads = () =>

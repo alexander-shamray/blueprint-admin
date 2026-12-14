@@ -237,6 +237,33 @@ function controls(fixture: ComponentFixture<StackWidgets>): StackControlsWidget 
   return fixture.debugElement.query(By.directive(StackControlsWidget)).componentInstance as StackControlsWidget;
 }
 
+// The widgets shown once as the file loads: a first render is the slow one, most of all jsdom parsing the components'
+// stylesheets, and no test's timeout runs here.
+vi.useFakeTimers();
+TestBed.configureTestingModule({
+  imports: [StackWidgets],
+  providers: [
+    {
+      provide: HostClient,
+      useValue: {
+        stack: () => of(stack),
+        config: () => of(config),
+        frontendDeviceReads: () => of(deviceReads),
+        telemetryHealth: () => of(health),
+        telemetryAlerts: () => of(alerts),
+        doctor: () => of(doctor),
+      },
+    },
+    { provide: SseClient, useValue: { follow: () => of() } },
+  ],
+});
+const first = TestBed.createComponent(StackWidgets);
+first.detectChanges();
+await vi.advanceTimersByTimeAsync(0);
+first.detectChanges();
+TestBed.resetTestingModule();
+vi.useRealTimers();
+
 describe('StackWidgets', () => {
   let host: {
     stack: ReturnType<typeof vi.fn>;
