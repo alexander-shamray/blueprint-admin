@@ -9,15 +9,13 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".claude" / "scripts"
 CAUSES = ".github/main-red-guard/causes.json"
-# What the pull request's own run decided its legs by. The copy here is `main`'s, so it cannot say what an edited one
-# skipped, and a pull request that edits one runs the legs.
-RULE = (".claude/scripts/harness-legs.py", ".claude/scripts/sync_pr.py")
 RUNNERS = ("ubuntu-latest", "macos-latest", "windows-latest")
 
 
@@ -62,6 +60,18 @@ def load_causes(root: Path) -> list[dict]:
     return causes
 
 
+def edits_the_rule(path: str) -> bool:
+    """Whether `path` can change what the pull request's own run skipped, which `main`'s copy here cannot then say.
+
+    That is ci.yml, and harness-legs.py's directory, where a new module shadows one it imports, but for the top level's
+    suites and shell scripts. Case is folded, as the legs' own file systems fold it.
+    """
+    path = path.lower()
+    return path == ".github/workflows/ci.yml" or (
+        path.startswith(".claude/scripts/")
+        and re.fullmatch(r"\.claude/scripts/(test_[^/]*\.py|[^/]*\.sh)", path) is None)
+
+
 def _since(root: Path, since: str) -> list[str] | None:
     """What the head changed after `since`, or None where that pass cannot narrow this one.
 
@@ -80,7 +90,7 @@ def decide(root: Path, since: str = "") -> dict:
         raise GuardError("HEAD is not a merge commit, so it is not a pull request's merge ref")
     # The pull request's own run decided its legs over the whole merge, so `since` narrows what is run here, not
     # whether that run skipped them.
-    skipped = not legs.should_test("pull_request", root) or any(path in RULE for path in whole)
+    skipped = not legs.should_test("pull_request", root) or any(edits_the_rule(path) for path in whole)
     paths = whole
     if since:
         delta = _since(root, since)
