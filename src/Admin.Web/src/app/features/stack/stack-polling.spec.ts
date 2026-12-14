@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER, of } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { SseClient } from '../../core/host/sse-client';
+import { firstRender } from '../../first-render-testing';
 import { builtInWidgets } from '../../workspace/built-in-pages';
 import { WIDGETS } from '../../workspace/widgets';
 import { WorkspaceGrid } from '../../workspace/workspace-grid';
@@ -54,12 +55,10 @@ async function showPage() {
   return page;
 }
 
-// The page shown once as the file loads: a first render is the slow one, most of all jsdom parsing the components'
-// stylesheets, and no test's timeout runs here.
-configure(fakeHost());
-await showPage();
-TestBed.resetTestingModule();
-vi.useRealTimers();
+await firstRender(() => {
+  configure(fakeHost());
+  return showPage();
+});
 
 // Issue #385: a page that is not showing polls nothing. Leaving a page destroys the page and the grid that holds its
 // widgets, which is what this does to the built-in Stack page as the console ships it.
