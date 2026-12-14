@@ -29,14 +29,16 @@ function fakeHost() {
   };
 }
 
+// The widgets' modules, loaded before the clock is faked, so the grid's lazy import lands on a microtask, and as the
+// file loads, so no hook's timeout runs while they do.
+await Promise.all(WIDGETS.map((w) => w.component()));
+
 // Issue #385: a page that is not showing polls nothing. Leaving a page destroys the page and the grid that holds its
 // widgets, which is what this does to the built-in Stack page as the console ships it.
 describe('the Stack page', () => {
   let host: ReturnType<typeof fakeHost>;
 
-  beforeEach(async () => {
-    // The widgets' modules, loaded before the clock is faked, so the grid's lazy import lands on a microtask.
-    await Promise.all(WIDGETS.map((w) => w.component()));
+  beforeEach(() => {
     vi.useFakeTimers();
     host = fakeHost();
     TestBed.configureTestingModule({
