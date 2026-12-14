@@ -23,7 +23,7 @@ head the guard last passed on, narrows both to what changed after it, unless
 `main` moved past that head or a rebase dropped it; a changed list of causes
 puts each of them back on the whole pull request.
 
-Nothing else in `ci.yml` differs. `workflow-lint` skips by the paths a change
+Nothing else in `ci.yml` is skipped. `workflow-lint` skips by the paths a change
 moves, which are the same before and after it lands, and every other condition
 there is on a leg or a result. `test_guard.py` holds `ci.yml`'s conditions to
 a list and the `legs` job to the `harness` job, so a new way to skip fails the
@@ -48,6 +48,9 @@ that setup to the `cause` job with it.
 
 - It does not test two pull requests that land one after the other on a `main`
   neither saw: each is guarded on the merge ref GitHub built for it.
+- It does not build the commits a landing replays: the `commits` job builds
+  them on the push, onto a `main` the pull request may never have met
+  (`docs/testing.md`, *Commit gate*).
 - The pull request's code decides and is tested, its own `guard.py`,
   `harness-legs.py` and `causes.json` included, so a change to them is the
   review's to read. The workflow file is `main`'s. Its jobs hold read grants
