@@ -15,6 +15,7 @@ import eventConfirmationRequired from './golden/event-confirmation-required.json
 import eventError from './golden/event-error.json';
 import eventText from './golden/event-text.json';
 import eventToolFinished from './golden/event-tool-finished.json';
+import eventToolFinishedResult from './golden/event-tool-finished-result.json';
 import eventToolStarted from './golden/event-tool-started.json';
 import eventTurnEnded from './golden/event-turn-ended.json';
 import openConversation from './golden/open-conversation.json';
@@ -24,8 +25,9 @@ import statusOff from './golden/status-off.json';
 
 /**
  * The package's types held to the protocol's owner (AI assistant design §14, "Protocol"): each golden file equals a
- * value typed here, so a field the two disagree on fails. The host's tests hold the files under `./golden/` to the
- * pinned `Common.Assistant`, and the drift job to its source.
+ * value typed here, so a field the two disagree on fails; `result` on `tool_finished`, which the pinned package does
+ * not type, is the exception. The host's tests hold the files under `./golden/` to the pinned `Common.Assistant`, and
+ * the drift job to its source.
  */
 describe('the assistant protocol', () => {
   const tool = {
@@ -115,5 +117,11 @@ describe('the assistant protocol', () => {
       ],
     };
     for (const [golden, typed] of Object.values(events)) expect(golden).toEqual(typed);
+  });
+
+  it('reads a finished tool call that shows a result the package does not type', () => {
+    const { result, ...typed } = eventToolFinishedResult;
+    expect(typed).toEqual({ callId: 'call-1', ok: true } satisfies AssistantEvents['tool_finished']);
+    expect(result).toEqual({ total: 12.5 });
   });
 });
