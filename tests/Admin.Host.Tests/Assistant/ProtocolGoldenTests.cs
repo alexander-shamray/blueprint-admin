@@ -44,6 +44,7 @@ public sealed class ProtocolGoldenTests
         { "event-text", new TextEvent("Открываю «Logs». ") },
         { "event-tool-started", new ToolStartedEvent("call-1", "open_screen", ToolSide.Client, Logs.DeepClone().AsObject()) },
         { "event-tool-finished", new ToolFinishedEvent("call-1", true) },
+        { "event-tool-finished-result", new ToolFinishedEvent("call-1", true, new JsonObject { ["total"] = 12.5 }) },
         { "event-client-tool-call", new ClientToolCallEvent("call-1", "open_screen", Logs.DeepClone().AsObject()) },
         { "event-turn-ended", new TurnEndedEvent(TurnEndReason.Refused, "cyber", new Usage(120, 8, 100), new Usage(240, 30, 100)) },
         { "event-error", new ErrorEvent("provider-error", "The assistant's provider failed", 502, "connection reset") },
