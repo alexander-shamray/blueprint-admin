@@ -25,9 +25,8 @@ import statusOff from './golden/status-off.json';
 
 /**
  * The package's types held to the protocol's owner (AI assistant design §14, "Protocol"): each golden file equals a
- * value typed here, so a field the two disagree on fails; `result` on `tool_finished`, which the pinned package does
- * not type, is the exception. The host's tests hold the files under `./golden/` to the pinned `Common.Assistant`, and
- * the drift job to its source.
+ * value typed here, so a field the two disagree on fails, but for `tool_finished`'s `result`, which the package does not
+ * type. The host's tests hold the files under `./golden/` to the pinned `Common.Assistant`, the drift job to its source.
  */
 describe('the assistant protocol', () => {
   const tool = {
