@@ -85,6 +85,15 @@ def _rule_moved(root: Path) -> bool:
     return any(path in (legs.MANIFEST, legs.CONFIG) or edits_the_rule(path) for path in out.split("\0"))
 
 
+def _merge_is_stale(root: Path, newest: str) -> bool:
+    """Whether `main` at `newest` changed the rule, the reach or the causes since the merge was built, or that cannot
+    be read: GitHub does not rebuild a merge ref when `main` moves.
+    """
+    out = legs._git(root, "diff", "--name-only", "--no-renames", "-z", "HEAD^1", newest)
+    return out is None or any(path in (legs.MANIFEST, legs.CONFIG, CAUSES) or edits_the_rule(path)
+                              for path in out.split("\0"))
+
+
 def _since(root: Path, since: str) -> list[str] | None:
     """What the head changed after `since`, or None where that pass cannot narrow this one.
 
@@ -96,11 +105,14 @@ def _since(root: Path, since: str) -> list[str] | None:
     return None if out is None else [path for path in out.split("\0") if path]
 
 
-def decide(root: Path, since: str = "") -> dict:
+def decide(root: Path, since: str = "", newest: str = "") -> dict:
     """Whether the skipped harness legs run, and which causes, for the merge ref at `root`."""
     whole = legs.changed_paths(root)
     if whole is None:
         raise GuardError("HEAD is not a merge commit, so it is not a pull request's merge ref")
+    if newest and _merge_is_stale(root, newest):
+        raise GuardError("`main` changed the skip rule or the causes after this merge was built: "
+                         "rebase the branch onto main")
     # The pull request's own run decided its legs over the whole merge, so `since` narrows what is run here, not
     # whether that run skipped them.
     skipped = (not legs.should_test("pull_request", root) or any(edits_the_rule(path) for path in whole)
@@ -141,7 +153,10 @@ def main(argv: list[str], repo: Path = ROOT) -> int:
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch) / "merge"
             lay_out(repo, args.merge, root)
-            decision = decide(root, args.since)
+            newest = legs._git(repo, "rev-parse", "HEAD")
+            if newest is None:
+                raise GuardError("`main`'s own commit could not be read")
+            decision = decide(root, args.since, newest.strip())
     except GuardError as exc:
         print(f"::error::{exc}", file=sys.stderr)
         return 1
