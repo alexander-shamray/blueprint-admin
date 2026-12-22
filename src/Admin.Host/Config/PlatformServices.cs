@@ -49,6 +49,7 @@ public static class PlatformServices
             OtherGatewayPrefixes:
             [
                 "/api/v1/packing/", "/api/v1/cart/", "/api/v1/visitor-cart/", "/api/v1/visitor-cart",
+                "/api/v1/shared-cart",
             ]),
         new("bff", "web-bff", o => o.BffUrl, false, "/bff/v1/", "Web.Bff"),
         new("inventory", "inventory-api", o => o.InventoryUrl, true, "/api/v1/inventory/", "Inventory"),

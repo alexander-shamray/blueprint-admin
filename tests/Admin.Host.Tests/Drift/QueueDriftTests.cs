@@ -11,7 +11,10 @@ namespace Admin.Host.Tests.Drift;
 public sealed partial class QueueDriftTests
 {
     /// <summary>Queues the console does not show yet, each with the issue that adds it.</summary>
-    private static readonly Dictionary<string, string> QueuesNotYetShown = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> QueuesNotYetShown = new(StringComparer.Ordinal)
+    {
+        ["receipts-events"] = "#1236",
+    };
 
     [Fact]
     public void Every_row_names_a_backend_constant_that_still_holds_its_queue()
