@@ -162,7 +162,7 @@ whole manifest, but for one inside a scenario, which refuses that scenario
     {
       "name": "loyalty",
       "composeService": "loyalty-api",
-      "url": "http://localhost:5110",
+      "url": "http://localhost:5120",
       "openApi": true,
       "gatewayPrefix": "/api/v1/loyalty/",
       "spanService": "Loyalty.Api",

@@ -48,7 +48,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
         host.Services.GetRequiredService<StackServices>().Manifest.State.ShouldBe(ManifestState.Loaded);
 
         IReadOnlyList<Reachability> probed = await host.Services.GetRequiredService<PlatformProbe>().ProbeAsync(Ct);
-        probed.ShouldContain(r => r.Name == "loyalty" && r.Url == "http://localhost:5110/health/ready" && r.Up);
+        probed.ShouldContain(r => r.Name == "loyalty" && r.Url == "http://localhost:5120/health/ready" && r.Up);
 
         ApiCatalogView catalogue = await host.Services.GetRequiredService<ApiCatalog>().GetAsync(Ct);
         catalogue.Sources.ShouldContain(
@@ -57,7 +57,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
         catalogue.Operations.ShouldContain(o => o.Id == "health:loyalty");
 
         host.Services.GetRequiredService<RequestProxy>()
-            .Validate(new ProxyRequest("GET", "http://localhost:5110/health/ready", null, null, null, null))
+            .Validate(new ProxyRequest("GET", "http://localhost:5120/health/ready", null, null, null, null))
             .ShouldBeNull();
 
         // The assistant starts with a manifest service among its platform reads rather than refusing the key.
@@ -69,7 +69,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
     {
         using WebApplicationFactory<Program> host = Host("""
             {"schemaVersion":1,"owner":"o",
-             "services":[{"name":"x","composeService":"x","url":"http://example.com:5110","owner":"o"}]}
+             "services":[{"name":"x","composeService":"x","url":"http://example.com:5120","owner":"o"}]}
             """);
 
         StackServices stack = host.Services.GetRequiredService<StackServices>();
@@ -79,7 +79,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
         IReadOnlyList<Reachability> probed = await host.Services.GetRequiredService<PlatformProbe>().ProbeAsync(Ct);
         probed.ShouldNotContain(r => r.Name == "x");
         host.Services.GetRequiredService<RequestProxy>()
-            .Validate(new ProxyRequest("GET", "http://example.com:5110/", null, null, null, null))
+            .Validate(new ProxyRequest("GET", "http://example.com:5120/", null, null, null, null))
             .ShouldNotBeNull();
     }
 
@@ -119,7 +119,7 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
     {
         using WebApplicationFactory<Program> host = Host("""
             {"schemaVersion":1,"owner":"o",
-             "services":[{"name":"x","composeService":"x","url":"http://example.com:5110","owner":"o"}],
+             "services":[{"name":"x","composeService":"x","url":"http://example.com:5120","owner":"o"}],
              "queues":[{"name":"q"}]}
             """);
         using HttpClient client = host.CreateClient();
