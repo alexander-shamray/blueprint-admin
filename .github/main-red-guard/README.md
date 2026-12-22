@@ -22,6 +22,10 @@ runs on no review round.
   skipped them by the other version; where it did not, they run a second time.
 - **Each cause in `causes.json` whose paths the pull request touches.**
 
+GitHub does not rebuild a merge ref when `main` moves. Where `main` changed that
+rule, the reach or `causes.json` after the merge was built, `decide` is red and
+asks for a rebase.
+
 A pull request that needs neither passes after the `decide` job. `since`, the
 head the guard last passed on, narrows both to what changed after it, unless
 `main` moved past that head or a rebase dropped it; a changed list of causes
