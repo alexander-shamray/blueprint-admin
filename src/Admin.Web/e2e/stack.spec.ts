@@ -12,7 +12,7 @@ test('the stack screen lists the fake services and runs up', async ({ page }) =>
   await expect(service('sql')).toContainText('healthy');
   await expect(service('carrier-simulator')).toContainText('running');
   await expect(service('carrier-simulator')).not.toContainText('healthy');
-  await expect(page.locator('.reachability span.up')).toHaveCount(12);
+  await expect(page.locator('.reachability span.up')).toHaveCount(13);
   // The store and the edge are surfaces of their own: an Up that leaves the image store unprovisioned looks green otherwise.
   await expect(page.locator('.reachability span.up', { hasText: 'object-store' })).toHaveCount(1);
   await expect(page.locator('.reachability span.up', { hasText: 'image-edge' })).toHaveCount(1);
@@ -206,7 +206,7 @@ test('reset needs the typed confirmation, then runs down -v, up and the readines
     page.getByRole('region', { name: 'Containers' }).getByRole('row', { name: /^commerce-gateway-1 healthy/ }),
   ).toBeVisible();
   await expect(output).toContainText(
-    'ready: gateway, catalog, ordering, bff, inventory, payments, privacy, object-store, image-edge, keycloak, grafana',
+    'ready: gateway, catalog, ordering, bff, inventory, payments, privacy, receipts, object-store, image-edge, keycloak, grafana',
   );
   await expect(output).toContainText('exited 0');
   // The readiness wait is a checklist of the surfaces, every one answering by the `ready:` line.

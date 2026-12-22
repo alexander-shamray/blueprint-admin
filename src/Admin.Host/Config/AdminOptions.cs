@@ -60,6 +60,12 @@ public sealed class AdminOptions
     public string PrivacyUrl { get; set; } = "http://localhost:5105";
 
     /// <summary>
+    /// The Receipts service (<c>receipts-api</c> in blueprint-backend's <c>deploy/compose/services/receipts.yml</c>).
+    /// The gateway has no route to it; this URL serves its readiness probe and its OpenAPI document.
+    /// </summary>
+    public string ReceiptsUrl { get; set; } = "http://localhost:5110";
+
+    /// <summary>
     /// The payment provider simulator Payments authorises against. Its request log is the only by-hand view of
     /// what Payments asked for, and a decline is caused through it by the order's amount (run-locally.md).
     /// </summary>
