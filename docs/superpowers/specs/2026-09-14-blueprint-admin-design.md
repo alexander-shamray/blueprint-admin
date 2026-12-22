@@ -116,6 +116,7 @@ rather than running it.
 | Inventory API | `http://localhost:5103` | `/openapi/v1.json` (token required); `/health/ready` |
 | Payments API | `http://localhost:5104` | `/openapi/v1.json` (token required); `/health/ready` |
 | Privacy API | `http://localhost:5105` | `/openapi/v1.json` (token required); `/health/ready`; its erasure requests are reached through the gateway (§2.3) |
+| Receipts API | `http://localhost:5110` | `/openapi/v1.json` (token required); `/health/ready`; it maps no endpoint of its own and has no gateway route |
 | Payment simulator | `http://localhost:5190` | `/__admin/requests`, what Payments asked the provider; a decline is caused by the order's amount |
 | Carrier simulator | `http://localhost:5191` | `/__admin/requests`, what Shipping asked the carrier; Shipping is a worker with no API, so this is its only by-hand view |
 | Mail sink | `http://localhost:8025` | Mailpit's API, `GET` alone: the message list, one message's headers and the message itself (§5.12); not a surface of the proxy (§8) |
@@ -143,9 +144,9 @@ service's document lists that no row admits is shown with the policy
 it, and the gateway forwards nothing to it.
 
 The gateway strips `/api` or `/bff` before forwarding. Catalog, Ordering,
-Inventory, Payments and Privacy publish OpenAPI; the gateway and BFF do not. The
-console's operation tree is therefore the five OpenAPI documents rebased onto
-the gateway prefix, plus a curated list for the BFF's
+Inventory, Payments, Privacy and Receipts publish OpenAPI; the gateway and BFF do
+not. The console's operation tree is therefore the six OpenAPI documents rebased
+onto the gateway prefix (Receipts's lists no operation yet), plus a curated list for the BFF's
 `POST /bff/v1/checkout/quote` and its buyer order reads
 (`GET /bff/v1/orders`, `GET /bff/v1/orders/{id}`), its product-image upload
 (`POST /bff/v1/product-images`) and saved address (`GET` and `PUT
@@ -827,7 +828,7 @@ behalf; a 401 ends the step as the gateway returned it.
 
 ### 5.7 ApiCatalog and RequestProxy
 
-`ApiCatalog.Load()` fetches `/openapi/v1.json` from Catalog, Ordering, Inventory, Payments and Privacy with
+`ApiCatalog.Load()` fetches `/openapi/v1.json` from Catalog, Ordering, Inventory, Payments, Privacy and Receipts with
 a `demo` token, rewrites each path onto the gateway (`/v1/catalog/...` becomes
 `/api/v1/catalog/...`), and merges the curated operations from §2.3. Each
 operation carries method, gateway path, path parameters, an example body (the
@@ -848,7 +849,7 @@ with no new upstream call. FakePlatform keeps its baselines in a directory of
 its own per process.
 
 `RequestProxy.Send(request)` takes method, an absolute URL restricted to the
-configured surfaces (the gateway, Catalog, Ordering, BFF, Inventory, Payments, Privacy,
+configured surfaces (the gateway, Catalog, Ordering, BFF, Inventory, Payments, Privacy, Receipts,
 the payment and carrier simulator origins and the image edge), headers,
 body, an identity and an optional correlation id. It attaches the token, sets
 `X-Correlation-Id` (generated if absent; a supplied id that breaks those rules

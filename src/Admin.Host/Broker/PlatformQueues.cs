@@ -52,6 +52,8 @@ public static class PlatformQueues
         new("shipping-events", "Shipping's despatch and cancel", "Shipping.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("shipping-packing-events", "Shipping's packed orders",
             "Shipping.Infrastructure.Messaging.DependencyInjection.PackingQueue"),
+        new("receipts-events", "Receipts' order and payment events",
+            "Receipts.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new(BffProjection, "the BFF's order projection", "Web.Bff.Messaging.DependencyInjection.EventsQueue"),
         new("bff-product-names", "the BFF's product names", "Web.Bff.Messaging.DependencyInjection.ProductNamesQueue"),
         new(BffPackings, "the BFF's packed orders",

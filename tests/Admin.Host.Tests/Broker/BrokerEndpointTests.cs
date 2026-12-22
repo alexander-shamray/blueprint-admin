@@ -62,7 +62,7 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
         JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/exchanges", TestContext.Current.CancellationToken);
 
         JsonElement[] exchanges = [.. view.GetProperty("exchanges").EnumerateArray()];
-        exchanges.Length.ShouldBe(83);
+        exchanges.Length.ShouldBe(84);
         exchanges.ShouldContain(e => e.GetProperty("name").GetString() == "ordering-fulfilment-saga_delay" && e.GetProperty("type").GetString() == "x-delayed-message");
     }
 
@@ -73,7 +73,7 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
         JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/bindings", TestContext.Current.CancellationToken);
 
         JsonElement[] bindings = [.. view.GetProperty("bindings").EnumerateArray()];
-        bindings.Length.ShouldBe(156);
+        bindings.Length.ShouldBe(162);
         string[] rows = [.. bindings.Select(b =>
             $"{b.GetProperty("source").GetString()} -> {b.GetProperty("destination").GetString()} ({b.GetProperty("destinationKind").GetString()}) '{b.GetProperty("routingKey").GetString()}'")];
         rows.ShouldContain("Common.Contracts.Catalog.V1:PriceChanged -> ordering-catalog-events (exchange) ''");
@@ -88,7 +88,7 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
         view.GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("user").GetString()).ShouldBe(
             [
                 "bff-svc", "catalog-svc", "dead-letter-operator", "inventory-svc", "notifications-svc", "ordering-svc",
-                "payments-svc", "privacy-svc", "shipping-svc",
+                "payments-svc", "privacy-svc", "receipts-svc", "shipping-svc",
             ]);
     }
 }

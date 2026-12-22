@@ -55,6 +55,7 @@ public static class PlatformServices
         new("inventory", "inventory-api", o => o.InventoryUrl, true, "/api/v1/inventory/", "Inventory"),
         new("payments", "payments-api", o => o.PaymentsUrl, true, "/api/v1/payments/", "Payments"),
         new("privacy", "privacy-api", o => o.PrivacyUrl, true, "/api/v1/privacy/", "Privacy"),
+        new("receipts", "receipts-api", o => o.ReceiptsUrl, true, null, "Receipts"),
         Shipping,
         new("notifications", "notifications-worker", null, false, null, "Notifications"),
     ];

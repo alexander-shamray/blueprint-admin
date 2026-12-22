@@ -3,6 +3,7 @@
 ,{"source_name":"","source_kind":"exchange","destination_name":"ordering-fulfilment-saga","destination_kind":"queue","routing_key":"ordering-fulfilment-saga"}
 ,{"source_name":"","source_kind":"exchange","destination_name":"catalog-inventory-events","destination_kind":"queue","routing_key":"catalog-inventory-events"}
 ,{"source_name":"","source_kind":"exchange","destination_name":"shipping-packing-events","destination_kind":"queue","routing_key":"shipping-packing-events"}
+,{"source_name":"","source_kind":"exchange","destination_name":"receipts-events","destination_kind":"queue","routing_key":"receipts-events"}
 ,{"source_name":"","source_kind":"exchange","destination_name":"inventory-commands","destination_kind":"queue","routing_key":"inventory-commands"}
 ,{"source_name":"","source_kind":"exchange","destination_name":"shipping-events","destination_kind":"queue","routing_key":"shipping-events"}
 ,{"source_name":"","source_kind":"exchange","destination_name":"privacy-completions","destination_kind":"queue","routing_key":"privacy-completions"}
@@ -50,6 +51,7 @@
 ,{"source_name":"Common.Contracts.Ordering.V1:OrderCancelled","source_kind":"exchange","destination_name":"notifications-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V1:OrderCancelled","source_kind":"exchange","destination_name":"ordering-fulfilment-saga","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V1:OrderCancelled","source_kind":"exchange","destination_name":"payments-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V1:OrderCancelled","source_kind":"exchange","destination_name":"receipts-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V1:OrderCancelled","source_kind":"exchange","destination_name":"shipping-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:MarkOrderPacked","source_kind":"exchange","destination_name":"ordering-picking-commands","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderConfirmed","source_kind":"exchange","destination_name":"Common.Contracts:IIntegrationEvent","destination_kind":"exchange","routing_key":""}
@@ -59,6 +61,7 @@
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderConfirmed","source_kind":"exchange","destination_name":"shipping-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPacked","source_kind":"exchange","destination_name":"Common.Contracts:IIntegrationEvent","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPacked","source_kind":"exchange","destination_name":"shipping-packing-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderPacked","source_kind":"exchange","destination_name":"receipts-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPlaced","source_kind":"exchange","destination_name":"Common.Contracts:IIntegrationEvent","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPlaced","source_kind":"exchange","destination_name":"bff-order-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPlaced","source_kind":"exchange","destination_name":"notifications-events","destination_kind":"exchange","routing_key":""}
@@ -73,12 +76,14 @@
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentCaptureFailed","source_kind":"exchange","destination_name":"ordering-commands","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentCaptured","source_kind":"exchange","destination_name":"Common.Contracts:IIntegrationEvent","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentCaptured","source_kind":"exchange","destination_name":"bff-order-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Payments.V1:PaymentCaptured","source_kind":"exchange","destination_name":"receipts-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentDeclined","source_kind":"exchange","destination_name":"Common.Contracts:IIntegrationEvent","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentDeclined","source_kind":"exchange","destination_name":"notifications-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentDeclined","source_kind":"exchange","destination_name":"ordering-fulfilment-saga","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentRefundFailed","source_kind":"exchange","destination_name":"ordering-commands","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentRefunded","source_kind":"exchange","destination_name":"bff-order-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentRefunded","source_kind":"exchange","destination_name":"notifications-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Payments.V1:PaymentRefunded","source_kind":"exchange","destination_name":"receipts-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:PaymentReportedAfterCancellation","source_kind":"exchange","destination_name":"ordering-commands","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:RefundPayment","source_kind":"exchange","destination_name":"payments-commands","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Privacy.V1:PersonalDataDeleteClosed","source_kind":"exchange","destination_name":"bff-privacy","destination_kind":"exchange","routing_key":""}
@@ -126,6 +131,7 @@
 ,{"source_name":"privacy-completions","source_kind":"exchange","destination_name":"privacy-completions","destination_kind":"queue","routing_key":""}
 ,{"source_name":"shipping-events","source_kind":"exchange","destination_name":"shipping-events","destination_kind":"queue","routing_key":""}
 ,{"source_name":"shipping-packing-events","source_kind":"exchange","destination_name":"shipping-packing-events","destination_kind":"queue","routing_key":""}
+,{"source_name":"receipts-events","source_kind":"exchange","destination_name":"receipts-events","destination_kind":"queue","routing_key":""}
 ,{"source_name":"shipping-privacy","source_kind":"exchange","destination_name":"shipping-privacy","destination_kind":"queue","routing_key":""}
 ,{"source_name":"","source_kind":"exchange","destination_name":"bff-packing-events","destination_kind":"queue","routing_key":"bff-packing-events"}
 ,{"source_name":"bff-packing-events","source_kind":"exchange","destination_name":"bff-packing-events","destination_kind":"queue","routing_key":""}
