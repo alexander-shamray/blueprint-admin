@@ -200,6 +200,25 @@ internal static class WorkstationRecordings
                 }
               ]
             },
+            "receipt-simulator": {
+              "ports": [
+                {
+                  "target": 80,
+                  "published": "5194",
+                  "host_ip": "127.0.0.1"
+                }
+              ]
+            },
+            "receipts-api": {
+              "ports": [
+                {
+                  "target": 8080,
+                  "published": "5110",
+                  "host_ip": "127.0.0.1"
+                }
+              ]
+            },
+            "receipts-migrator": {},
             "redis-cache": {
               "ports": [
                 {

@@ -35,7 +35,10 @@ public sealed partial class ComposeDriftTests
     /// issue that adds the surface deletes its row, and a unit the backend adds that is in neither
     /// table fails the build the day it merges.
     /// </summary>
-    private static readonly Dictionary<string, string> UnitsWithoutSurface = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> UnitsWithoutSurface = new(StringComparer.Ordinal)
+    {
+        ["receipts"] = "#1236",
+    };
 
     [Fact]
     public void Every_service_unit_has_a_configured_surface_or_a_named_exception()

@@ -39,4 +39,7 @@ export const COMPOSE_SERVICES = [
   'object-store',
   'object-store-init',
   'image-edge',
+  'receipts-migrator',
+  'receipt-simulator',
+  'receipts-api',
 ];

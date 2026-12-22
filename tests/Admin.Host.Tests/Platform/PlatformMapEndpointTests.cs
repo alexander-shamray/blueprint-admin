@@ -42,6 +42,7 @@ public sealed class PlatformMapEndpointTests : IClassFixture<AdminHostFactory>
                 "/api/v1/visitor-cart/",
                 "/api/v1/visitor-cart/",
                 "/api/v1/visitor-cart",
+                "/api/v1/shared-cart",
                 "/api/v1/packing/",
             ]);
         JsonElement[] queues = [.. ordering.GetProperty("queues").EnumerateArray()];
