@@ -77,8 +77,8 @@ public static partial class FakePlatformScripts
     /// Every command FakePlatform answers. The workstation doctor's reads replay what this workstation answered on
     /// 2026-10-04 with the stack up, except the two ports a host RabbitMQ held the day before, which keep its
     /// answer so the panel has its red row (<see cref="WorkstationRecordings.Listeners"/>). compose-ps.jsonl is
-    /// <c>ps</c> as <c>Admin:Record</c> wrote it from the whole stack (<see cref="FixtureRecordings"/>), so the doctor
-    /// finds every port Docker holds published by a container of this stack.
+    /// <c>ps</c> as <c>Admin:Record</c> wrote it from the whole stack (<see cref="FixtureRecordings"/>), the receipts
+    /// rows hand-written until it next records, so the doctor finds every port Docker holds published by a container.
     /// </summary>
     public static FakeProcessRunner Script(
         FakeProcessRunner runner,
