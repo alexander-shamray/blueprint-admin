@@ -30,6 +30,7 @@ public static class GatewayRoutes
         ("PUT", "/api/v1/visitor-cart/", "anonymous"),
         ("DELETE", "/api/v1/visitor-cart/", "anonymous"),
         ("POST", "/api/v1/visitor-cart", "anonymous"),
+        ("GET", "/api/v1/shared-cart", "anonymous"),
         (null, "/api/v1/packing/", "orders:fulfil"),
         (null, "/api/v1/inventory/", "inventory:admin"),
         ("GET", "/api/v1/payments/", "payments:admin"),
