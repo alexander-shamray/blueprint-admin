@@ -21,9 +21,14 @@ the way the host resolves `Admin:BackendDir` and overridden by the same
 job runs them against the backend commit `.github/drift/backend.sha` pins.
 The pin keeps a backend merge from turning this repository's `main` red:
 `drift-pin.yml` reads the backend's `main` daily and on every change to the
-pin, runs the same tests against it, and keeps one open issue while the pin
-is behind, saying whether they pass there. A pull request that bumps the pin
-is its fix, and that pull request's `drift` check is where a real drift
+pin, runs the same tests against it, and writes the pin, the tip, the verdict
+and since when on one standing issue, `Drift pin tracker`, which it never
+closes. It opens a work issue only when a bump is owed: the tests are red at
+the tip, or green with the pin behind for more than seven days, counted from
+the oldest backend commit the pin lacks. A pin less far behind with green
+tests is a line on the standing issue and nothing else, and a work issue
+still open closes once no bump is owed. A pull request that bumps the pin is
+its fix, and that pull request's `drift` check is where a real drift
 turns red. Actions opens none: this repository does not let it, and a pull
 request its token opened would run no checks. The local run reads the
 sibling clone as it stands, not the pin, because that clone is what the
@@ -156,10 +161,13 @@ directory; `harness-checks.sh` runs only the four gate suites its list names.
 `.github/main-red/test_filers.py` runs the step `ci.yml` and `main-red.yml` file
 a `main is red` issue with, and `close.sh`, against a stubbed `gh`, and checks
 the recorder's step as text; it needs bash and jq.
+`.github/drift/test_drift_report.py` runs `report.sh`, which decides what
+`drift-pin.yml` writes, files and closes, against a `gh` stubbed the same way;
+it too needs bash and jq.
 `.github/main-red-guard/test_guard.py` runs the merge-time guard's selection on
 real merge refs, and needs git;
 [that guard's README](../.github/main-red-guard/README.md) says what it runs.
-Neither reaches the network.
+None of them reaches the network.
 
 `.github/comment-gate/test_comment_gate_admin.py` is this repository's own
 suite beside the comment gate's: it holds every tracked C# line to the gate's

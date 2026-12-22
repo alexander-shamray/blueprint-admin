@@ -1,10 +1,10 @@
 name: drift pin
 
 # ci's drift job reads blueprint-backend at the commit .github/drift/backend.sha
-# pins, so a backend merge cannot turn this repository's main red. This keeps
-# one open issue while the pin is behind the backend's main, saying whether the
-# drift tests pass against that tip; a pull request that bumps the file fixes it.
-# Actions opens no such pull request: here it may not, and its checks would not run.
+# pins, so a backend merge cannot turn this repository's main red. This reports
+# the pin on one standing issue, and files work only when .github/drift/report.sh
+# finds a bump owed; a pull request that bumps the file fixes it. Actions opens
+# none: here it may not, and its checks would not run.
 on:
   schedule:
     - cron: '17 5 * * *'
@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   # Reads and tests with a read-only token; only the report job may write, and
-  # it checks nothing out, so the write token never meets the tested code.
+  # it runs this repository's report script and no test, so the write token
+  # never meets the backend's code.
   check:
     runs-on: ubuntu-latest
     permissions:
@@ -72,9 +73,14 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
     steps:
-      - name: Open, comment on or close the pin-behind issue
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          sparse-checkout: .github/drift
+          persist-credentials: false
+      - name: Write the standing issue, and open or close the work issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -82,41 +88,4 @@ jobs:
           TIP: ${{ needs.check.outputs.tip }}
           DRIFT: ${{ needs.check.outputs.drift }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: drift pin is behind blueprint-backend's main
-        run: |
-          set -euo pipefail
-          open=$(gh issue list --state open --label enhancement --search "in:title \"$TITLE\"" --json number,title \
-            --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
-          if [ "$PIN" = "$TIP" ]; then
-            if [ -n "$open" ]; then
-              gh issue close "$open" --comment "The pin is at blueprint-backend's main, $TIP: $RUN_URL"
-            fi
-            exit 0
-          fi
-          case "$DRIFT" in
-            success) severity=low; other=medium; verdict="green: bumping the pin is the whole change" ;;
-            failure) severity=medium; other=low; verdict="red: the bump carries the fix that brings the copied facts back in line" ;;
-            *) echo "unexpected drift outcome '$DRIFT'"; exit 1 ;;
-          esac
-          compare="https://github.com/alexander-shamray/blueprint-backend/compare/$PIN...$TIP"
-          line="The drift tests against blueprint-backend's main at $TIP are $verdict; severity $severity. Compare: $compare. Run: $RUN_URL"
-          if [ -n "$open" ]; then
-            seen=$(gh issue view "$open" --json body,comments --jq '[.body, .comments[].body] | join("\n")')
-            case "$seen" in
-              *"$TIP"*) echo "#$open already names $TIP" ;;
-              *)
-                gh issue comment "$open" --body "$line"
-                body=$(gh issue view "$open" --json body --jq .body)
-                gh issue edit "$open" --add-label "$severity" --remove-label "$other" \
-                  --body "${body/"**Severity:** $other"/"**Severity:** $severity"}"
-                ;;
-            esac
-          else
-            gh issue create --title "$TITLE" --label enhancement --label "$severity" --label code --body "**Kind:** enhancement. **Severity:** $severity: \`ci\`'s \`drift\` job reads blueprint-backend at the commit \`.github/drift/backend.sha\` pins, $PIN, and the backend's main has moved past it.
-
-          $line
-
-          Bump \`.github/drift/backend.sha\` to the newest tip in a pull request; its \`drift\` check says whether the copied facts still hold. This issue closes on the first run that finds the pin at the backend's main.
-
-          Found by \`.github/workflows/drift-pin.yml\`, which reads the backend's main daily and on every change to the pin."
-          fi
+        run: bash .github/drift/report.sh

@@ -129,7 +129,7 @@ jobs:
           # This repository's jobs, and its suites outside `.claude/`: a recurring test there is `code`, any other `harness`.
           CODE_JOBS: '@(host*|drift|web|smoke*|commits)'
           CODE_TESTS: >-
-            @(Admin|test_pin_gate|test_judge_build|test_playwright_image_gate|test_locality_gate|test_filers|test_guard|test_comment_gate_admin|test_issue_form_gate_admin|test_token_usage).*
+            @(Admin|test_pin_gate|test_judge_build|test_playwright_image_gate|test_locality_gate|test_filers|test_drift_report|test_guard|test_comment_gate_admin|test_issue_form_gate_admin|test_token_usage).*
         run: bash .github/main-red/record.sh "$ISSUE"
       - name: Close each red-main issue on its cause
         if: steps.report.outputs.green != ''
