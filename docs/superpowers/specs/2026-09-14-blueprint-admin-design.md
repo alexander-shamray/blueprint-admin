@@ -145,8 +145,9 @@ it, and the gateway forwards nothing to it.
 
 The gateway strips `/api` or `/bff` before forwarding. Catalog, Ordering,
 Inventory, Payments, Privacy and Receipts publish OpenAPI; the gateway and BFF do
-not. The console's operation tree is therefore the six OpenAPI documents rebased
-onto the gateway prefix (Receipts's lists no operation yet), plus a curated list for the BFF's
+not. The console's operation tree is therefore five of those documents rebased
+onto the gateway prefix and Receipts's, which lists no operation yet and whose
+operations, having no gateway route, go to its own URL, plus a curated list for the BFF's
 `POST /bff/v1/checkout/quote` and its buyer order reads
 (`GET /bff/v1/orders`, `GET /bff/v1/orders/{id}`), its product-image upload
 (`POST /bff/v1/product-images`) and saved address (`GET` and `PUT
@@ -830,7 +831,8 @@ behalf; a 401 ends the step as the gateway returned it.
 
 `ApiCatalog.Load()` fetches `/openapi/v1.json` from Catalog, Ordering, Inventory, Payments, Privacy and Receipts with
 a `demo` token, rewrites each path onto the gateway (`/v1/catalog/...` becomes
-`/api/v1/catalog/...`), and merges the curated operations from §2.3. Each
+`/api/v1/catalog/...`; a service with no gateway route, Receipts, is addressed at
+its own URL), and merges the curated operations from §2.3. Each
 operation carries method, gateway path, path parameters, an example body (the
 one `run-locally.md` sends for that operation where there is one, otherwise
 the document's own `example` on the request's media type, otherwise
