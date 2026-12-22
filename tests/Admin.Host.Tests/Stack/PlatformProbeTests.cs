@@ -33,7 +33,11 @@ public sealed class PlatformProbeTests
 
         IReadOnlyList<Reachability> result = await probe.ProbeAsync(TestContext.Current.CancellationToken);
 
-        result.Select(r => r.Name).ShouldBe(["gateway", "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts", "object-store", "image-edge", "keycloak", "grafana", "client"]);
+        result.Select(r => r.Name).ShouldBe(
+        [
+            "gateway", "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts",
+            "object-store", "image-edge", "keycloak", "grafana", "client",
+        ]);
         result.Single(r => r.Name == "gateway").Url.ShouldBe("http://localhost:5000/health/ready");
         result.Single(r => r.Name == "keycloak").ShouldBe(new Reachability("keycloak", "http://localhost:8080/realms/commerce", true, 200));
         result.Single(r => r.Name == "grafana").ShouldBe(new Reachability("grafana", "http://localhost:3000/api/health", false, null));
