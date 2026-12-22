@@ -84,7 +84,8 @@ public sealed class ApiCatalogTests : IDisposable
             "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
             "bff:Quote", "bff:ListOrders", "bff:GetOrder", "bff:IssueProductImageUpload", "bff:GetSavedAddress", "bff:PutSavedAddress",
             "edge:GetProductImage", "health:gateway", "health:catalog", "health:ordering", "health:bff", "health:inventory",
-            "health:payments", "health:privacy", "health:receipts", "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
+            "health:payments", "health:privacy", "health:receipts",
+            "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
         ]);
         handler.Requests.Where(r => r.Request.RequestUri!.AbsolutePath == "/openapi/v1.json")
             .ShouldAllBe(r => r.Request.Headers.Authorization!.Scheme == "Bearer");
@@ -200,7 +201,8 @@ public sealed class ApiCatalogTests : IDisposable
 
         ApiCatalogView view = await Catalog(handler).GetAsync(Token);
 
-        view.Sources.Select(s => s.Name).ShouldBe(["catalog", "ordering", "inventory", "payments", "privacy", "receipts"]);
+        view.Sources.Select(s => s.Name)
+            .ShouldBe(["catalog", "ordering", "inventory", "payments", "privacy", "receipts"]);
         view.Sources.ShouldAllBe(s => !s.Available && s.Error == "The token request for demo answered 401.");
         view.Operations.Select(o => o.Source).Distinct().ShouldBe(["bff", "edge", "health", "simulator", "carrier"]);
     }

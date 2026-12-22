@@ -62,7 +62,8 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
             "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
             "bff:Quote", "bff:ListOrders", "bff:GetOrder", "bff:IssueProductImageUpload", "bff:GetSavedAddress", "bff:PutSavedAddress",
             "edge:GetProductImage", "health:gateway", "health:catalog", "health:ordering", "health:bff", "health:inventory",
-            "health:payments", "health:privacy", "health:receipts", "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
+            "health:payments", "health:privacy", "health:receipts",
+            "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
         ]);
         JsonElement publish = view.GetProperty("operations")[0];
         publish.GetProperty("url").GetString().ShouldBe("http://localhost:5000/api/v1/catalog/products");
