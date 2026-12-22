@@ -38,10 +38,10 @@ public sealed class AdopterManifestCatalogTests : IDisposable
                 document.RootElement,
                 "http://localhost:5000",
                 StackServices.Platform,
-                "http://localhost:5110/")
+                "http://localhost:5120/")
             .ShouldHaveSingleItem();
 
-        get.Url.ShouldBe("http://localhost:5110/v1/orders/{id}");
+        get.Url.ShouldBe("http://localhost:5120/v1/orders/{id}");
         get.EdgePolicy.ShouldBe(GatewayRoutes.Direct);
     }
 
@@ -53,7 +53,7 @@ public sealed class AdopterManifestCatalogTests : IDisposable
         ScriptedHandler handler = new(request =>
             request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal)
                 ? Json($$"""{"access_token":"{{TokenServiceTests.Jwt("{}")}}","expires_in":300}""")
-                : request.RequestUri.ToString() == "http://localhost:5110/openapi/v1.json"
+                : request.RequestUri.ToString() == "http://localhost:5120/openapi/v1.json"
                     ? Json(Document)
                     : new HttpResponseMessage(HttpStatusCode.NotFound));
         IOptions<AdminOptions> options = Options.Create(new AdminOptions());
@@ -65,7 +65,7 @@ public sealed class AdopterManifestCatalogTests : IDisposable
         ApiCatalogView view = await catalog.GetAsync(TestContext.Current.CancellationToken);
 
         ApiOperation points = view.Operations.Single(o => o.Id == "loyalty:GetPoints");
-        points.Url.ShouldBe("http://localhost:5110/v1/orders/{id}");
+        points.Url.ShouldBe("http://localhost:5120/v1/orders/{id}");
         points.EdgePolicy.ShouldBe(GatewayRoutes.Direct);
     }
 }

@@ -29,7 +29,7 @@ public sealed class AdopterManifestTests : IDisposable
             {
                 ["name"] = "loyalty",
                 ["composeService"] = "loyalty-api",
-                ["url"] = "http://localhost:5110",
+                ["url"] = "http://localhost:5120",
                 ["openApi"] = true,
                 ["spanService"] = "Loyalty.Api",
                 ["owner"] = "acme/shop-stack deploy/compose/services/loyalty.yml",
@@ -101,7 +101,7 @@ public sealed class AdopterManifestTests : IDisposable
         load.State.ShouldBe(ManifestState.Loaded, string.Join(Environment.NewLine, load.Errors));
         stack.All.Take(PlatformServices.All.Length).ShouldBe(PlatformServices.All);
         stack.All.Skip(PlatformServices.All.Length).Select(s => s.Name).ShouldBe(["loyalty", "points"]);
-        stack.WithUrl.Last().Url!(new AdminOptions()).ShouldBe("http://localhost:5110");
+        stack.WithUrl.Last().Url!(new AdminOptions()).ShouldBe("http://localhost:5120");
         stack.WithOpenApi.Last().Name.ShouldBe("loyalty");
         stack.All[^1].Url.ShouldBeNull();
     }
@@ -168,16 +168,16 @@ public sealed class AdopterManifestTests : IDisposable
     }
 
     [Theory]
-    [InlineData("http://example.com:5110")]
-    [InlineData("http://127.1:5110")]
-    [InlineData("http://LOCALHOST:5110")]
-    [InlineData("http://0.0.0.0:5110")]
-    [InlineData("http://user@localhost:5110")]
-    [InlineData("http://localhost:5110/api")]
-    [InlineData("http://localhost:5110/?q=1")]
-    [InlineData("http://localhost:5110#top")]
-    [InlineData("ftp://localhost:5110")]
-    [InlineData("localhost:5110")]
+    [InlineData("http://example.com:5120")]
+    [InlineData("http://127.1:5120")]
+    [InlineData("http://LOCALHOST:5120")]
+    [InlineData("http://0.0.0.0:5120")]
+    [InlineData("http://user@localhost:5120")]
+    [InlineData("http://localhost:5120/api")]
+    [InlineData("http://localhost:5120/?q=1")]
+    [InlineData("http://localhost:5120#top")]
+    [InlineData("ftp://localhost:5120")]
+    [InlineData("localhost:5120")]
     [InlineData("http://localhost:0")]
     [InlineData("http://localhost:70000")]
     [InlineData("http://localhost:")]
@@ -190,9 +190,9 @@ public sealed class AdopterManifestTests : IDisposable
     }
 
     [Theory]
-    [InlineData("http://localhost:5110", 5110)]
-    [InlineData("https://127.0.0.1:5110/", 5110)]
-    [InlineData("http://[::1]:5110", 5110)]
+    [InlineData("http://localhost:5120", 5120)]
+    [InlineData("https://127.0.0.1:5120/", 5120)]
+    [InlineData("http://[::1]:5120", 5120)]
     [InlineData("http://localhost", 80)]
     [InlineData("https://localhost/", 443)]
     public void A_loopback_url_reads_its_port(string url, int port) => AdopterManifest.PortOf(url).ShouldBe(port);
@@ -215,15 +215,15 @@ public sealed class AdopterManifestTests : IDisposable
     {
         JsonObject manifest = Loyalty();
 
-        ShouldRefuse(manifest, Known, new AdminOptions { GrafanaUrl = "http://localhost:5110" });
-        ShouldRefuse(manifest, Known, new AdminOptions { Port = 5110 });
+        ShouldRefuse(manifest, Known, new AdminOptions { GrafanaUrl = "http://localhost:5120" });
+        ShouldRefuse(manifest, Known, new AdminOptions { Port = 5120 });
     }
 
     [Fact]
     public void Two_rows_on_one_port_are_refused()
     {
         JsonObject manifest = Loyalty();
-        Service(manifest, 1)["url"] = "http://127.0.0.1:5110";
+        Service(manifest, 1)["url"] = "http://127.0.0.1:5120";
 
         ShouldRefuse(manifest, "which 'loyalty' holds");
     }
@@ -266,7 +266,7 @@ public sealed class AdopterManifestTests : IDisposable
         StackServices stack = new(Read(Loyalty()));
 
         CuratedOperations.All(new AdminOptions(), stack)
-            .ShouldContain(o => o.Id == "health:loyalty" && o.Url == "http://localhost:5110/health/ready");
+            .ShouldContain(o => o.Id == "health:loyalty" && o.Url == "http://localhost:5120/health/ready");
         CuratedOperations.All(new AdminOptions()).ShouldNotContain(o => o.Id == "health:loyalty");
         new AssistantOptions { PlatformReads = ["loyalty"] }.PlatformReadServices(stack).ShouldBe(["loyalty"]);
         Should.Throw<InvalidOperationException>(
