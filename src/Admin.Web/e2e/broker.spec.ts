@@ -91,13 +91,13 @@ test('an error queue opens into its message, dry-runs a replay, then replays it 
 });
 
 // Against the fake platform's recorded rabbitmqctl output (src/Admin.Host/Fakes/fixtures/rabbitmq-*.json):
-// twenty-six queues, an _error queue and a _skipped queue each holding a message, ordering-catalog-events empty; 83 exchanges;
-// 156 bindings, among them run-locally.md's two for Catalog's price changes reaching Ordering; a permission row per
+// twenty-seven queues, an _error queue and a _skipped queue each holding a message, ordering-catalog-events empty; 84 exchanges;
+// 162 bindings, among them run-locally.md's two for Catalog's price changes reaching Ordering; a permission row per
 // service user.
 test('the broker screen lists queues, exchanges, bindings and permissions', async ({ page }) => {
   await page.goto('/broker');
 
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(28);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(29);
   await expect(page.locator('table.queues tbody tr.error-queue')).toHaveCount(1);
   await expect(page.locator('table.queues tbody tr.error-queue')).toContainText(
     '[error] ordering-catalog-events_error',
@@ -114,22 +114,22 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
     /\/docs\/runbooks\/error-queue\.md$/,
   );
   await expect(page.locator('app-drained-indicator')).toContainText('[drained] ordering-catalog-events');
-  await expect(page.locator('table.exchanges tbody tr')).toHaveCount(83);
+  await expect(page.locator('table.exchanges tbody tr')).toHaveCount(84);
   await expect(page.locator('table.exchanges tbody tr', { hasText: 'ordering-fulfilment-saga_delay' })).toContainText(
     'x-delayed-message',
   );
   const bindings = page.locator('table.bindings tbody tr');
-  await expect(bindings).toHaveCount(156);
+  await expect(bindings).toHaveCount(162);
   await expect(bindings.filter({ hasText: 'Common.Contracts.Catalog.V1:PriceChanged' })).toHaveText(
     /Common\.Contracts\.Catalog\.V1:PriceChanged\s+ordering-catalog-events\s+exchange/,
   );
   await expect(
     bindings.filter({ has: page.locator('td:first-child', { hasText: /^ordering-catalog-events$/ }) }),
   ).toHaveText(/ordering-catalog-events\s+ordering-catalog-events\s+queue/);
-  await expect(page.locator('table.permissions tbody tr')).toHaveCount(9);
+  await expect(page.locator('table.permissions tbody tr')).toHaveCount(10);
 
   await page.getByRole('article', { name: 'Queues' }).getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(28);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(29);
 
   // Auto-refresh is each widget's own, off until switched on in its settings: here the Permissions widget's.
   const reread = page.waitForRequest('**/api/broker/permissions');
