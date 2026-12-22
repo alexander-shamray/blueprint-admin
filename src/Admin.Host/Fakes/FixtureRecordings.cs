@@ -79,7 +79,8 @@ public static class FixtureRecordings
             + "bindings too, and the bindings those add to older queues, in those two "
             + "recordings), and Ordering's picking commands queue (ADR-338), added the same way, with its message "
             + "bindings moved off ordering-commands, plus the receipts-events queue, its exchange and bindings "
-            + "and the receipts-svc account, added the same way, plus an ordering-catalog-events_error queue holding one "
+            + "and the receipts-svc account, added the same way, plus an ordering-catalog-events_error queue "
+            + "holding one "
             + "message, plus a bff-order-events_skipped queue holding one, so the Broker screen has one "
             + "parked queue of each kind to mark: a state a clean stack is not in",
     };
