@@ -87,17 +87,22 @@ has stay here.
   [`main-red.yml`](../.github/workflows/main-red.yml)**, which reruns the
   failed jobs of a red first attempt of `ci` on `main`'s tip once, writing it
   on the flaky tests tracker, and `ci.yml`'s `main-red` job turns a red later
-  attempt into one, which outlives the run and the mail. Whichever files one
-  records it on the *Red main tracker* through `.github/main-red/record.sh`,
-  and whichever hears the next green run closes it through
+  attempt into one, which outlives the run and the mail. While it is open,
+  [`main-red-retry.yml`](../.github/workflows/main-red-retry.yml) gives the
+  failed jobs three more tries, as *CI* says. Whichever files one records it
+  on the *Red main tracker* through `.github/main-red/record.sh`, and
+  whichever hears the next green run closes it through
   `.github/main-red/close.sh`, whose comment carries the `Cause:` line *CI*
   asks for: the owner's, from a comment on the issue, or else what the run and
   the commits since can say, so state a better one there before the green run.
+  A green try is such a run: the `main-red` job closes the issue before
+  [`retry.sh`](../.github/main-red/retry.sh) can, so that script's own close,
+  with its own `Cause:` line, is left for an issue still open after the run.
   What a pull request's run skips and `main`'s does not runs once before
   `/ship` lands it, by
   [the main red guard](../.github/main-red-guard/README.md). A revert runs
   `git-revert-pr.sh` by hand, as neither `.claude/settings.json` nor a command
-  grants it, and so does any rerun past the one the workflow starts.
+  grants it, and so does any rerun past those the two workflows start.
 
 ## One owner per fact
 
