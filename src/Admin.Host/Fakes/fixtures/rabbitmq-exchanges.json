@@ -40,6 +40,7 @@
 ,{"name":"Common.Contracts.Catalog.V1:PriceChanged","type":"fanout"}
 ,{"name":"amq.direct","type":"direct"}
 ,{"name":"Common.Contracts.Ordering.V1:OrderCancelled","type":"fanout"}
+,{"name":"receipts-events","type":"fanout"}
 ,{"name":"bff-product-names","type":"fanout"}
 ,{"name":"ordering-privacy","type":"fanout"}
 ,{"name":"Common.Contracts.Ordering.V1:MarkOrderShipped","type":"fanout"}
