@@ -149,6 +149,14 @@ class TheReport(unittest.TestCase):
         self.assertIn("**Severity:** medium", work["body"])
         self.assertIn(f"{TIP} are red", work["comments"][0]["body"])
 
+    def test_a_verdict_that_returns_at_one_tip_moves_the_severity_back(self) -> None:
+        for drift in ("failure", "success", "failure"):
+            self.report(drift, ago(days=8))
+        [work] = self.issues(WORK, everything=True)
+        self.assertIn("medium", work["labels"])
+        self.assertNotIn("low", work["labels"])
+        self.assertEqual(2, len(work["comments"]))
+
     def test_a_pin_at_the_tip_closes_the_work_issue_and_never_the_standing_one(self) -> None:
         self.report("failure", ago(days=1))
         self.report("skipped", tip=PIN)

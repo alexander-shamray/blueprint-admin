@@ -56,16 +56,17 @@ since=${since:-$today}
 if [ -n "$owed" ]; then
   line="The drift tests against blueprint-backend's main at $TIP are $verdict; severity $severity. The pin has been behind since $behind. Compare: $compare. Run: $RUN_URL"
   if [ -n "$work" ]; then
-    seen=$(gh issue view "$work" --json body,comments --jq '[.body, .comments[].body] | join("\n")')
-    case "$seen" in
-      *"$TIP are $state:"*) echo "#$work already says $TIP is $state" ;;
-      *)
-        gh issue comment "$work" --body "$line"
-        body=$(gh issue view "$work" --json body --jq .body)
-        gh issue edit "$work" --add-label "$severity" --remove-label "$other" \
-          --body "${body/"**Severity:** $other"/"**Severity:** $severity"}"
-        ;;
-    esac
+    # The last verdict alone, since one that returns at the same tip is news again.
+    said=$(gh issue view "$work" --json body,comments \
+      --jq '[[.body, .comments[].body] | join("\n") | scan("[0-9a-f]{40} are (?:green|red):")] | last // empty')
+    if [ "$said" = "$TIP are $state:" ]; then
+      echo "#$work already says $TIP is $state"
+    else
+      gh issue comment "$work" --body "$line"
+      body=$(gh issue view "$work" --json body --jq .body)
+      gh issue edit "$work" --add-label "$severity" --remove-label "$other" \
+        --body "${body/"**Severity:** $other"/"**Severity:** $severity"}"
+    fi
   else
     url=$(gh issue create --title "$WORK" --label enhancement --label "$severity" --label code --body "**Kind:** enhancement. **Severity:** $severity: \`ci\`'s \`drift\` job reads blueprint-backend at the commit \`.github/drift/backend.sha\` pins, $PIN, and the backend's main has moved past it.
 
