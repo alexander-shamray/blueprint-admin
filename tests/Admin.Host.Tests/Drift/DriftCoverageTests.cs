@@ -67,15 +67,15 @@ public sealed class DriftCoverageTests
     };
 
     /// <summary>
-    /// Files that name the backend without copying anything from it by hand: a recording the fakes replay is kept
-    /// current by re-recording it, not by a drift check.
+    /// Files that name the backend and need no drift check of their own, each with why: a recording the fakes replay
+    /// is kept current by re-recording it.
     /// </summary>
     private static readonly Dictionary<string, string> CitesWithoutCopying = new(StringComparer.Ordinal)
     {
         ["src/Admin.Host/Admin.Host.csproj"] = "says where the assistant's packages come from; it pins nothing",
         ["src/Admin.Host/appsettings.json"] = "names the sibling clone's default directory, validated at start",
         ["src/Admin.Host/Fakes/fixtures/compose-ps.jsonl"] =
-            "a recorded docker compose ps that FixtureRecordings re-records from the stack; FakePlatformTests holds its names",
+            "a docker compose ps that FixtureRecordings re-records; its receipts rows are hand-written until it next does",
         ["src/Admin.Host/Api/OpenApiReader.cs"] = "names where a document's example comes from, and reads the documents live",
         ["src/Admin.Web/src/app/features/scenario/scenario-waits.ts"] =
             "says a product-specific signal would be a backend change",
