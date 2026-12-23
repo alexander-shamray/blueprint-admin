@@ -7,14 +7,15 @@ namespace Admin.Host.Fakes;
 /// </summary>
 internal static class ReplayRecordings
 {
-    private const string Named = "bff-order-events and bff-packing-events and bff-amendment-events and bff-receipt-events";
+    private const string Named =
+        "bff-order-events and bff-packing-events and bff-amendment-events and bff-receipt-events";
 
     /// <summary><c>dotnet run --project tools/bff-replay</c>: every row in the window was already in the BFF's inbox.</summary>
     public const string Repair = $"""
-        Catalog: no event of ADR-051's eight sent from its outbox window.
-        Ordering: no event of ADR-051's eight sent from its outbox window.
-        Payments: no event of ADR-051's eight sent from its outbox window.
-        Shipping: no event of ADR-051's eight sent from its outbox window.
+        Catalog: none of ADR-051's events sent from its outbox window.
+        Ordering: none of ADR-051's events sent from its outbox window.
+        Payments: none of ADR-051's events sent from its outbox window.
+        Shipping: none of ADR-051's events sent from its outbox window.
         Skipped 24 event(s) the BFF's inbox had handled.
         Sent 0 event(s) to {Named}.
         """;
@@ -23,9 +24,9 @@ internal static class ReplayRecordings
     public const string Rebuild = $"""
         Reset: the order rows and the inbox rows of {Named} are deleted.
         Catalog: 24 event(s) sent, the oldest from 2026-10-15T05:46:30.8941429+00:00.
-        Ordering: no event of ADR-051's eight sent from its outbox window.
-        Payments: no event of ADR-051's eight sent from its outbox window.
-        Shipping: no event of ADR-051's eight sent from its outbox window.
+        Ordering: none of ADR-051's events sent from its outbox window.
+        Payments: none of ADR-051's events sent from its outbox window.
+        Shipping: none of ADR-051's events sent from its outbox window.
           Common.Contracts.Catalog.V1.ProductPublished: 24
         Sent 24 event(s) to {Named}.
         """;
