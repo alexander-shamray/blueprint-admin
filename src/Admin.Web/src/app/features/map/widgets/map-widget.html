@@ -31,7 +31,7 @@
         <small>
           @if (service.url) {
             {{ service.url }}
-          } @else {
+          } @else if (service.routes.length === 0) {
             <ng-container i18n>worker, no API of its own</ng-container>
           }
         </small></h2
