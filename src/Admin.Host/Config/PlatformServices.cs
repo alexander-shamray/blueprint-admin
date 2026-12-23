@@ -54,7 +54,7 @@ public static class PlatformServices
         new("payments", "payments-api", o => o.PaymentsUrl, true, "/api/v1/payments/", "Payments"),
         new("privacy", "privacy-api", o => o.PrivacyUrl, true, "/api/v1/privacy/", "Privacy"),
         new("receipts", "receipts-api", o => o.ReceiptsUrl, true, "/api/v1/receipts/{orderId}", "Receipts"),
-        new("exchange", "exchange-api", null, false, "/api/v1/exchange/", "Exchange"),
+        new("exchange", "exchange-api", o => o.ExchangeUrl, true, "/api/v1/exchange/", "Exchange"),
         Shipping,
         new("notifications", "notifications-worker", null, false, null, "Notifications"),
     ];
