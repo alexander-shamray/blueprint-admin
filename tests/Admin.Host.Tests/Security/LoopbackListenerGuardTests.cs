@@ -72,6 +72,7 @@ public sealed class LoopbackListenerGuardTests
                 project,
                 "-nodeReuse:false",
                 "-p:UseSharedCompilation=false",
+                "-p:NuGetAudit=false",
                 $"-p:ArtifactsPath={output}");
             built.ShouldBe(0, log);
             string assembly = Directory
