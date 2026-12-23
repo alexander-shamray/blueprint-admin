@@ -2510,7 +2510,7 @@ describe('ScenarioWidget', async () => {
     const confirmed = page.steps()[5];
     expect(confirmed.state).toBe('failed');
     expect(confirmed.correlationId).toBe('scenario-abcdef12-confirmed');
-    expect(confirmed.detail).toBe('Keycloak refused demo: 401. This read was not sent.');
+    expect(confirmed.detail).toBe('Keycloak refused demo: 401. This call was not sent.');
     // Keycloak's answer, not the placed read's 200 and order.
     expect(confirmed.status).toBe(401);
     expect(confirmed.body).toBe('{"error":"invalid_grant"}');
@@ -2704,6 +2704,25 @@ describe('ScenarioWidget', async () => {
 
       const detail = 'The packing answered 422, so the order was not packed.';
       expect(step).toMatchObject({ state: 'failed', status: 422, detail });
+    });
+
+    it('keeps the trace of the claim when the packing never left the console', async () => {
+      host.proxy.mockImplementation((request: ProxyRequest) =>
+        of(
+          request.url.endsWith('/packed')
+            ? { outcome: 'tokenRejected', status: 401, body: '', correlationId: '' }
+            : platform(request),
+        ),
+      );
+      const page = render().componentInstance.runner;
+
+      await page.run();
+
+      expect(page.steps().find((s) => s.key === 'pack')).toMatchObject({
+        state: 'failed',
+        correlationId: 'scenario-abcdef12-pack',
+        detail: 'Keycloak refused demo: 401. This call was not sent.',
+      });
     });
 
     it('is taken by every script that needs a shipment, after the confirmation, and by no other', () => {
