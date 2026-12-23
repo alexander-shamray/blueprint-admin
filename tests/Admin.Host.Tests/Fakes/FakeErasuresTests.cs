@@ -73,7 +73,8 @@ public sealed class FakeErasuresTests
 
         JsonElement second = await ReadAsync(id);
         second.GetProperty("status").GetString().ShouldBe("Closed");
-        Names(second.GetProperty("answers")).ShouldBe(["ordering", "payments", "shipping", "notifications", "bff", "receipts"]);
+        Names(second.GetProperty("answers"))
+            .ShouldBe(["ordering", "payments", "shipping", "notifications", "bff", "receipts"]);
         second.GetProperty("missing").GetArrayLength().ShouldBe(0);
         second.GetProperty("requestId").GetGuid().ShouldBe(id);
     }

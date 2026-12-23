@@ -152,7 +152,7 @@ internal static class FakeRefunds
         return minor == decimal.Truncate(minor) && minor <= long.MaxValue;
     }
 
-    /// <summary><c>RefundPaymentRules.AreLines</c>: none, or each line named once and together within the refund.</summary>
+    /// <summary><c>RefundPaymentRules.AreLines</c>: none, or each line once and together within the refund.</summary>
     private static bool AreLines(IReadOnlyList<Line?>? lines, decimal amount, string currency) =>
         lines is null ||
         (lines.Count <= MaxLines &&

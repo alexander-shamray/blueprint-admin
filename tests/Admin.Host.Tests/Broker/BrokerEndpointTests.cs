@@ -87,7 +87,8 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
 
         view.GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("user").GetString()).ShouldBe(
             [
-                "bff-svc", "catalog-svc", "dead-letter-operator", "exchange-svc", "inventory-svc", "notifications-svc", "ordering-svc",
+                "bff-svc", "catalog-svc", "dead-letter-operator", "exchange-svc", "inventory-svc", "notifications-svc",
+                "ordering-svc",
                 "payments-svc", "privacy-svc", "receipts-svc", "shipping-svc",
             ]);
     }

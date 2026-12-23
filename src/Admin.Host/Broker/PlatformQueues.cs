@@ -33,7 +33,8 @@ public static class PlatformQueues
     /// Every queue <c>tools/bff-replay</c> sends the BFF's order projection to, its <c>Replay.Queues</c>, whose depths
     /// a repair or rebuild watches fall to zero (run-locally.md).
     /// </summary>
-    public static readonly IReadOnlyList<string> BffProjections = [BffProjection, BffPackings, BffAmendments, BffReceipts];
+    public static readonly IReadOnlyList<string> BffProjections =
+        [BffProjection, BffPackings, BffAmendments, BffReceipts];
 
     public static readonly PlatformQueue[] Table =
     [
@@ -81,6 +82,7 @@ public static class PlatformQueues
         new("shipping-privacy", "Shipping's erasure request", "Shipping.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
         new("notifications-privacy", "Notifications' erasure request", "Notifications.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
         new("bff-privacy", "the BFF's erasure request", "Web.Bff.Messaging.DependencyInjection.PrivacyQueue"),
-        new("receipts-privacy", "Receipts' erasure request", "Receipts.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
+        new("receipts-privacy", "Receipts' erasure request",
+            "Receipts.Infrastructure.Messaging.DependencyInjection.PrivacyQueue"),
     ];
 }

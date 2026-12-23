@@ -75,7 +75,7 @@ public static partial class FakePlatformScripts
 
     /// <summary>Every command FakePlatform answers. The doctor's reads replay this workstation on 2026-10-04, stack up,
     /// but two ports a host RabbitMQ held the day before, its red row (<see cref="WorkstationRecordings.Listeners"/>).
-    /// compose-ps.jsonl is what <see cref="FixtureRecordings"/> wrote, its receipts and exchange rows added by hand.</summary>
+    /// compose-ps.jsonl is <see cref="FixtureRecordings"/>'s, plus receipts and exchange rows by hand.</summary>
     public static FakeProcessRunner Script(
         FakeProcessRunner runner,
         Config.RepoPaths paths,
