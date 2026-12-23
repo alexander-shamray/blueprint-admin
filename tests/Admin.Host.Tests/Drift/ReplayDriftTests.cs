@@ -101,7 +101,7 @@ public sealed partial class ReplayDriftTests
     }
 
     [Fact]
-    public void The_document_sets_the_six_connections_the_host_hands_the_tool()
+    public void The_document_sets_the_connections_the_host_hands_the_tool()
     {
         string document = File.ReadAllText(Backend.RunLocally);
         Dictionary<string, string> documented = EnvironmentLine().Matches(document).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.Ordinal);
@@ -123,7 +123,8 @@ public sealed partial class ReplayDriftTests
         RegexOptions.Multiline | RegexOptions.Singleline)]
     private static partial Regex RebuildSection();
 
-    [GeneratedRegex(@"new\(""(\w+)"", ""\w+""\)")]
+    /// <summary>Every entry of the tool's list, whatever follows its name, as an optional publisher's does.</summary>
+    [GeneratedRegex(@"new\(""(\w+)"",")]
     private static partial Regex PublisherName();
 
     /// <summary>Backticks and bold markers, which the README sets around the words the anchors quote.</summary>

@@ -214,7 +214,7 @@ public sealed class ProjectionRebuildService(
         }
     }
 
-    /// <summary>The tool as run-locally.md runs it, from the backend clone, with the six connections it reads from its environment.</summary>
+    /// <summary>The tool as run-locally.md runs it, from the backend clone, with the connections it reads from its environment.</summary>
     public static ProcessSpec ReplaySpec(bool reset, RepoPaths paths, AdminOptions options) => new(
         "dotnet",
         reset ? ["run", "--project", "tools/bff-replay", "--", "--reset"] : ["run", "--project", "tools/bff-replay"],

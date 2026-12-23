@@ -45,7 +45,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_repair_runs_the_tool_alone_in_the_backend_clone_with_the_six_connections_and_then_watches_the_queue()
+    public async Task A_repair_runs_the_tool_alone_in_the_backend_clone_with_its_connections_and_then_watches_the_queue()
     {
         runner.On("dotnet", Tool, 0, "Sent 0 event(s) to bff-order-events.").On("docker", ListQueues, 0, Queues(0));
 
@@ -70,8 +70,19 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
             "ConnectionStrings__OrderingOutbox",
             "ConnectionStrings__PaymentsOutbox",
             "ConnectionStrings__ShippingOutbox",
+            "ConnectionStrings__ReceiptsOutbox",
         ]);
         runner.Started.Any(s => s.Arguments.Contains("stop")).ShouldBeFalse("a repair leaves the BFF running");
+    }
+
+    [Fact]
+    public void The_fake_tool_reports_every_publisher_it_is_handed()
+    {
+        foreach (string publisher in BffReplayConnections.Publishers)
+        {
+            ReplayRecordings.Repair.ShouldContain($"{publisher}: ", Case.Sensitive);
+            ReplayRecordings.Rebuild.ShouldContain($"{publisher}: ", Case.Sensitive);
+        }
     }
 
     [Fact]
