@@ -34,6 +34,14 @@ describe('MapWidget', async () => {
     render();
   });
 
+  it('does not call a service with a route and no URL a worker', () => {
+    const [, ordering] = view.services;
+    host.platformMap.mockReturnValue(of({ ...view, services: [{ ...ordering, name: 'exchange', url: null }] }));
+    const el: HTMLElement = render().nativeElement;
+
+    expect(el.querySelector('section.service h2')?.textContent?.trim()).toBe('exchange');
+  });
+
   it('draws a section per service with its routes and queues, and names a worker as having no API', () => {
     const el: HTMLElement = render().nativeElement;
 
