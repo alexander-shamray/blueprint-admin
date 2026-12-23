@@ -66,6 +66,13 @@ public sealed class AdminOptions
     public string ReceiptsUrl { get; set; } = "http://localhost:5110";
 
     /// <summary>
+    /// The Exchange service (<c>exchange-api</c> in blueprint-backend's <c>deploy/compose/services/exchange.yml</c>), which
+    /// trades catalogue, stock and sales with an ERP where a deployment names one. Reached through the gateway's
+    /// <c>/api/v1/exchange/</c> route; this URL serves its readiness probe and its OpenAPI document.
+    /// </summary>
+    public string ExchangeUrl { get; set; } = "http://localhost:5114";
+
+    /// <summary>
     /// The payment provider simulator Payments authorises against. Its request log is the only by-hand view of
     /// what Payments asked for, and a decline is caused through it by the order's amount (run-locally.md).
     /// </summary>

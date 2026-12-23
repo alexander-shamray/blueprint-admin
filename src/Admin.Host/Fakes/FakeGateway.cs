@@ -169,6 +169,8 @@ internal static partial class FakeGateway
             ("GET", var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) =>
                 Authorize(permissions, "payments:admin", () => Payments(p)),
             (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
+            (_, var p) when p.StartsWith("/api/v1/exchange/", StringComparison.Ordinal) =>
+                Authorize(permissions, "exchange:admin", () => FakeExchange.Answer(request, p)),
             _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
         };
 

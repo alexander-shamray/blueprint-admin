@@ -51,11 +51,12 @@ public sealed class ApiCatalogTests : IDisposable
         "http://localhost:5104/openapi/v1.json" => Json(HttpStatusCode.OK, FixtureText("openapi-payments.json")),
         "http://localhost:5105/openapi/v1.json" => Json(HttpStatusCode.OK, FixtureText("openapi-privacy.json")),
         "http://localhost:5110/openapi/v1.json" => Json(HttpStatusCode.OK, FixtureText("openapi-receipts.json")),
+        "http://localhost:5114/openapi/v1.json" => Json(HttpStatusCode.OK, FixtureText("openapi-exchange.json")),
         _ => new HttpResponseMessage(HttpStatusCode.NotFound),
     };
 
-    /// <summary>Catalog, Ordering, Inventory, Payments, Privacy and Receipts: one document each.</summary>
-    private const int Documents = 6;
+    /// <summary>Catalog, Ordering, Inventory, Payments, Privacy, Receipts and Exchange: one document each.</summary>
+    private const int Documents = 7;
 
     [Fact]
     public async Task Every_document_loads_with_a_demo_token_and_curated_operations_follow()
@@ -72,6 +73,7 @@ public sealed class ApiCatalogTests : IDisposable
             ("payments", "http://localhost:5104/openapi/v1.json", true, null),
             ("privacy", "http://localhost:5105/openapi/v1.json", true, null),
             ("receipts", "http://localhost:5110/openapi/v1.json", true, null),
+            ("exchange", "http://localhost:5114/openapi/v1.json", true, null),
         ]);
         view.Sources.ShouldAllBe(s => s.Changes!.BaselineTaken);
         view.Operations.Select(o => o.Id).ShouldBe(
@@ -83,9 +85,11 @@ public sealed class ApiCatalogTests : IDisposable
             "inventory:ReinstateReservation", "payments:ReceivePaymentNotification", "payments:GetPayment",
             "payments:RefundPayment", "payments:GetPaymentAction",
             "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
+            "exchange:GetExchangeStatus", "exchange:GetRefusals", "exchange:RequestFullExchange",
+            "exchange:GetRefusedDocuments", "exchange:ResendDocument", "exchange:CloseDocument",
             "bff:Quote", "bff:ListOrders", "bff:GetOrder", "bff:IssueProductImageUpload", "bff:GetSavedAddress", "bff:PutSavedAddress",
             "edge:GetProductImage", "health:gateway", "health:catalog", "health:ordering", "health:bff", "health:inventory",
-            "health:payments", "health:privacy", "health:receipts",
+            "health:payments", "health:privacy", "health:receipts", "health:exchange",
             "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
         ]);
         handler.Requests.Where(r => r.Request.RequestUri!.AbsolutePath == "/openapi/v1.json")
@@ -211,7 +215,7 @@ public sealed class ApiCatalogTests : IDisposable
         ApiCatalogView view = await Catalog(handler).GetAsync(Token);
 
         view.Sources.Select(s => s.Name)
-            .ShouldBe(["catalog", "ordering", "inventory", "payments", "privacy", "receipts"]);
+            .ShouldBe(["catalog", "ordering", "inventory", "payments", "privacy", "receipts", "exchange"]);
         view.Sources.ShouldAllBe(s => !s.Available && s.Error == "The token request for demo answered 401.");
         view.Operations.Select(o => o.Source).Distinct().ShouldBe(["bff", "edge", "health", "simulator", "carrier"]);
     }

@@ -169,6 +169,7 @@ public sealed class OpenApiReaderTests
             ("health:payments", "GET", "http://localhost:5104/health/ready", GatewayRoutes.Direct),
             ("health:privacy", "GET", "http://localhost:5105/health/ready", GatewayRoutes.Direct),
             ("health:receipts", "GET", "http://localhost:5110/health/ready", GatewayRoutes.Direct),
+            ("health:exchange", "GET", "http://localhost:5114/health/ready", GatewayRoutes.Direct),
             ("simulator:Requests", "GET", "http://localhost:5190/__admin/requests", GatewayRoutes.Direct),
             ("carrier:Requests", "GET", "http://localhost:5191/__admin/requests", GatewayRoutes.Direct),
             ("carrier:FindBookings", "POST", "http://localhost:5191/__admin/requests/find", GatewayRoutes.Direct),

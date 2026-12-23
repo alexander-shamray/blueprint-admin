@@ -35,7 +35,7 @@ public sealed class PlatformProbeTests
 
         result.Select(r => r.Name).ShouldBe(
         [
-            "gateway", "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts",
+            "gateway", "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts", "exchange",
             "object-store", "image-edge", "keycloak", "grafana", "client",
         ]);
         result.Single(r => r.Name == "gateway").Url.ShouldBe("http://localhost:5000/health/ready");
@@ -58,6 +58,7 @@ public sealed class PlatformProbeTests
             PaymentsUrl = "http://localhost:5104/",
             PrivacyUrl = "http://localhost:5105/",
             ReceiptsUrl = "http://localhost:5110/",
+            ExchangeUrl = "http://localhost:5114/",
             ObjectStoreUrl = "http://127.0.0.1:8333/",
             ImageEdgeUrl = "http://127.0.0.1:9000/",
             KeycloakUrl = "http://localhost:8080/",
@@ -78,6 +79,7 @@ public sealed class PlatformProbeTests
             "http://localhost:5104/health/ready",
             "http://localhost:5105/health/ready",
             "http://localhost:5110/health/ready",
+            "http://localhost:5114/health/ready",
             "http://127.0.0.1:8333/status",
             "http://127.0.0.1:9000/healthz",
             "http://localhost:8080/realms/commerce",
@@ -103,7 +105,7 @@ public sealed class PlatformProbeTests
         Reachability[] rest = [.. result.Where(r => r.Name != "gateway")];
         rest.Select(r => r.Name).ShouldBe(
         [
-            "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts",
+            "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts", "exchange",
             "object-store", "image-edge", "keycloak", "grafana", "client",
         ]);
         rest.ShouldAllBe(r => r.Up);

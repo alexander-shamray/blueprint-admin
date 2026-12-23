@@ -6,7 +6,7 @@ import { expect, test } from './fixtures';
 test('the api screen lists operations and sends as each identity', async ({ page }) => {
   await page.goto('/requests');
 
-  await expect(page.locator('button.op')).toHaveCount(42);
+  await expect(page.locator('button.op')).toHaveCount(49);
 
   await page.locator('button.op', { hasText: 'GetProducts' }).click();
   await page.getByLabel('Identity').selectOption('anonymous');
@@ -183,6 +183,17 @@ test("the carrier simulator's request log is Shipping's read, sent direct", asyn
   await expect(page.locator('.response .body')).toContainText('[]');
 });
 
+// FakeExchange: what exchange-api answers where the Compose model names no ERP.
+test('an Exchange operation is sent through the gateway and says the exchange is off', async ({ page }) => {
+  await page.goto('/requests');
+
+  await page.locator('button.op', { hasText: 'GetExchangeStatus' }).click();
+  await page.getByLabel('Identity').selectOption('user:demo');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await expect(page.locator('.response .status')).toHaveText('200');
+  await expect(page.locator('.response pre.body')).toContainText('ordersWaiting');
+});
+
 // FakeOpenApi: Catalog's recorded document is served until it has a baseline, and from then on it has
 // gained PublishProductCommand.description. Accepting is left to the host and unit specs: an accepted
 // baseline lasts as long as the host does, and a reused host or a CI retry would then have no change to see.
@@ -190,7 +201,7 @@ test('a reload names what moved in a document since its baseline, with the actio
   page,
 }) => {
   await page.goto('/requests');
-  await expect(page.locator('button.op')).toHaveCount(42);
+  await expect(page.locator('button.op')).toHaveCount(49);
 
   await page.getByRole('button', { name: 'Reload' }).click();
   const changes = page.locator('.contract-changes');
