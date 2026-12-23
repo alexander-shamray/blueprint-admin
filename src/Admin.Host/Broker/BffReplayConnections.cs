@@ -4,8 +4,8 @@ namespace Admin.Host.Broker;
 
 /// <summary>
 /// The connections <c>tools/bff-replay</c> reads from its environment, as run-locally.md sets them against the local
-/// Compose stack. The key names are copied from the tool (<c>ReplaySettings</c>, <c>Publisher</c>), the databases and
-/// the BFF's broker account from <c>deploy/compose/services/</c>, and tests/Admin.Host.Tests/Drift reads all of them.
+/// Compose stack. The key names are copied from blueprint-backend's tool (<c>ReplaySettings</c>, <c>Publisher</c>), the
+/// databases and BFF broker account from <c>deploy/compose/services/</c>; tests/Admin.Host.Tests/Drift reads them all.
 /// </summary>
 public static class BffReplayConnections
 {
