@@ -11,7 +11,7 @@ test('the api screen lists operations and sends as each identity', async ({ page
   await page.locator('button.op', { hasText: 'GetProducts' }).click();
   await page.getByLabel('Identity').selectOption('anonymous');
   await page.getByLabel('Correlation id').fill('e2e-list-1');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response .correlation')).toContainText('e2e-list-1');
   await expect(page.locator('.response pre.body')).toContainText('Walnut desk');
@@ -19,15 +19,15 @@ test('the api screen lists operations and sends as each identity', async ({ page
   await page.locator('button.op', { hasText: 'PublishProduct' }).click();
   await expect(page.getByLabel('Body')).toHaveValue(/Walnut desk/);
   await page.getByLabel('Correlation id').fill('');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('401');
 
   await page.getByLabel('Identity').selectOption('user:browser');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('403');
 
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   // run-locally.md: wait for ordering-catalog-events to drain before ordering; the fake queue is empty.
   await expect(page.locator('.response app-drained-indicator')).toContainText('[drained]');
@@ -46,17 +46,17 @@ test('the api screen asks the BFF for an upload and saves an address', async ({ 
   await page.locator('button.op', { hasText: 'IssueProductImageUpload' }).click();
   await expect(page.getByLabel('Body')).toHaveValue(/"contentType": "image\/png"/);
   await page.getByLabel('Identity').selectOption('user:browser');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('403');
 
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response pre.body')).toContainText('/product-images/uploads/');
 
   await page.locator('button.op', { hasText: 'PutSavedAddress' }).click();
   await page.getByLabel('Identity').selectOption('user:browser');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response pre.body')).toContainText('"country": "GB"');
 });
@@ -68,7 +68,7 @@ test('a wrong password is shown as keycloak refusing, not as a platform response
   await page.getByLabel('Custom username').fill('demo');
   await page.getByLabel('Custom password').fill('wrong');
   await page.locator('button.op', { hasText: 'GetProducts' }).click();
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
 
   await expect(page.locator('.response.rejected')).toContainText('Keycloak refused the identity: 401');
   await expect(page.locator('.response.rejected pre.body')).toContainText('invalid_grant');
@@ -93,12 +93,12 @@ test('a call sent straight to the bff port is the bff own 401, then its 404 for 
   await page.locator('button.op', { hasText: 'GetProducts' }).click();
   await page.getByLabel('URL').fill('http://localhost:5200/v1/no-such-path');
   await page.getByLabel('Identity').selectOption('anonymous');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('401');
   await expect(page.locator('.response pre.body')).toContainText('Unauthorized');
 
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('404');
   await expect(page.locator('.response pre.body')).toContainText('Not Found');
 });
@@ -111,7 +111,7 @@ test('trace this call opens the response correlation id on the trace screen', as
   await page.locator('button.op', { hasText: 'GetProducts' }).click();
   await page.getByLabel('Identity').selectOption('anonymous');
   await page.getByLabel('Correlation id').fill('e2e-trace-1');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
 
   await page.locator('button.trace-call').click();
@@ -129,7 +129,7 @@ test("the token clock shows the held token's time left and its grants, which exp
   await page.locator('button.op', { hasText: 'GetStock' }).click();
   await page.getByLabel('Path productId').fill('0199a1b2-0000-7000-8000-00000000000a');
   await page.getByLabel('Identity').selectOption('user:browser');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('403');
 
   const clock = page.locator('.token-clock');
@@ -137,7 +137,7 @@ test("the token clock shows the held token's time left and its grants, which exp
   await expect(clock).toContainText('Grants no permission.');
 
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(clock).toContainText(
     'Grants catalog:write, catalog:admin, orders:write, orders:cancel, inventory:admin, payments:admin, orders:saga-read, orders:list, orders:fulfil, exchange:admin.',
@@ -154,18 +154,18 @@ test('inventory stock and an order payment read as demo, and are refused for bro
   await page.locator('button.op', { hasText: 'GetStock' }).click();
   await page.getByLabel('Path productId').fill('0199a1b2-0000-7000-8000-00000000000a');
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response .body')).toContainText('"available": 10');
 
   await page.getByLabel('Identity').selectOption('user:browser');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('403');
 
   await page.locator('button.op', { hasText: /GetPayment\b/ }).click();
   await page.getByLabel('Path orderId').fill('0199a1b2-0000-7000-8000-000000000002');
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response .body')).toContainText('"status": "Authorised"');
 });
@@ -178,7 +178,7 @@ test("the carrier simulator's request log is Shipping's read, sent direct", asyn
   const carrier = page.locator('section', { has: page.locator('h3', { hasText: /^carrier$/ }) });
   await carrier.locator('button.op', { hasText: 'Requests' }).click();
   await page.getByLabel('Identity').selectOption('anonymous');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response .body')).toContainText('[]');
 });
@@ -189,7 +189,7 @@ test('an Exchange operation is sent through the gateway and says the exchange is
 
   await page.locator('button.op', { hasText: 'GetExchangeStatus' }).click();
   await page.getByLabel('Identity').selectOption('user:demo');
-  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
   await expect(page.locator('.response pre.body')).toContainText('"on": false');
 });
