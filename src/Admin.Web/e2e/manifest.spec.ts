@@ -78,7 +78,7 @@ test('the Scenario screen reads each fixture process by the run order, beside th
   await expect(refund.locator('.process-state')).toContainText('no instance kept');
   await expect(strip.locator('.processes-caveat')).toContainText('StuckProcess');
   // A process read belongs to no step: the run passes whatever the strip says.
-  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(9, { timeout: 20_000 });
+  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(10, { timeout: 20_000 });
 });
 
 // A manifest scenario (adopter manifest design §6.2, §11), run against the fakes as a platform script is: listed after the
