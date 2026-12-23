@@ -206,7 +206,8 @@ test('reset needs the typed confirmation, then runs down -v, up and the readines
     page.getByRole('region', { name: 'Containers' }).getByRole('row', { name: /^commerce-gateway-1 healthy/ }),
   ).toBeVisible();
   await expect(output).toContainText(
-    'ready: gateway, catalog, ordering, bff, inventory, payments, privacy, receipts, exchange, object-store, image-edge, keycloak, grafana',
+    'ready: gateway, catalog, ordering, bff, inventory, payments, privacy, receipts, exchange, ' +
+      'object-store, image-edge, keycloak, grafana',
   );
   await expect(output).toContainText('exited 0');
   // The readiness wait is a checklist of the surfaces, every one answering by the `ready:` line.
