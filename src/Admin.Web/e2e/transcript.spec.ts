@@ -8,8 +8,8 @@ test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 test('the transcript keeps what the operator did, and the copied script carries no secret', async ({ page }) => {
   await page.goto('/scenario');
   await page.getByRole('button', { name: 'Run' }).click();
-  // The deliver script's seven steps, the last three of which wait on the fake order to move.
-  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(7, { timeout: 20_000 });
+  // Every step of the deliver script, whose watches wait on the fake order to move.
+  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(10, { timeout: 20_000 });
 
   await page.goto('/transcript');
   const requests = page.locator('li.entry.request', { hasText: '/api/v1/orders' });
