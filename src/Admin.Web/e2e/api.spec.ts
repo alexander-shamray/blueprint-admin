@@ -191,7 +191,7 @@ test('an Exchange operation is sent through the gateway and says the exchange is
   await page.getByLabel('Identity').selectOption('user:demo');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.locator('.response .status')).toHaveText('200');
-  await expect(page.locator('.response pre.body')).toContainText('ordersWaiting');
+  await expect(page.locator('.response pre.body')).toContainText('"on": false');
 });
 
 // FakeOpenApi: Catalog's recorded document is served until it has a baseline, and from then on it has
