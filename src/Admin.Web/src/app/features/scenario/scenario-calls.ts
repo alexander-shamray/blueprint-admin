@@ -56,8 +56,9 @@ export class ScenarioCalls {
   readonly stopped = new Subject<void>();
 
   /**
-   * True once Cancel was pressed and nothing more is to be sent. It ends the polls and stops the steps; it does not stop
-   * the `restore` step, which undoes a change to the stack and so runs whatever happened.
+   * True once Cancel was pressed and no further step is to be sent. It ends the polls and stops the steps; it does not
+   * stop the `restore` step, which undoes a change to the stack and so runs whatever happened, nor the packing under a
+   * claim already sent (`packOrder`).
    */
   cancelled = false;
 
@@ -130,7 +131,7 @@ export class ScenarioCalls {
     path: Record<string, string> = {},
     readId = false,
   ): Promise<string | null> {
-    // Once cancelled only the cancel still goes out: it undoes an order already placed.
+    // Once cancelled only the cancel is still sent from here: it undoes an order already placed.
     if (this.cancelled && key !== 'cancel') return null;
 
     const correlationId = stepCorrelationId(run, key);
