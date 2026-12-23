@@ -126,7 +126,7 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
   await expect(
     bindings.filter({ has: page.locator('td:first-child', { hasText: /^ordering-catalog-events$/ }) }),
   ).toHaveText(/ordering-catalog-events\s+ordering-catalog-events\s+queue/);
-  await expect(page.locator('table.permissions tbody tr')).toHaveCount(10);
+  await expect(page.locator('table.permissions tbody tr')).toHaveCount(11);
 
   await page.getByRole('article', { name: 'Queues' }).getByRole('button', { name: 'Refresh' }).click();
   await expect(page.locator('table.queues tbody tr')).toHaveCount(35);
