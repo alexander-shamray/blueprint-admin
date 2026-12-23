@@ -507,6 +507,7 @@ describe('the despatch-timeout script', () => {
       'quote',
       'order',
       'confirmed',
+      'pack',
       'flagged',
       'held',
       'mail',
@@ -523,7 +524,9 @@ describe('the despatch-timeout script', () => {
     expect(roleOf('flagged')).toBeNull();
     expect(isWatch('flagged')).toBe(false);
     expect(Object.keys(resolveOperations(view, SCRIPTS['despatch-timeout']).operations!).sort()).toEqual([
+      'claim',
       'order',
+      'pack',
       'publish',
       'quote',
       'read',
@@ -657,7 +660,7 @@ describe('the carrier log scripts', () => {
     for (const [key, code] of Object.entries(codes) as [keyof typeof codes, string][]) {
       expect(SCRIPTS[key].postalCode).toBe(code);
       expect(SCRIPTS[key].carrier!.code).toBe(code);
-      expect(SCRIPTS[key].steps.slice(-4)).toEqual(['confirmed', 'carrier', 'held', 'mail']);
+      expect(SCRIPTS[key].steps.slice(-5)).toEqual(['confirmed', 'pack', 'carrier', 'held', 'mail']);
     }
   });
 
@@ -1252,11 +1255,12 @@ describe('the mail count', () => {
     expect(tallyMail(mail([carried]), ORDER)).toEqual([]);
   });
 
-  it("is asked of the scripts whose order's mail was read live to be the same each run, for the events it raises", () => {
+  it("is asked of the scripts whose order's mail is the same each run, for the events it raises", () => {
     expect(SCRIPTS.deliver.mail).toEqual([
       'order-placed',
       'order-confirmed',
       'shipment-dispatched',
+      'receipt-issued',
       'shipment-delivered',
     ]);
     expect(SCRIPTS.cancel.mail).toEqual(['order-placed', 'order-cancelled']);

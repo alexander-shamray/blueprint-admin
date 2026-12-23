@@ -18,8 +18,8 @@ test('the deliver script orders and reads the order back until it is delivered, 
   await page.getByRole('button', { name: 'Run' }).click();
 
   const steps = page.locator('ol.steps li.step');
-  await expect(steps).toHaveCount(9);
-  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(9, WATCH);
+  await expect(steps).toHaveCount(10);
+  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(10, WATCH);
   // The fake numbers each published product apart, as it does orders, so only the first is the recorded id.
   await expect(steps.nth(0).locator('.detail')).toContainText(/Answered 200 with id [0-9a-f-]{36}\./);
   await expect(steps.nth(1).locator('app-drained-indicator')).toContainText('[drained]');
@@ -31,16 +31,21 @@ test('the deliver script orders and reads the order back until it is delivered, 
   const placed = (await steps.nth(4).locator('.detail').textContent())!.match(/with id ([0-9a-f-]{36})/)![1];
   await expect(steps.nth(5).locator('.request')).toHaveText(`GET http://localhost:5000/bff/v1/orders/${placed}`);
   await expect(steps.nth(5).locator('.detail')).toContainText('The order read shows confirmed at');
-  await expect(steps.nth(7).locator('.detail')).toContainText('The order read shows delivered at');
-  await expect(steps.nth(7).locator('.detail')).toContainText('after it was placed');
+  // The fake is a stack with Ordering's packing step off, so the order was packed as it was confirmed (FakeOrders.Packed).
+  await expect(steps.nth(6).locator('.request')).toHaveText(
+    `POST http://localhost:5000/api/v1/packing/orders/${placed}/packed`,
+  );
+  await expect(steps.nth(6).locator('.detail')).toContainText('Already packed:');
+  await expect(steps.nth(8).locator('.detail')).toContainText('The order read shows delivered at');
+  await expect(steps.nth(8).locator('.detail')).toContainText('after it was placed');
   // The fake sink answers for the run's own order: one message for each event it raised (FakeOrders.Mail), read through the host.
-  await expect(steps.nth(8).locator('.request')).toHaveText('GET /api/mail/messages');
-  await expect(steps.nth(8).locator('.detail')).toContainText(
-    'OrderPlaced (order-placed) ×1, OrderConfirmed (order-confirmed) ×1, ShipmentDispatched (shipment-dispatched) ×1, ShipmentDelivered (shipment-delivered) ×1',
+  await expect(steps.nth(9).locator('.request')).toHaveText('GET /api/mail/messages');
+  await expect(steps.nth(9).locator('.detail')).toContainText(
+    'OrderPlaced (order-placed) ×1, OrderConfirmed (order-confirmed) ×1, ShipmentDispatched (shipment-dispatched) ×1, ReceiptIssued (receipt-issued) ×1, ShipmentDelivered (shipment-delivered) ×1',
   );
 
   // The drain step asks the broker, not the platform's HTTP surface, so it has nothing to trace.
-  await expect(page.locator('a.trace-step')).toHaveCount(7);
+  await expect(page.locator('a.trace-step')).toHaveCount(8);
   await steps.nth(3).locator('a.trace-step').click();
   await expect(page).toHaveURL(/\/trace\/scenario-[0-9a-f]{8}-quote$/);
   await expect(page.locator('p.summary')).toContainText('-quote');
@@ -62,8 +67,8 @@ test('a doubled message is shown as two and fails the mail step', async ({ page 
 
   const steps = page.locator('ol.steps li.step');
   await expect(steps.locator('.state', { hasText: '[failed]' })).toHaveCount(1, WATCH);
-  await expect(steps.nth(8).locator('.state')).toHaveText('[failed]');
-  await expect(steps.nth(8).locator('.detail')).toContainText(
+  await expect(steps.nth(9).locator('.state')).toHaveText('[failed]');
+  await expect(steps.nth(9).locator('.detail')).toContainText(
     'A message was sent more than once: OrderConfirmed (order-confirmed) sent 2 times.',
   );
 });
@@ -132,10 +137,10 @@ test('the in-transit script orders to SIM-TRANSIT and reads the order back despa
   await page.getByRole('button', { name: 'Run' }).click();
 
   const steps = page.locator('ol.steps li.step');
-  await expect(steps).toHaveCount(7);
-  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(7, WATCH);
+  await expect(steps).toHaveCount(8);
+  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(8, WATCH);
   await expect(steps.nth(4).locator('.detail')).toContainText('to the delivery postal code SIM-TRANSIT');
-  await expect(steps.nth(6).locator('.detail')).toContainText('The order read shows dispatched at');
+  await expect(steps.nth(7).locator('.detail')).toContainText('The order read shows dispatched at');
 });
 
 // The saga strip beside the steps (spec §5.13): the order's state as the BFF last read it, the time each transition took
@@ -183,7 +188,7 @@ test('the saga strip shows a saga still awaiting stock beside a delivered order 
   await expect(differs).toContainText('[disagree]');
   await expect(differs).toContainText("a pair the backend's table does not allow");
   // A disagreement is shown, never a reason to stop the run: every step still passed.
-  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(9, WATCH);
+  await expect(page.locator('ol.steps li.step .state', { hasText: '[ok]' })).toHaveCount(10, WATCH);
 });
 
 test('the saga strip shows a saga that stops at despatched as despatched, with no delivery it never read', async ({
@@ -269,13 +274,13 @@ test('a run goes on while another page is open, the shell says so, and it finish
 
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Logs' }).click();
   await expect(page).toHaveURL(/\/logs$/);
-  const indicator = page.locator('.running-work a', { hasText: /^Scenario: step \d+\/9 running$/ });
+  const indicator = page.locator('.running-work a', { hasText: /^Scenario: step \d+\/10 running$/ });
   await expect(indicator).toBeVisible();
 
   await indicator.click();
   await expect(page).toHaveURL(/\/scenario$/);
   const steps = page.locator('ol.steps li.step');
-  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(9, WATCH);
+  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(10, WATCH);
   await expect(page.locator('.running-work a')).toHaveCount(0);
 
   const [download] = await Promise.all([
@@ -294,11 +299,11 @@ test('the already-shipped script is refused 422 order.already_shipped and reads 
   await page.getByRole('button', { name: 'Run' }).click();
 
   const steps = page.locator('ol.steps li.step');
-  await expect(steps).toHaveCount(9);
-  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(9, WATCH);
-  await expect(steps.nth(7).locator('.status')).toHaveText('422');
-  await expect(steps.nth(7).locator('.detail')).toContainText('order.already_shipped');
-  await expect(steps.nth(8).locator('.detail')).toContainText('The order read shows unchanged at');
+  await expect(steps).toHaveCount(10);
+  await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(10, WATCH);
+  await expect(steps.nth(8).locator('.status')).toHaveText('422');
+  await expect(steps.nth(8).locator('.detail')).toContainText('order.already_shipped');
+  await expect(steps.nth(9).locator('.detail')).toContainText('The order read shows unchanged at');
 });
 
 // The four carrier outcomes the order read cannot tell apart are read from the simulator's own request log
@@ -317,14 +322,14 @@ for (const [script, code, saw] of [
     await page.getByRole('button', { name: 'Run' }).click();
 
     const steps = page.locator('ol.steps li.step');
-    await expect(steps).toHaveCount(9);
-    await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(9, { timeout: 60_000 });
+    await expect(steps).toHaveCount(10);
+    await expect(steps.locator('.state', { hasText: '[ok]' })).toHaveCount(10, { timeout: 60_000 });
     await expect(steps.nth(4).locator('.detail')).toContainText(`to the delivery postal code ${code}`);
-    await expect(steps.nth(6).locator('.request')).toHaveText('POST http://localhost:5191/__admin/requests/find');
-    await expect(steps.nth(6).locator('.detail')).toContainText(saw);
-    await expect(steps.nth(7).locator('.detail')).toContainText('The order read shows held at');
+    await expect(steps.nth(7).locator('.request')).toHaveText('POST http://localhost:5191/__admin/requests/find');
+    await expect(steps.nth(7).locator('.detail')).toContainText(saw);
+    await expect(steps.nth(8).locator('.detail')).toContainText('The order read shows held at');
     // Confirmed and never despatched, whatever the carrier did (read live, #235).
-    await expect(steps.nth(8).locator('.detail')).toContainText(
+    await expect(steps.nth(9).locator('.detail')).toContainText(
       'OrderPlaced (order-placed) ×1, OrderConfirmed (order-confirmed) ×1',
     );
   });
@@ -379,12 +384,12 @@ test('the despatch-timeout script reads the review Ordering raised, finds the or
   await page.getByRole('button', { name: 'Run' }).click();
 
   const list = page.locator('ol.steps li.step');
-  await expect(list).toHaveCount(11);
-  await expect(list.locator('.state', { hasText: '[ok]' })).toHaveCount(11, { timeout: 60_000 });
-  await expect(list.nth(7).locator('.request')).toHaveText(/^GET \/api\/review\/[0-9a-f-]{36}$/);
-  await expect(list.nth(7).locator('.detail')).toContainText('flagged for review: not_despatched');
-  await expect(list.nth(8).locator('.detail')).toContainText('The order read shows held at');
-  await expect(list.nth(9).locator('.detail')).toContainText(
+  await expect(list).toHaveCount(12);
+  await expect(list.locator('.state', { hasText: '[ok]' })).toHaveCount(12, { timeout: 60_000 });
+  await expect(list.nth(8).locator('.request')).toHaveText(/^GET \/api\/review\/[0-9a-f-]{36}$/);
+  await expect(list.nth(8).locator('.detail')).toContainText('flagged for review: not_despatched');
+  await expect(list.nth(9).locator('.detail')).toContainText('The order read shows held at');
+  await expect(list.nth(10).locator('.detail')).toContainText(
     'OrderPlaced (order-placed) ×1, OrderConfirmed (order-confirmed) ×1',
   );
   await expect(list.last().locator('.detail')).toHaveText('The stack is as the run found it.');
@@ -449,7 +454,7 @@ test('a user without the permissions stops the run at the publish', async ({ pag
   const steps = page.locator('ol.steps li.step');
   await expect(steps.nth(0).locator('.state')).toHaveText('[failed]');
   await expect(steps.nth(0).locator('.status')).toHaveText('403');
-  await expect(steps.locator('.state', { hasText: '[not run]' })).toHaveCount(8);
+  await expect(steps.locator('.state', { hasText: '[not run]' })).toHaveCount(9);
 });
 
 // The fake store and edge (src/Admin.Host/Fakes/FakeObjectStore.cs) follow the platform's rules: the BFF signs a PUT, the
