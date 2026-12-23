@@ -6,8 +6,8 @@ namespace Admin.Host.Fakes;
 
 /// <summary>
 /// Erasure requests shaped as blueprint-backend's <c>ErasureRequestView</c>, written by hand since they have to move:
-/// a few holders answer on the first read and the rest on the next (ADR-092). <see cref="OverdueSubject"/> reads
-/// <c>Overdue</c> until a reissue; an open subject asked again returns its request.
+/// a few holders answer on the first read and the rest on the next. <see cref="OverdueSubject"/> reads
+/// <c>Overdue</c> until a reissue; an open subject asked again returns its request (ADR-092).
 /// </summary>
 public sealed class FakeErasures(TimeProvider time)
 {
