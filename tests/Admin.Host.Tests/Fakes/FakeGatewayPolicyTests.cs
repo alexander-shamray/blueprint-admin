@@ -275,7 +275,8 @@ public sealed class FakeGatewayPolicyTests
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"a\nb"}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":0,"currency":"eur","reason":""}""", "Currency,Reason")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[null]}""", "Lines")]
-    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}},{{Line}}]}""", "Lines")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}},{{Line}}]}""",
+        "Lines")]
     [InlineData($$"""{{{RefundId}},"amount":12.49,"currency":"EUR","reason":"x","lines":[{{Line}}]}""", "Lines")]
     public async Task A_refund_the_validator_refuses_is_a_400_naming_each_member(string body, string members)
     {

@@ -5,18 +5,10 @@ using Admin.Host.Privacy;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// The erasure requests FakePlatform has raised, each answered by its holders as the real ones answer: a few on the
-/// first read, the rest on the next. Written by hand rather than recorded, because a recording holds one instant of a
-/// request and these have to move. The bodies are blueprint-backend's <c>ErasureRequestView</c> and <c>HolderAnswer</c>
-/// (<c>src/Services/Privacy/Privacy.Application/ErasureRequests/GetErasureRequest/ErasureRequestView.cs</c>); the
-/// cadence is the fake's own.
+/// FakePlatform's erasure requests, shaped as <c>ErasureRequestView</c> and written by hand, since they have to move:
+/// a few holders answer on the first read and the rest on the next (ADR-092). <see cref="OverdueSubject"/> reads
+/// <c>Overdue</c> until a reissue; an open subject asked again returns its request.
 /// </summary>
-/// <remarks>
-/// The subject <see cref="OverdueSubject"/> is the one that never finishes by itself: the holders after those that
-/// answer first stay silent, the request reads <c>Overdue</c>, and only a reissue makes them answer, as a runbook's reissue does once the
-/// holder is back. Every other subject closes on its second read. Asking again for a subject whose request is open
-/// returns that request (<c>RaiseErasureRequestCommand</c>, ADR-092).
-/// </remarks>
 public sealed class FakeErasures(TimeProvider time)
 {
     /// <summary>The subject whose request goes overdue, so the Erasure screen has a row to reissue.</summary>

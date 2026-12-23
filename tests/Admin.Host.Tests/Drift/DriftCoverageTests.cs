@@ -75,7 +75,7 @@ public sealed class DriftCoverageTests
         ["src/Admin.Host/Admin.Host.csproj"] = "says where the assistant's packages come from; it pins nothing",
         ["src/Admin.Host/appsettings.json"] = "names the sibling clone's default directory, validated at start",
         ["src/Admin.Host/Fakes/fixtures/compose-ps.jsonl"] =
-            "a docker compose ps that FixtureRecordings re-records; the receipts and exchange rows are hand-written until then",
+            "a docker compose ps that FixtureRecordings re-records; receipts and exchange rows are by hand till then",
         ["src/Admin.Host/Api/OpenApiReader.cs"] = "names where a document's example comes from, and reads the documents live",
         ["src/Admin.Web/src/app/features/scenario/scenario-waits.ts"] =
             "says a product-specific signal would be a backend change",
