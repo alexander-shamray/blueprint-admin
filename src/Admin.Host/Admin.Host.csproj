@@ -22,6 +22,7 @@
     <EmbeddedResource Include="Fakes\fixtures\openapi-payments.json" LogicalName="openapi-payments.json" />
     <EmbeddedResource Include="Fakes\fixtures\openapi-privacy.json" LogicalName="openapi-privacy.json" />
     <EmbeddedResource Include="Fakes\fixtures\openapi-receipts.json" LogicalName="openapi-receipts.json" />
+    <EmbeddedResource Include="Fakes\fixtures\openapi-exchange.json" LogicalName="openapi-exchange.json" />
     <EmbeddedResource Include="Fakes\fixtures\rabbitmq-queues.json" LogicalName="rabbitmq-queues.json" />
     <EmbeddedResource Include="Fakes\fixtures\rabbitmq-exchanges.json" LogicalName="rabbitmq-exchanges.json" />
     <EmbeddedResource Include="Fakes\fixtures\rabbitmq-bindings.json" LogicalName="rabbitmq-bindings.json" />

@@ -100,6 +100,7 @@ public sealed class Ipv4FirstConnectTests
             PaymentsUrl = url,
             PrivacyUrl = url,
             ReceiptsUrl = url,
+            ExchangeUrl = url,
             ObjectStoreUrl = url,
             ImageEdgeUrl = url,
             KeycloakUrl = url,

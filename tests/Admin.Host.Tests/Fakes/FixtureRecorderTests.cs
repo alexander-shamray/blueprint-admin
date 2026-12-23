@@ -227,8 +227,9 @@ public sealed class FixtureRecorderTests : IDisposable
         Recorded("openapi-payments.json").ShouldContain(Options.PaymentsUrl + "/openapi/v1.json");
         Recorded("openapi-privacy.json").ShouldContain(Options.PrivacyUrl + "/openapi/v1.json");
         Recorded("openapi-receipts.json").ShouldContain(Options.ReceiptsUrl + "/openapi/v1.json");
+        Recorded("openapi-exchange.json").ShouldContain(Options.ExchangeUrl + "/openapi/v1.json");
         Recorded("grafana-datasources.json").ShouldContain(Options.GrafanaUrl + "/api/datasources");
-        Directory.EnumerateFiles(Fixtures).Count().ShouldBe(7, "the token answer is never a fixture");
+        Directory.EnumerateFiles(Fixtures).Count().ShouldBe(8, "the token answer is never a fixture");
     }
 
     /// <summary>The seams are Program.cs's: deleting either would leave a recording run that records nothing.</summary>

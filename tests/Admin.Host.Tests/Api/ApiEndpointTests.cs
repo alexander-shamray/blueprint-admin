@@ -61,9 +61,11 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
             "inventory:ReinstateReservation", "payments:ReceivePaymentNotification", "payments:GetPayment",
             "payments:RefundPayment", "payments:GetPaymentAction",
             "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
+            "exchange:GetExchangeStatus", "exchange:GetRefusals", "exchange:RequestFullExchange",
+            "exchange:GetRefusedDocuments", "exchange:ResendDocument", "exchange:CloseDocument",
             "bff:Quote", "bff:ListOrders", "bff:GetOrder", "bff:IssueProductImageUpload", "bff:GetSavedAddress", "bff:PutSavedAddress",
             "edge:GetProductImage", "health:gateway", "health:catalog", "health:ordering", "health:bff", "health:inventory",
-            "health:payments", "health:privacy", "health:receipts",
+            "health:payments", "health:privacy", "health:receipts", "health:exchange",
             "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
         ]);
         JsonElement publish = view.GetProperty("operations")[0];
@@ -79,7 +81,7 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement view = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
-        view.GetProperty("operations").GetArrayLength().ShouldBe(42);
+        view.GetProperty("operations").GetArrayLength().ShouldBe(49);
     }
 
     [Fact]
