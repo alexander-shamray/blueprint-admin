@@ -16,6 +16,7 @@ internal static class ReplayRecordings
         Ordering: none of ADR-051's events sent from its outbox window.
         Payments: none of ADR-051's events sent from its outbox window.
         Shipping: none of ADR-051's events sent from its outbox window.
+        Receipts: none of ADR-051's events sent from its outbox window.
         Skipped 24 event(s) the BFF's inbox had handled.
         Sent 0 event(s) to {Named}.
         """;
@@ -27,6 +28,7 @@ internal static class ReplayRecordings
         Ordering: none of ADR-051's events sent from its outbox window.
         Payments: none of ADR-051's events sent from its outbox window.
         Shipping: none of ADR-051's events sent from its outbox window.
+        Receipts: none of ADR-051's events sent from its outbox window.
           Common.Contracts.Catalog.V1.ProductPublished: 24
         Sent 24 event(s) to {Named}.
         """;

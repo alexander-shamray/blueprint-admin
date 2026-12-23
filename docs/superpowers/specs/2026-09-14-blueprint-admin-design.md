@@ -85,7 +85,7 @@ asks of a platform fact.
 | Backend logs | `... logs -f [service...]`, backend |
 | Broker inspection | `... exec rabbitmq rabbitmqctl list_queues name messages --formatter json` and the `list_exchanges name type`, `list_bindings source_name source_kind destination_name destination_kind routing_key`, `list_permissions` forms, backend |
 | Stop and start the BFF | `... stop web-bff` and `... start web-bff`, backend; only around a projection rebuild |
-| Repair the BFF projection | `dotnet run --project tools/bff-replay`, backend, with the six connections `run-locally.md` sets as `$env:` lines |
+| Repair the BFF projection | `dotnet run --project tools/bff-replay`, backend, with the connections `run-locally.md` sets as `$env:` lines |
 | Rebuild the BFF projection | `dotnet run --project tools/bff-replay -- --reset`, backend, between the stop and the start above. Deletes the projection |
 | Give the dead-letter operator a password, and take it away | `<password> \| ... exec -T rabbitmq rabbitmqctl change_password dead-letter-operator`, the password on stdin, and `... clear_password dead-letter-operator`, backend; around every dead-letter run, with a password minted for that run, and the clear once more at each host start |
 | Read a parked queue | `py -3.12 tools/dead-letters/dead_letters.py inspect <queue> --limit 20 --json`, backend, with the password in `DEAD_LETTERS_PASSWORD` |
@@ -752,7 +752,7 @@ finish keeps it too. At the next host start a journal still there runs
 tried again every 30 seconds while another job holds the gate, and is deleted
 once that start has run; `start` leaves a running BFF as it is, and a start
 that fails says an Up starts it. FakePlatform's journal is the host's own, as
-the lease's is. The six connections the tool reads are handed to the child as
+the lease's is. The connections the tool reads are handed to the child as
 environment variables (`ProcessSpec.Environment`, never part of the command
 line), built from `AdminOptions` and held by the drift gate to the Compose
 model and to `run-locally.md`; the transcript prints them scrubbed. A run ends
