@@ -3,10 +3,9 @@ using Admin.Host.Config;
 namespace Admin.Host.Broker;
 
 /// <summary>
-/// The connections <c>tools/bff-replay</c> reads from its environment, as run-locally.md sets them against the
-/// local Compose stack. The key names are copied from the tool (<c>ReplaySettings</c> and <c>Publisher</c> in
-/// blueprint-backend), the databases and the BFF's broker account from <c>deploy/compose/services/</c>, and the
-/// drift gate reads all of them (tests/Admin.Host.Tests/Drift/ReplayDriftTests.cs).
+/// The connections <c>tools/bff-replay</c> reads from its environment, as run-locally.md sets them against the local
+/// Compose stack. The key names are copied from the tool (<c>ReplaySettings</c>, <c>Publisher</c>), the databases and
+/// the BFF's broker account from <c>deploy/compose/services/</c>, and tests/Admin.Host.Tests/Drift reads all of them.
 /// </summary>
 public static class BffReplayConnections
 {
