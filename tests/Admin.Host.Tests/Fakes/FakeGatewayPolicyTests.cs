@@ -247,6 +247,7 @@ public sealed class FakeGatewayPolicyTests
     [InlineData($$"""{{{RefundId}},"amount":1.125,"currency":"KWD","reason":"x"}""")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":null}""")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}}]}""")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","sequence":1}""")]
     public async Task A_refund_the_validator_passes_is_refused_as_nothing_is_captured(string body)
     {
         (HttpStatusCode status, JsonElement problem) = await Refund(body);
@@ -262,6 +263,7 @@ public sealed class FakeGatewayPolicyTests
     [InlineData(
         """{"refundId":"00000000-0000-0000-0000-000000000000","amount":12.50,"currency":"EUR","reason":"x"}""",
         "RefundId")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","sequence":-1}""", "Sequence")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"eur","reason":"x"}""", "Currency")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EURO","reason":"x"}""", "Currency")]
     [InlineData($$"""{{{RefundId}},"amount":0,"currency":"EUR","reason":"x"}""", "Amount")]

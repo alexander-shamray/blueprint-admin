@@ -92,4 +92,6 @@
 ,{"name":"Common.Contracts.Receipts.V1:ReceiptIssued","type":"fanout"}
 ,{"name":"Common.Contracts.Ordering.V2:RegularPurchasesRunningOut","type":"fanout"}
 ,{"name":"exchange-events","type":"fanout"}
+,{"name":"payments-amendment-events","type":"fanout"}
+,{"name":"Common.Contracts.Payments.V1:AuthoriseSupplementaryPayment","type":"fanout"}
 ]

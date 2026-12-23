@@ -19,6 +19,9 @@ internal static class FakeRefunds
         "Lines are an order's, each once with a quantity, and come to no more than the refund.";
     internal const string ReasonMessage = "A reason is a short printable code.";
 
+    /// <summary>FluentValidation's own words, the validator's <c>Sequence</c> rule naming none.</summary>
+    internal const string SequenceMessage = "'Sequence' must be greater than or equal to '0'.";
+
     /// <summary><c>OrderLimits.MaxLines</c>.</summary>
     internal const int MaxLines = 100;
 
@@ -102,6 +105,11 @@ internal static class FakeRefunds
         if (refund.RefundId == Guid.Empty)
         {
             errors["RefundId"] = ["'Refund Id' must not be empty."];
+        }
+
+        if (refund.Sequence < 0)
+        {
+            errors["Sequence"] = [SequenceMessage];
         }
 
         // The amount and the lines are judged only once the currency holds, whose minor units they are stated in.
@@ -208,7 +216,12 @@ internal static class FakeRefunds
 
     /// <summary><c>RefundPaymentRequest</c>.</summary>
     private sealed record Body(
-        Guid RefundId, decimal Amount, string? Currency, string? Reason, IReadOnlyList<Line?>? Lines = null);
+        Guid RefundId,
+        decimal Amount,
+        string? Currency,
+        string? Reason,
+        IReadOnlyList<Line?>? Lines = null,
+        int Sequence = 0);
 
     /// <summary><c>RefundLine</c>.</summary>
     private sealed record Line(Guid LineId, decimal Quantity, decimal Amount);

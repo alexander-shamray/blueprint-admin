@@ -182,4 +182,9 @@
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderPacked","source_kind":"exchange","destination_name":"exchange-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V1:OrderCancelled","source_kind":"exchange","destination_name":"exchange-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Shipping.V1:ShipmentDelivered","source_kind":"exchange","destination_name":"exchange-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"","source_kind":"exchange","destination_name":"payments-amendment-events","destination_kind":"queue","routing_key":"payments-amendment-events"}
+,{"source_name":"payments-amendment-events","source_kind":"exchange","destination_name":"payments-amendment-events","destination_kind":"queue","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmendmentAccepted","source_kind":"exchange","destination_name":"payments-amendment-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Ordering.V2:OrderAmendmentClosed","source_kind":"exchange","destination_name":"payments-amendment-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Payments.V1:AuthoriseSupplementaryPayment","source_kind":"exchange","destination_name":"payments-commands","destination_kind":"exchange","routing_key":""}
 ]
