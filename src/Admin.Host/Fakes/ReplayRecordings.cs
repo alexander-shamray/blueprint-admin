@@ -2,8 +2,8 @@ namespace Admin.Host.Fakes;
 
 /// <summary>
 /// What the rebuild's commands printed on this workstation on 2026-10-15, with no order placed, for
-/// <see cref="FakePlatformScripts"/> to replay. The lines naming the queues are not recorded: they are written as
-/// the tool at the backend pin words them.
+/// <see cref="FakePlatformScripts"/> to replay. Lines naming the queues, or a publisher that sent nothing, are not
+/// recorded: they are written as the tool at the backend pin words them.
 /// </summary>
 internal static class ReplayRecordings
 {
