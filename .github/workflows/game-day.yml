@@ -103,8 +103,8 @@ jobs:
         run: npm ci
         working-directory: .clones/blueprint-frontend
 
-      # No registry serves the backend's own images, so they are built before
-      # `up`, by its helper, from the public layers its main publishes. A refusing
+      # No registry serves the names the model gives the backend's own images, so
+      # its helper builds them before `up`, from the layers main publishes. A refusing
       # Maven Central costs nothing while the pin's Keycloak build matches main's;
       # a layer that differs is built cold.
       - name: Build the backend's images from its layer cache
