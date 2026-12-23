@@ -42,4 +42,6 @@ export const COMPOSE_SERVICES = [
   'receipts-migrator',
   'receipt-simulator',
   'receipts-api',
+  'exchange-migrator',
+  'exchange-api',
 ];

@@ -15,7 +15,15 @@ internal static class FakeRefunds
     internal const string NothingCapturedDetail = "The order has no captured payment to refund.";
     internal const string CurrencyMessage = "A currency is three upper-case letters.";
     internal const string AmountMessage = "An amount is above nothing and whole in its currency's minor units.";
+    internal const string LinesMessage =
+        "Lines are an order's, each once with a quantity, and come to no more than the refund.";
     internal const string ReasonMessage = "A reason is a short printable code.";
+
+    /// <summary><c>OrderLimits.MaxLines</c>.</summary>
+    internal const int MaxLines = 100;
+
+    /// <summary><c>UnitsOfMeasure.MaxDecimalPlaces</c>, the finest quantity a line holds.</summary>
+    internal const int MaxQuantityPlaces = 3;
 
     /// <summary>What <c>BadHttpRequestExceptionHandler</c> answers for a body the endpoint cannot bind.</summary>
     internal const string UnreadableCode = "request.unreadable";
@@ -96,14 +104,22 @@ internal static class FakeRefunds
             errors["RefundId"] = ["'Refund Id' must not be empty."];
         }
 
-        // The amount is judged only once the currency holds, whose minor units it is stated in.
+        // The amount and the lines are judged only once the currency holds, whose minor units they are stated in.
         if (refund.Currency is not { Length: 3 } currency || !currency.All(char.IsAsciiLetterUpper))
         {
             errors["Currency"] = [CurrencyMessage];
         }
-        else if (!IsAmount(refund.Amount, currency))
+        else
         {
-            errors["Amount"] = [AmountMessage];
+            if (!IsAmount(refund.Amount, currency))
+            {
+                errors["Amount"] = [AmountMessage];
+            }
+
+            if (!AreLines(refund.Lines, refund.Amount, currency))
+            {
+                errors["Lines"] = [LinesMessage];
+            }
         }
 
         if (!IsReason(refund.Reason))
@@ -121,6 +137,11 @@ internal static class FakeRefunds
             return false;
         }
 
+        return IsInMinorUnits(amount, currency);
+    }
+
+    private static bool IsInMinorUnits(decimal amount, string currency)
+    {
         decimal minor = amount;
 
         for (int place = MinorUnitsOf(currency); place > 0; place--)
@@ -130,6 +151,22 @@ internal static class FakeRefunds
 
         return minor == decimal.Truncate(minor) && minor <= long.MaxValue;
     }
+
+    /// <summary><c>RefundPaymentRules.AreLines</c>: none, or each line named once and together within the refund.</summary>
+    private static bool AreLines(IReadOnlyList<Line?>? lines, decimal amount, string currency) =>
+        lines is null ||
+        (lines.Count <= MaxLines &&
+            lines.All(l => IsLine(l, currency)) &&
+            lines.Select(l => l!.LineId).Distinct().Count() == lines.Count &&
+            lines.Sum(l => l!.Amount) <= amount);
+
+    private static bool IsLine(Line? line, string currency) =>
+        line is not null &&
+        line.LineId != Guid.Empty &&
+        line.Quantity is > 0m and < AmountCeiling &&
+        decimal.Round(line.Quantity, MaxQuantityPlaces) == line.Quantity &&
+        line.Amount is >= 0m and < AmountCeiling &&
+        IsInMinorUnits(line.Amount, currency);
 
     private static int MinorUnitsOf(string currency)
     {
@@ -170,5 +207,9 @@ internal static class FakeRefunds
     }
 
     /// <summary><c>RefundPaymentRequest</c>.</summary>
-    private sealed record Body(Guid RefundId, decimal Amount, string? Currency, string? Reason);
+    private sealed record Body(
+        Guid RefundId, decimal Amount, string? Currency, string? Reason, IReadOnlyList<Line?>? Lines = null);
+
+    /// <summary><c>RefundLine</c>.</summary>
+    private sealed record Line(Guid LineId, decimal Quantity, decimal Amount);
 }

@@ -34,6 +34,8 @@ public static class GatewayRoutes
         (null, "/api/v1/packing/", "orders:fulfil"),
         (null, "/api/v1/inventory/", "inventory:admin"),
         ("GET", "/api/v1/payments/", "payments:admin"),
+        ("GET", "/api/v1/receipts/{orderId}", "authenticated"),
+        (null, "/api/v1/exchange/", "exchange:admin"),
         (null, "/api/v1/privacy/", "privacy:erase"),
         (null, "/bff/v1/", "authenticated"),
     ];

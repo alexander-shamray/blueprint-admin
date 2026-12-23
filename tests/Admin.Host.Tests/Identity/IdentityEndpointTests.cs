@@ -34,7 +34,7 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
         permission.EnumerateArray().Select(p => p.GetString()).ShouldBe(
         [
             "catalog:write", "catalog:admin", "orders:write", "orders:cancel", "inventory:admin", "payments:admin",
-            "orders:saga-read", "orders:list", "orders:fulfil"
+            "orders:saga-read", "orders:list", "orders:fulfil", "exchange:admin"
         ]);
     }
 

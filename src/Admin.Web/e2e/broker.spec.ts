@@ -14,7 +14,7 @@ test('the projection panel states its limits, then runs a repair and a confirmed
 
   await expect(panel.locator('ul.limits li')).toHaveCount(4);
   await expect(panel.locator('ul.limits')).toContainText('A replay reaches back one outbox window and no further');
-  for (const queue of ['bff-order-events', 'bff-packing-events', 'bff-amendment-events']) {
+  for (const queue of ['bff-order-events', 'bff-packing-events', 'bff-amendment-events', 'bff-receipt-events']) {
     await expect(panel.locator('.depth')).toContainText(`[drained] ${queue} is empty.`);
   }
 
@@ -22,7 +22,7 @@ test('the projection panel states its limits, then runs a repair and a confirmed
   const log = panel.getByRole('log', { name: 'Job output' });
   await expect(log).toContainText('Skipped 24 event(s) the BFF');
   await expect(log).toContainText(
-    'bff-order-events, bff-packing-events, bff-amendment-events: 0 messages (drained). Trust the projection now.',
+    'bff-order-events, bff-packing-events, bff-amendment-events, bff-receipt-events: 0 messages (drained). Trust the projection now.',
   );
   await expect(log).toContainText('exited 0');
   await expect(log).not.toContainText('web-bff');
@@ -34,7 +34,7 @@ test('the projection panel states its limits, then runs a repair and a confirmed
   await rebuild.click();
 
   await expect(log).toContainText(
-    'Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events.',
+    'Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events and bff-receipt-events.',
   );
   await expect(log).toContainText('exited 0');
   const text = (await log.textContent()) ?? '';
@@ -97,7 +97,7 @@ test('an error queue opens into its message, dry-runs a replay, then replays it 
 test('the broker screen lists queues, exchanges, bindings and permissions', async ({ page }) => {
   await page.goto('/broker');
 
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(29);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(35);
   await expect(page.locator('table.queues tbody tr.error-queue')).toHaveCount(1);
   await expect(page.locator('table.queues tbody tr.error-queue')).toContainText(
     '[error] ordering-catalog-events_error',
@@ -114,12 +114,12 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
     /\/docs\/runbooks\/error-queue\.md$/,
   );
   await expect(page.locator('app-drained-indicator')).toContainText('[drained] ordering-catalog-events');
-  await expect(page.locator('table.exchanges tbody tr')).toHaveCount(84);
+  await expect(page.locator('table.exchanges tbody tr')).toHaveCount(93);
   await expect(page.locator('table.exchanges tbody tr', { hasText: 'ordering-fulfilment-saga_delay' })).toContainText(
     'x-delayed-message',
   );
   const bindings = page.locator('table.bindings tbody tr');
-  await expect(bindings).toHaveCount(162);
+  await expect(bindings).toHaveCount(183);
   await expect(bindings.filter({ hasText: 'Common.Contracts.Catalog.V1:PriceChanged' })).toHaveText(
     /Common\.Contracts\.Catalog\.V1:PriceChanged\s+ordering-catalog-events\s+exchange/,
   );
@@ -129,7 +129,7 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
   await expect(page.locator('table.permissions tbody tr')).toHaveCount(10);
 
   await page.getByRole('article', { name: 'Queues' }).getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(29);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(35);
 
   // Auto-refresh is each widget's own, off until switched on in its settings: here the Permissions widget's.
   const reread = page.waitForRequest('**/api/broker/permissions');

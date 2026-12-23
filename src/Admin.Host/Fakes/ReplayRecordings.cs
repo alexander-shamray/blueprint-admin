@@ -7,7 +7,7 @@ namespace Admin.Host.Fakes;
 /// </summary>
 internal static class ReplayRecordings
 {
-    private const string Named = "bff-order-events and bff-packing-events and bff-amendment-events";
+    private const string Named = "bff-order-events and bff-packing-events and bff-amendment-events and bff-receipt-events";
 
     /// <summary><c>dotnet run --project tools/bff-replay</c>: every row in the window was already in the BFF's inbox.</summary>
     public const string Repair = $"""

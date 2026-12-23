@@ -61,19 +61,19 @@ public sealed class FakeErasuresTests
     }
 
     [Fact]
-    public async Task A_subject_that_answers_reads_open_with_three_holders_then_closed_with_all_five()
+    public async Task A_subject_that_answers_reads_open_with_three_holders_then_closed_with_all_six()
     {
         Guid id = await RaiseAsync(Guid.NewGuid());
 
         JsonElement first = await ReadAsync(id);
         first.GetProperty("status").GetString().ShouldBe("Open");
         Names(first.GetProperty("answers")).ShouldBe(["ordering", "payments", "shipping"]);
-        Names(first.GetProperty("missing")).ShouldBe(["notifications", "bff"]);
+        Names(first.GetProperty("missing")).ShouldBe(["notifications", "bff", "receipts"]);
         first.GetProperty("closedAt").ValueKind.ShouldBe(JsonValueKind.Null);
 
         JsonElement second = await ReadAsync(id);
         second.GetProperty("status").GetString().ShouldBe("Closed");
-        Names(second.GetProperty("answers")).ShouldBe(["ordering", "payments", "shipping", "notifications", "bff"]);
+        Names(second.GetProperty("answers")).ShouldBe(["ordering", "payments", "shipping", "notifications", "bff", "receipts"]);
         second.GetProperty("missing").GetArrayLength().ShouldBe(0);
         second.GetProperty("requestId").GetGuid().ShouldBe(id);
     }
@@ -99,7 +99,7 @@ public sealed class FakeErasuresTests
         await ReadAsync(id);
         JsonElement stuck = await ReadAsync(id);
         stuck.GetProperty("status").GetString().ShouldBe("Overdue");
-        Names(stuck.GetProperty("missing")).ShouldBe(["notifications", "bff"]);
+        Names(stuck.GetProperty("missing")).ShouldBe(["notifications", "bff", "receipts"]);
         stuck.GetProperty("reissues").GetInt32().ShouldBe(0);
 
         using HttpResponseMessage reissued = Call("POST", $"{Routes}/{id}/reissue", $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
