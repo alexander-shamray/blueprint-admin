@@ -116,7 +116,7 @@ rather than running it.
 | Inventory API | `http://localhost:5103` | `/openapi/v1.json` (token required); `/health/ready` |
 | Payments API | `http://localhost:5104` | `/openapi/v1.json` (token required); `/health/ready` |
 | Privacy API | `http://localhost:5105` | `/openapi/v1.json` (token required); `/health/ready`; its erasure requests are reached through the gateway (§2.3) |
-| Receipts API | `http://localhost:5110` | `/openapi/v1.json` (token required); `/health/ready`; it maps no endpoint of its own and has no gateway route |
+| Receipts API | `http://localhost:5110` | `/openapi/v1.json` (token required); `/health/ready`; a receipt is read through the gateway (§2.3) |
 | Payment simulator | `http://localhost:5190` | `/__admin/requests`, what Payments asked the provider; a decline is caused by the order's amount |
 | Carrier simulator | `http://localhost:5191` | `/__admin/requests`, what Shipping asked the carrier; Shipping is a worker with no API, so this is its only by-hand view |
 | Mail sink | `http://localhost:8025` | Mailpit's API, `GET` alone: the message list, one message's headers and the message itself (§5.12); not a surface of the proxy (§8) |
@@ -146,8 +146,8 @@ it, and the gateway forwards nothing to it.
 The gateway strips `/api` or `/bff` before forwarding. Catalog, Ordering,
 Inventory, Payments, Privacy and Receipts publish OpenAPI; the gateway and BFF do
 not. The console's operation tree is therefore five of those documents rebased
-onto the gateway prefix and Receipts's, which lists no operation yet and whose
-operations, having no gateway route, go to its own URL, plus a curated list for the BFF's
+onto the gateway prefix and Receipts's, whose recorded document lists no
+operation yet, plus a curated list for the BFF's
 `POST /bff/v1/checkout/quote` and its buyer order reads
 (`GET /bff/v1/orders`, `GET /bff/v1/orders/{id}`), its product-image upload
 (`POST /bff/v1/product-images`) and saved address (`GET` and `PUT
@@ -159,7 +159,7 @@ free-form request form for anything else.
 
 | User | Password | Holds |
 |---|---|---|
-| `demo` | `demo` | `catalog:write`, `catalog:admin`, `orders:write`, `orders:cancel`, `inventory:admin`, `payments:admin`, `orders:saga-read`, `orders:list`, `orders:fulfil` |
+| `demo` | `demo` | `catalog:write`, `catalog:admin`, `orders:write`, `orders:cancel`, `inventory:admin`, `payments:admin`, `orders:saga-read`, `orders:list`, `orders:fulfil`, `exchange:admin` |
 | `browser` | `browser` | nothing |
 | `privacy` | `privacy` | `privacy:erase` and nothing else; a login of its own because the role destroys a customer's records and `demo` stays without it. The Erasure screen sends as it |
 | anonymous | — | the catalog GET route only |
@@ -831,8 +831,8 @@ behalf; a 401 ends the step as the gateway returned it.
 
 `ApiCatalog.Load()` fetches `/openapi/v1.json` from Catalog, Ordering, Inventory, Payments, Privacy and Receipts with
 a `demo` token, rewrites each path onto the gateway (`/v1/catalog/...` becomes
-`/api/v1/catalog/...`; a service with no gateway route, Receipts, is addressed at
-its own URL), and merges the curated operations from §2.3. Each
+`/api/v1/catalog/...`; a service with no gateway route is addressed at its own
+URL), and merges the curated operations from §2.3. Each
 operation carries method, gateway path, path parameters, an example body (the
 one `run-locally.md` sends for that operation where there is one, otherwise
 the document's own `example` on the request's media type, otherwise
