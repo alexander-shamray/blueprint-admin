@@ -37,6 +37,7 @@ public sealed partial class ComposeDriftTests
     /// </summary>
     private static readonly Dictionary<string, string> UnitsWithoutSurface = new(StringComparer.Ordinal)
     {
+        ["exchange"] = "#1267",
     };
 
     [Fact]

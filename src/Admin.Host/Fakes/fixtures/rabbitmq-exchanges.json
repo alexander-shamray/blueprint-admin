@@ -83,4 +83,13 @@
 ,{"name":"Common.Contracts.Ordering.V2:AmendOrder","type":"fanout"}
 ,{"name":"notifications-amendment-events","type":"fanout"}
 ,{"name":"ordering-picking-commands","type":"fanout"}
+,{"name":"ordering-product-identifiers","type":"fanout"}
+,{"name":"bff-receipt-events","type":"fanout"}
+,{"name":"notifications-reminder-events","type":"fanout"}
+,{"name":"notifications-receipt-events","type":"fanout"}
+,{"name":"receipts-privacy","type":"fanout"}
+,{"name":"Common.Contracts.Catalog.V1:ProductIdentifiersChanged","type":"fanout"}
+,{"name":"Common.Contracts.Receipts.V1:ReceiptIssued","type":"fanout"}
+,{"name":"Common.Contracts.Ordering.V2:RegularPurchasesRunningOut","type":"fanout"}
+,{"name":"exchange-events","type":"fanout"}
 ]

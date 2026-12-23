@@ -20,12 +20,16 @@ public sealed partial class RefundDriftTests
         string validator = Backend.Read([.. Refunds, "RefundPaymentValidator.cs"]);
 
         Rule().Matches(validator).Select(m => m.Groups[1].Value)
-            .ShouldBe(["OrderId", "RefundId", "Currency", "Amount", "Reason"]);
+            .ShouldBe(["OrderId", "RefundId", "Currency", "Amount", "Lines", "Reason"]);
         validator.ShouldContain("RuleFor(c => c.OrderId).NotEmpty();");
         validator.ShouldContain("RuleFor(c => c.RefundId).NotEmpty();");
         validator.ShouldContain(".When(c => RefundPaymentRules.IsCurrency(c.Currency))");
         Message().Matches(validator).Select(m => m.Groups[1].Value)
-            .ShouldBe([FakeRefunds.CurrencyMessage, FakeRefunds.AmountMessage, FakeRefunds.ReasonMessage]);
+            .ShouldBe(
+            [
+                FakeRefunds.CurrencyMessage, FakeRefunds.AmountMessage, FakeRefunds.LinesMessage,
+                FakeRefunds.ReasonMessage,
+            ]);
     }
 
     [Fact]
@@ -41,6 +45,18 @@ public sealed partial class RefundDriftTests
         rules.ShouldContain("amount < PaymentAmounts.Ceiling &&");
         rules.ShouldContain("PaymentAmounts.ToMinorUnits(amount, currency) is not null;");
         rules.ShouldContain("ThirdPartyText.Recordable(reason, ProviderLimits.MaxReasonLength);");
+        rules.ShouldContain("lines.Count <= OrderLimits.MaxLines &&");
+        rules.ShouldContain("lines.All(l => IsLine(l, currency)) &&");
+        rules.ShouldContain("lines.Select(l => l.LineId).Distinct().Count() == lines.Count &&");
+        rules.ShouldContain("lines.Sum(l => l.Amount) <= amount);");
+        rules.ShouldContain("line.LineId != Guid.Empty &&");
+        rules.ShouldContain("line.Quantity is > 0m and < PaymentAmounts.Ceiling &&");
+        rules.ShouldContain("decimal.Round(line.Quantity, UnitsOfMeasure.MaxDecimalPlaces) == line.Quantity &&");
+        rules.ShouldContain("line.Amount is >= 0m and < PaymentAmounts.Ceiling &&");
+        Backend.Read("src", "BuildingBlocks", "Common.Contracts", "Ordering", "V1", "OrderLimits.cs")
+            .ShouldContain($"public const int MaxLines = {FakeRefunds.MaxLines};");
+        Backend.Read("src", "BuildingBlocks", "Common.Domain", "UnitsOfMeasure.cs")
+            .ShouldContain($"public const int MaxDecimalPlaces = {FakeRefunds.MaxQuantityPlaces};");
         amounts.ShouldContain($"public const decimal Ceiling = {ceiling}m;");
         amounts.ShouldContain("minor == decimal.Truncate(minor) && minor <= long.MaxValue");
         Backend.Read([.. Payments, "Provider", "ProviderLimits.cs"])

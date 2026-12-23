@@ -19,6 +19,7 @@ public sealed class FakeGatewayPolicyTests
     private const string RefundPath = $"/api/v1/payments/{FakeGateway.PlacedOrderId}/refunds";
     private const string RefundGuid = "0199b0c4-2f6e-7c11-8a4d-6e1f3a5b7c9d";
     private const string RefundId = $"\"refundId\":\"{RefundGuid}\"";
+    private const string Line = $$"""{"lineId":"{{RefundGuid}}","quantity":2,"amount":12.50}""";
 
     private readonly FakeTimeProvider time = new(new DateTimeOffset(2026, 10, 5, 12, 0, 0, TimeSpan.Zero));
     private readonly FakeOrders orders;
@@ -244,6 +245,8 @@ public sealed class FakeGatewayPolicyTests
     [InlineData($$"""{"REFUNDID":"{{RefundGuid}}","amount":"12.50","currency":"EUR","reason":"goods returned"}""")]
     [InlineData($$"""{{{RefundId}},"amount":12,"currency":"JPY","reason":"x"}""")]
     [InlineData($$"""{{{RefundId}},"amount":1.125,"currency":"KWD","reason":"x"}""")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":null}""")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}}]}""")]
     public async Task A_refund_the_validator_passes_is_refused_as_nothing_is_captured(string body)
     {
         (HttpStatusCode status, JsonElement problem) = await Refund(body);
@@ -271,6 +274,9 @@ public sealed class FakeGatewayPolicyTests
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":null}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"a\nb"}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":0,"currency":"eur","reason":""}""", "Currency,Reason")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[null]}""", "Lines")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}},{{Line}}]}""", "Lines")]
+    [InlineData($$"""{{{RefundId}},"amount":12.49,"currency":"EUR","reason":"x","lines":[{{Line}}]}""", "Lines")]
     public async Task A_refund_the_validator_refuses_is_a_400_naming_each_member(string body, string members)
     {
         (HttpStatusCode status, JsonElement problem) = await Refund(body);

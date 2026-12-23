@@ -75,7 +75,7 @@ describe('BffProjectionWidget', async () => {
     expect(fixture.nativeElement.querySelector('app-output-pane')).toBeNull();
   });
 
-  it.each(['bff-order-events', 'bff-packing-events', 'bff-amendment-events'])(
+  it.each(['bff-order-events', 'bff-packing-events', 'bff-amendment-events', 'bff-receipt-events'])(
     'says how many messages %s holds and does not mark the projection drained',
     (queue) => {
       host.brokerQueues.mockReturnValue(of(withDepth(3, queue)));

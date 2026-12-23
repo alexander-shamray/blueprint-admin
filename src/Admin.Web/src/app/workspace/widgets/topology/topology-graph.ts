@@ -88,6 +88,7 @@ export const COMPOSE_OF: Readonly<Record<string, string>> = {
   payments: 'payments-api',
   privacy: 'privacy-api',
   receipts: 'receipts-api',
+  exchange: 'exchange-api',
   shipping: 'shipping-worker',
   notifications: 'notifications-worker',
 };

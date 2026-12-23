@@ -28,4 +28,10 @@
 ,{"name":"bff-privacy","messages":0}
 ,{"name":"ordering-catalog-events_error","messages":1}
 ,{"name":"bff-order-events_skipped","messages":1}
+,{"name":"ordering-product-identifiers","messages":0}
+,{"name":"bff-receipt-events","messages":0}
+,{"name":"notifications-reminder-events","messages":0}
+,{"name":"notifications-receipt-events","messages":0}
+,{"name":"receipts-privacy","messages":0}
+,{"name":"exchange-events","messages":0}
 ]

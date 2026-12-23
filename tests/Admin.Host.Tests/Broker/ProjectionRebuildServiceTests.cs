@@ -183,7 +183,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         Texts(job)[^1].ShouldBe(
             $"bff-order-events: 5 message(s) still waiting after {ProjectionRebuildService.DrainCap.TotalSeconds:0} s; "
             + "watch the Broker screen and trust the projection once "
-            + "bff-order-events, bff-packing-events, bff-amendment-events are all empty.");
+            + "bff-order-events, bff-packing-events, bff-amendment-events, bff-receipt-events are all empty.");
         Waits(job).ShouldBe((int)(ProjectionRebuildService.DrainCap / ProjectionRebuildService.DrainInterval));
     }
 
@@ -223,7 +223,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task One_undeclared_queue_among_the_three_is_named_and_nothing_is_said_to_be_drained()
+    public async Task One_undeclared_queue_among_the_four_is_named_and_nothing_is_said_to_be_drained()
     {
         runner.On("dotnet", Tool, 0).On(
             "docker",
@@ -232,6 +232,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
             "[",
             """{"name":"bff-order-events","messages":0}""",
             """,{"name":"bff-packing-events","messages":0}""",
+            """,{"name":"bff-receipt-events","messages":0}""",
             "]");
 
         Job job = Service().Start(RebuildMode.Repair).Job;
@@ -387,7 +388,7 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     {
         ProjectionPlan plan = ProjectionRebuildService.Plan();
 
-        plan.Queues.ShouldBe(["bff-order-events", "bff-packing-events", "bff-amendment-events"]);
+        plan.Queues.ShouldBe(["bff-order-events", "bff-packing-events", "bff-amendment-events", "bff-receipt-events"]);
         plan.RebuildConfirm.ShouldBe("bff-replay --reset");
         plan.Limits.Count.ShouldBe(ProjectionRebuildService.Limits.Length);
         plan.Limits.ShouldAllBe(l => l.Length > 0);
@@ -522,11 +523,12 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         $$"""{"name":"bff-order-events","messages":{{orderDepth}}}""",
         $$""",{"name":"bff-packing-events","messages":{{packingDepth}}}""",
         $$""",{"name":"bff-amendment-events","messages":{{amendmentDepth}}}""",
+        """,{"name":"bff-receipt-events","messages":0}""",
         """,{"name":"ordering-catalog-events","messages":0}""",
         "]",
     ];
 
-    private const string Watched = "bff-order-events, bff-packing-events, bff-amendment-events";
+    private const string Watched = "bff-order-events, bff-packing-events, bff-amendment-events, bff-receipt-events";
 
     internal const string Drained = $"{Watched}: 0 messages (drained). Trust the projection now.";
 
@@ -632,7 +634,7 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
         stop.ShouldBeGreaterThan(-1);
         reset.ShouldBeGreaterThan(stop);
         start.ShouldBeGreaterThan(reset);
-        output.ShouldContain("Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events.");
+        output.ShouldContain("Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events and bff-receipt-events.");
     }
 
     [Fact]
