@@ -103,11 +103,14 @@ jobs:
         run: npm ci
         working-directory: .clones/blueprint-frontend
 
-      # A fresh runner holds none of the backend's own images and no registry
-      # serves their names, so they are built first and `up` pulls only the
-      # third-party ones; a workstation that built them keeps run-locally.md's `up`.
-      - name: Build the backend's images
-        run: docker compose -f "$BACKEND/deploy/compose/docker-compose.yml" build
+      # No registry serves the backend's own images, so they are built before
+      # `up`, by its helper, from the public layers its main publishes. A refusing
+      # Maven Central costs nothing while the pin's Keycloak build matches main's;
+      # a layer that differs is built cold.
+      - name: Build the backend's images from its layer cache
+        env:
+          LAYER_CACHE: ghcr.io/alexander-shamray/blueprint-backend/compose-cache
+        run: bash "$BACKEND/.github/pipeline-gate/compose_build.sh" "$BACKEND/deploy/compose/docker-compose.yml"
       - name: Start the stack
         run: docker compose -f "$BACKEND/deploy/compose/docker-compose.yml" up -d --wait --quiet-pull --no-build
 
