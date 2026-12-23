@@ -14,6 +14,7 @@ import { ScenarioLease } from './scenario-lease';
 import { ScenarioLibrary } from './scenario-library';
 import { RunnableScenario } from './scenario-manifest';
 import { ManifestScenarioRun } from './scenario-manifest-run';
+import { packOrder } from './scenario-packing';
 import { SCRIPTS, ScenarioOperations, Script, ScriptKey, StepKey, stepCorrelationId } from './scenario-run';
 import { sagaStrip } from './scenario-saga';
 import { isAlreadyShipped } from './scenario-verdicts';
@@ -427,6 +428,9 @@ export class ScenarioRunner {
           orderId = id;
           break;
         }
+        case 'pack':
+          if (!(await packOrder(this.calls, operations.claim!, operations.pack!, run, identity, orderId))) return;
+          break;
         case 'late_cancel': {
           if (!(await this.lateCancel(operations.cancel!, run, identity, orderId))) return;
           break;

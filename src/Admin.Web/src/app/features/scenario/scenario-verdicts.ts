@@ -308,12 +308,21 @@ const EXPECTED_STATUS: Record<CarrierOutcome, number> = {
 
 /** Whether a refused cancel's body is the platform's `order.already_shipped` problem (a `code` member). */
 export function isAlreadyShipped(status: number, body: string): boolean {
-  if (status !== ALREADY_SHIPPED.status) return false;
+  return isProblem(ALREADY_SHIPPED, status, body);
+}
+
+/** What a claim of an order that is not waiting to be packed is refused with (blueprint-backend `OrderErrors.NotClaimable`). */
+const NOT_CLAIMABLE = { status: 422, code: 'order.not_claimable' };
+
+export function isNotClaimable(status: number, body: string): boolean {
+  return isProblem(NOT_CLAIMABLE, status, body);
+}
+
+function isProblem(problem: { status: number; code: string }, status: number, body: string): boolean {
+  if (status !== problem.status) return false;
   try {
     const parsed: unknown = JSON.parse(body);
-    return (
-      !!parsed && typeof parsed === 'object' && (parsed as Record<string, unknown>)['code'] === ALREADY_SHIPPED.code
-    );
+    return !!parsed && typeof parsed === 'object' && (parsed as Record<string, unknown>)['code'] === problem.code;
   } catch {
     return false;
   }

@@ -221,6 +221,41 @@ public sealed partial class LiteralDriftTests
         Scenario("run").ShouldContain("saga: 'ordering:GetOrderSagaState'");
     }
 
+    [Fact]
+    public void The_packing_calls_the_scenario_makes_are_orderings_routes_names_permission_and_refusals()
+    {
+        string[] api = ["src", "Services", "Ordering", "Ordering.Api"];
+        string[] orders = ["src", "Services", "Ordering", "Ordering.Application", "Orders"];
+        string endpoints = Backend.Read([.. api, "Endpoints", "PackingEndpoints.cs"]);
+        string errors = Backend.Read([.. orders, "OrderErrors.cs"]);
+        string confirm = Backend.Read([.. orders, "ConfirmOrder", "ConfirmOrderHandler.cs"]);
+        string fake = File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Host", "Fakes", "FakeGateway.cs"));
+
+        endpoints.ShouldContain(".MapGroup(\"/v1/packing\")");
+        endpoints.ShouldContain(".MapGroup(\"/orders\")");
+        endpoints.ShouldContain(".RequireAuthorization(OrderingPermissions.Fulfil)");
+        endpoints.ShouldContain("\"/{id:guid}/claim\"");
+        endpoints.ShouldContain("\"/{id:guid}/packed\"");
+        endpoints.ShouldContain(".WithName(\"ClaimOrder\")");
+        endpoints.ShouldContain(".WithName(\"MarkOrderPacked\")");
+        Backend.Read([.. api, "OrderingPermissions.cs"]).ShouldContain("Fulfil = \"orders:fulfil\"");
+        Scenario("run").ShouldContain("claim: 'ordering:ClaimOrder'");
+        Scenario("run").ShouldContain("pack: 'ordering:MarkOrderPacked'");
+
+        foreach (string refusal in new[]
+        {
+            "\"order.not_claimable\", \"Only a confirmed order can be claimed for packing.\"",
+            "\"order.not_packable\", \"The order is not in a state that can be packed.\"",
+        })
+        {
+            errors.ShouldContain($"Error.Rule({refusal})");
+            fake.ShouldContain($"Rule({refusal})");
+        }
+
+        Scenario("verdicts").ShouldContain("code: 'order.not_claimable'");
+        confirm.ShouldContain("if (!fulfilment.PackingStep)", customMessage: "FakeOrders.Packed copies this");
+    }
+
     /// <summary>
     /// <c>SAGA_PAIRS</c> is §9.6's table, row for row: each saga state (no row is the last), the buyer statuses that are its
     /// own at rest, and those that can run ahead of the saga. A cell's statuses are the lower-case code spans in it; a

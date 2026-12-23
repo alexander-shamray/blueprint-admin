@@ -18,6 +18,7 @@ export type StepKey =
   | 'cancel'
   | 'late_cancel'
   | 'confirmed'
+  | 'pack'
   | 'dispatched'
   | 'delivered'
   | 'cancelled'
@@ -171,6 +172,7 @@ const CARRIER_STEPS: readonly StepKey[] = [
   'quote',
   'order',
   'confirmed',
+  'pack',
   'carrier',
   'held',
   'mail',
@@ -201,10 +203,11 @@ const STOCKED = 10;
 export const SCRIPTS: Record<ScriptKey, Script> = {
   deliver: {
     title: $localize`Order to delivered`,
-    intro: $localize`Publish a product, wait for ordering-catalog-events to drain, set its stock on hand, quote a basket holding it, order it, and read the order back until the platform has confirmed, despatched and delivered it.`,
-    steps: ['publish', 'drain', 'stock', 'quote', 'order', 'confirmed', 'dispatched', 'delivered', 'mail'],
+    intro: $localize`Publish a product, wait for ordering-catalog-events to drain, set its stock on hand, quote a basket holding it, order it, pack it once it is confirmed, and read the order back until the platform has despatched and delivered it.`,
+    steps: ['publish', 'drain', 'stock', 'quote', 'order', 'confirmed', 'pack', 'dispatched', 'delivered', 'mail'],
     onHand: STOCKED,
-    mail: ['order-placed', 'order-confirmed', 'shipment-dispatched', 'shipment-delivered'],
+    // Payments captures at the despatch, and a packed order whose money is taken owes a receipt (backend ADR-354, ADR-366).
+    mail: ['order-placed', 'order-confirmed', 'shipment-dispatched', 'receipt-issued', 'shipment-delivered'],
   },
   cancel: {
     title: $localize`Order and cancel`,
@@ -240,14 +243,25 @@ export const SCRIPTS: Record<ScriptKey, Script> = {
   'in-transit': {
     title: $localize`Parcel collected, never delivered`,
     intro: $localize`Publish a product, stock it, order it to the delivery postal code SIM-TRANSIT, which scripts the carrier simulator to collect the parcel and never deliver it, and read the order back until it is despatched. It stays despatched.`,
-    steps: ['publish', 'drain', 'stock', 'quote', 'order', 'confirmed', 'dispatched'],
+    steps: ['publish', 'drain', 'stock', 'quote', 'order', 'confirmed', 'pack', 'dispatched'],
     onHand: STOCKED,
     postalCode: IN_TRANSIT_CODE,
   },
   'already-shipped': {
     title: $localize`Cancel after despatch`,
     intro: $localize`Order a stocked product to SIM-TRANSIT, wait until the order is despatched, ask to cancel it, expect the platform to refuse with 422 order.already_shipped, and read the order back unchanged.`,
-    steps: ['publish', 'drain', 'stock', 'quote', 'order', 'confirmed', 'dispatched', 'late_cancel', 'unchanged'],
+    steps: [
+      'publish',
+      'drain',
+      'stock',
+      'quote',
+      'order',
+      'confirmed',
+      'pack',
+      'dispatched',
+      'late_cancel',
+      'unchanged',
+    ],
     onHand: STOCKED,
     postalCode: IN_TRANSIT_CODE,
   },
@@ -272,7 +286,20 @@ export const SCRIPTS: Record<ScriptKey, Script> = {
   'despatch-timeout': {
     title: $localize`Despatch timeout`,
     intro: $localize`Shorten the saga's waits, publish a product, stock it, and order it to the delivery postal code SIM-STRANGE, whose parcel is booked and never collected; read Ordering's log until the despatch wait has lapsed and it has flagged the order for review as not_despatched, and read the order back still confirmed. Nothing compensates it: a person owns it now. The stack is restored afterwards, whatever happens.`,
-    steps: ['lease', 'publish', 'drain', 'stock', 'quote', 'order', 'confirmed', 'flagged', 'held', 'mail', 'restore'],
+    steps: [
+      'lease',
+      'publish',
+      'drain',
+      'stock',
+      'quote',
+      'order',
+      'confirmed',
+      'pack',
+      'flagged',
+      'held',
+      'mail',
+      'restore',
+    ],
     onHand: STOCKED,
     postalCode: STRANGE_CODE,
     lease: { changes: [SHORT_WAITS], holdSeconds: 420 },
@@ -364,6 +391,7 @@ export const STEP_TITLES: Record<StepKey, string> = {
   restore: $localize`Restore the stack`,
   late_cancel: $localize`Ask to cancel it after despatch`,
   confirmed: $localize`Wait for confirmed`,
+  pack: $localize`Pack it`,
   dispatched: $localize`Wait for despatch`,
   delivered: $localize`Wait for delivery`,
   cancelled: $localize`Wait for the cancellation`,
@@ -386,7 +414,7 @@ export const STEP_TITLES: Record<StepKey, string> = {
  */
 export const WATCHING_FOR: Record<WatchKey, string> = {
   confirmed: $localize`the fulfilment saga to reserve the stock, authorise the payment and confirm the order`,
-  dispatched: $localize`Shipping to book the carrier for the confirmed order, which it does on a timer of its own`,
+  dispatched: $localize`Shipping to book the carrier for the packed order, which it does on a timer of its own`,
   delivered: $localize`Shipping's tracking to read the carrier's delivered event, which it polls on a timer`,
   cancelled: $localize`the saga to act on the cancel`,
   declined: $localize`the saga to ask the payment provider to authorise the order and be refused`,
@@ -404,6 +432,8 @@ export type OperationRole =
   | 'quote'
   | 'order'
   | 'cancel'
+  | 'claim'
+  | 'pack'
   | 'read'
   | 'bookings'
   | 'polls'
@@ -424,6 +454,8 @@ export const SCENARIO_OPERATIONS: Record<OperationRole, string> = {
   quote: 'bff:Quote',
   order: 'ordering:PlaceOrder',
   cancel: 'ordering:CancelOrder',
+  claim: 'ordering:ClaimOrder',
+  pack: 'ordering:MarkOrderPacked',
   read: 'bff:GetOrder',
   bookings: 'carrier:FindBookings',
   polls: 'carrier:FindFeedPolls',
@@ -457,6 +489,8 @@ export function resolveOperations(
   const roles = [...new Set(script.steps.map(roleOf).filter((r): r is OperationRole => r !== null))];
   // A strange feed is read by its polls as well as its bookings; no other step names the second filter.
   if (script.carrier?.outcome === 'strange') roles.push('polls');
+  // Packing is two calls: the claim, then the packing under it.
+  if (roles.includes('pack')) roles.push('claim');
   const found: ScenarioOperations = {};
   const missing: string[] = [];
   for (const role of roles) {
