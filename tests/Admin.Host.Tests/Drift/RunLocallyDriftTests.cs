@@ -95,6 +95,19 @@ public sealed class RunLocallyDriftTests
         document.ShouldContain($"Invoke-RestMethod \"{gateway}/api/v1/orders/$orderId/saga\" -Headers $auth");
     }
 
+    /// <summary>The Scenario's pack step makes the two calls run-locally.md makes by hand, in its order.</summary>
+    [Fact]
+    public void The_packing_calls_the_scenario_makes_are_the_ones_run_locally_makes()
+    {
+        string document = File.ReadAllText(Backend.RunLocally);
+        string order = $"{new AdminOptions().GatewayUrl.TrimEnd('/')}/api/v1/packing/orders/$orderId";
+        int claim = document.IndexOf($"\"{order}/claim\" -Method Post -Headers $auth", StringComparison.Ordinal);
+        int packed = document.IndexOf($"\"{order}/packed\" -Method Post -Headers $auth", StringComparison.Ordinal);
+
+        claim.ShouldBeGreaterThanOrEqualTo(0);
+        packed.ShouldBeGreaterThan(claim);
+    }
+
     /// <summary>
     /// The Scenario's review step reads Loki with the query run-locally.md gives for "flagged for review", so the document
     /// holds <see cref="ReviewFlagService.LogQl"/> verbatim, with its own placeholder for the order id.

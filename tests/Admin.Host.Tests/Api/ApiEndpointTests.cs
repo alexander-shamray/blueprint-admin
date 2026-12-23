@@ -56,6 +56,7 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
         [
             "catalog:PublishProduct", "catalog:GetProducts", "catalog:ChangePrice", "catalog:WithdrawProduct",
             "catalog:GetOwnProducts", "catalog:GetProduct", "ordering:PlaceOrder", "ordering:CancelOrder", "ordering:GetOrderSagaState",
+            "ordering:ClaimOrder", "ordering:MarkOrderPacked",
             "inventory:SetOnHand", "inventory:GetStock", "inventory:GetReservation", "inventory:ReleaseReservation",
             "inventory:ReinstateReservation", "payments:ReceivePaymentNotification", "payments:GetPayment",
             "payments:RefundPayment", "payments:GetPaymentAction",
@@ -78,7 +79,7 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement view = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
-        view.GetProperty("operations").GetArrayLength().ShouldBe(40);
+        view.GetProperty("operations").GetArrayLength().ShouldBe(42);
     }
 
     [Fact]

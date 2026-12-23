@@ -94,6 +94,9 @@ internal static partial class FakeGateway
     [GeneratedRegex("^/api/v1/orders/(?<id>[0-9a-fA-F-]{36})/cancel$")]
     private static partial Regex CancelPath();
 
+    [GeneratedRegex("^/api/v1/packing/orders/(?<id>[0-9a-fA-F-]{36})/(?<action>claim|packed)$")]
+    private static partial Regex PackingPath();
+
     [GeneratedRegex("^/api/v1/orders/(?<id>[0-9a-fA-F-]{36})/saga$")]
     private static partial Regex SagaPath();
 
@@ -149,6 +152,8 @@ internal static partial class FakeGateway
             ("PUT", "/bff/v1/saved-address") => Authorize(permissions, null, () => SavedAddress(orders, request)),
             ("POST", "/api/v1/orders") => Authorize(permissions, "orders:write", () => Placed(orders, request)),
             ("POST", var p) when CancelPath().Match(p) is { Success: true } cancel => Authorize(permissions, "orders:cancel", () => Cancelled(orders, cancel.Groups["id"].Value)),
+            ("POST", var p) when PackingPath().Match(p) is { Success: true } packing =>
+                Authorize(permissions, "orders:fulfil", () => Packing(orders, packing)),
             ("GET", var p) when SagaPath().Match(p) is { Success: true } saga => Authorize(permissions, "orders:saga-read", () => orders.Saga(saga.Groups["id"].Value) is { } state
                 ? FakeHttp.Json(HttpStatusCode.OK, state)
                 : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")),
@@ -453,6 +458,19 @@ internal static partial class FakeGateway
             ? FakeHttp.RecordedProblem(HttpStatusCode.UnprocessableEntity, AlreadyShipped)
             : new HttpResponseMessage(HttpStatusCode.NoContent);
     }
+
+    /// <summary>
+    /// The packing calls on a stack whose packing step is off (<see cref="FakeOrders.Packed"/>): no order is ever a
+    /// packer's to claim, and marking one packed changes nothing where it already is. The refusals are
+    /// blueprint-backend's <c>OrderErrors</c>.
+    /// </summary>
+    private static HttpResponseMessage Packing(FakeOrders orders, Match call) =>
+        orders.Packed(call.Groups["id"].Value) is not { } packed
+            ? FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")
+        : call.Groups["action"].Value == "claim"
+            ? Rule("order.not_claimable", "Only a confirmed order can be claimed for packing.")
+        : packed ? new HttpResponseMessage(HttpStatusCode.NoContent)
+        : Rule("order.not_packable", "The order is not in a state that can be packed.");
 
     /// <summary>The platform's refusal of a cancel after despatch, as run-locally.md ("After despatch there is nothing to compensate") observed it live.</summary>
     private const string AlreadyShipped = """

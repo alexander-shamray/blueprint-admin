@@ -78,7 +78,8 @@ public sealed class ApiCatalogTests : IDisposable
         [
             "catalog:PublishProduct", "catalog:GetProducts", "catalog:ChangePrice", "catalog:WithdrawProduct",
             "catalog:GetOwnProducts", "catalog:GetProduct", "ordering:PlaceOrder", "ordering:CancelOrder",
-            "ordering:GetOrderSagaState", "inventory:SetOnHand", "inventory:GetStock", "inventory:GetReservation", "inventory:ReleaseReservation",
+            "ordering:GetOrderSagaState", "ordering:ClaimOrder", "ordering:MarkOrderPacked",
+            "inventory:SetOnHand", "inventory:GetStock", "inventory:GetReservation", "inventory:ReleaseReservation",
             "inventory:ReinstateReservation", "payments:ReceivePaymentNotification", "payments:GetPayment",
             "payments:RefundPayment", "payments:GetPaymentAction",
             "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
@@ -183,13 +184,21 @@ public sealed class ApiCatalogTests : IDisposable
         orderingUp = false;
         ApiCatalogView view = await catalog.ReloadAsync(Token);
 
-        view.Operations.Where(o => o.Source == "ordering").Select(o => (o.Name, o.Available)).ShouldBe([("PlaceOrder", false), ("CancelOrder", false), ("GetOrderSagaState", false)]);
+        view.Operations.Where(o => o.Source == "ordering").Select(o => (o.Name, o.Available)).ShouldBe(
+        [
+            ("PlaceOrder", false), ("CancelOrder", false), ("GetOrderSagaState", false),
+            ("ClaimOrder", false), ("MarkOrderPacked", false),
+        ]);
         view.Sources.Single(s => s.Name == "ordering").Error.ShouldBe("http://localhost:5101/openapi/v1.json answered 503.");
 
         orderingUp = true;
         ApiCatalogView recovered = await catalog.ReloadAsync(Token);
         recovered.Operations.Where(o => o.Source == "ordering").Select(o => (o.Name, o.Available))
-            .ShouldBe([("PlaceOrder", true), ("CancelOrder", true), ("GetOrderSagaState", true)]);
+            .ShouldBe(
+            [
+                ("PlaceOrder", true), ("CancelOrder", true), ("GetOrderSagaState", true),
+                ("ClaimOrder", true), ("MarkOrderPacked", true),
+            ]);
     }
 
     [Fact]

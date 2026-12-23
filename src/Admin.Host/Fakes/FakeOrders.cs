@@ -47,6 +47,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
 
     internal static readonly TimeSpan Step = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long after the despatch the order's receipt is issued: before the delivery, a step on.</summary>
+    private static readonly TimeSpan ReceiptAfter = Step / 2;
+
     /// <summary>Later ids count up from here, clear of the fakes' fixed product and order ids.</summary>
     private const long FirstLaterId = 0x100;
 
@@ -346,6 +349,21 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         // run-locally.md: a total ending .09 is the payment simulator answering after the adapter's own budget, which Payments
         // retries for longer than the saga waits, so the order is declined by the saga's payment wait.
         return minorUnits == PaymentWaitMinorUnits ? ("declined", stack.ShortWaits ? ShortPaymentWait : NormalPaymentWait) : (null, Step);
+    }
+
+    /// <summary>
+    /// Whether the order is packed by now, or null for one this fake never placed. The stack comes up with Ordering's
+    /// packing step off, so an order is packed as it is confirmed (blueprint-backend <c>ConfirmOrderHandler</c>) and
+    /// none waits for a packer.
+    /// </summary>
+    public bool? Packed(string orderId)
+    {
+        lock (gate)
+        {
+            return placed.TryGetValue(orderId, out Placed? order)
+                ? Moments(order) is { Confirmed: not null, Cancelled: null }
+                : null;
+        }
     }
 
     /// <summary>
@@ -693,6 +711,13 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             if (dispatched is { } d)
             {
                 mail.Add(Message(orderId, "shipment-dispatched", d, correlation));
+
+                // Payments captures at the despatch, and the packed order's receipt falls due with the money
+                // (blueprint-backend ADR-354, ADR-366).
+                if (d + ReceiptAfter <= time.GetUtcNow())
+                {
+                    mail.Add(Message(orderId, "receipt-issued", d + ReceiptAfter, correlation));
+                }
             }
 
             if (delivered is { } v)

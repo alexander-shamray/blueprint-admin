@@ -127,6 +127,54 @@
           }
         }
       }
+    },
+    "/v1/packing/orders/{id}/claim": {
+      "post": {
+        "tags": [
+          "Packing"
+        ],
+        "operationId": "ClaimOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/packing/orders/{id}/packed": {
+      "post": {
+        "tags": [
+          "Packing"
+        ],
+        "operationId": "MarkOrderPacked",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {

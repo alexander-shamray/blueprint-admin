@@ -24,13 +24,14 @@ public sealed class FakeMailTests
         time.Advance(FakeOrders.Step * 3);
 
         FakeMail[] mail = [.. orders.Mail()];
-        mail.Select(m => m.Template).ShouldBe(["order-placed", "order-confirmed", "shipment-dispatched", "shipment-delivered"]);
+        mail.Select(m => m.Template).ShouldBe(
+            ["order-placed", "order-confirmed", "shipment-dispatched", "receipt-issued", "shipment-delivered"]);
         mail.ShouldAllBe(m => m.CorrelationId == id, "Notifications stamps the order's own id, never the id the request carried");
-        mail.Select(m => m.MessageId).Distinct().Count().ShouldBe(4);
+        mail.Select(m => m.MessageId).Distinct().Count().ShouldBe(5);
 
         time.Advance(FakeOrders.Step * 3);
 
-        orders.Mail().Count.ShouldBe(4, "a delivered order raises nothing more");
+        orders.Mail().Count.ShouldBe(5, "a delivered order raises nothing more");
     }
 
     [Fact]

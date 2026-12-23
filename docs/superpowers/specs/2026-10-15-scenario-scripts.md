@@ -102,6 +102,11 @@ keeps a small amount of state in `FakeOrders`, written by hand:
   place with nothing confirmed, despatched or delivered. A cancel asked before
   that end is taken, as below, and one asked after it is accepted and changes
   nothing. A product the fake never published takes the happy path.
+- **The packing.** The fake is a stack as it comes up, with Ordering's packing step off: an
+  order is packed as it is confirmed (`FakeOrders.Packed`), so a claim is always refused with
+  422 `order.not_claimable`, and marking an order packed answers 204 once it is confirmed and
+  422 `order.not_packable` before that or after a cancel. A claim that is taken is the SPA's
+  unit tests' alone. A despatched order's receipt is mailed half a `Step` after the despatch.
 - **The object store** (`FakeObjectStore`) keeps a key when a signed `PUT`
   reaches it and refuses one with no signature in the URL; it keeps any bytes
   and records whether they were an image. A publish with an `imageKey` is

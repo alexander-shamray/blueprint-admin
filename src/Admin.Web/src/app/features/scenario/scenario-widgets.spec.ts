@@ -123,6 +123,16 @@ const catalog: ApiCatalogView = {
       exampleBody: '{"reason":"customer_request"}',
     }),
     op({
+      id: 'ordering:ClaimOrder',
+      url: 'http://localhost:5000/api/v1/packing/orders/{id}/claim',
+      pathParameters: [{ name: 'id', required: true, type: 'string' }],
+    }),
+    op({
+      id: 'ordering:MarkOrderPacked',
+      url: 'http://localhost:5000/api/v1/packing/orders/{id}/packed',
+      pathParameters: [{ name: 'id', required: true, type: 'string' }],
+    }),
+    op({
       id: 'bff:GetOrder',
       method: 'GET',
       url: 'http://localhost:5000/bff/v1/orders/{id}',
@@ -249,7 +259,13 @@ function mailView(templates: string[], over: Partial<MailListView> = {}, correla
   };
 }
 
-const DELIVERED_MAIL = ['order-placed', 'order-confirmed', 'shipment-dispatched', 'shipment-delivered'];
+const DELIVERED_MAIL = [
+  'order-placed',
+  'order-confirmed',
+  'shipment-dispatched',
+  'receipt-issued',
+  'shipment-delivered',
+];
 /** What the order of a script that ends in a cancellation mails, read from the live stack: the placing, then the cancellation. */
 const CANCELLED_MAIL = ['order-placed', 'order-cancelled'];
 
@@ -274,6 +290,7 @@ function platform(request: ProxyRequest): ProxyResult {
     const cancelled = order('cancelled', { cancelled: '2026-10-05T12:00:02Z' });
     return responded(200, cancelSent ? cancelled : delivered, id);
   }
+  if (request.url.includes('/packing/orders/')) return responded(204, '', id);
   cancelSent = true;
   return responded(204, '', id);
 }
@@ -452,11 +469,12 @@ describe('ScenarioWidget', async () => {
       'quote',
       'order',
       'confirmed',
+      'pack',
       'dispatched',
       'delivered',
       'mail',
     ]);
-    expect(page.steps().map((s) => s.state)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+    expect(page.steps().map((s) => s.state)).toEqual(Array(10).fill('ok'));
     const [publish, stock, quote, placed, ...reads] = sent();
     expect(JSON.parse(publish.body!).commandId).not.toBe(zero);
     // A product published a moment ago has no stock, and the order would end out of stock.
@@ -466,18 +484,24 @@ describe('ScenarioWidget', async () => {
     expect(JSON.parse(quote.body!).lines[0].productId).toBe(productId);
     expect(JSON.parse(placed.body!).items[0].productId).toBe(productId);
     expect(JSON.parse(placed.body!).commandId).not.toBe(zero);
-    expect(reads.map((r) => `${r.method} ${r.url}`)).toEqual(
-      Array(3).fill(`GET http://localhost:5000/bff/v1/orders/${orderId}`),
-    );
+    const read = `GET http://localhost:5000/bff/v1/orders/${orderId}`;
+    const packing = `POST http://localhost:5000/api/v1/packing/orders/${orderId}`;
+    expect(reads.map((r) => `${r.method} ${r.url}`)).toEqual([
+      read,
+      `${packing}/claim`,
+      `${packing}/packed`,
+      read,
+      read,
+    ]);
     expect(reads.every((r) => r.body === null)).toBe(true);
-    expect(page.steps()[7].detail).toBe(
+    expect(page.steps()[8].detail).toBe(
       'The order read shows delivered at 2026-10-05T12:00:40Z, 40 s after it was placed.',
     );
     // Each watch keeps the read that reached its step.
     expect(
       page
         .steps()
-        .slice(5, 8)
+        .filter((s) => ['confirmed', 'dispatched', 'delivered'].includes(s.key))
         .map((s) => [s.status, s.body]),
     ).toEqual(Array(3).fill([200, delivered]));
     expect(sent().every((r) => r.identity?.username === 'demo' && r.identity.password === null)).toBe(true);
@@ -506,12 +530,12 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      const step = page.steps()[8];
+      const step = page.steps()[9];
       expect(step.key).toBe('mail');
       expect(step.state).toBe('ok');
       expect(step.request).toBe('GET /api/mail/messages');
       expect(step.detail).toBe(
-        'One message for each event the order raised: OrderPlaced (order-placed) ×1, OrderConfirmed (order-confirmed) ×1, ShipmentDispatched (shipment-dispatched) ×1, ShipmentDelivered (shipment-delivered) ×1.',
+        'One message for each event the order raised: OrderPlaced (order-placed) ×1, OrderConfirmed (order-confirmed) ×1, ShipmentDispatched (shipment-dispatched) ×1, ReceiptIssued (receipt-issued) ×1, ShipmentDelivered (shipment-delivered) ×1.',
       );
       // Read from the sink through the host, not sent through the proxy as the user: nothing of it is traced.
       expect(step.correlationId).toBeNull();
@@ -527,7 +551,7 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      expect(page.steps()[8].state).toBe('ok');
+      expect(page.steps()[9].state).toBe('ok');
     });
 
     it('fails at once on a second message for one event, naming it, and does not read the sink again', async () => {
@@ -536,7 +560,7 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      const step = page.steps()[8];
+      const step = page.steps()[9];
       expect(step.state).toBe('failed');
       expect(step.detail).toContain(
         'A message was sent more than once: OrderConfirmed (order-confirmed) sent 2 times.',
@@ -551,8 +575,8 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      expect(page.steps()[8].state).toBe('failed');
-      expect(page.steps()[8].detail).toContain('does not expect: OrderCancelled (order-cancelled)');
+      expect(page.steps()[9].state).toBe('failed');
+      expect(page.steps()[9].detail).toContain('does not expect: OrderCancelled (order-cancelled)');
     });
 
     it('fails on a sink that cannot be read, never as a run that sent nothing', async () => {
@@ -561,8 +585,8 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      expect(page.steps()[8].state).toBe('failed');
-      expect(page.steps()[8].detail).toBe('The mail sink could not be read: connection refused.');
+      expect(page.steps()[9].state).toBe('failed');
+      expect(page.steps()[9].detail).toBe('The mail sink could not be read: connection refused.');
       expect(host.mailMessages).toHaveBeenCalledTimes(1);
     });
 
@@ -577,16 +601,16 @@ describe('ScenarioWidget', async () => {
 
         await vi.advanceTimersByTimeAsync(0);
         await vi.waitFor(() => expect(host.mailMessages).toHaveBeenCalledTimes(1));
-        expect(page.steps()[8].state).toBe('running');
-        expect(page.steps()[8].detail).toContain(
-          'Not sent yet: ShipmentDispatched (shipment-dispatched), ShipmentDelivered (shipment-delivered).',
+        expect(page.steps()[9].state).toBe('running');
+        expect(page.steps()[9].detail).toContain(
+          'Not sent yet: ShipmentDispatched (shipment-dispatched), ReceiptIssued (receipt-issued), ShipmentDelivered (shipment-delivered).',
         );
 
         await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
         await run;
 
         expect(host.mailMessages).toHaveBeenCalledTimes(2);
-        expect(page.steps()[8].state).toBe('ok');
+        expect(page.steps()[9].state).toBe('ok');
       } finally {
         vi.useRealTimers();
       }
@@ -595,15 +619,15 @@ describe('ScenarioWidget', async () => {
     it("fails after the drain's cap when an event never mails", async () => {
       vi.useFakeTimers();
       try {
-        host.mailMessages.mockReturnValue(of(mailView(DELIVERED_MAIL.slice(0, 3))));
+        host.mailMessages.mockReturnValue(of(mailView(DELIVERED_MAIL.slice(0, 4))));
         const page = render().componentInstance.runner;
         const run = page.run();
 
         await vi.advanceTimersByTimeAsync(DRAIN_WATCH_MS + DRAIN_POLL_MS);
         await run;
 
-        expect(page.steps()[8].state).toBe('failed');
-        expect(page.steps()[8].detail).toContain(
+        expect(page.steps()[9].state).toBe('failed');
+        expect(page.steps()[9].detail).toContain(
           `Not all sent after ${DRAIN_WATCH_MS / 1000} s. Not sent yet: ShipmentDelivered (shipment-delivered).`,
         );
       } finally {
@@ -982,6 +1006,7 @@ describe('ScenarioWidget', async () => {
       ['quote', 'ok'],
       ['order', 'ok'],
       ['confirmed', 'ok'],
+      ['pack', 'ok'],
       ['dispatched', 'ok'],
     ]);
     const placed = sent()[3];
@@ -1036,12 +1061,13 @@ describe('ScenarioWidget', async () => {
       ['quote', 'ok'],
       ['order', 'ok'],
       ['confirmed', 'ok'],
+      ['pack', 'ok'],
       ['dispatched', 'ok'],
       ['late_cancel', 'ok'],
       ['unchanged', 'ok'],
     ]);
-    expect(page.steps()[7].status).toBe(422);
-    expect(page.steps()[7].detail).toBe(
+    expect(page.steps()[8].status).toBe(422);
+    expect(page.steps()[8].detail).toBe(
       'Refused with 422 order.already_shipped, as an order the carrier has collected is.',
     );
   });
@@ -1055,9 +1081,9 @@ describe('ScenarioWidget', async () => {
 
     await page.run();
 
-    expect(page.steps()[7].state).toBe('failed');
-    expect(page.steps()[7].detail).toBe('Answered 204: the cancel was taken, so this order was not despatched.');
-    expect(page.steps()[8].state).toBe('skipped');
+    expect(page.steps()[8].state).toBe('failed');
+    expect(page.steps()[8].detail).toBe('Answered 204: the cancel was taken, so this order was not despatched.');
+    expect(page.steps()[9].state).toBe('skipped');
   });
 
   it('fails the already-shipped script on a refusal that is not the despatch one', async () => {
@@ -1073,8 +1099,8 @@ describe('ScenarioWidget', async () => {
 
     await page.run();
 
-    expect(page.steps()[7].state).toBe('failed');
-    expect(page.steps()[7].detail).toBe(
+    expect(page.steps()[8].state).toBe('failed');
+    expect(page.steps()[8].detail).toBe(
       'Answered 422, not the 422 order.already_shipped a despatched order is refused with.',
     );
   });
@@ -1203,6 +1229,7 @@ describe('ScenarioWidget', async () => {
           ['quote', 'ok'],
           ['order', 'ok'],
           ['confirmed', 'ok'],
+          ['pack', 'ok'],
           ['carrier', 'ok'],
           ['held', 'ok'],
           ['mail', 'ok'],
@@ -1218,8 +1245,8 @@ describe('ScenarioWidget', async () => {
         // The simulator is anonymous and untraced: nothing is sent as the user.
         expect(find.identity).toBeNull();
         expect(find.correlationId).toBeNull();
-        expect(page.steps()[6].detail).toBe(detail);
-        expect(page.steps()[6].correlationId).toBeNull();
+        expect(page.steps()[7].detail).toBe(detail);
+        expect(page.steps()[7].correlationId).toBeNull();
       },
     );
 
@@ -1233,8 +1260,8 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      expect(page.steps().map((s) => s.state)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
-      expect(page.steps()[6].detail).toBe(
+      expect(page.steps().map((s) => s.state)).toEqual(Array(10).fill('ok'));
+      expect(page.steps()[7].detail).toBe(
         'The carrier booked the parcel once (201) and its feed has been polled 2× since.',
       );
       expect(
@@ -1309,9 +1336,9 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      expect(page.steps()[6].state).toBe('failed');
-      expect(page.steps()[6].detail).toBe('The carrier answered 201 to a booking attempt, not 422.');
-      expect(page.steps()[7].state).toBe('skipped');
+      expect(page.steps()[7].state).toBe('failed');
+      expect(page.steps()[7].detail).toBe('The carrier answered 201 to a booking attempt, not 422.');
+      expect(page.steps()[8].state).toBe('skipped');
     });
 
     it('fails at the cap with what it last saw', async () => {
@@ -1325,8 +1352,8 @@ describe('ScenarioWidget', async () => {
       await done;
       vi.useRealTimers();
 
-      expect(page.steps()[6].state).toBe('failed');
-      expect(page.steps()[6].detail).toContain(
+      expect(page.steps()[7].state).toBe('failed');
+      expect(page.steps()[7].detail).toContain(
         `Not shown after ${CARRIER_WATCH_MS / 1000} s. The carrier has seen one attempt`,
       );
     });
@@ -1344,8 +1371,8 @@ describe('ScenarioWidget', async () => {
 
       await page.run();
 
-      expect(page.steps()[6].state).toBe('failed');
-      expect(page.steps()[6].detail).toContain(
+      expect(page.steps()[7].state).toBe('failed');
+      expect(page.steps()[7].detail).toContain(
         "The simulator's answer was longer than the proxy reads, so the log cannot be judged",
       );
 
@@ -1358,7 +1385,7 @@ describe('ScenarioWidget', async () => {
       );
       await page.run();
 
-      expect(page.steps()[6].detail).toBe('The simulator answered 400, not a list of the requests it logged.');
+      expect(page.steps()[7].detail).toBe('The simulator answered 400, not a list of the requests it logged.');
     });
 
     it('fails the last step when the order read left confirmed', async () => {
@@ -1381,9 +1408,9 @@ describe('ScenarioWidget', async () => {
       await page.run();
 
       expect(page.steps()[5].state).toBe('ok');
-      expect(page.steps()[6].state).toBe('ok');
-      expect(page.steps()[7].state).toBe('failed');
-      expect(page.steps()[7].detail).toBe(
+      expect(page.steps()[7].state).toBe('ok');
+      expect(page.steps()[8].state).toBe('failed');
+      expect(page.steps()[8].detail).toBe(
         "The order reads dispatched, not confirmed: this script's cause should leave it there.",
       );
     });
@@ -1632,6 +1659,7 @@ describe('ScenarioWidget', async () => {
         ['quote', 'ok'],
         ['order', 'ok'],
         ['confirmed', 'ok'],
+        ['pack', 'ok'],
         ['flagged', 'ok'],
         ['held', 'ok'],
         ['mail', 'ok'],
@@ -1644,7 +1672,7 @@ describe('ScenarioWidget', async () => {
       });
       expect(JSON.parse(sent()[3].body!).shippingAddress.postalCode).toBe('SIM-STRANGE');
       expect(host.reviewFlags).toHaveBeenCalledWith(orderId);
-      const step = page.steps()[7];
+      const step = page.steps()[8];
       expect(step.detail).toBe(
         `Ordering logged "Order ${orderId} flagged for review: not_despatched." at 2026-10-05T12:01:02.000Z, 62 s after the order was placed.`,
       );
@@ -1652,7 +1680,7 @@ describe('ScenarioWidget', async () => {
       // Read from Loki through the host, not sent through the proxy as the user: nothing of it is traced.
       expect(step.correlationId).toBeNull();
       expect(sent().some((r) => r.url.includes('/api/review/'))).toBe(false);
-      expect(page.steps()[10].detail).toBe('The stack is as the run found it.');
+      expect(page.steps()[11].detail).toBe('The stack is as the run found it.');
     });
 
     it('waits through an empty answer and one for another reason, saying what it has seen, then reaches it', async () => {
@@ -1995,7 +2023,7 @@ describe('ScenarioWidget', async () => {
     expect(page.steps().map((s) => s.state)).toEqual(Array(8).fill('ok'));
     page.pick('deliver');
 
-    expect(page.steps().map((s) => s.state)).toEqual(Array(9).fill('pending'));
+    expect(page.steps().map((s) => s.state)).toEqual(Array(10).fill('pending'));
     expect(page.runId()).toBeNull();
   });
 
@@ -2027,7 +2055,7 @@ describe('ScenarioWidget', async () => {
 
     expect(confirmed().state).toBe('ok');
     expect(confirmed().detail).toContain('3 s after it was placed');
-    expect(page.steps().map((s) => s.state)).toEqual(Array(9).fill('ok'));
+    expect(page.steps().map((s) => s.state)).toEqual(Array(10).fill('ok'));
   });
 
   it('fails a watch on a status it was not waiting for and never retries it, a 401 included', async () => {
@@ -2050,7 +2078,7 @@ describe('ScenarioWidget', async () => {
         .steps()
         .slice(6)
         .map((s) => s.state),
-    ).toEqual(['skipped', 'skipped', 'skipped']);
+    ).toEqual(['skipped', 'skipped', 'skipped', 'skipped']);
   });
 
   it('fails a 404 that follows an answer, since the BFF had already learned of the order', async () => {
@@ -2244,7 +2272,7 @@ describe('ScenarioWidget', async () => {
     vi.useRealTimers();
 
     expect(answers).toHaveLength(0);
-    expect(page.steps().map((s) => s.state)).toEqual(Array(9).fill('ok'));
+    expect(page.steps().map((s) => s.state)).toEqual(Array(10).fill('ok'));
   });
 
   it('says nothing was minted when the grant the clock foresaw was refused, or the host did not answer', async () => {
@@ -2458,8 +2486,8 @@ describe('ScenarioWidget', async () => {
     await page.run();
 
     expect(page.steps()[5].state).toBe('ok');
-    expect(page.steps()[6].state).toBe('failed');
-    expect(page.steps()[6].detail).toBe('Answered 404.');
+    expect(page.steps()[7].state).toBe('failed');
+    expect(page.steps()[7].detail).toBe('Answered 404.');
     expect(sent().filter(isRead)).toHaveLength(2);
   });
 
@@ -2528,7 +2556,7 @@ describe('ScenarioWidget', async () => {
     vi.useRealTimers();
 
     expect(answers).toHaveLength(0);
-    expect(page.steps().map((s) => s.state)).toEqual(Array(9).fill('ok'));
+    expect(page.steps().map((s) => s.state)).toEqual(Array(10).fill('ok'));
   });
 
   it('starts each run afresh, so a user never minted before is not reported as expired', async () => {
@@ -2627,6 +2655,70 @@ describe('ScenarioWidget', async () => {
     }
   });
 
+  describe('the pack step', () => {
+    const refusal = (code: string) => JSON.stringify({ status: 422, code });
+
+    /** The run's pack step, with the claim and the packing answered as given. */
+    async function packed(claim: [number, string], packing: [number, string]) {
+      host.proxy.mockImplementation((request: ProxyRequest) => {
+        const answer = request.url.endsWith('/claim') ? claim : request.url.endsWith('/packed') ? packing : null;
+        return of(answer ? responded(...answer, request.correlationId ?? '') : platform(request));
+      });
+      const page = render().componentInstance.runner;
+      await page.run();
+      const asked = sent().filter((r) => r.url.includes('/packing/orders/'));
+      return { page, step: page.steps().find((s) => s.key === 'pack')!, asked };
+    }
+
+    it('claims the confirmed order and marks it packed, as the user and with no body', async () => {
+      const { step, asked } = await packed([204, ''], [204, '']);
+
+      expect(step).toMatchObject({ state: 'ok', status: 204, detail: 'Claimed, then marked packed.' });
+      expect(step.request).toBe(`POST http://localhost:5000/api/v1/packing/orders/${orderId}/packed`);
+      expect(asked.map((r) => [r.body, r.identity?.username])).toEqual(Array(2).fill([null, 'demo']));
+    });
+
+    it('goes on where the platform packed the order as it confirmed it and refuses the claim', async () => {
+      const { page, step } = await packed([422, refusal('order.not_claimable')], [204, '']);
+
+      expect(step).toMatchObject({ state: 'ok', status: 204 });
+      expect(step.detail).toContain('Already packed:');
+      expect(page.steps().every((s) => s.state === 'ok')).toBe(true);
+    });
+
+    it.each([
+      [422, refusal('order.claimed_by_another')],
+      [403, '{"title":"Forbidden"}'],
+      [422, 'not json'],
+    ])('stops at a claim refused %i %s, and asks for no packing', async (status, body) => {
+      const { page, step, asked } = await packed([status, body], [204, '']);
+
+      const detail = `The claim answered ${status}, so the order was not packed.`;
+      expect(step).toMatchObject({ state: 'failed', status, body, detail });
+      expect(asked).toHaveLength(1);
+      expect(page.steps().find((s) => s.key === 'dispatched')!.state).toBe('skipped');
+    });
+
+    it('fails where the packing itself is refused, whatever the claim said', async () => {
+      const { step } = await packed([422, refusal('order.not_claimable')], [422, refusal('order.not_packable')]);
+
+      const detail = 'The packing answered 422, so the order was not packed.';
+      expect(step).toMatchObject({ state: 'failed', status: 422, detail });
+    });
+
+    it('is taken by every script that needs a shipment, after the confirmation, and by no other', () => {
+      const packing = Object.entries(SCRIPTS).filter(([, s]) => s.steps.includes('pack'));
+
+      expect(packing.map(([key]) => key).sort()).toEqual(
+        Object.entries(SCRIPTS)
+          .filter(([, s]) => s.steps.includes('confirmed'))
+          .map(([key]) => key)
+          .sort(),
+      );
+      for (const [, s] of packing) expect(s.steps[s.steps.indexOf('pack') - 1]).toBe('confirmed');
+    });
+  });
+
   it('lets a palette request no Scenario widget took lapse, so one created later does not run unasked', async () => {
     vi.useFakeTimers();
     try {
@@ -2656,6 +2748,8 @@ describe('ScenarioWidget', async () => {
       'scenario-abcdef12-quote',
       'scenario-abcdef12-order',
       'scenario-abcdef12-confirmed',
+      'scenario-abcdef12-pack',
+      'scenario-abcdef12-pack',
       'scenario-abcdef12-dispatched',
       'scenario-abcdef12-delivered',
     ]);
@@ -2670,7 +2764,7 @@ describe('ScenarioWidget', async () => {
 
     await page.run();
 
-    expect(page.steps().map((s) => s.state)).toEqual(['failed', ...Array(8).fill('skipped')]);
+    expect(page.steps().map((s) => s.state)).toEqual(['failed', ...Array(9).fill('skipped')]);
     expect(page.steps()[0].detail).toBe('Answered 403.');
     expect(host.brokerQueues).not.toHaveBeenCalled();
   });
