@@ -217,6 +217,13 @@ test('the saga strip marks a saga that stands still at confirmed as stalled, in 
     timeline: { placed, confirmed, dispatched: null, delivered: null, cancelled: null },
     asOf: confirmed,
   }));
+  // The held read runs ahead of the fake's own order, which it would still refuse to pack (FakeOrders.Packed).
+  await page.route('**/api/proxy', async (route) => {
+    const { url, correlationId } = route.request().postDataJSON() as { url: string; correlationId: string };
+    if (!url.endsWith('/packed')) return route.fallback();
+    const answer = { outcome: 'responded', status: 204, headers: {}, body: '', bodyTruncated: false, bodyError: null };
+    await route.fulfill({ json: { ...answer, elapsedMs: 1, correlationId } });
+  });
   await page.clock.install();
   await page.goto('/scenario');
   await page.getByRole('button', { name: 'Run' }).click();
