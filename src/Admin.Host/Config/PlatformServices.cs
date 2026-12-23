@@ -2,7 +2,7 @@ namespace Admin.Host.Config;
 
 /// <summary>
 /// One service of the platform, with every part the console hangs from it. <see cref="Url"/> is null for a worker
-/// with no API of its own; <see cref="GatewayPrefix"/> is the row of <c>GatewayRoutes.Routes</c> that reaches it, null
+/// with no API of its own, and for an API the console has no URL for yet; <see cref="GatewayPrefix"/> is the row of <c>GatewayRoutes.Routes</c> that reaches it, null
 /// for a service the gateway does not front; <see cref="BackendNamespace"/> is the root namespace its queues'
 /// backend constants live under (<c>PlatformQueues.Table</c>); <see cref="SpanService"/> is the <c>service.name</c>
 /// its spans carry, set only for the one the span table tells apart by it.
