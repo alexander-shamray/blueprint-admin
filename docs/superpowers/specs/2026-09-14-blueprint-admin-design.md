@@ -1285,8 +1285,9 @@ message not yet sent is waited for, with the drain's interval and cap
 (`DRAIN_POLL_MS`, `DRAIN_WATCH_MS`), because the send worker is asynchronous; a sink that
 cannot be read fails the step and never reads as a run that sent nothing. The step sends
 nothing as the user and has no trace. Only the newest `MailSinkClient.Limit` messages are
-read, so a run's mail is counted among them only while it is among the newest. The sets, each read live over repeated runs and
-stable in all of them but for deliver's receipt: deliver is placed, confirmed, dispatched, receipt-issued, delivered; cancel (asked a fraction of a second
+read, so a run's mail is counted among them only while it is among the newest. The sets were each read live over repeated runs and
+stable in all of them, but for deliver's `receipt-issued`, which was never read live (the pack step, below): deliver is
+placed, confirmed, dispatched, receipt-issued, delivered; cancel (asked a fraction of a second
 after the place) is placed and cancelled, 14 of 14 runs; out-of-stock is placed and cancelled, 3 of 3; declined is
 placed, cancelled and payment-declined, 4 of 4, because the saga compensates a declined payment by cancelling. A cancel
 asked after the confirmation also mails a confirmation and a refund, which is why the cancel script
@@ -1295,7 +1296,7 @@ confirmed whatever the carrier did (the order read stays confirmed and a refused
 nothing more), 10 of 10 runs across the four outcomes. Of the timeout scripts, `stock-timeout` is placed and cancelled (2 of 2, with
 Inventory stopped, which Notifications does not need), `payment-timeout` placed, cancelled and payment-declined (2 of 2, as a
 declined payment is), `despatch-timeout` placed and confirmed (2 of 2; the review flag mails nothing) and `release-timeout`
-placed and cancelled (2 of 2; cancelled before the held payment answered, so no confirmation). Each was read by order id
+placed and cancelled (2 of 2; cancelled before the held payment answered, so no confirmation). Each, that receipt aside, was read by order id
 from a live Mailpit after the run and again after later runs, and no set changed. Against FakePlatform the fake sink holds, beside its four recorded
 messages, one for each event a Scenario order (placed under a correlation id beginning `scenario-`) has
 raised (`FakeOrders.Mail`), carrying the order's id as the real ones do and never doubled; the Playwright spec doubles one in flight to see
