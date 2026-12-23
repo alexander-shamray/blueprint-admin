@@ -46,4 +46,12 @@
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
+  <!--
+    Every test project gets the guard that fails its run on a listener beyond loopback. xunit.v3 sets the property on
+    whatever references it, and items are evaluated after every property, so neither a name nor a directory decides.
+  -->
+  <ItemGroup Label="Loopback listener guard" Condition="'$(XunitTestProject)' == 'true'">
+    <Compile Include="$(MSBuildThisFileDirectory)tests/LoopbackListenerGuard.cs" />
+  </ItemGroup>
+
 </Project>
