@@ -34,4 +34,5 @@
 ,{"name":"notifications-receipt-events","messages":0}
 ,{"name":"receipts-privacy","messages":0}
 ,{"name":"exchange-events","messages":0}
+,{"name":"payments-amendment-events","messages":0}
 ]

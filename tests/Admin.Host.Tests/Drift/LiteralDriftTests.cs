@@ -84,7 +84,10 @@ public sealed partial class LiteralDriftTests
         Backend.Read("deploy", "compose", "psp-simulator", "mappings", "start-authorised.json")
             .ShouldContain("psp_{{request.headers.Idempotency-Key}}");
         Backend.Read("src", "Services", "Payments", "Payments.Application", "Provider", "StartRequest.cs")
-            .ShouldContain("""IdempotencyKey => $"start:{OrderId}";""");
+            .ShouldContain("""IdempotencyKey => $"start:{Payment}";""");
+        // The fake's order has one payment, whose key is the bare order id.
+        Backend.Read("src", "Services", "Payments", "Payments.Domain", "Intents", "PaymentIntentId.cs")
+            .ShouldContain(": Order.Value.ToString();");
     }
 
     [Fact]

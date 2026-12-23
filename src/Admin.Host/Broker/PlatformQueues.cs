@@ -54,6 +54,8 @@ public static class PlatformQueues
         new("inventory-events", "Inventory's order events", "Inventory.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("payments-commands", "Payments' authorise and void", "Payments.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
         new("payments-events", "Payments' order events", "Payments.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
+        new("payments-amendment-events", "Payments' order amendments",
+            "Payments.Infrastructure.Messaging.DependencyInjection.AmendmentsQueue"),
         new("catalog-inventory-events", "Catalog's stock levels", "Catalog.Infrastructure.Messaging.StockLevelConsumer.Queue"),
         new("shipping-events", "Shipping's despatch and cancel", "Shipping.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("shipping-packing-events", "Shipping's packed orders",

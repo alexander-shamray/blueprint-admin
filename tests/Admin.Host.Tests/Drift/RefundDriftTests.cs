@@ -20,9 +20,10 @@ public sealed partial class RefundDriftTests
         string validator = Backend.Read([.. Refunds, "RefundPaymentValidator.cs"]);
 
         Rule().Matches(validator).Select(m => m.Groups[1].Value)
-            .ShouldBe(["OrderId", "RefundId", "Currency", "Amount", "Lines", "Reason"]);
+            .ShouldBe(["OrderId", "RefundId", "Sequence", "Currency", "Amount", "Lines", "Reason"]);
         validator.ShouldContain("RuleFor(c => c.OrderId).NotEmpty();");
         validator.ShouldContain("RuleFor(c => c.RefundId).NotEmpty();");
+        validator.ShouldContain("RuleFor(c => c.Sequence).GreaterThanOrEqualTo(0);");
         validator.ShouldContain(".When(c => RefundPaymentRules.IsCurrency(c.Currency))");
         Message().Matches(validator).Select(m => m.Groups[1].Value)
             .ShouldBe(
