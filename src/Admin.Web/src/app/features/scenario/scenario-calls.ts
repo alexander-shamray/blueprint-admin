@@ -177,8 +177,8 @@ export class ScenarioCalls {
 
   /**
    * One request through the proxy, after reading the token clock. Resolves to the platform's answer, or to null once a
-   * failure that left no answer has been recorded on the step. `sentBefore` is a watch that has already read under this
-   * correlation id, whose trace a later unsent read does not take away.
+   * failure that left no answer has been recorded on the step. `sentBefore` is a step that has already sent under this
+   * correlation id, whose trace a later unsent call does not take away.
    */
   async exchange(
     key: string,
@@ -220,7 +220,7 @@ export class ScenarioCalls {
 
     switch (result.outcome) {
       case 'tokenRejected':
-        // This call never left the console, so only reads already sent under the id are traceable.
+        // This call never left the console, so only calls already sent under the id are traceable.
         this.patch(key, {
           state: 'failed',
           correlationId: traced,
@@ -228,7 +228,7 @@ export class ScenarioCalls {
           body: result.body,
           regrant: null,
           detail: sentBefore
-            ? $localize`Keycloak refused ${identity.username}:user:: ${result.status}:status:. This read was not sent.`
+            ? $localize`Keycloak refused ${identity.username}:user:: ${result.status}:status:. This call was not sent.`
             : $localize`Keycloak refused ${identity.username}:user:: ${result.status}:status:. Nothing was sent.`,
         });
         return null;
