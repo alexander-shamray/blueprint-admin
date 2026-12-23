@@ -8,8 +8,13 @@ namespace Admin.Host.Tests.Security;
 /// The guard on a test project made here that names it nowhere: whatever fails that project's run came to it from the
 /// shared build files alone.
 /// </summary>
+[Collection<Alone>]
 public sealed class LoopbackListenerGuardTests
 {
+    /// <summary>Apart from the parallel tests: a build beside them loads the ones that time a process.</summary>
+    [CollectionDefinition(DisableParallelization = true)]
+    public sealed class Alone;
+
     private const string Project = """
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
