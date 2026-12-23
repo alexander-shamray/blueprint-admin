@@ -69,6 +69,8 @@ const MAIL_EVENTS = [
   'payment-refunded=PaymentRefunded',
   'shipment-dispatched=ShipmentDispatched',
   'shipment-delivered=ShipmentDelivered',
+  'receipt-issued=ReceiptIssued',
+  'running-out=RegularPurchasesRunningOut',
 ];
 
 /** The event a template's message answers, or the key itself for one this console does not know. */

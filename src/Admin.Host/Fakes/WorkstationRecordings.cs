@@ -36,6 +36,16 @@ internal static class WorkstationRecordings
               ]
             },
             "catalog-migrator": {},
+            "exchange-api": {
+              "ports": [
+                {
+                  "target": 8080,
+                  "published": "5114",
+                  "host_ip": "127.0.0.1"
+                }
+              ]
+            },
+            "exchange-migrator": {},
             "gateway": {
               "ports": [
                 {

@@ -54,7 +54,7 @@ export const queues: QueuesView = {
 };
 
 export const plan: ProjectionPlan = {
-  queues: ['bff-order-events', 'bff-packing-events', 'bff-amendment-events'],
+  queues: ['bff-order-events', 'bff-packing-events', 'bff-amendment-events', 'bff-receipt-events'],
   rebuildConfirm: 'bff-replay --reset',
   limits: ['A replay reaches back one outbox window and no further.', 'A rebuild deletes the projection first.'],
 };

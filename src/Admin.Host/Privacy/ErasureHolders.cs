@@ -26,5 +26,6 @@ public static class ErasureHolders
         new("shipping", "shipping-privacy"),
         new("notifications", "notifications-privacy"),
         new("bff", "bff-privacy"),
+        new("receipts", "receipts-privacy"),
     ];
 }
