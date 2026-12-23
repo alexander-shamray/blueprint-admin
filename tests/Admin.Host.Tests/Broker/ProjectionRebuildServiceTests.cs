@@ -634,7 +634,9 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
         stop.ShouldBeGreaterThan(-1);
         reset.ShouldBeGreaterThan(stop);
         start.ShouldBeGreaterThan(reset);
-        output.ShouldContain("Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events and bff-receipt-events.");
+        output.ShouldContain(
+            "Sent 24 event(s) to bff-order-events and bff-packing-events and bff-amendment-events"
+            + " and bff-receipt-events.");
     }
 
     [Fact]
