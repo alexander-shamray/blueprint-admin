@@ -12,8 +12,8 @@ namespace Admin.Host.Fakes;
 /// cadence is the fake's own.
 /// </summary>
 /// <remarks>
-/// The subject <see cref="OverdueSubject"/> is the one that never finishes by itself: Notifications and the BFF do not
-/// answer, the request reads <c>Overdue</c>, and only a reissue makes them answer, as a runbook's reissue does once the
+/// The subject <see cref="OverdueSubject"/> is the one that never finishes by itself: the holders after those that
+/// answer first stay silent, the request reads <c>Overdue</c>, and only a reissue makes them answer, as a runbook's reissue does once the
 /// holder is back. Every other subject closes on its second read. Asking again for a subject whose request is open
 /// returns that request (<c>RaiseErasureRequestCommand</c>, ADR-092).
 /// </remarks>
