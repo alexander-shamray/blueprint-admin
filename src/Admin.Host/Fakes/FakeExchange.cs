@@ -16,15 +16,19 @@ internal static partial class FakeExchange
     private const string EmptyPage = """{"items":[],"nextCursor":null}""";
 
     private const string UnknownFlow = """
-        {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"Flow":["'Flow' must be one of: products, prices, stock."]}}
+        {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.",
+        "status":400,"errors":{"Flow":["'Flow' must be one of: products, prices, stock."]}}
         """;
 
     private const string Unreadable = """
-        {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"detail":"The request could not be read as this endpoint expects it, so nothing was done.","code":"request.unreadable"}
+        {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,
+        "detail":"The request could not be read as this endpoint expects it, so nothing was done.",
+        "code":"request.unreadable"}
         """;
 
     private const string DocumentNotFound = """
-        {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404,"detail":"There is no such document.","code":"exchange.document_not_found"}
+        {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Not Found","status":404,
+        "detail":"There is no such document.","code":"exchange.document_not_found"}
         """;
 
     [GeneratedRegex("^/api/v1/exchange/documents/(?<id>[^/]+)/(resend|close)$")]
@@ -33,17 +37,18 @@ internal static partial class FakeExchange
     [GeneratedRegex("[?&]flow=(?<flow>[^&]*)", RegexOptions.IgnoreCase)]
     private static partial Regex FlowQuery();
 
-    public static HttpResponseMessage Answer(HttpRequestMessage request, string path) => (request.Method.Method, path) switch
-    {
-        ("GET", "/api/v1/exchange/status") => FakeHttp.Json(HttpStatusCode.OK, Status),
-        ("GET", "/api/v1/exchange/refusals") => Refusals(request.RequestUri!.Query),
-        ("GET", "/api/v1/exchange/documents") => FakeHttp.Json(HttpStatusCode.OK, EmptyPage),
-        ("POST", "/api/v1/exchange/full") => Full(FakeHttp.Body(request)),
-        ("POST", _) when DocumentPath().Match(path) is { Success: true } document
-            && Guid.TryParse(Uri.UnescapeDataString(document.Groups["id"].Value), out _) =>
-            FakeHttp.RecordedProblem(HttpStatusCode.NotFound, DocumentNotFound),
-        _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
-    };
+    public static HttpResponseMessage Answer(HttpRequestMessage request, string path) =>
+        (request.Method.Method, path) switch
+        {
+            ("GET", "/api/v1/exchange/status") => FakeHttp.Json(HttpStatusCode.OK, Status),
+            ("GET", "/api/v1/exchange/refusals") => Refusals(request.RequestUri!.Query),
+            ("GET", "/api/v1/exchange/documents") => FakeHttp.Json(HttpStatusCode.OK, EmptyPage),
+            ("POST", "/api/v1/exchange/full") => Full(FakeHttp.Body(request)),
+            ("POST", _) when DocumentPath().Match(path) is { Success: true } document
+                && Guid.TryParse(Uri.UnescapeDataString(document.Groups["id"].Value), out _) =>
+                FakeHttp.RecordedProblem(HttpStatusCode.NotFound, DocumentNotFound),
+            _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
+        };
 
     private static HttpResponseMessage Refusals(string query) =>
         FlowQuery().Match(query) is { Success: true } flow && !IsFlow(Uri.UnescapeDataString(flow.Groups["flow"].Value))
@@ -68,7 +73,8 @@ internal static partial class FakeExchange
         };
     }
 
-    private static HttpResponseMessage Off() => FakeGateway.Rule("exchange.off", "This deployment exchanges with no ERP.");
+    private static HttpResponseMessage Off() =>
+        FakeGateway.Rule("exchange.off", "This deployment exchanges with no ERP.");
 
     private static bool IsFlow(string name) => name is "products" or "prices" or "stock";
 }
