@@ -5,7 +5,7 @@ using Admin.Host.Privacy;
 namespace Admin.Host.Fakes;
 
 /// <summary>
-/// FakePlatform's erasure requests, shaped as <c>ErasureRequestView</c> and written by hand, since they have to move:
+/// Erasure requests shaped as blueprint-backend's <c>ErasureRequestView</c>, written by hand since they have to move:
 /// a few holders answer on the first read and the rest on the next (ADR-092). <see cref="OverdueSubject"/> reads
 /// <c>Overdue</c> until a reissue; an open subject asked again returns its request.
 /// </summary>
