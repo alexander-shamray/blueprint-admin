@@ -1,8 +1,9 @@
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /**
- * The elements a Mermaid drawing is made of, lower-cased. Anything else (script, foreignObject, animation, a link, an
- * element of another namespace, a name this list has never heard of) is dropped with what it holds.
+ * The elements a Mermaid drawing is made of, lower-cased. Anything else (script, foreignObject, animation, an element of
+ * another namespace, a name this list has never heard of) is dropped with what it holds, but for a link, whose content
+ * is kept without it.
  */
 const ALLOWED = new Set([
   'svg',
@@ -71,6 +72,10 @@ export function safeSvg(svg: string): SVGElement | null {
   const root = parsed.documentElement;
   if (root.localName !== 'svg' || root.namespaceURI !== SVG_NAMESPACE || parsed.querySelector('parsererror'))
     return null;
+
+  // Mermaid draws a label's `<a href>` and a node's `click` as a link round the text or the shape. The link goes and what
+  // it holds stays, judged below like anything else, so no label the operator wrote disappears.
+  for (const link of [...root.getElementsByTagNameNS(SVG_NAMESPACE, 'a')]) link.replaceWith(...link.childNodes);
 
   const walk = (element: Element): void => {
     for (const child of [...element.children]) {
