@@ -187,4 +187,8 @@
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderAmendmentAccepted","source_kind":"exchange","destination_name":"payments-amendment-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Ordering.V2:OrderAmendmentClosed","source_kind":"exchange","destination_name":"payments-amendment-events","destination_kind":"exchange","routing_key":""}
 ,{"source_name":"Common.Contracts.Payments.V1:AuthoriseSupplementaryPayment","source_kind":"exchange","destination_name":"payments-commands","destination_kind":"exchange","routing_key":""}
+,{"source_name":"","source_kind":"exchange","destination_name":"ordering-supplement-events","destination_kind":"queue","routing_key":"ordering-supplement-events"}
+,{"source_name":"ordering-supplement-events","source_kind":"exchange","destination_name":"ordering-supplement-events","destination_kind":"queue","routing_key":""}
+,{"source_name":"Common.Contracts.Payments.V1:SupplementaryPaymentAuthorised","source_kind":"exchange","destination_name":"ordering-supplement-events","destination_kind":"exchange","routing_key":""}
+,{"source_name":"Common.Contracts.Payments.V1:SupplementaryPaymentDeclined","source_kind":"exchange","destination_name":"ordering-supplement-events","destination_kind":"exchange","routing_key":""}
 ]
