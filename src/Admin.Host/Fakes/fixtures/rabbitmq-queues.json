@@ -36,4 +36,5 @@
 ,{"name":"exchange-events","messages":0}
 ,{"name":"payments-amendment-events","messages":0}
 ,{"name":"ordering-supplement-events","messages":0}
+,{"name":"ordering-stock-moves","messages":0}
 ]

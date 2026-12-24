@@ -52,6 +52,8 @@ public static class PlatformQueues
             "Ordering.Infrastructure.Messaging.DependencyInjection.ProposalTimersQueue"),
         new("ordering-supplement-events", "Ordering's supplement verdicts",
             "Ordering.Infrastructure.Messaging.DependencyInjection.SupplementsQueue"),
+        new("ordering-stock-moves", "Ordering's refused line moves",
+            "Ordering.Infrastructure.Messaging.DependencyInjection.StockMovesQueue"),
         new("inventory-commands", "Inventory's reserve and release", "Inventory.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
         new("inventory-events", "Inventory's order events", "Inventory.Infrastructure.Messaging.DependencyInjection.EventsQueue"),
         new("payments-commands", "Payments' authorise and void", "Payments.Infrastructure.Messaging.DependencyInjection.CommandsQueue"),
