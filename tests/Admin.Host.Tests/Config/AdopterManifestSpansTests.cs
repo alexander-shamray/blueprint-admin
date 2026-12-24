@@ -169,6 +169,38 @@ public sealed class AdopterManifestSpansTests
     }
 
     [Fact]
+    public void Two_services_that_consume_one_contract_each_take_their_own_label()
+    {
+        JsonObject manifest = Loyalty();
+        manifest["services"]![1]!["spanService"] = "Points.Worker";
+        JsonObject second = Row(manifest).DeepClone().AsObject();
+        second["service"] = "points";
+        second["label"] = "Points counts the award";
+        ((JsonArray)manifest["spans"]!).Add(second);
+
+        ManifestLoad load = Read(manifest);
+        load.State.ShouldBe(ManifestState.Loaded, string.Join(Environment.NewLine, load.Errors));
+        StackServices stack = new(load);
+
+        SpanRecogniser.Describe(Process("Loyalty.Api", AwardPoints), stack.Spans)
+            .ShouldBe("Loyalty awards the points: AwardPoints process (5 ms)");
+        SpanRecogniser.Describe(Process("Points.Worker", AwardPoints), stack.Spans)
+            .ShouldBe("Points counts the award: AwardPoints process (5 ms)");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void A_contract_two_rows_have_is_a_clash_when_either_names_no_service(int nameless)
+    {
+        JsonObject manifest = Loyalty();
+        ((JsonArray)manifest["spans"]!).Add(Row(manifest).DeepClone());
+        Row(manifest, nameless).Remove("service");
+
+        ShouldRefuse(manifest, $"Span '{AwardPoints}' is already the host's");
+    }
+
+    [Fact]
     public void A_span_names_a_manifest_service_whose_spans_carry_a_name()
     {
         JsonObject stranger = Loyalty();
