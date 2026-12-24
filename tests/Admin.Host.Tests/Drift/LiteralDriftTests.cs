@@ -178,7 +178,7 @@ public sealed partial class LiteralDriftTests
     [Fact]
     public void The_outbox_table_the_trace_recognises_is_the_backends()
     {
-        Backend.Read("src", "BuildingBlocks", "Common.Infrastructure", "Outbox", "OutboxTable.cs")
+        Backend.Read("src", "BuildingBlocks", "Common.Infrastructure.Messaging", "Outbox", "OutboxTable.cs")
             .ShouldContain($"\"{SpanRecogniser.OutboxTable}\"");
     }
 
