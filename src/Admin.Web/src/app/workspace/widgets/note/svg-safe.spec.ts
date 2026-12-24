@@ -23,16 +23,26 @@ describe('safeSvg', () => {
     expect(svg.querySelector('rect')).not.toBeNull();
   });
 
-  it('drops a link, an animation, a use and an element it does not know, with what they hold', () => {
+  it('drops an animation, a use and an element it does not know, with what they hold', () => {
     const svg = safeSvg(
       wrap(
-        '<a href="javascript:alert(1)"><text>x</text></a><a xlink:href="https://example.com"><text>y</text></a>' +
-          '<use href="#a"/><animate attributeName="href" to="javascript:alert(2)"/><set attributeName="onclick" to="alert(3)"/>' +
+        '<use href="#a"/><animate attributeName="href" to="javascript:alert(2)"/><set attributeName="onclick" to="alert(3)"/>' +
           '<image href="https://example.com/x.png"/><madeup><text>z</text></madeup><rect id="kept"/>',
       ),
     )!;
-    expect(svg.outerHTML).not.toMatch(/javascript|example\.com|<a|use|animate|set|image|madeup|>z</);
+    expect(svg.outerHTML).not.toMatch(/javascript|example\.com|use|animate|set|image|madeup|>z</);
     expect(svg.querySelector('#kept')).not.toBeNull();
+  });
+
+  it('takes a link off and keeps what it held, judged like the rest of the drawing', () => {
+    const svg = safeSvg(
+      wrap(
+        '<a href="javascript:alert(1)"><g onclick="alert(2)"><text>x</text></g><script>alert(3)</script></a>' +
+          '<text>see <a xlink:href="https://example.com"><tspan>the <a href="https://example.com/b">docs</a></tspan></a></text>',
+      ),
+    )!;
+    expect(svg.outerHTML).not.toMatch(/<a|href|javascript|example\.com|onclick|script|alert/);
+    expect([...svg.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['x', 'see the docs']);
   });
 
   it('judges a name by its namespace, so a prefix cannot disguise an element or an attribute', () => {
