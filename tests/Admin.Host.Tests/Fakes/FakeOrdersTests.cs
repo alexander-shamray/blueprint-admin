@@ -129,6 +129,28 @@ public sealed class FakeOrdersTests
     }
 
     [Fact]
+    public void The_detail_line_names_itself_by_one_id_for_as_long_as_the_order_lives()
+    {
+        FakeOrders orders = new(time);
+        string id = orders.Place();
+        Guid line = LineId(orders, id);
+
+        orders.Cancel(id);
+        time.Advance(FakeOrders.Step * 2);
+
+        line.ShouldNotBe(Guid.Empty);
+        LineId(orders, id).ShouldBe(line);
+        LineId(orders, orders.Place()).ShouldNotBe(line);
+    }
+
+    private static Guid LineId(FakeOrders orders, string id)
+    {
+        using JsonDocument detail = JsonDocument.Parse(orders.Detail(id)!);
+
+        return detail.RootElement.GetProperty("lines")[0].GetProperty("lineId").GetGuid();
+    }
+
+    [Fact]
     public void A_cancel_before_despatch_ends_the_order_cancelled_and_nothing_follows_it()
     {
         FakeOrders orders = new(time);
