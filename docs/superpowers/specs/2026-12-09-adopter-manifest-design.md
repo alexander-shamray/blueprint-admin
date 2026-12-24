@@ -513,8 +513,9 @@ service.
   so with no overlap the first-match order (`GatewayRoutes.PolicyFor`) gives
   every platform path the policy it has today.
 - A span `messageUrn` that a labelled platform row (a step row of
-  `SpanRecogniser.Table`) matches for any platform service, or that another
-  row has, is a clash.
+  `SpanRecogniser.Table`) matches for any platform service is a clash. So is
+  one another row has, unless both rows name a `service` and the two differ:
+  each row then takes its own service's spans alone (§4.4).
 - A process `name` that another manifest row has is a clash. The platform's
   process is not a row of the table (§1), and the console holds its name
   nowhere, so no platform name is checked: a manifest process named as the
