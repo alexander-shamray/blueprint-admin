@@ -1,13 +1,9 @@
 import type { MermaidConfig } from 'mermaid';
 
 /**
- * Mermaid's settings (widget-workspace spec §8.3): the strict security level, which refuses click handlers and any link
- * that would run script. A label is only ever SVG text, since the plugin that draws HTML in one is not registered.
- *
- * `secure` names the keys a diagram's own `%%{init}%%` directive or front matter may not set, so every diagram is drawn
- * in this one theme (#618); a diagram may still style its own shapes, or the fonts of its own section. The security keys
- * need no entry: Mermaid refuses a diagram those whatever this list says, and has no `themeCSS`, `htmlLabels` or
- * `dompurifyConfig` left to set.
+ * Mermaid's settings (widget-workspace spec §8.3). `secure` names what a diagram's own `%%{init}%%` directive may not set
+ * beyond the security keys, which Mermaid always refuses it: the theme every diagram is drawn in. A diagram may still
+ * style its own shapes, or the fonts of its own section.
  */
 export const MERMAID_CONFIG: MermaidConfig = {
   startOnLoad: false,
