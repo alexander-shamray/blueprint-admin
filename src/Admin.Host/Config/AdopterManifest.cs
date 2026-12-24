@@ -680,17 +680,22 @@ public static partial class AdopterManifest
             && (GatewayRoutes.Matches(a.Prefix, b.Prefix) || GatewayRoutes.Matches(b.Prefix, a.Prefix));
     }
 
-    // §5.4: a URN a labelled platform row takes, or another row has, is a clash; the platform's labels match first.
+    // §5.4: a URN a labelled platform row takes is a clash, the platform's labels matching first; so is one another
+    // row has, unless the two name two services, each row then taking its own service's spans alone.
     private static void AdditiveSpans(List<SpanRow> spans, List<string> errors)
     {
-        HashSet<string> seen = new(StringComparer.Ordinal);
+        List<SpanRow> placed = [];
 
         foreach (SpanRow span in spans)
         {
-            if (SpanRecogniser.PlatformLabels(span.Urn) || !seen.Add(span.Urn))
+            if (SpanRecogniser.PlatformLabels(span.Urn)
+                || placed.Any(p => p.Urn == span.Urn
+                    && (p.Service is null || span.Service is null || p.Service == span.Service)))
             {
                 errors.Add($"Span '{span.Urn}' is already the host's; a manifest adds span labels and changes none.");
             }
+
+            placed.Add(span);
         }
     }
 
