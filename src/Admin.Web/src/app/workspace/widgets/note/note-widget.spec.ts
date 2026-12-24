@@ -8,8 +8,10 @@ import { firstRender } from '../../../first-render-testing';
 import { WIDGET_CONTEXT } from '../../widget-context';
 import { WorkspaceService } from '../../workspace-service';
 import { DIAGRAM_RENDERER } from './mermaid-diagram';
-import { MERMAID_CONFIG } from './mermaid-loader';
+import { MERMAID_CONFIG, renderDiagram } from './mermaid-loader';
+import { ARCHITECTURE_NOTE, BLANK_NOTE, TAB_ORDER_NOTE } from './note-presets';
 import { NoteWidget } from './note-widget';
+import { safeSvg } from './svg-safe';
 
 const FENCE = '```';
 const HOSTILE = [
@@ -24,6 +26,11 @@ const HOSTILE = [
   '  a["<script>alert(5)</script>"] --> b["<img src=x onerror=alert(6)>"]',
   FENCE,
 ].join('\n');
+
+/** The source of the one mermaid fence a preset holds. */
+function diagramOf(note: string): string {
+  return note.split(`${FENCE}mermaid\n`)[1].split(`\n${FENCE}`)[0];
+}
 
 /** Every element under `root`, the open shadow roots it hosts included, where the diagram is drawn. */
 function everyElement(root: Element): Element[] {
@@ -129,24 +136,53 @@ describe('NoteWidget', async () => {
     expect(configure).toHaveBeenCalledWith('p1', 'n1', { source: '# Hello' });
   });
 
-  it('runs Mermaid strict, with no HTML in a label', () => {
-    expect(MERMAID_CONFIG.securityLevel).toBe('strict');
-    expect(MERMAID_CONFIG.htmlLabels).toBe(false);
-    expect(MERMAID_CONFIG.flowchart?.htmlLabels).toBe(false);
-  });
-
-  it("keeps Mermaid's own secure keys and refuses a diagram's directive the styling ones (#618)", () => {
-    expect(MERMAID_CONFIG.secure).toEqual(expect.arrayContaining(mermaid.mermaidAPI.defaultConfig.secure ?? []));
-    expect(MERMAID_CONFIG.secure).toEqual(
-      expect.arrayContaining(['themeCSS', 'themeVariables', 'fontFamily', 'altFontFamily', 'dompurifyConfig']),
-    );
-  });
-
-  it('drops a themeCSS directive from the config a diagram renders with (#618)', async () => {
+  it('refuses a diagram the styling and security keys, so its own directive changes nothing (#618)', async () => {
     mermaid.initialize(MERMAID_CONFIG);
+    const steer = {
+      theme: 'forest',
+      themeVariables: { primaryColor: '#ff0000' },
+      fontFamily: 'Wingdings',
+      themeCSS: '} body{visibility:hidden} g{',
+      htmlLabels: true,
+      flowchart: { htmlLabels: true },
+      imageLabels: true,
+      securityLevel: 'loose',
+      secure: [],
+    };
+    const source = 'flowchart LR\n  a["one <img src=\'https://example.com/x.png\'>"] --> b';
 
-    await mermaid.parse('%%{init:{"themeCSS":"} body{visibility:hidden} g{"}}%%\nsequenceDiagram\nA->>B: hi');
+    const plain = await mermaid.render('same', source);
+    const steered = await mermaid.render('same', `%%{init:${JSON.stringify(steer)}}%%\n${source}`);
 
-    expect(mermaid.mermaidAPI.getConfig().themeCSS).toBeUndefined();
+    expect(plain.svg).toContain('--_mb');
+    expect(steered.svg).toBe(plain.svg);
+  });
+
+  // The real Mermaid, which needs no layout engine: what a release starts drawing with and `safeSvg` does not know would
+  // otherwise go missing from a drawing without a word.
+  it.each([
+    ['the architecture preset', diagramOf(ARCHITECTURE_NOTE), 'Admin.Host'],
+    ['the tab order preset', diagramOf(TAB_ORDER_NOTE), 'Transcript'],
+    ['the blank preset', diagramOf(BLANK_NOTE), 'a'],
+    [
+      'a request sequence',
+      'sequenceDiagram\nautonumber\nparticipant C as Caller\nparticipant S0 as Gateway.Api\nC->>S0: GET /x\n' +
+        'S0->>S0: work\nrect rgb(255, 224, 224)\nNote over S0: failed: boom\nend',
+      'failed: boom',
+    ],
+  ])('draws %s, and the sanitiser takes nothing from it', async (_, source, words) => {
+    const svg = await renderDiagram(source);
+    const drawn = document.importNode(new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, true);
+    const safe = safeSvg(svg)!;
+
+    expect(safe.textContent).toContain(words);
+    expect(safe.outerHTML).toBe(drawn.outerHTML);
+  });
+
+  it('keeps the words of a label Mermaid drew as a link', async () => {
+    const svg = safeSvg(await renderDiagram('flowchart LR\n  a["read <a href=\'https://example.com\'>the docs</a>"]'))!;
+
+    expect(svg.textContent).toContain('the docs');
+    expect(svg.querySelector('a')).toBeNull();
   });
 });
