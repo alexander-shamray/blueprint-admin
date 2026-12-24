@@ -151,7 +151,8 @@ public sealed class FakeGatewayPolicyTests
     [Theory]
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("[]", HttpStatusCode.OK)]
-    public void A_request_about_yourself_wants_a_token_and_no_permission(string? permissions, HttpStatusCode expected) =>
+    public void A_request_about_yourself_wants_a_token_and_no_permission(
+        string? permissions, HttpStatusCode expected) =>
         Send("POST", "/api/v1/privacy/erasure-requests/mine", permissions is null ? null : Jwt(permissions))
             .ShouldBe(expected);
 
