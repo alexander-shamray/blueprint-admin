@@ -455,7 +455,7 @@ test('a note is added from a preset, draws its diagram, and is written in place 
   const architecture = page.locator('gridster-item app-mermaid-diagram .drawing svg');
   await expect(architecture).toContainText('Admin.Host');
   expect(await architecture.locator('path').count()).toBeGreaterThan(10);
-  expect(await architecture.locator('marker').count()).toBeGreaterThan(0);
+  expect(await architecture.locator('.edgePaths .marker').count()).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Edit layout' }).click();
 
   await page
