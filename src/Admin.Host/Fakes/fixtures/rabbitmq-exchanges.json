@@ -97,4 +97,6 @@
 ,{"name":"ordering-supplement-events","type":"fanout"}
 ,{"name":"Common.Contracts.Payments.V1:SupplementaryPaymentAuthorised","type":"fanout"}
 ,{"name":"Common.Contracts.Payments.V1:SupplementaryPaymentDeclined","type":"fanout"}
+,{"name":"ordering-stock-moves","type":"fanout"}
+,{"name":"Common.Contracts.Inventory.V1:StockMoveFailed","type":"fanout"}
 ]
