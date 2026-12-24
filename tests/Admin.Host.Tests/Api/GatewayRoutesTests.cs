@@ -16,6 +16,8 @@ public sealed class GatewayRoutesTests
     [InlineData("GET", "/api/v1/catalog/products/mine/orders", "authenticated")]
     [InlineData("POST", "/api/v1/catalog/products/mine", "authenticated")]
     [InlineData("DELETE", "/api/v1/privacy/subjects/1", "privacy:erase")]
+    [InlineData("POST", "/api/v1/privacy/erasure-requests/mine", "authenticated")]
+    [InlineData("GET", "/api/v1/privacy/erasure-requests/mine", "privacy:erase")]
     [InlineData("POST", "/api/v1/orders/", "authenticated")]
     [InlineData("DELETE", "/api/v1/orders/{id}/cancel", "authenticated")]
     [InlineData("GET", "/api/v1/inventory/items", "inventory:admin")]

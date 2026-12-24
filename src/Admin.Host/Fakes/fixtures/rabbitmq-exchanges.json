@@ -94,4 +94,7 @@
 ,{"name":"exchange-events","type":"fanout"}
 ,{"name":"payments-amendment-events","type":"fanout"}
 ,{"name":"Common.Contracts.Payments.V1:AuthoriseSupplementaryPayment","type":"fanout"}
+,{"name":"ordering-supplement-events","type":"fanout"}
+,{"name":"Common.Contracts.Payments.V1:SupplementaryPaymentAuthorised","type":"fanout"}
+,{"name":"Common.Contracts.Payments.V1:SupplementaryPaymentDeclined","type":"fanout"}
 ]
