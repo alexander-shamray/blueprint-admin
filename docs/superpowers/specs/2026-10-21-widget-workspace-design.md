@@ -516,12 +516,12 @@ slow?*
   architecture and the work order of the tabs) ship as preset notes the
   picker offers. That file sits outside this repository, so the presets are
   copied into `src/Admin.Web` as source, not read at run time.
-- **Safety**: Mermaid runs with `securityLevel: 'strict'`, no HTML labels
-  and a `secure` list that refuses a diagram's own `%%{init}%%` directive the
-  styling keys (`themeCSS` and its neighbours, owned by `MERMAID_CONFIG`), so
-  no diagram restyles the console around it; the `<style>` Mermaid puts in
-  its own drawing is kept, and the drawing is drawn into a shadow root, so
-  its rules reach nothing outside it;
+- **Safety**: Mermaid runs with `securityLevel: 'strict'`, without the plugin
+  that draws HTML in a label, and with a `secure` list that refuses a
+  diagram's own `%%{init}%%` directive the styling keys (owned by
+  `MERMAID_CONFIG`), so every diagram is drawn in the console's one theme; a
+  `<style>` Mermaid puts in a drawing is kept, and the drawing is drawn into
+  a shadow root, so its rules reach nothing outside it;
   Markdown is rendered to elements with no raw HTML, as the Runbooks screen
   renders a runbook (spec §5.14). Nothing the operator writes executes.
 - Mermaid is lazy-loaded, shared by §8.2 and §8.3.
@@ -626,9 +626,10 @@ later phase move one screen at a time without a page ever missing.
   - Its Markdown is read by the Runbooks screen's reader
     (`runbook-markdown.ts`), which now keeps a fence's language, and drawn
     as elements; a `mermaid` fence is a diagram, any other fence is code.
-  - A drawing passes through two walls: Mermaid's strict level with no HTML
-    labels (`MERMAID_CONFIG`), then `safeSvg`, which drops script,
-    `foreignObject`, event handlers and links that leave the drawing.
+  - A drawing passes through two walls: Mermaid's strict level
+    (`MERMAID_CONFIG`), then `safeSvg`, which drops script,
+    `foreignObject`, event handlers and references that leave the drawing,
+    and takes a link off the text or shape it wraps.
   - A note edits in place as a textarea while the layout is edited, and
     saves through the same debounce as any config. Its presets are starting
     points, so the header's configure control does not offer them

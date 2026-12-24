@@ -2,7 +2,7 @@ import { Component, ElementRef, InjectionToken, effect, inject, input, signal, v
 import { renderDiagram } from './mermaid-loader';
 import { safeSvg } from './svg-safe';
 
-/** Draws a diagram's source as SVG text; a token so a test can draw without Mermaid, which needs a real layout engine. */
+/** Draws a diagram's source as SVG text; a token so a widget's test can draw without Mermaid. */
 export const DIAGRAM_RENDERER = new InjectionToken<(source: string) => Promise<string>>('DIAGRAM_RENDERER', {
   providedIn: 'root',
   factory: () => renderDiagram,
@@ -38,6 +38,9 @@ export const DIAGRAM_RENDERER = new InjectionToken<(source: string) => Promise<s
     .error {
       color: var(--mat-sys-error);
       margin: 0 0 0.5rem;
+      /* Mermaid's message quotes the line it stopped at, with a caret under the place. */
+      white-space: pre-wrap;
+      font-family: monospace;
     }
     .source {
       margin: 0;
@@ -79,8 +82,8 @@ export class MermaidDiagram {
     });
   }
 
-  // The drawing keeps Mermaid's <style>, whose rules would otherwise reach the whole console (§8.3), so it is drawn
-  // into a shadow root, where they style the drawing alone.
+  // A <style> in the drawing would otherwise reach the whole console (§8.3). Mermaid writes one for few diagrams, and
+  // `safeSvg` keeps it, so the drawing goes into a shadow root, where its rules style the drawing alone.
   private shadow(): ShadowRoot {
     const host = this.drawing().nativeElement;
     return host.shadowRoot ?? host.attachShadow({ mode: 'open' });
