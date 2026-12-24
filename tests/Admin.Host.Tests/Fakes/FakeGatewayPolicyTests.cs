@@ -148,6 +148,13 @@ public sealed class FakeGatewayPolicyTests
     public void The_same_request_with_a_token_is_the_404_of_a_path_with_no_route(string method, string path) =>
         Send(method, path, Jwt("[]")).ShouldBe(HttpStatusCode.NotFound);
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("[]", HttpStatusCode.OK)]
+    public void A_request_about_yourself_wants_a_token_and_no_permission(string? permissions, HttpStatusCode expected) =>
+        Send("POST", "/api/v1/privacy/erasure-requests/mine", permissions is null ? null : Jwt(permissions))
+            .ShouldBe(expected);
+
     [Fact]
     public void A_permission_policy_refuses_a_token_without_the_permission_before_the_route_is_matched() =>
         Send("GET", "/api/v1/privacy/anything", Jwt("""["catalog:write"]""")).ShouldBe(HttpStatusCode.Forbidden);

@@ -97,7 +97,7 @@ test('an error queue opens into its message, dry-runs a replay, then replays it 
 test('the broker screen lists queues, exchanges, bindings and permissions', async ({ page }) => {
   await page.goto('/broker');
 
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(36);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(37);
   await expect(page.locator('table.queues tbody tr.error-queue')).toHaveCount(1);
   await expect(page.locator('table.queues tbody tr.error-queue')).toContainText(
     '[error] ordering-catalog-events_error',
@@ -114,12 +114,12 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
     /\/docs\/runbooks\/error-queue\.md$/,
   );
   await expect(page.locator('app-drained-indicator')).toContainText('[drained] ordering-catalog-events');
-  await expect(page.locator('table.exchanges tbody tr')).toHaveCount(95);
+  await expect(page.locator('table.exchanges tbody tr')).toHaveCount(98);
   await expect(page.locator('table.exchanges tbody tr', { hasText: 'ordering-fulfilment-saga_delay' })).toContainText(
     'x-delayed-message',
   );
   const bindings = page.locator('table.bindings tbody tr');
-  await expect(bindings).toHaveCount(188);
+  await expect(bindings).toHaveCount(192);
   await expect(bindings.filter({ hasText: 'Common.Contracts.Catalog.V1:PriceChanged' })).toHaveText(
     /Common\.Contracts\.Catalog\.V1:PriceChanged\s+ordering-catalog-events\s+exchange/,
   );
@@ -129,7 +129,7 @@ test('the broker screen lists queues, exchanges, bindings and permissions', asyn
   await expect(page.locator('table.permissions tbody tr')).toHaveCount(11);
 
   await page.getByRole('article', { name: 'Queues' }).getByRole('button', { name: 'Refresh' }).click();
-  await expect(page.locator('table.queues tbody tr')).toHaveCount(36);
+  await expect(page.locator('table.queues tbody tr')).toHaveCount(37);
 
   // Auto-refresh is each widget's own, off until switched on in its settings: here the Permissions widget's.
   const reread = page.waitForRequest('**/api/broker/permissions');

@@ -168,6 +168,9 @@ internal static partial class FakeGateway
                 Authorize(permissions, "payments:admin", () => FakeRefunds.Answer(refunded, request)),
             ("GET", var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) =>
                 Authorize(permissions, "payments:admin", () => Payments(p)),
+            // A caller's request about themselves (ADR-374): the subject is the token's, and no permission is asked.
+            ("POST", "/api/v1/privacy/erasure-requests/mine") => Authorize(permissions, null,
+                () => FakeHttp.Json(HttpStatusCode.OK, $"\"{orders.Erasures.Raise(Guid.Parse(Seller(request)))}\"")),
             (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
             (_, var p) when p.StartsWith("/api/v1/exchange/", StringComparison.Ordinal) =>
                 Authorize(permissions, "exchange:admin", () => FakeExchange.Answer(request, p)),
