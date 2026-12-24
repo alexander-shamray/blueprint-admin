@@ -624,7 +624,15 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             total = money,
             lines = new[]
             {
-                new { lineId = order.LineId, productId = order.ProductId, productName = order.ProductName, lineTotal = money, quantity = 1, unitPrice = money },
+                new
+                {
+                    lineId = order.LineId,
+                    productId = order.ProductId,
+                    productName = order.ProductName,
+                    lineTotal = money,
+                    quantity = 1,
+                    unitPrice = money,
+                },
             },
             asOf,
             // The saga authorises before it confirms; the fake reports both at once.
