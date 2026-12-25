@@ -477,6 +477,27 @@ def slice_fault(legs):
     return None
 
 
+class TheRunnerSteps(unittest.TestCase):
+    """Each `runner_steps` entry of .harness/config.json is a step the workflows have."""
+
+    def test_each_entry_is_a_step_a_workflow_has(self):
+        # One a rename left behind matches nothing, and what it named is the change's red again with no word of it.
+        root, found = SCRIPTS.parent.parent, set()
+        for path in (root / ".github" / "workflows").glob("*.yml"):
+            for step in re.split(r"^ {6}- ", path.read_text(encoding="utf-8"), flags=re.M)[1:]:
+                keys = dict(re.findall(r"^(?: {8})?(name|uses|run): (.+?)(?: # .*)?$", step, re.M))
+                # GitHub shows a step by its `name`, and by what it uses or runs only where it has none.
+                shown = keys.get("name") or f"Run {keys.get('uses') or keys.get('run')}"
+                found.add(shown)
+                if "uses" in keys:
+                    found.add(f"Post {shown}")
+        named = json.loads((root / ".harness" / "config.json").read_text(encoding="utf-8"))["runner_steps"]
+        self.assertTrue(named)
+        for step in named:
+            with self.subTest(step):
+                self.assertTrue(any(each.startswith(step[:-1]) if step.endswith("*") else each == step for each in found))
+
+
 class TheWindowsSlices(unittest.TestCase):
     """Windows runs the payload's suite in slices, and the slices are the suite only where each is of one count, once.
 
