@@ -45,6 +45,23 @@ public sealed class AdopterManifestCatalogTests : IDisposable
         get.EdgePolicy.ShouldBe(GatewayRoutes.Direct);
     }
 
+    // The console's bodies are the platform's, so a shared operationId gives a manifest service none of them.
+    [Fact]
+    public void The_reader_keeps_a_manifest_services_own_example_where_the_platform_shares_its_operation_id()
+    {
+        using JsonDocument document = JsonDocument.Parse("""
+            {"paths":{"/v1/points":{"post":{"operationId":"PlaceOrder","requestBody":{"content":{"application/json":{"example":{"points":7}}}}}}}}
+            """);
+
+        ApiOperation place = OpenApiReader
+            .Read("loyalty", document.RootElement, "http://localhost:5000", StackServices.Platform, "http://localhost:5120/")
+            .ShouldHaveSingleItem();
+
+        JsonElement body = JsonDocument.Parse(place.ExampleBody!).RootElement;
+        body.GetProperty("points").GetInt32().ShouldBe(7);
+        place.HasCommandId.ShouldBeFalse();
+    }
+
     [Fact]
     public async Task The_catalogue_sends_a_manifest_services_operations_to_its_own_url()
     {
