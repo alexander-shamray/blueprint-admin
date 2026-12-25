@@ -50,8 +50,8 @@ keeps the few keys an editor applies first (indent, charset, final newline).
 No setting expresses the control-flow rule just above, so it stays a review
 matter.
 
-**Prose** wraps at 80 columns (tables, links and fences may exceed it),
-British spelling, identifiers keep their real spelling.
+**Prose** wraps at 120 columns, as code does (tables, links and fences may exceed it), British spelling, identifiers
+keep their real spelling. A paragraph already wrapped narrower is wrapped anew only where a change touches it.
 
 **Comments**: a comment says why and cites the owner, with no history, no
 inventory and no PR named. A finding against a comment is closed by cutting it.
