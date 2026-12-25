@@ -247,6 +247,17 @@ the owner's scope, which comes from GitHub Packages and nowhere else, and a
 sha512 on every entry that is not a link, bundled or the root. A sweep run no
 longer refuses on a fault; the `harness` job does.
 
+**A set-up step the change itself breaks is read as the runner's.** `runner_steps`
+in `.harness/config.json` names the opening of each action's step, and three of
+them take an input from the tree: `actions/setup-dotnet` reads `global.json`,
+`actions/setup-node` reads `.nvmrc`, and the `drift` job's checkout of the
+backend reads `.github/drift/backend.sha`. A pull request that names a version or
+a commit that does not exist is red there, and `/ship` reruns it and then hands
+back a `runner:` line, not a `checks:` one. It never merges, since the check
+stays red. The entries stand because a download that fails is what these steps
+are mostly red for, and GitHub's record does not tell the two apart (#1300), so
+read a `runner:` line at one of them beside the pull request's own files.
+
 ## Review examples
 
 The kinds of finding this repository's surface produces, which
