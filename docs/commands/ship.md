@@ -1278,6 +1278,13 @@ route, an issue a commit closes and the description omits, which no check reads
 before the pull request is open, or a disagreement only GitHub's own parse
 shows.
 
+**`gh-pr-create.sh` asks the target's locality gate too**, where `origin/main`
+carries one, over the body and the branch's changed paths. The `Class` row is
+final once the pull request is open, so a wrong one found by CI could be
+answered only by narrowing the diff or by the owner's own edit: a dispatched
+run declared `A+E` over files only `D` admits (blueprint-backend#2993, #1451).
+Asked before the create, the same refusal is exit 4 and a body to write again.
+
 **A gate that refuses the lines this pull request adds is fixed in place too.**
 `comment-gate` is the common one, and `duplication-gate` is another where the
 rise it names is the branch's. What such a gate names is in the diff this run
@@ -1378,7 +1385,8 @@ dispatched run whose leading tag holds that number and no other is that
 argument too: `/dispatch` launches a group on a red `main` only when the one
 open issue is all it holds, so its tag is the issue's own number given by the
 code that chose it, and no row beside it lands under the exemption
-(`docs/commands/dispatch.md`, *A red main*). Any other dispatched run hands back.
+(`docs/commands/dispatch.md`, *A red main*). Any other dispatched run hands
+back.
 
 **`MERGEABLE` is GitHub's answer about a merge commit, and the step below asks
 for a rebase**, which replays each commit and can conflict where merging the
@@ -1510,6 +1518,12 @@ red one still fails the wait, and is absent where it cannot; a required one
 absent fails the wait as any absent check does. Such a check alone is no list:
 an app may answer before the workflows have started. A check run a workflow
 posts itself under the Actions app is no job and is not listed.
+
+**Passing statuses alone are no list either.** On 2026-12-25 GitHub listed no
+run for a head whose build was still going, 0 of a count of 0, and the wait
+exited 0 on the gates' five statuses (blueprint-harness#1493). Such a reading is
+refused as a listing short of its count is: a watch reads again, and exits 4
+once a few in a row say the same. A red or a pending status still answers.
 
 **A stuck check is settled by its conclusion.** GitHub can leave a job
 unfinished for good after it is over. On 2026-12-14 one job of
@@ -1684,7 +1698,9 @@ no steps and is the runner's.
 whatever else is rerun, and a rerun would only delay the answer. So a red test
 beside a cancelled download is an exit 1 at once, as are a red status or
 another app's check, a run that never started, and any red of a workflow the
-pull request edits, whose steps are then the change's to answer for. A test that
+pull request edits, whose steps are then the change's to answer for. The one red
+status that is not is a status the runner's own red run posted, as `gates.yml`
+does for a gate whose fetch failed: its rerun posts it again. A test that
 fails because a service crashed under it is a red test here: the steps cannot
 tell the two apart, and a red check rerun on a guess is how a flaky test is
 hidden. That one is the stop for a check alone (`docs/commands/dispatch.md`),
