@@ -33,7 +33,7 @@ public static class OpenApiReader
 
         JsonElement schemas = document.TryGetProperty("components", out JsonElement components) && components.TryGetProperty("schemas", out JsonElement s) ? s : default;
 
-        // RunLocallyExamples holds the platform's bodies: a manifest service's operation of the same id is another one.
+        // RunLocallyExamples holds the platform's bodies; a manifest service's operation of the same id is another.
         bool platform = StackServices.Platform.All.Any(p => p.Name == source);
 
         foreach (JsonProperty path in paths.EnumerateObject())
@@ -54,7 +54,8 @@ public static class OpenApiReader
                     .. Parameters(path.Value).Where(p => !own.Any(o => o.In == p.In && o.Parameter.Name == p.Parameter.Name)),
                     .. own,
                 ];
-                string? example = (platform ? RunLocallyExamples.For(operationId) : null) ?? Example(entry.Value, schemas);
+                string? example =
+                    (platform ? RunLocallyExamples.For(operationId) : null) ?? Example(entry.Value, schemas);
 
                 operations.Add(new ApiOperation(
                     $"{source}:{name}",
