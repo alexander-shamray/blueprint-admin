@@ -50,11 +50,17 @@ public sealed class AdopterManifestCatalogTests : IDisposable
     public void The_reader_keeps_a_manifest_services_own_example_where_the_platform_shares_its_operation_id()
     {
         using JsonDocument document = JsonDocument.Parse("""
-            {"paths":{"/v1/points":{"post":{"operationId":"PlaceOrder","requestBody":{"content":{"application/json":{"example":{"points":7}}}}}}}}
+            {"paths":{"/v1/points":{"post":{"operationId":"PlaceOrder",
+              "requestBody":{"content":{"application/json":{"example":{"points":7}}}}}}}}
             """);
 
         ApiOperation place = OpenApiReader
-            .Read("loyalty", document.RootElement, "http://localhost:5000", StackServices.Platform, "http://localhost:5120/")
+            .Read(
+                "loyalty",
+                document.RootElement,
+                "http://localhost:5000",
+                StackServices.Platform,
+                "http://localhost:5120/")
             .ShouldHaveSingleItem();
 
         JsonElement body = JsonDocument.Parse(place.ExampleBody!).RootElement;
