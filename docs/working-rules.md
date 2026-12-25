@@ -32,11 +32,10 @@ Angular follows the sibling client: standalone, `inject()` at field level,
 signals for state. [`style-guide.md`](style-guide.md) points at both
 dialects, and owns what a comment says.
 
-- **Prose wraps at 80 columns** (tables, links and code may exceed it),
-  **C# at 120**, **TypeScript at the SPA formatter's width** (Prettier,
-  checked by `npm run lint`; see [`style-guide.md`](style-guide.md)), in
-  **British spelling** with literal dashes. **Identifiers keep their real spelling**:
-  `IHttpClientFactory`, never "corrected" or Americanised.
+- **Prose and C# wrap at 120 columns** (tables, links and code in prose may exceed it), **TypeScript at the SPA
+  formatter's width** (Prettier, checked by `npm run lint`; see [`style-guide.md`](style-guide.md)), in **British
+  spelling** with literal dashes. **Identifiers keep their real spelling**: `IHttpClientFactory`, never "corrected" or
+  Americanised.
 - **File-scoped namespaces**, blank line after. **Explicit types for locals**,
   with the backend's `var` carve-outs only.
 - **A single statement may omit braces; two or more always take them, and so
