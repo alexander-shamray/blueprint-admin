@@ -414,11 +414,11 @@ internal static partial class FakeGateway
         orderId == PlacedOrderId || orders.ReservedProduct(orderId) is not null;
 
     /// <summary>What a stock read reports: the fake's count, else the recorded 10 for the recorded product.</summary>
-    private static int? StockCount(FakeOrders orders, string productId) =>
+    private static decimal? StockCount(FakeOrders orders, string productId) =>
         orders.OnHandOf(productId)
-        ?? (string.Equals(productId, StockedProductId, StringComparison.OrdinalIgnoreCase) ? 10 : null);
+        ?? (string.Equals(productId, StockedProductId, StringComparison.OrdinalIgnoreCase) ? 10m : null);
 
-    private static string StockBody(string productId, int available)
+    private static string StockBody(string productId, decimal available)
     {
         string count = available.ToString(CultureInfo.InvariantCulture);
 
@@ -427,16 +427,34 @@ internal static partial class FakeGateway
             .Replace(StockedProductId, productId, StringComparison.Ordinal);
     }
 
+    /// <summary>blueprint-backend's <c>StockBatch.MaxOnHand</c>, the most a stock write accepts.</summary>
+    private const decimal MaxOnHand = 1_000_000_000m;
+
+    /// <summary>
+    /// Stores the write's <c>onHand</c>, or refuses it as blueprint-backend's <c>SetOnHandValidator</c> does: absent,
+    /// negative, above its ceiling, or with more than three decimal places.
+    /// </summary>
     private static HttpResponseMessage Stocked(FakeOrders orders, string productId, HttpRequestMessage request)
     {
-        if (FakeHttp.Body(request)?.Get("onHand") is { ValueKind: JsonValueKind.Number } onHand
-            && onHand.TryGetInt32(out int count))
+        if (OnHand(FakeHttp.Body(request)?.Get("onHand")) is not { } count
+            || count is < 0 or > MaxOnHand || decimal.Round(count, 3) != count)
         {
-            orders.Stock(productId, count);
+            return FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
         }
+
+        orders.Stock(productId, count);
 
         return new HttpResponseMessage(HttpStatusCode.NoContent);
     }
+
+    /// <summary>The written count, a number or the numeric string the platform's JSON options also read.</summary>
+    private static decimal? OnHand(JsonElement? written) => written switch
+    {
+        { ValueKind: JsonValueKind.Number } number when number.TryGetDecimal(out decimal count) => count,
+        { ValueKind: JsonValueKind.String } text
+            when decimal.TryParse(text.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal count) => count,
+        _ => null,
+    };
 
     private static HttpResponseMessage Placed(FakeOrders orders, HttpRequestMessage request)
     {
