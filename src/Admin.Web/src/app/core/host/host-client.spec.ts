@@ -66,6 +66,14 @@ describe('HostClient', () => {
     req.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('reads a parked queue with a POST, since the read changes the broker', () => {
+    client.deadLetters('orders_error').subscribe();
+
+    const req = http.expectOne('/api/broker/dead-letters/orders_error/inspect');
+    expect(req.request.method).toBe('POST');
+    req.flush({ endpoint: 'orders', messages: [], error: null });
+  });
+
   it('starts the frontend', () => {
     client.frontendStart().subscribe();
 

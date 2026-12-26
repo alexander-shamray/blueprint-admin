@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Admin.Host.Fakes;
 using Admin.Host.Tests.TestSupport;
+using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 
 namespace Admin.Host.Tests.Broker;
@@ -12,10 +13,12 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     private const string Queue = "ordering-catalog-events_error";
 
     private readonly HttpClient client;
+    private readonly FakeProcessRunner runner;
 
     public DeadLetterEndpointTests(AdminHostFactory factory)
     {
         client = factory.CreateClient();
+        runner = factory.Services.GetRequiredService<FakeProcessRunner>();
     }
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -33,7 +36,10 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task An_error_queue_opens_into_the_message_the_fake_tool_holds()
     {
-        JsonElement inspection = await client.GetFromJsonAsync<JsonElement>($"/api/broker/dead-letters/{Queue}", Token);
+        using HttpResponseMessage response =
+            await client.PostAsync($"/api/broker/dead-letters/{Queue}/inspect", null, Token);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        JsonElement inspection = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
 
         inspection.GetProperty("error").ValueKind.ShouldBe(JsonValueKind.Null);
         inspection.GetProperty("endpoint").GetString().ShouldBe("ordering-catalog-events");
@@ -48,9 +54,21 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     [InlineData("Not_error")]
     public async Task A_queue_that_is_not_parked_is_refused_before_anything_runs(string queue)
     {
-        HttpResponseMessage response = await client.GetAsync($"/api/broker/dead-letters/{queue}", Token);
+        HttpResponseMessage response = await client.PostAsync($"/api/broker/dead-letters/{queue}/inspect", null, Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>The read sets the operator's password and requeues what it took: no link may run it (§8).</summary>
+    [Fact]
+    public async Task A_get_of_a_parked_queue_reads_nothing()
+    {
+        int startedBefore = runner.Started.Count;
+
+        using HttpResponseMessage response = await client.GetAsync($"/api/broker/dead-letters/{Queue}", Token);
+
+        response.IsSuccessStatusCode.ShouldBeFalse();
+        runner.Started.Count.ShouldBe(startedBefore);
     }
 
     [Fact]
