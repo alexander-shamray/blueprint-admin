@@ -32,9 +32,8 @@ public sealed class AdminRedactor(AdminOptions options, DeadLetterService deadLe
         // question and read, and protect nothing, since the backend's repository is public.
         List<string> secrets = [.. RealmUsers.Of(options).Where(u => !RealmUsers.HasPublishedPassword(u)).Select(u => u.Password), options.SqlPassword];
 
-        if (Uri.TryCreate(options.BffBrokerConnection, UriKind.Absolute, out Uri? broker) && broker.UserInfo.IndexOf(':', StringComparison.Ordinal) is int colon and >= 0)
+        if (BffReplayConnections.BrokerPassword(options) is { } password)
         {
-            string password = broker.UserInfo[(colon + 1)..];
             secrets.Add(password);
             secrets.Add(Uri.UnescapeDataString(password));
         }

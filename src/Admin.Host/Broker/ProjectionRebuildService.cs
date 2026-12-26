@@ -223,6 +223,7 @@ public sealed class ProjectionRebuildService(
         paths.BackendDir)
     {
         Environment = BffReplayConnections.For(options),
+        Secrets = BffReplayConnections.Secrets(options),
     };
 
     /// <summary>

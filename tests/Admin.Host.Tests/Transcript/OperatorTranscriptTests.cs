@@ -1,4 +1,6 @@
 using System.Text;
+using Admin.Host.Broker;
+using Admin.Host.Config;
 using Admin.Host.Fakes;
 using Admin.Host.Jobs;
 using Admin.Host.Tests.Identity;
@@ -218,6 +220,47 @@ public sealed class OperatorTranscriptTests
         entries[1].Command.ShouldBe("docker exec rabbitmq rabbitmqctl change_password dead-letter-operator '<scrubbed>'");
         set.CommandLine.ShouldBe("docker exec rabbitmq rabbitmqctl change_password dead-letter-operator <scrubbed>");
         entries.ShouldAllBe(e => !e.Command.Contains("0f3c9a2be41d"));
+    }
+
+    /// <summary>
+    /// The form rule ends a bare value at each of these characters, so the spec's own secrets are what take the whole
+    /// password out of the connection strings that embed it.
+    /// </summary>
+    [Theory]
+    [InlineData("Tom&Jerry-9x!")]
+    [InlineData("Tom Jerry-9x!")]
+    [InlineData("Tom\"Jerry-9x!")]
+    [InlineData("Tom;Jerry-9x!")]
+    public void The_replay_tools_passwords_leave_no_tail_in_the_transcript(string password)
+    {
+        AdminOptions options = new()
+        {
+            SqlPassword = password,
+            BffBrokerConnection = "amqp://bff-svc:12/Jerry-9x!@127.0.0.1:5672",
+        };
+        RepoPaths paths = new("/work/backend", "/work/frontend", "/work/backend/docker-compose.yml");
+
+        new TranscribingProcessRunner(new StubRunner(), transcript)
+            .Start(ProjectionRebuildService.ReplaySpec(reset: false, paths, options));
+
+        string command = transcript.Read().Entries.ShouldHaveSingleItem().Command;
+        command.ShouldNotContain("Jerry");
+        command.ShouldContain("Database=Bff;User Id=sa;Password=<scrubbed>;TrustServerCertificate=True");
+        command.ShouldContain("amqp://bff-svc:<scrubbed>@127.0.0.1:5672");
+    }
+
+    [Fact]
+    public void A_secret_inside_a_word_is_scrubbed_longest_first_and_an_empty_one_is_ignored()
+    {
+        ProcessSpec spec = new("tool", ["--login=abc-123:x"], "/work")
+        {
+            Secrets = new HashSet<string> { "", "abc", "abc-123" },
+        };
+
+        new TranscribingProcessRunner(new StubRunner(), transcript).Start(spec);
+
+        transcript.Read().Entries.ShouldHaveSingleItem().Command.ShouldBe("tool '--login=<scrubbed>:x'");
+        spec.CommandLine.ShouldBe("tool --login=<scrubbed>:x");
     }
 
     [Fact]

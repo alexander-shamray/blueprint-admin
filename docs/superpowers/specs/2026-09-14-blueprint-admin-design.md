@@ -1102,9 +1102,10 @@ their scheme and lose their value, and a Cookie keeps its names and loses its
 values: the headers the API screen's history drops, which no pattern can
 recognise by value. Any other header whose name holds `key`, `token`, `secret`
 or `auth`, such as `X-Api-Key`, loses its whole value for the same reason. A
-value a spec names in `ProcessSpec.Secrets`, the
-dead-letter operator's per-run password, is scrubbed outright for the same
-reason, whether it is an argument or a variable's value, and so is it in the
+value a spec names in `ProcessSpec.Secrets`, such as the
+dead-letter operator's per-run password or the passwords inside the replay
+tool's connection strings, is scrubbed by value for the same
+reason, wherever an argument or a variable's value holds it, and so is it in the
 spec's `CommandLine`, which the job list and the host's log print. Every word
 then passes through `FixtureScrubber` before it
 is quoted, so a transcript and a fixture are held to one definition of a
