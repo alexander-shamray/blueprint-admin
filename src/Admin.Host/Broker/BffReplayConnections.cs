@@ -40,6 +40,28 @@ public static class BffReplayConnections
         return connections;
     }
 
+    /// <summary>The passwords inside <see cref="For"/>'s values, for <see cref="Jobs.ProcessSpec.Secrets"/>.</summary>
+    public static IReadOnlySet<string> Secrets(AdminOptions options) =>
+        BrokerPassword(options) is { } broker
+            ? new HashSet<string>(StringComparer.Ordinal) { options.SqlPassword, broker }
+            : new HashSet<string>(StringComparer.Ordinal) { options.SqlPassword };
+
+    /// <summary>
+    /// The password as <see cref="AdminOptions.BffBrokerConnection"/> spells it, or null when it holds none. Read by
+    /// hand, not by <see cref="Uri"/>, which normalises what it parses and reads
+    /// <c>user:12/x@host</c> as a host and a port.
+    /// </summary>
+    internal static string? BrokerPassword(AdminOptions options)
+    {
+        string url = options.BffBrokerConnection;
+        int scheme = url.IndexOf("://", StringComparison.Ordinal);
+        int start = scheme < 0 ? 0 : scheme + 3;
+        int end = url.LastIndexOf('@');
+        int colon = end > start ? url.IndexOf(':', start, end - start) : -1;
+
+        return colon >= 0 && colon + 1 < end ? url[(colon + 1)..end] : null;
+    }
+
     private static string Sql(AdminOptions options, string database) =>
         $"Server={SqlServer};Database={database};User Id=sa;Password={options.SqlPassword};TrustServerCertificate=True";
 }

@@ -18,9 +18,9 @@ public static partial class ShellLine
     /// and then quoted, so a placeholder is quoted rather than read as a redirection. A secret is caught within its
     /// word; one the argv splits across two, as a bare <c>Bearer</c> beside an opaque token, is not, and no command
     /// the host runs passes one. The variables the child is given come first, as bash takes them, each value
-    /// scrubbed and quoted like a word: the line a person types to do by hand what the host did. A word or a variable's
-    /// value that is one of <see cref="ProcessSpec.Secrets"/> is scrubbed outright, as a token is, since no pattern
-    /// would catch it.
+    /// scrubbed and quoted like a word: the line a person types to do by hand what the host did. Each of
+    /// <see cref="ProcessSpec.Secrets"/> goes first, by value (<see cref="ProcessSpec.Shown"/>), since no pattern would
+    /// catch it, or catch the whole of it.
     /// </summary>
     public static string Command(ProcessSpec spec) =>
         // Stdin is where a value goes that must not be seen (ProcessSpec.StandardInput), so printf pipes it scrubbed.
@@ -30,7 +30,7 @@ public static partial class ShellLine
             (spec.Environment ?? new Dictionary<string, string>()).Select(v => $"{v.Key}={Secret(spec, v.Value)}")
                 .Concat(new[] { spec.FileName }.Concat(spec.Arguments).Select(w => Secret(spec, w))));
 
-    private static string Secret(ProcessSpec spec, string word) => spec.Secrets.Contains(word) ? Quote(FixtureScrubber.Scrubbed) : Word(word);
+    private static string Secret(ProcessSpec spec, string word) => Word(spec.Shown(word));
 
     /// <summary>
     /// The curl for the message the proxy built, headers as it sends them. The token it attached and any
