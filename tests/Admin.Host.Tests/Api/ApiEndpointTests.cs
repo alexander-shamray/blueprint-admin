@@ -318,8 +318,13 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
     [InlineData("""{"onHand":"many"}""")]
     public async Task A_stock_count_the_platform_refuses_is_a_400(string written)
     {
-        (await ProxyAsync(new { method = "PUT", url = "http://localhost:5000/api/v1/inventory/stock/0199a1b2-0000-7000-8000-00000000000a", body = written, identity = new { username = "demo" } }))
-            .GetProperty("status").GetInt32().ShouldBe(400);
+        string url = "http://localhost:5000/api/v1/inventory/stock/0199a1b2-0000-7000-8000-00000000000a";
+
+        var identity = new { username = "demo" };
+
+        JsonElement result = await ProxyAsync(new { method = "PUT", url, body = written, identity });
+
+        result.GetProperty("status").GetInt32().ShouldBe(400);
     }
 
     [Fact]

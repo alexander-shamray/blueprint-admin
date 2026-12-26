@@ -439,7 +439,10 @@ internal static partial class FakeGateway
         if (OnHand(FakeHttp.Body(request)?.Get("onHand")) is not { } count
             || count is < 0 or > MaxOnHand || decimal.Round(count, 3) != count)
         {
-            return FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
+            return FakeHttp.RecordedProblem(
+                HttpStatusCode.BadRequest,
+                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","status":400,""" +
+                """ "title":"One or more validation errors occurred."}""");
         }
 
         orders.Stock(productId, count);
@@ -451,8 +454,8 @@ internal static partial class FakeGateway
     private static decimal? OnHand(JsonElement? written) => written switch
     {
         { ValueKind: JsonValueKind.Number } number when number.TryGetDecimal(out decimal count) => count,
-        { ValueKind: JsonValueKind.String } text
-            when decimal.TryParse(text.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal count) => count,
+        { ValueKind: JsonValueKind.String } text when decimal.TryParse(
+            text.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal count) => count,
         _ => null,
     };
 
