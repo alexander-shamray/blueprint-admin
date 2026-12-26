@@ -145,7 +145,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     /// <summary>The erasure requests Privacy has been asked to raise; they live beside the orders so they outlast the handlers the client factory rotates.</summary>
     internal FakeErasures Erasures { get; } = new(time);
     private long nextProduct = FirstLaterProductId;
-    private int? recordedOnHand;
+    private decimal? recordedOnHand;
 
     /// <summary>
     /// Publishes a product at <paramref name="amount"/> and answers with its id: <see cref="FakeGateway.PublishedProductId"/>
@@ -241,7 +241,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     /// Sets what Inventory holds on hand for a product this fake published; any other id changes nothing a sale
     /// reads, as the write answers 204 for any. The recorded product keeps it only for <see cref="OnHandOf"/>.
     /// </summary>
-    public void Stock(string productId, int onHand)
+    public void Stock(string productId, decimal onHand)
     {
         lock (gate)
         {
@@ -263,7 +263,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     /// The count a stock read answers for <paramref name="productId"/>: a published product's, or the recorded one's
     /// once written; null where Inventory has none to report.
     /// </summary>
-    public int? OnHandOf(string productId)
+    public decimal? OnHandOf(string productId)
     {
         lock (gate)
         {
@@ -798,5 +798,5 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         public string? CorrelationId { get; init; }
     }
 
-    private sealed record Product(decimal Amount, int? OnHand, string Name, string? ThumbnailUrl);
+    private sealed record Product(decimal Amount, decimal? OnHand, string Name, string? ThumbnailUrl);
 }

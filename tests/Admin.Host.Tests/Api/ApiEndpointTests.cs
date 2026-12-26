@@ -292,6 +292,36 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
         body.RootElement.GetProperty("available").GetInt32().ShouldBe(0);
     }
 
+    [Theory]
+    [InlineData("""{"onHand":12.5}""", "12.5")]
+    [InlineData("""{"onHand":"0.125"}""", "0.125")]
+    [InlineData("""{"onHand":1000000000}""", "1000000000")]
+    public async Task A_fractional_stock_count_reads_back_as_the_platform_stores_it(string written, string read)
+    {
+        const string url = "http://localhost:5000/api/v1/inventory/stock/0199a1b2-0000-7000-8000-00000000000a";
+        (await ProxyAsync(new { method = "PUT", url, body = written, identity = new { username = "demo" } }))
+            .GetProperty("status").GetInt32().ShouldBe(204);
+
+        JsonElement result = await ProxyAsync(new { method = "GET", url, identity = new { username = "demo" } });
+
+        using JsonDocument body = JsonDocument.Parse(result.GetProperty("body").GetString()!);
+        body.RootElement.GetProperty("available").GetDecimal()
+            .ShouldBe(decimal.Parse(read, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"onHand":null}""")]
+    [InlineData("""{"onHand":-0.001}""")]
+    [InlineData("""{"onHand":1.0001}""")]
+    [InlineData("""{"onHand":1000000000.001}""")]
+    [InlineData("""{"onHand":"many"}""")]
+    public async Task A_stock_count_the_platform_refuses_is_a_400(string written)
+    {
+        (await ProxyAsync(new { method = "PUT", url = "http://localhost:5000/api/v1/inventory/stock/0199a1b2-0000-7000-8000-00000000000a", body = written, identity = new { username = "demo" } }))
+            .GetProperty("status").GetInt32().ShouldBe(400);
+    }
+
     [Fact]
     public async Task The_placed_orders_payment_is_authorised_with_the_simulators_reference()
     {
