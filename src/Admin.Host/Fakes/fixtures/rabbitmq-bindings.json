@@ -194,4 +194,7 @@
 ,{"source_name":"","source_kind":"exchange","destination_name":"ordering-stock-moves","destination_kind":"queue","routing_key":"ordering-stock-moves"}
 ,{"source_name":"ordering-stock-moves","source_kind":"exchange","destination_name":"ordering-stock-moves","destination_kind":"queue","routing_key":""}
 ,{"source_name":"Common.Contracts.Inventory.V1:StockMoveFailed","source_kind":"exchange","destination_name":"ordering-stock-moves","destination_kind":"exchange","routing_key":""}
+,{"source_name":"","source_kind":"exchange","destination_name":"ordering-payment-captures","destination_kind":"queue","routing_key":"ordering-payment-captures"}
+,{"source_name":"ordering-payment-captures","source_kind":"exchange","destination_name":"ordering-payment-captures","destination_kind":"queue","routing_key":""}
+,{"source_name":"Common.Contracts.Payments.V1:PaymentCaptured","source_kind":"exchange","destination_name":"ordering-payment-captures","destination_kind":"exchange","routing_key":""}
 ]

@@ -37,4 +37,5 @@
 ,{"name":"payments-amendment-events","messages":0}
 ,{"name":"ordering-supplement-events","messages":0}
 ,{"name":"ordering-stock-moves","messages":0}
+,{"name":"ordering-payment-captures","messages":0}
 ]

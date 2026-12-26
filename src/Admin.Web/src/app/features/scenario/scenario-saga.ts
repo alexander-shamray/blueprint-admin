@@ -51,8 +51,8 @@ export function sagaWord(status: number, body: string): SagaWord {
 export const SAGA_PAIRS: readonly (readonly [string | null, readonly string[], readonly string[]])[] = [
   ['AwaitingStock', ['placed'], ['cancelled']],
   ['AwaitingPayment', ['placed'], ['cancelled']],
-  ['AwaitingConfirmation', ['placed'], ['confirmed', 'dispatched', 'cancelled']],
-  ['Confirmed', ['confirmed'], ['dispatched', 'cancelled']],
+  ['AwaitingConfirmation', ['placed'], ['confirmed', 'dispatched', 'cancelled', 'out_of_stock']],
+  ['Confirmed', ['confirmed'], ['dispatched', 'cancelled', 'out_of_stock']],
   ['Compensating', ['placed', 'confirmed'], ['cancelled', 'out_of_stock', 'declined']],
   [null, ['dispatched', 'delivered', 'cancelled', 'out_of_stock', 'declined', 'placed'], ['confirmed']],
 ];
