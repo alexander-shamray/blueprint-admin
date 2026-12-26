@@ -786,9 +786,9 @@ is idempotent and the account ships with none, so no journal is kept, a broker
 that refuses it is logged, and FakePlatform, with no broker to clear, skips it. A
 read is `inspect --json`, the contract the tool's README fixes for this
 console (schema 1), and puts every message back, flagged redelivered, so it
-takes no confirmation. A replay or discard names its messages by id and is a
-listed job. The real run with `--execute` takes the typed confirmation
-(`--execute`) as a wipe does (§8), and always passes `--record` and
+takes no confirmation, and is a POST, since it changes the broker to do it (§8).
+A replay or discard names its messages by id and is a listed job. The real run
+with `--execute` takes the typed confirmation (`--execute`) as a wipe does (§8), and always passes `--record` and
 `--audit-log` under `Admin:DataDir`'s `dead-letters/`; FakePlatform, whose
 records no incident could need, writes them under the temp directory instead.
 The host takes the real run on its own; it is the screen that offers it only
@@ -1052,7 +1052,7 @@ All under `/api`, JSON, loopback only.
 | `POST /logs/follow/{id}/stop` | stops that follow job if it is still the current one; 204 either way. Named, so a Stop that reaches the host after the next Follow ends nothing. There is no generic job stop: it would reach `up`, `down -v` and the supervisor's `npm start` |
 | `GET /broker/queues`, `/broker/exchanges`, `/broker/bindings`, `/broker/permissions` | §5.5; `queues` also carries `projection`, the drain state of `ordering-catalog-events` |
 | `GET /broker/projection`, `POST /broker/projection/repair`, `POST /broker/projection/rebuild` | §5.5; the plan (queues, typed confirmation, the tool's limits), then a listed job; the rebuild is refused with 400 unless `confirm` is `bff-replay --reset`; a repair or rebuild is refused with 409 while a run of the other kind is going, and the same kind is returned as it is; a rebuild is also refused with 409 while any other `ComposeGate` job (§5.3) runs |
-| `GET /broker/dead-letters`, `GET /broker/dead-letters/{queue}`, `POST /broker/dead-letters/{queue}/{replay\|discard}` | §5.5; the plan (typed confirmation, the read's limit, the record directory), a parked queue's messages, then a listed job for body `{ messageIds, execute, confirm }`. 400 for a queue that is not an `_error` or `_skipped` one, no ids or an id that could read as a flag, or `execute` without `confirm` of `--execute`; 409 while another dead-letter run holds the operator |
+| `GET /broker/dead-letters`, `POST /broker/dead-letters/{queue}/inspect`, `POST /broker/dead-letters/{queue}/{replay\|discard}` | §5.5; the plan (typed confirmation, the read's limit, the record directory), a parked queue's messages, then a listed job for body `{ messageIds, execute, confirm }`. 400 for a queue that is not an `_error` or `_skipped` one, no ids or an id that could read as a flag, or `execute` without `confirm` of `--execute`; 409 while another dead-letter run holds the operator |
 | `GET /erasure/holders` | §6's Erasure screen: the holders Privacy asks (`ErasureHolders.Table`, drift-checked against the backend's `Privacy__Responders__n`), each with the depth of its `*-privacy` queue, `privacy-completions`' depth and the overdue runbook's URL. The request itself is raised, read and reissued through `POST /proxy`, as the gateway answers it |
 | `GET /mail/messages`, `GET /mail/messages/{id}` | §5.12; the list, and one message read, each 200 whatever the sink did, its 404 included. 400 for an id that is not 1-64 letters or digits, since it becomes a path segment of the URL the host builds |
 | `GET /identity/users`, `POST /identity/token`, `POST /identity/clock` | §5.6 |
@@ -1464,10 +1464,14 @@ The console holds realm passwords and can wipe volumes, so it is a loopback
 tool and nothing else. The host binds `127.0.0.1` only, refuses to start on
 any other address, and sets no CORS headers, so a page on another origin
 cannot drive it. `/api` also refuses a request whose `Sec-Fetch-Site` is
-anything but `same-origin` or `none`, so a page on another localhost port
-(`same-site`) cannot either; from a browser that sends no `Sec-Fetch-Site`, it
-refuses an `Origin` whose scheme, host or port is not the request's own. Every
-response the application produces also
+anything but `same-origin`, so a page on another localhost port
+(`same-site`) cannot either, nor can a link opened from outside a browser page
+(`none`), which could otherwise start whatever a read runs; the cost is that an
+`/api` address typed into the address bar is refused too. From a browser that
+sends no `Sec-Fetch-Site`, it refuses an `Origin` whose scheme, host or port is
+not the request's own. A plain link from such a browser carries neither header
+and is admitted, so a handler that changes the platform is a POST or a PUT, never
+a GET, but for the sink's read mark below. Every response the application produces also
 forbids framing (`frame-ancestors 'none'`,
 `X-Frame-Options: DENY`), because a page that frames the console makes no
 cross-site request: the clicks inside the frame are the console's own. The

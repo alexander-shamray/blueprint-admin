@@ -37,8 +37,10 @@ public static class BrokerEndpoints
 
         app.MapGet("/api/broker/dead-letters", (DeadLetterService deadLetters) => TypedResults.Ok(deadLetters.Plan()));
 
-        // Reading a parked queue puts every message back, flagged redelivered, so it takes no confirmation.
-        app.MapGet("/api/broker/dead-letters/{queue}", async Task<Results<Ok<DeadLetterInspection>, ProblemHttpResult>> (
+        // Reading a parked queue puts every message back, flagged redelivered, so it takes no confirmation; it sets the
+        // operator's password to do it, so it is a POST, which no link can send (spec §8).
+        app.MapPost("/api/broker/dead-letters/{queue}/inspect", async Task<
+            Results<Ok<DeadLetterInspection>, ProblemHttpResult>> (
             string queue, DeadLetterService deadLetters, CancellationToken cancellationToken) =>
         {
             if (!DeadLetterService.IsParkedQueue(queue))

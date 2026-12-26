@@ -237,7 +237,7 @@ export class HostClient {
 
   /** A parked queue's messages, read by the backend's tool and put back, flagged redelivered. */
   deadLetters(queue: string): Observable<DeadLetterInspection> {
-    return this.http.get<DeadLetterInspection>(`/api/broker/dead-letters/${encodeURIComponent(queue)}`);
+    return this.http.post<DeadLetterInspection>(`/api/broker/dead-letters/${encodeURIComponent(queue)}/inspect`, null);
   }
 
   /** A replay or discard of the named messages: a dry run, or with `confirm` the real run, as one job. */

@@ -6,9 +6,11 @@ namespace Admin.Host.Security;
 /// reading responses: a plain <c>&lt;form method=post&gt;</c> is a simple request
 /// and still reaches a body-less endpoint such as <c>POST /api/stack/backend/up</c>.
 /// So a request whose <c>Origin</c> names anything but a loopback host, or whose
-/// <c>Sec-Fetch-Site</c> is anything but <c>same-origin</c> or <c>none</c>, is a 403
+/// <c>Sec-Fetch-Site</c> is anything but <c>same-origin</c>, is a 403
 /// before any endpoint runs: <c>same-site</c> is a page on another port of the same
-/// host, which a loopback Origin alone would admit. A request with neither header
+/// host, which a loopback Origin alone would admit, and <c>none</c> is a navigation no
+/// page began, which a link opened from a mail or a chat makes, wherever it redirects:
+/// several reads start a process or mint a token. A request with neither header
 /// (curl, tests) passes, and so does the dev server, whose proxy forwards the
 /// browser's own <c>same-origin</c>. DNS rebinding is the other half
 /// and is closed by host filtering, pinned to <see cref="LoopbackHosts"/> in Program.cs.
@@ -25,7 +27,8 @@ public static class LoopbackOriginGuard
                 await TypedResults.Problem(
                     statusCode: StatusCodes.Status403Forbidden,
                     title: "Cross-site request refused",
-                    detail: "The console accepts requests from loopback origins only.").ExecuteAsync(context);
+                    detail: "The console's API answers its own page, not another site or an opened address.")
+                    .ExecuteAsync(context);
 
                 return;
             }
@@ -37,9 +40,7 @@ public static class LoopbackOriginGuard
     {
         string site = request.Headers["Sec-Fetch-Site"].ToString();
 
-        if (site.Length > 0
-            && !string.Equals(site, "same-origin", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(site, "none", StringComparison.OrdinalIgnoreCase))
+        if (site.Length > 0 && !string.Equals(site, "same-origin", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
