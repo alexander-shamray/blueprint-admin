@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using Admin.Host.Config;
+using Admin.Host.Identity;
 using Admin.Host.Jobs;
 
 namespace Admin.Host.Compose;
@@ -10,7 +11,7 @@ namespace Admin.Host.Compose;
 /// lines run-locally.md gives, each with a loaded manifest's Compose files in its <c>-f</c> list (<see cref="Files"/>).
 /// </summary>
 public sealed class ComposeService(
-    IProcessRunner runner, RepoPaths paths, TimeProvider time, StackServices? stack = null)
+    IProcessRunner runner, RepoPaths paths, TimeProvider time, StackServices? stack = null, TokenService? tokens = null)
 {
     private readonly ImmutableArray<string> files = Files(paths, stack ?? StackServices.Platform);
 
@@ -43,9 +44,10 @@ public sealed class ComposeService(
     /// </summary>
     internal const int ConfigCapacity = 50_000;
 
-    public Job Up() => Capped(Run([.. Progress, "up", "-d", "--wait"]), UpCap);
+    public Job Up() => MayReplaceKeycloak(Capped(Run([.. Progress, "up", "-d", "--wait"]), UpCap));
 
-    public Job Down(bool wipeVolumes) => Capped(wipeVolumes ? Run("down", "-v") : Run("down"), CommandCap);
+    public Job Down(bool wipeVolumes) =>
+        MayReplaceKeycloak(Capped(wipeVolumes ? Run("down", "-v") : Run("down"), CommandCap));
 
     /// <summary>One service stopped, as the projection rebuild needs the BFF's consumption stopped (run-locally.md).</summary>
     public Job Stop(string service) => Capped(Run("stop", service), CommandCap);
@@ -141,6 +143,9 @@ public sealed class ComposeService(
     /// exits would otherwise hold the gate until the host restarts.
     /// </summary>
     private Job Capped(Job job, TimeSpan cap) => runner.StopAfter(job, cap, time);
+
+    /// <summary>A command that may leave another Keycloak than the one that signed the tokens held.</summary>
+    private Job MayReplaceKeycloak(Job job) => tokens?.ForgetAfter(job) ?? job;
 
     /// <summary>
     /// A read: its output reaches a screen only as the view the caller parses, never by job id, so the registry

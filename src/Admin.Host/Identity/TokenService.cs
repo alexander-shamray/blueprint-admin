@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Admin.Host.Config;
+using Admin.Host.Jobs;
 using Microsoft.Extensions.Options;
 
 namespace Admin.Host.Identity;
@@ -24,7 +25,9 @@ public sealed record UnknownUser(string Username) : TokenOutcome;
 /// <summary>
 /// The password grant against realm <c>Admin:Realm</c> for client <c>Admin:ClientId</c>, as
 /// run-locally.md's "Mint a token" does. Tokens are reused until 30 seconds before expiry and then
-/// re-minted, never refreshed (spec §2.4, §5.6).
+/// re-minted, never refreshed (spec §2.4, §5.6). One is dropped before that when the realm that signed it may be
+/// gone: after the console's own Up or Down (<see cref="ForgetAfter"/>), and when the platform answers 401 to it
+/// (<see cref="Forget"/>).
 /// </summary>
 public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options, TimeProvider time)
 {
@@ -74,6 +77,28 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
             && time.GetUtcNow() < held.ExpiresAt
                 ? held
                 : null;
+    }
+
+    /// <summary>
+    /// Drops every token once <paramref name="job"/> ends, however it ended: a Keycloak container made anew signs with
+    /// new keys, so each token held is a 401 until it expires. Returns the job, for a start that hands it on.
+    /// </summary>
+    public Job ForgetAfter(Job job)
+    {
+        _ = job.Completion.ContinueWith(
+            _ => cache.Clear(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+
+        return job;
+    }
+
+    /// <summary>Drops a token the platform answered 401 to, so the next request mints another.</summary>
+    public void Forget(string accessToken)
+    {
+        foreach (KeyValuePair<(string, string), TokenIssued> entry
+            in cache.Where(e => e.Value.AccessToken == accessToken))
+        {
+            cache.TryRemove(entry);
+        }
     }
 
     /// <summary>When a held token stops being reused and the next call mints another: the one "near expiry" there is.</summary>
