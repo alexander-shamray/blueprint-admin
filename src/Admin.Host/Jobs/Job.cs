@@ -11,6 +11,9 @@ namespace Admin.Host.Jobs;
 /// </summary>
 public sealed class Job
 {
+    /// <summary>How many trailing lines a job keeps unless its spec names another (<see cref="ProcessSpec.OutputCapacity"/>).</summary>
+    public const int DefaultCapacity = 2000;
+
     private readonly Lock gate = new();
     private readonly OutputLine?[] ring;
     private readonly List<Channel<OutputLine>> followers = [];
@@ -19,12 +22,12 @@ public sealed class Job
     private readonly TimeProvider time;
     private long next;
 
-    public Job(string id, ProcessSpec spec, TimeProvider time, int capacity = 2000)
+    public Job(string id, ProcessSpec spec, TimeProvider time, int? capacity = null)
     {
         Id = id;
         Spec = spec;
         this.time = time;
-        ring = new OutputLine?[capacity];
+        ring = new OutputLine?[capacity ?? spec.OutputCapacity];
         StartedAt = time.GetUtcNow();
     }
 

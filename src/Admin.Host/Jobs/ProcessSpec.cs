@@ -15,6 +15,12 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     public bool Listed { get; init; } = true;
 
     /// <summary>
+    /// The job's ring, in lines. A read parsed whole, which fails once its first line has left the ring
+    /// (<see cref="OneShot"/>), names a larger one.
+    /// </summary>
+    public int OutputCapacity { get; init; } = Job.DefaultCapacity;
+
+    /// <summary>
     /// The steps a job runs one after another under this one job, in order, or null for a job that is a single command.
     /// <see cref="JobStream"/> sends them first, so the output pane can show the steps not yet reached. Each is named by
     /// the marker line the job writes when it starts: <c>== name</c>, or a <c>$ command line</c> that contains it.

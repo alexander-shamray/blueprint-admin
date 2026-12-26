@@ -37,6 +37,12 @@ public sealed class ComposeService(
     /// <summary>How long a down, a stop or a start may run before it is stopped (<see cref="JobCap"/>).</summary>
     public static readonly TimeSpan CommandCap = TimeSpan.FromMinutes(5);
 
+    /// <summary>
+    /// The lines the model's read keeps. Compose prints the model over many lines a service, so the platform's with a
+    /// manifest's files after it is longer than a job's default ring.
+    /// </summary>
+    internal const int ConfigCapacity = 50_000;
+
     public Job Up() => Capped(Run([.. Progress, "up", "-d", "--wait"]), UpCap);
 
     public Job Down(bool wipeVolumes) => Capped(wipeVolumes ? Run("down", "-v") : Run("down"), CommandCap);
@@ -97,7 +103,10 @@ public sealed class ComposeService(
 
     /// <summary>The resolved Compose model, which owns every published port and service environment.</summary>
     public Task<CommandOutput> ConfigAsync(CancellationToken cancellationToken) =>
-        CompleteAsync(Read("config", "--format", "json"), "docker compose config", cancellationToken);
+        CompleteAsync(
+            runner.Start(Spec(["config", "--format", "json"]) with { Listed = false, OutputCapacity = ConfigCapacity }),
+            "docker compose config",
+            cancellationToken);
 
     /// <summary>Each container's image and when it was built.</summary>
     public Task<CommandOutput> ImagesAsync(CancellationToken cancellationToken) =>

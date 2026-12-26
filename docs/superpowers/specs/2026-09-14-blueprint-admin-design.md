@@ -281,7 +281,10 @@ gateway prefix or queues the other tables do not carry.
 stdout and stderr line by line into a `Job`, and returns it. A `Job` has an
 id, the command line, `Running`/`Exited` state, the exit code, a bounded ring
 buffer of the last 2000 lines with a monotonic sequence number, and a
-broadcast channel that live subscribers read from. A job that runs Compose with
+broadcast channel that live subscribers read from. A read whose output is
+parsed whole, and is longer than that, names a larger buffer in its
+`ProcessSpec.OutputCapacity`: the Compose model's `config` read does. A job
+that runs Compose with
 `--progress json` also keeps the last line of each resource it names (a layer,
 an image, a container), and a subscriber that replays from the start receives
 those that have left the ring first, so a page opened late into a long pull
