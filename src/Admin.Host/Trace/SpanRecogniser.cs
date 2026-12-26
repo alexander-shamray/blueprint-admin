@@ -56,11 +56,8 @@ public static class SpanRecogniser
 
     /// <summary>
     /// The MassTransit version whose span tags these rows read: blueprint-backend <c>Directory.Packages.props</c>.
-    /// MassTransit 8.5.13's <c>LogContextActivityExtensions</c> tags every send and publish
-    /// <c>messaging.operation=send</c>, every consumer and saga step <c>process</c>, and a saga step with
-    /// <c>messaging.masstransit.saga_id</c>; its <c>StateMachineSagaMessageFilter</c> adds the step's
-    /// <c>begin_state</c> and <c>end_state</c>. A bump re-reads them: from 8.5.3 to 8.5.13 those two files and
-    /// <c>DiagnosticHeaders</c>, which names the tags, did not change.
+    /// A bump re-reads <c>LogContextActivityExtensions</c>, <c>StateMachineSagaMessageFilter</c> and
+    /// <c>DiagnosticHeaders</c>, which set and name them.
     /// </summary>
     internal const string MassTransitVersion = "8.5.13";
 
