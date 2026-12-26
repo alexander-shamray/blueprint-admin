@@ -349,6 +349,10 @@ class VerifyTests(SyncCase):
         self.gh.fail = f"/compare/{OLD_H}"
         self.refused("cannot prove the sync moves forward")
 
+
+class VerifyAgainstAMovedOrUnreadableSideTests(SyncCase):
+    """`main` moving on, a payload or a read that fails, and what is data when printed."""
+
     def advance_main(self, commit):
         """Main takes another sync after the head was cut: its manifest now names `commit`."""
         self.write({".harness/manifest.json": manifest(commit, ["docs/a.md", "docs/c.md", ".claude/settings.json"])})
@@ -1480,7 +1484,7 @@ class TheScriptPrintsWhatAnAnsiStreamCannot(unittest.TestCase):
             scripts = root / ".claude" / "scripts"
             scripts.mkdir(parents=True)
             here = Path(__file__).resolve().parent
-            for script in ("sync_pr.py", "dispatch_board.py"):
+            for script in ("sync_pr.py", "dispatch_board.py", "gh_limit.py"):
                 shutil.copy(here / script, scripts / script)
             (root / ".harness").mkdir()
             (root / ".harness" / "config.json").write_text(json.dumps({"local": ["tools/**"]}), encoding="utf-8")

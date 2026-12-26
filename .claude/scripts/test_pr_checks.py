@@ -10,7 +10,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from review_helpers import BASH, SCRIPTS, code_lines, setUpModule, temp_root  # noqa: F401
+from review_helpers import BASH, GH_STUB, SCRIPTS, code_lines, setUpModule, temp_root  # noqa: F401
 
 HELPER = SCRIPTS / "pr-checks.sh"
 SHA = "c" * 40
@@ -19,8 +19,7 @@ REFUSAL = "Resource not accessible by personal access token"
 # The runs listing is counted, so a watch can be answered differently on its second pass: `RUNS.<pass>.json` where
 # it exists, `RUNS.json` otherwise, and a run's jobs likewise. `FAIL.<read>` holds how many of that read's next calls
 # the network drops, so a read can fail and then answer.
-STUB = """#!/usr/bin/env bash
-echo "$*" >> "$STUB_CALLS"
+STUB = GH_STUB + """echo "$*" >> "$STUB_CALLS"
 dropped() {
   [ -e "$STUB_DIR/FAIL.$1" ] || return 0
   local left; read -r left < "$STUB_DIR/FAIL.$1"
@@ -207,6 +206,35 @@ class TheChecksComeFromTheJobs(StubbedChecks):
         self.assertIn(("licence/cla", "failure"), self.rows(r))
 
 
+class StatusesAloneAreNeverAGreenHead(StubbedChecks):
+    """GitHub listed no run of a head whose build still ran, and the gates' statuses alone ended the watch as green."""
+
+    GREEN = [{"context": name, "state": "success"} for name in ("closure-gate", "commit-gate")]
+
+    def test_no_run_beside_green_statuses_is_a_refused_reading(self):
+        for args, reads in (((), 1), (("--watch",), 3), (("--rerun",), 3)):
+            with self.subTest(args=args):
+                (self.bin / "passes").unlink(missing_ok=True)
+                r = self.checks(*args, runs=[], jobs={}, statuses=self.GREEN, PR_CHECKS_FAILED_READS="3")
+                self.assertEqual((4, ""), (r.returncode, r.stdout), r.stderr)
+                self.assertIn(f"no workflow run of {SHA} is listed", r.stderr)
+                self.assertEqual(reads, self.passes())
+
+    def test_a_watch_reads_again_until_the_runs_are_listed(self):
+        self.put("RUNS.1", page("workflow_runs", []))
+        r = self.checks("--watch", jobs={1: [job("build")]}, statuses=self.GREEN)
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn(("build", "success"), self.rows(r))
+        self.assertEqual(2, self.passes())
+
+    def test_a_status_that_is_red_or_pending_is_still_the_answer(self):
+        for state, code in (("failure", 1), ("pending", 8)):
+            with self.subTest(state=state):
+                r = self.checks(runs=[], jobs={}, statuses=[*self.GREEN, {"context": "licence/cla", "state": state}])
+                self.assertEqual(code, r.returncode, r.stderr)
+                self.assertIn(("licence/cla", state), self.rows(r))
+
+
 class AnotherAppsCheckCountsWhereItCanBeRead(StubbedChecks):
     """`gh pr checks` held a wait to code scanning's verdict, which is no Actions job, so this reading does too."""
 
@@ -285,16 +313,6 @@ class AStuckCheckIsSettledByItsConclusion(RecordedChecks):
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertEqual(6, self.passes())
 
-    def test_a_failing_conclusion_is_a_failed_check(self):
-        # Whatever its run says: nothing a run answers makes a failed job a pass.
-        for conclusion in ("failure", "cancelled", "timed_out"):
-            for run_more in ({}, {"status": "in_progress", "conclusion": None}):
-                for args in ((), ("--watch",)):
-                    with self.subTest(conclusion=conclusion, run=run_more, args=args):
-                        r = self.recorded(*args, run_more=run_more, job_more={"conclusion": conclusion})
-                        self.assertEqual(1, r.returncode, r.stderr)
-                        self.assertIn(("changes", conclusion), self.rows(r))
-
     def test_a_passing_conclusion_in_a_run_still_going_waits_for_the_run(self):
         # Its next jobs are not listed yet, so the run's own state is what says the head is done.
         going = {"status": "in_progress", "conclusion": None}
@@ -316,6 +334,20 @@ class AStuckCheckIsSettledByItsConclusion(RecordedChecks):
                               2: [job("slow", job_id=9, status="in_progress", conclusion=None)]})
         self.assertEqual(0, r.returncode, r.stderr)
         self.assertEqual(6, self.passes())
+
+
+class AStuckCheckThatFailedIsAFailedCheck(RecordedChecks):
+    """A failing conclusion stands, whatever its run says."""
+
+    def test_a_failing_conclusion_is_a_failed_check(self):
+        # Whatever its run says: nothing a run answers makes a failed job a pass.
+        for conclusion in ("failure", "cancelled", "timed_out"):
+            for run_more in ({}, {"status": "in_progress", "conclusion": None}):
+                for args in ((), ("--watch",)):
+                    with self.subTest(conclusion=conclusion, run=run_more, args=args):
+                        r = self.recorded(*args, run_more=run_more, job_more={"conclusion": conclusion})
+                        self.assertEqual(1, r.returncode, r.stderr)
+                        self.assertIn(("changes", conclusion), self.rows(r))
 
 
 class AStuckCheckNothingSettlesEndsTheWatch(RecordedChecks):

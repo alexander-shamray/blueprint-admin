@@ -100,11 +100,13 @@ red_of() {
     all+="$one"$'\n'
   done < <(printf '%s\n' "$runs" | jq "$ACTIONS_KNOWN"'.[]
              | select(.kept and (.state | passing | not)) | .id' | tr -d '\r')
-  # A red check no such job answers for is a status or another app's, which nothing here reruns.
+  # A red status answers with the red run it links, whose rerun posts it again: a gates job the runner stopped posts its
+  # gates red. Any other red check no such job answers for is another app's, which nothing here reruns.
   why=$(printf '%s' "$all" | jq -rs --argjson checks "$checks" "$ACTIONS_KNOWN"'. as $runs
     | [.[].jobs[].name] as $answered
     | ([$runs[] | .why | strings] + [$checks[] | select(.state | . != "pending" and (passing | not))
-        | select(.name as $name | any($answered[]; . == $name) | not) | "\(.name) is \(.state), and no failed job is it"])
+        | select(.name as $name | any($answered[]; . == $name) | not)
+        | select((.url // "") as $url | $url != "" and any($runs[]; .url == $url) | not) | "\(.name) is \(.state), and no failed job is it"])
     | first // empty' | tr -d '\r')
   [ -z "$why" ] || { echo "the red is the change's to answer: $why" >&2; return 1; }
   printf '%s' "$all" | jq -cs 'map(select(.state != "pending"))'
@@ -208,7 +210,8 @@ $(rerun_said "$5" | sed 's/^/- /')" > /dev/null || echo "the rerun is not on the
 
 # `rerun_runner <repo> <pr> <oid> <checks> <seconds left>`: a red head answered. 0 is read it again: a run of it still
 # goes, or its failed jobs were started once more. 1 is a red of the change's, or a rerun GitHub refused; 9 the runner's
-# past its tries, on a line opening `runner:`; 8 no time left for the pause, or a head that moved; 3 a failed read.
+# past its tries, on a line opening `runner:`; 8 no time left for the pause, or a head that moved; 3 a failed read, or a
+# rerun GitHub's hourly limit refused.
 rerun_runner() {
   local repo="$1" pr="$2" oid="$3" left="$5" runs red tries pause wait again id state reran="" pauses cause rc=0
   runs=$(head_runs "$repo" "$oid") || return 3
@@ -243,6 +246,8 @@ rerun_runner() {
     if gh_write run rerun "$id" --repo "$repo" --failed > /dev/null; then reran+=" $id"
     # One whose answer was lost may have started, which the next reading shows.
     elif [ "$NETWORK_DROPPED" -eq 1 ]; then reran+=" $id"
+    # GitHub's hourly limit refuses the next one too, and the watch asks again once it has reset.
+    elif [ -e "$LIMIT_MARK" ]; then rc=3; break
     elif [ "$state" = cancelled ] && gh_write run rerun "$id" --repo "$repo" > /dev/null; then reran+=" $id"
     else rc=1; echo "GitHub refused to rerun run $id" >&2; fi
   done < <(printf '%s\n' "$red" | jq -r '.[] | "\(.id) \(.state)"' | tr -d '\r')

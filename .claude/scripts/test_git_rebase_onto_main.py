@@ -176,7 +176,7 @@ class TheFlagsAreTheScriptsOwn(unittest.TestCase):
                    if c.startswith("git rebase") and "--continue" not in c and "--abort" not in c]
         self.assertEqual(1, len(replays), replays)
         for flag in ("--merge", "--no-rebase-merges", "--no-update-refs", "--no-autosquash",
-                     "--no-fork-point", "--no-autostash"):
+                     "--no-fork-point", "--no-autostash", "--reapply-cherry-picks"):
             with self.subTest(flag=flag):
                 self.assertIn(flag, replays[0])
 
@@ -622,13 +622,7 @@ class TwoBranchesThatAddARowToOneIndexBothLand(unittest.TestCase):
         self.assertEqual("0", at("git rev-list --count feat/x..origin/main").stdout.strip(), "it is not on main's tip")
 
 
-class AConflictIsTheCaseRebaseIsHereFor(unittest.TestCase):
-    """The resolution belongs in the replayed commit, not in a merge commit.
-
-    So `start` leaves a conflicted rebase in progress: backing out would send
-    the caller to the merge this repository stopped making.
-    """
-
+class AReplayStoppedOnAConflict(unittest.TestCase):
     def setUp(self):
         self.root = copy_template(self, template())
         self.work = self.root + "/work"
@@ -643,6 +637,14 @@ class AConflictIsTheCaseRebaseIsHereFor(unittest.TestCase):
 
     def rebase_running(self):
         return self.at(REBASE_RUNNING).stdout.strip()
+
+
+class AConflictIsTheCaseRebaseIsHereFor(AReplayStoppedOnAConflict):
+    """The resolution belongs in the replayed commit, not in a merge commit.
+
+    So `start` leaves a conflicted rebase in progress: backing out would send
+    the caller to the merge this repository stopped making.
+    """
 
     def test_a_conflict_leaves_the_rebase_in_progress_and_names_the_paths(self):
         result = self.helper("start")
@@ -715,6 +717,10 @@ class AConflictIsTheCaseRebaseIsHereFor(unittest.TestCase):
         result = self.helper("continue")
         self.assertEqual(9, result.returncode, result.stderr)
         self.assertIn("'abort' the replay", result.stderr)
+
+
+class AStoppedReplayGoesOnOnlyAsItStopped(AReplayStoppedOnAConflict):
+    """`continue` reads the stop it was left at, and `abort` puts the branch back."""
 
     def test_continue_refuses_a_todo_edited_since_the_stop(self):
         # Every other guard reads HEAD, the marker and the remote, and a hand
@@ -957,8 +963,7 @@ class ALegacyMergeForwardIsNotSilentlyDropped(unittest.TestCase):
                          "the merge is gone and the branch is a line")
 
 
-class TheHelperPublishesWhatItRebased(unittest.TestCase):
-
+class AReplayToPublish(unittest.TestCase):
     def setUp(self):
         self.root = copy_template(self, template())
         self.work = self.root + "/work"
@@ -989,6 +994,8 @@ class TheHelperPublishesWhatItRebased(unittest.TestCase):
         self.assertEqual(0, moved.returncode, moved.stderr)
         self.assertEqual(stale, self.remote_tip(), "the tracking ref must still be stale")
 
+
+class TheHelperPublishesWhatItRebased(AReplayToPublish):
     def test_a_clean_update_is_replayed_and_published(self):
         before = self.at("git rev-parse HEAD").stdout.strip()
         result = self.helper()
@@ -1157,6 +1164,38 @@ class TheHelperPublishesWhatItRebased(unittest.TestCase):
         self.assertEqual(before, self.at("git rev-parse marker").stdout.strip(),
                          "rebase.updateRefs force-moved a branch this helper does not own")
 
+    def land_the_branch_commit(self, then=":"):
+        # As a merge by rebase lands it: the same patch on `main` under a new
+        # SHA, while the branch, reused, gets a commit on top.
+        built = self.at('set -e; git checkout -q main && git cherry-pick feat/x >/dev/null; ' + then +
+                        '; git push -q origin main; git checkout -q feat/x; echo fix > f.txt '
+                        '&& git add -A && git commit -qm "a fix on top" && git push -q origin feat/x')
+        self.assertEqual(0, built.returncode, built.stderr)
+        self.assertIn("- ", self.at("git cherry origin/main feat/x").stdout,
+                      "main must hold a patch-identical twin for this to mean anything")
+
+    def test_a_commit_whose_twin_main_has_reverted_is_kept(self):
+        self.land_the_branch_commit("git revert --no-edit HEAD >/dev/null")
+        result = self.helper()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("the branch work\na fix on top\n",
+                         self.at("git log --reverse --format=%s origin/main..HEAD").stdout,
+                         "the commit main reverted was dropped from the branch")
+        self.assertEqual("work\n", self.at("cat b.txt").stdout)
+        self.assertEqual(self.at("git rev-parse HEAD").stdout.strip(), self.remote_tip())
+
+    def test_a_commit_whose_twin_main_still_holds_is_dropped(self):
+        self.land_the_branch_commit()
+        result = self.helper()
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("a fix on top\n", self.at("git log --format=%s origin/main..HEAD").stdout,
+                         "a commit main already holds was replayed as an empty one, or lost its fix")
+        self.assertEqual("work\n", self.at("cat b.txt").stdout)
+
+
+class AReplayWhosePushFailedIsPublishedLater(AReplayToPublish):
+    """`publish` finishes a replay whose push failed, and only that one."""
+
     def test_a_push_that_fails_leaves_a_retry_that_works(self):
         # The replay finishes and the push does not, taking the rebase state
         # with it: without the record nothing can reach the branch again.
@@ -1302,6 +1341,10 @@ class TheHelperPublishesWhatItRebased(unittest.TestCase):
         result = self.helper("publish")
         self.assertEqual(4, result.returncode, result.stderr)
         self.assertIn("on a detached HEAD, not feat/x", result.stderr)
+
+
+class ARecordOfAReplayIsReadOrGivenUp(AReplayToPublish):
+    """`abort` gives a waiting replay up, and no record it cannot read is acted on."""
 
     def test_an_unreadable_waiting_record_is_refused(self):
         # Refused with a message and an assigned code, in the path that exists
