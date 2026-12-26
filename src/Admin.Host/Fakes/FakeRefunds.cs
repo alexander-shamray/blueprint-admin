@@ -200,7 +200,8 @@ internal static class FakeRefunds
         for (int i = 0; i < reason.Length; i++)
         {
             if (CharUnicodeInfo.GetUnicodeCategory(reason, i) is UnicodeCategory.Control or UnicodeCategory.Format
-                or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate)
+                or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator or UnicodeCategory.Surrogate
+                or UnicodeCategory.OtherNotAssigned)
             {
                 return false;
             }

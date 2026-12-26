@@ -283,6 +283,7 @@ public sealed class FakeGatewayPolicyTests
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":" "}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":null}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"a\nb"}""", "Reason")]
+    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"a\u0378b"}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":0,"currency":"eur","reason":""}""", "Currency,Reason")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[null]}""", "Lines")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}},{{Line}}]}""",

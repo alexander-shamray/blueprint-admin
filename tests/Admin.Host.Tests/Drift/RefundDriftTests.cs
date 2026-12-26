@@ -64,7 +64,7 @@ public sealed partial class RefundDriftTests
             .ShouldContain($"public const int MaxReasonLength = {FakeRefunds.MaxReasonLength};");
         visible.ShouldContain("if (string.IsNullOrWhiteSpace(value) || value.Length > maxLength)");
         Category().Matches(visible).Select(m => m.Groups[1].Value)
-            .ShouldBe(["Control", "Format", "LineSeparator", "ParagraphSeparator", "Surrogate"]);
+            .ShouldBe(["Control", "Format", "LineSeparator", "ParagraphSeparator", "Surrogate", "OtherNotAssigned"]);
     }
 
     [Fact]
