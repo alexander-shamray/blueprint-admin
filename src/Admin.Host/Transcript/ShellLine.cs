@@ -14,13 +14,9 @@ namespace Admin.Host.Transcript;
 public static partial class ShellLine
 {
     /// <summary>
-    /// The argv as given, never joined into a shell string by the host (<see cref="ProcessSpec"/>), each word scrubbed
-    /// and then quoted, so a placeholder is quoted rather than read as a redirection. A secret is caught within its
-    /// word; one the argv splits across two, as a bare <c>Bearer</c> beside an opaque token, is not, and no command
-    /// the host runs passes one. The variables the child is given come first, as bash takes them, each value
-    /// scrubbed and quoted like a word: the line a person types to do by hand what the host did. Each of
-    /// <see cref="ProcessSpec.Secrets"/> goes first, by value (<see cref="ProcessSpec.Shown"/>), since no pattern would
-    /// catch it, or catch the whole of it.
+    /// The argv as given, never joined into a shell string by the host, the child's variables first as bash has it.
+    /// Each word loses <see cref="ProcessSpec.Secrets"/> by value, is scrubbed and then quoted, so a placeholder is not
+    /// read as a redirection. A secret the argv splits across two words is not caught; no command here has one.
     /// </summary>
     public static string Command(ProcessSpec spec) =>
         // Stdin is where a value goes that must not be seen (ProcessSpec.StandardInput), so printf pipes it scrubbed.

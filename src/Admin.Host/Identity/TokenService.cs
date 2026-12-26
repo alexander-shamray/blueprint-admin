@@ -23,11 +23,9 @@ public sealed record KeycloakUnreachable(string Error) : TokenOutcome;
 public sealed record UnknownUser(string Username) : TokenOutcome;
 
 /// <summary>
-/// The password grant against realm <c>Admin:Realm</c> for client <c>Admin:ClientId</c>, as
-/// run-locally.md's "Mint a token" does. Tokens are reused until 30 seconds before expiry and then
-/// re-minted, never refreshed (spec §2.4, §5.6). One is dropped before that when the realm that signed it may be
-/// gone: after the console's own Up or Down (<see cref="ForgetAfter"/>), and when the platform answers 401 to it
-/// (<see cref="Forget"/>).
+/// The password grant for client <c>Admin:ClientId</c>, as run-locally.md's "Mint a token" does (spec §5.6). A token is
+/// reused until 30 seconds before expiry, unless <see cref="ForgetAfter"/> or <see cref="Forget"/> drops it first, and
+/// then re-minted, never refreshed.
 /// </summary>
 public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options, TimeProvider time)
 {
