@@ -63,15 +63,33 @@ public sealed class LoopbackOriginGuardTests : IClassFixture<AdminHostFactory>
         Runner.Started.Count.ShouldBe(startedBefore);
     }
 
-    [Fact]
-    public async Task A_navigation_with_no_initiating_page_is_accepted()
+    [Theory]
+    [InlineData("/api/stack/doctor")]
+    [InlineData("/api/stack/frontend/device-reads")]
+    [InlineData("/api/runbooks")]
+    [InlineData("/api/catalog/operations")]
+    [InlineData("/api/mail/messages/abc")]
+    public async Task A_navigation_no_page_began_is_forbidden_and_starts_no_process(string path)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, "/api/stack/backend/up");
+        int startedBefore = Runner.Started.Count;
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
         request.Headers.Add("Sec-Fetch-Site", "none");
 
         using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        Runner.Started.Count.ShouldBe(startedBefore);
+    }
+
+    [Fact]
+    public async Task A_navigation_no_page_began_still_opens_the_console_itself()
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, "/");
+        request.Headers.Add("Sec-Fetch-Site", "none");
+
+        using HttpResponseMessage response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
     }
 
     [Theory]
