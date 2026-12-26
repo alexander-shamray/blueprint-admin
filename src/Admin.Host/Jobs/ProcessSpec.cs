@@ -3,7 +3,7 @@ namespace Admin.Host.Jobs;
 /// <summary>What to run and where. Arguments are passed as a list, never joined into a shell string.</summary>
 public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Arguments, string WorkingDirectory)
 {
-    /// <summary>The command as the host shows and logs it: every word that is one of <see cref="Secrets"/> is scrubbed.</summary>
+    /// <summary>The command as the host shows and logs it, each of <see cref="Secrets"/> scrubbed out of it.</summary>
     public string CommandLine => Arguments.Count == 0 ? FileName : $"{FileName} {string.Join(' ', Arguments.Select(Shown))}";
 
     /// <summary>
@@ -34,10 +34,11 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
 
     /// <summary>
-    /// Values never shown as they are, wherever this spec is: an argument or a variable equal to one is scrubbed in
-    /// <see cref="CommandLine"/>, which the job list and the host's log print, and in the transcript. No pattern can
-    /// recognise these by value: the dead-letter operator's password is random hex, minted for one run
-    /// (<c>Broker/DeadLetterService.cs</c>).
+    /// Values never shown as they are, wherever this spec is: one is scrubbed out of any argument or variable that
+    /// holds it, in <see cref="CommandLine"/>, which the job list and the host's log print, and in the transcript.
+    /// No pattern can recognise these by value: the dead-letter operator's password is random hex, minted for one run
+    /// (<c>Broker/DeadLetterService.cs</c>), and a password inside a connection string may hold the character a pattern
+    /// ends at (<c>Broker/BffReplayConnections.cs</c>).
     /// </summary>
     public IReadOnlySet<string> Secrets { get; init; } = new HashSet<string>();
 
@@ -48,6 +49,11 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     /// </summary>
     public string? StandardInput { get; init; }
 
-    /// <summary>A word as it may be shown: <see cref="Fakes.FixtureScrubber.Scrubbed"/> for one of <see cref="Secrets"/>.</summary>
-    public string Shown(string word) => Secrets.Contains(word) ? Fakes.FixtureScrubber.Scrubbed : word;
+    /// <summary>
+    /// A word as it may be shown: <see cref="Fakes.FixtureScrubber.Scrubbed"/> for each of <see cref="Secrets"/> in it,
+    /// the longest first, so that one inside another leaves no tail.
+    /// </summary>
+    public string Shown(string word) =>
+        Secrets.Where(s => s.Length > 0).OrderByDescending(s => s.Length).Aggregate(
+            word, (shown, secret) => shown.Replace(secret, Fakes.FixtureScrubber.Scrubbed, StringComparison.Ordinal));
 }
