@@ -358,6 +358,32 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_model_longer_than_a_jobs_default_ring_is_read_whole()
+    {
+        string loyalty = Overlay("compose/loyalty.yml");
+        string[] platform = Lines(Model(model =>
+        {
+            for (int i = 0; i < 1000; i++)
+            {
+                model["services"]![$"worker-{i}"] = new JsonObject { ["image"] = "worker" };
+            }
+        }));
+        platform.Length.ShouldBeGreaterThan(2000);
+        runner
+            .On("docker", Base + "config --format json", 0, platform)
+            .On("docker", $"compose -f {Paths.ComposeFile} -f {loyalty} config --format json", 0, platform);
+
+        ManifestLoad load = await ComposeModelCheck.CheckAsync(
+            Read("compose/loyalty.yml"), runner, Paths, time, TestContext.Current.CancellationToken);
+
+        load.State.ShouldBe(ManifestState.Loaded, string.Join(Environment.NewLine, load.Errors));
+
+        // Compose prints its model over many lines; the other tests' one line never reaches a ring's bound.
+        static string[] Lines(string model) =>
+            JsonNode.Parse(model)!.ToJsonString(new() { WriteIndented = true }).ReplaceLineEndings("\n").Split('\n');
+    }
+
+    [Fact]
     public async Task A_manifest_with_no_files_runs_no_Compose()
     {
         ManifestLoad read = Read();
