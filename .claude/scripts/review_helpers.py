@@ -31,6 +31,22 @@ JQ = shutil.which("jq")
 LOCAL_COMMANDS = "local_commands"
 
 
+# How a stub `gh` opens. A process is what costs on Windows, where one stub call that ran `env` and one `cat` took twice
+# an empty one, so bash is named by its path and `cat` is bash's own `read`: whole, but for text holding a NUL.
+GH_STUB = r"""#!/bin/bash
+cat() {
+  local file text
+  [ "${1-}" != -- ] || shift
+  [ "$#" -gt 0 ] || { IFS= read -r -d '' text || :; printf '%s' "$text"; return; }
+  for file; do
+    [ -r "$file" ] || { command cat -- "$file"; return; }
+    IFS= read -r -d '' text < "$file" || :
+    printf '%s' "$text"
+  done
+}
+"""
+
+
 def hook_command(script, *arguments):
     """What settings.json holds to run `.claude/hooks/<script>`: a source into the shell Claude Code starts, so no
     second shell does. A `.` that finds no file ends `dash` with the 2 that blocks, which a guard keeps and every other
@@ -121,6 +137,14 @@ def setUpModule():
             "the same tools the scripts do, and asserting through Python "
             "equivalents instead would be testing a second specification"
         )
+
+
+def limited(stub):
+    """The stub `gh` at `stub`, its listing of pull requests refused by GitHub's hourly limit."""
+    text = stub.read_text(encoding="utf-8").replace("\n", """
+[ "$1 $2" != "pr list" ] || { echo "gh: API rate limit exceeded for user ID 1. (HTTP 403)" >&2; exit 1; }
+""", 1)
+    stub.write_text(text, encoding="utf-8", newline="\n")
 
 
 def run_bash(script, subject="", **env_extra):

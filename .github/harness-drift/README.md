@@ -85,7 +85,11 @@ delete the line. Three things guard against that, each a different part:
   alone proves nothing) and is the base manifest's commit or a descendant of
   it, so a pull request cannot roll a target back to a weaker real release.
   `--payload` makes the gate compare the manifest with it. A failed fetch
-  fails the check. A pull request cannot change that repository.
+  fails the check. A pull request cannot change that repository. The fetch
+  and those refusals are two steps: *Fetch the harness payload* is red only
+  for a download that failed, so a target may name it under `runner_steps`,
+  and *The manifest names a commit of the harness's main* holds every
+  refusal, so its red is the change's and no target names it there.
 - **The repository ruleset and review** are the backstop for what is left.
   `pull_request` runs the head's copy of `gates.yml`, so a pull
   request can edit the workflow itself, and the ruleset requiring this check
@@ -118,12 +122,16 @@ The `gates` job in [`gates.yml`](../workflows/gates.yml), which posts this
 gate's verdict on the head as the `harness-drift` commit status, the
 `harness-drift` check, on every pull request event with no path filter. It
 takes the gate from the base commit; when the base carries none, which is the
-first sync into a target, the head's copy judges and the run says so. It
-then fetches the payload, runs the gate and posts the verdict; only once that
-job has ended does the `gate-suites` job, which holds no write grant, run
-this directory's suite, so head test code can neither tamper with the run
-before the gate has judged nor post a status. A failed fetch fails the
-check; a failed suite fails the `gate-suites` job.
+first sync into a target, the head's copy judges and the run says so. The base
+commit is the first parent of the merge commit the run checks out, the `main`
+the judged tree was merged with, once its second parent is shown to be the
+pull request's head. It is not the event's `pull_request.base.sha`, which
+GitHub does not refresh when `main` moves. The job then fetches the payload,
+runs the gate and posts the verdict; only once that job has ended does the
+`gate-suites` job, which holds no write grant, run this directory's suite, so
+head test code can neither tamper with the run before the gate has judged nor
+post a status. A failed fetch fails the check; a failed suite fails the
+`gate-suites` job.
 
 The suite includes `test_gate_reads_the_shipped_manifest`, which checks the
 tree it sits in. It needs a rendered tree and is never run from the harness
@@ -176,7 +184,9 @@ steps:
    every target already passes under the old and the new rule, synced and
    merged into each target.
 2. Only then ship what relies on it. That pull request's base carries the
-   new gate, which judges it.
+   new gate, which judges it. So does the base of a pull request opened before
+   step 1 merged, from its first run on a merge with that `main`; a rerun keeps
+   the merge its run started on, and so the old gate.
 
 A rule that tightens is in force from the pull request after the sync that
 carries it, so check that every target passes it before step 1, with
