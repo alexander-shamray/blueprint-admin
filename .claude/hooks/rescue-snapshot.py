@@ -8,6 +8,7 @@ import datetime
 import importlib.util
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -24,6 +25,12 @@ KEEP = 200
 # is refused with this hook's own reason, and the snapshot is not cut short.
 BUDGET = 45
 MAX_DEPTH = 8
+# What a snapshot takes of ignored files, about a quarter of `BUDGET` on a Windows laptop; past either, a refusal.
+IGNORED_FILES, IGNORED_BYTES = 5000, 64 * 1024 * 1024
+# The code index the harness builds again by itself, larger than the bound in a big repository.
+REBUILT = ".claude/cache/codebase-index/"
+# What bash leaves alone in a word: quoted text and an escaped character.
+QUOTED = re.compile(r"""'[^']*'|"(?:[^"\\]|\\.)*"|\\.""", re.S)
 # A command none of whose words could name a class leaves before the argv reader loads, so `git status` costs two
 # searches. Loose on purpose: a false hit costs the reader, never a snapshot.
 GIT_WORD = re.compile(r"(?i)(?<![\w.-])git(?![\w-])")
@@ -179,6 +186,60 @@ def spelled(guard, operand, command):
     return guard.expanded_target(literal, command, word) if literal is not None and "$" in literal else literal
 
 
+def clean_reach(guard, words, literals, command):
+    """`(dry, reach)` of a `git clean`: `reach` the options and pathspecs that list what it deletes, `()` without `x`.
+
+    What the line does not spell widens the listing: an unread pathspec to every path, an unread pattern to all."""
+    letters, patterns, operands, dry = "", [], [], False
+    position = 0
+    while position < len(literals):
+        word, literal = words[position], literals[position]
+        position += 1
+        if literal == "--":
+            operands.extend(zip(words[position:], literals[position:]))
+            break
+        if literal is None or not literal.startswith("-") or literal == "-":
+            operands.append((word, literal))
+            continue
+        name, given, value = literal.partition("=")
+        if not literal.startswith("--"):
+            cluster, given, value = literal[1:].partition("e")
+            letters += cluster
+            if not given:
+                continue
+            given = value
+        elif len(name) > 2 and "--exclude".startswith(name):
+            pass
+        else:
+            dry = dry or len(name) > 2 and "--dry-run".startswith(name)
+            letters += "f" if len(name) > 2 and "--force".startswith(name) else ""
+            continue
+        if given:
+            patterns.append((word, value))
+        elif position < len(literals):
+            patterns.append((words[position], literals[position]))
+            position += 1
+    if dry or "n" in letters:
+        return True, ()
+    if not set(letters) & set("xX"):
+        return False, ()
+    spared = []
+    for word, literal in patterns:
+        # The first match of an unquoted glob is the pattern and the others are paths; on Windows, Git Bash hands git
+        # a leading `/` as a path below its own install, which spares nothing.
+        pattern = None if re.search(r"[*?[{]|^~", QUOTED.sub("", word)) else spelled(guard, (word, literal), command)
+        spared.append(None if guard.GRAMMAR.WINDOWS and (pattern or "").startswith("/") else pattern)
+    paths = [spelled(guard, operand, command) for operand in operands]
+    every = None in spared
+    options = "-n" + "d" * ("d" in letters) + "f" * letters.count("f") + ("x" if every or "x" in letters else "X")
+    # The shell rewrites braces and a leading `~` before git reads them, and git opens a share a pathspec names, also
+    # behind magic such as `:(top)`, where the guard's own test does not look.
+    unread = every or any(path is None or "{" in path or path.startswith("~") or guard.elsewhere(path)
+                          or re.search(r"[\\/]{2}|\?\?", path) for path in paths)
+    return False, ((options, *(() if every else (f"--exclude={pattern}" for pattern in spared))),
+                   () if unread else tuple(paths))
+
+
 def subcommand_jobs(guard, words, literals, cwd, extra, command):
     """What the git invocation `words`, after `git`, would lose, as `(kind, class, what)`."""
     sub, words, literals = literals[0], words[1:], literals[1:]
@@ -188,9 +249,10 @@ def subcommand_jobs(guard, words, literals, cwd, extra, command):
             return [("tree", "reset-hard", cwd)]
         return [("tree", "reset-merge", cwd)] if long_option(options, "--merge") else []
     if sub == "clean":
-        options, _, _ = split_arguments(words, literals)
-        dry = "--dry-run" in options or short_letter(options, "n")
-        return [] if dry else [("tree", "clean", cwd)]
+        dry, reach = clean_reach(guard, words, literals, command)
+        if dry:
+            return []
+        return [("clean", "clean", reach)] if reach else [("tree", "clean", cwd)]
     if sub == "checkout":
         options, operands, after = split_arguments(words, literals, CHECKOUT_VALUED)
         # `-2` and `-3` are the short `--ours` and `--theirs`.
@@ -277,22 +339,62 @@ def tokens_of(guard, performed):
         return []
 
 
+def lead_of(guard, words):
+    """The command word `words` runs, or a false value where the run only assigns."""
+    # An unread word stands as written, so `X=$(date)` is still an assignment and the command is behind it.
+    literals = [guard.target_literal(word) for word in words]
+    return guard.leading_command([word if literal is None else literal for word, literal in zip(words, literals)])
+
+
+def inner_scripts(guard, command, performed, starts):
+    """`(script, directories)` for every text in `command` the shell runs as a command of its own: a substitution's, a
+    shell's `-c` script or what a pipe, a heredoc or a here-string hands one."""
+    values = "".join(f"{name}={shlex.quote(value)}\n" for name, value in guard.line_values(command).items())
+    tokens = tokens_of(guard, performed)
+    anywhere, held, around = set(guard.standing_in(performed, starts)), {}, set()
+    for run, directories in guard.stances(performed, starts):
+        # A function's body runs where it is called, which is not where it is written.
+        if run is None or guard.defines_function(tokens):
+            break
+        own = [script for text in (*run[0], *run[1])
+               for script in guard.substitutions(guard.join_continuations(text))]
+        for script in own:
+            held.setdefault(script, set()).update(directories)
+        lead = lead_of(guard, run[0])
+        # A `cd` or an assignment runs no script but in a substitution, whose heredoc is off this line and may be any
+        # run's, so without one where it stands is not where a script does.
+        if own or lead and guard.program_name(lead) not in guard.DIRECTORY_CHANGES:
+            around.update(guard.standing_in(values + " ".join(run[0]), directories))
+    found = []
+    for script in (*guard.evaluated_scripts(tokens), *guard.stdin_scripts(command)):
+        # The line fills in its variables only where the script is not quoted from it, so it is read both ways.
+        found += [(text, around or anywhere) for text in dict.fromkeys((script, values + script))]
+    for text, quotes in guard.expandable_regions(command):
+        for script in guard.substitutions(guard.join_continuations(text, quotes=quotes), quotes=quotes):
+            # A heredoc's body is expanded where the command it is given to stands, which this line does not show.
+            found.append((values + script, held.get(script, anywhere) if quotes else anywhere))
+    for script, directories in found:
+        yield script, tuple(sorted(directories, key=lambda cwd: (cwd is None, cwd or "")))
+
+
 def read_jobs(guard, command, starts, depth=0):
     """Each `(kind, class, what, cwd, extra)` the git commands in `command`, run from `starts`, would lose."""
     jobs = []
     performed = guard.performed_text(command)
+    # A function's body runs where it is called, so a line defining one is read from everywhere it stands.
+    anywhere = guard.standing_in(performed, starts) if guard.defines_function(tokens_of(guard, performed)) else ()
     for run, directories in guard.stances(performed, starts):
         if run is None:
             break
         words = run[0]
         literals = [guard.target_literal(word) for word in words]
-        lead = guard.leading_command([literal or "" for literal in literals])
+        lead = lead_of(guard, words)
         if not lead or guard.program_name(lead) in guard.DATA_ONLY_COMMANDS:
             continue
         for index, literal in enumerate(literals):
             if literal is None or guard.program_name(literal) != "git":
                 continue
-            for cwd in directories:
+            for cwd in anywhere or directories:
                 for at in range(index):
                     if cwd is not None and literals[at] is not None and guard.program_name(literals[at]) == "env":
                         cwd = guard.env_directory(words, literals, at, cwd, performed)[0]
@@ -301,7 +403,7 @@ def read_jobs(guard, command, starts, depth=0):
                 if here is None or not rest or rest[0] is None:
                     continue
                 # `xargs` hands git operands the line does not spell, so what is behind it has one unread.
-                if rest[0] in ("checkout", "stash", "branch", "worktree") and any(
+                if rest[0] in ("checkout", "stash", "branch", "worktree", "clean") and any(
                         before is not None and guard.program_name(before) == "xargs" for before in literals[:index]):
                     # `-I` may put a branch first, where a forced one's target is, and a copy's target is last.
                     if rest[0] == "branch":
@@ -315,11 +417,8 @@ def read_jobs(guard, command, starts, depth=0):
                     if not any(guard.elsewhere(path) for path in paths):
                         jobs.append((kind, klass, what, here, extra))
     if depth < MAX_DEPTH:
-        scripts = list(guard.evaluated_scripts(tokens_of(guard, performed)))
-        if scripts:
-            nested = guard.standing_in(performed, starts)
-            for script in scripts:
-                jobs.extend(read_jobs(guard, script, nested, depth + 1))
+        for script, directories in inner_scripts(guard, command, performed, starts):
+            jobs.extend(read_jobs(guard, script, directories, depth + 1))
     return list(dict.fromkeys(jobs))
 
 
@@ -340,7 +439,7 @@ def git(place, extra, *arguments, env=None, stdin=None, check=True):
             raise SnapshotError(f"`git {' '.join(arguments)}` in {place} failed: {reason}")
         return None
     # A name that is not UTF-8 goes back to git, by `--stdin`, as the bytes it came in.
-    return done.stdout.decode("utf-8", "surrogateescape").strip()
+    return done.stdout.decode("utf-8", "surrogateescape").strip("\r\n")
 
 
 def index_marks(top, extra, env=None):
@@ -370,11 +469,71 @@ def unheld_head(top, extra, head):
                         "refs/heads", "refs/remotes", "refs/tags", "refs/stash"))
 
 
-def tree_commits(place, extra, klass, command):
+def clean_lists(place, extra, reach):
+    """What `git clean` with `reach` would delete, from `place`, a directory ending in `/`."""
+    options, paths = reach
+    said = None
+    # A path git cannot read as this process spells it, such as Git Bash's `/c/`, widens the listing to every path.
+    for behind in ([("--", *paths)] if paths else []) + [()]:
+        said = git(place, extra, "-c", "core.quotePath=true", "clean", *options, *behind,
+                   env={"LC_ALL": "C", "LANGUAGE": ""}, check=not behind)
+        if said is not None:
+            break
+    found = []
+    for line in said.splitlines():
+        lead, _, path = line.partition("Would remove ")
+        if lead or not path:
+            continue
+        if path.startswith('"'):
+            # git quotes as C does, each byte past ASCII in octal.
+            raw = path[1:-1].encode("ascii").decode("unicode_escape").encode("latin-1")
+            path = raw.decode("utf-8", "surrogateescape")
+        found.append(path)
+    return found
+
+
+def add_ignored(place, extra, reach, env):
+    """Add to the index in `env` what `git add -A` passed by and the command deletes: all, or what `reach` lists."""
+    top = git(place, extra, "rev-parse", "--show-toplevel")
+    # From the root, since a pathspec such as `../build` or `:/` reaches above the directory git runs in.
+    left = [path for path in git(top, extra, "ls-files", "-o", "-z", env=env).split("\0") if path]
+    if not left:
+        return
+    if reach is not None:
+        prefix = git(place, extra, "rev-parse", "--show-prefix")
+        whole, folders = set(), ()
+        for path in clean_lists(place, extra, reach):
+            full = posixpath.normpath(prefix + path)
+            whole.add(full)
+            if path.endswith("/"):
+                folders += ("" if full == "." else f"{full}/",)
+        left = [path for path in left if path in whole or path.startswith(folders)]
+    left = [path for path in left if not path.startswith(REBUILT)]
+    weights, total = {}, 0
+    for path in left:
+        try:
+            size = os.lstat(os.path.join(top, path)).st_size if len(left) <= IGNORED_FILES else 1
+        except OSError:
+            size = 0
+        head, folder, _ = path.partition("/")
+        weights[head + folder] = weights.get(head + folder, 0) + size
+        total += size
+    if len(left) > IGNORED_FILES or total > IGNORED_BYTES:
+        largest = max(weights, key=weights.get)
+        raise SnapshotError(f"the ignored files it deletes in {top}, most in `{largest}`, are past "
+                            f"the {IGNORED_FILES} files or {IGNORED_BYTES // 1024 ** 2} MB a snapshot takes; "
+                            "delete by name first what can be made again, or spare it from a `git clean` with `-e`")
+    if left:
+        git(top, extra, "--literal-pathspecs", "add", "-f", "--sparse", "--pathspec-from-file=-",
+            "--pathspec-file-nul", env=env, stdin="".join(f"{path}\0" for path in left))
+
+
+def tree_commits(place, extra, klass, command, reach=None):
     """The `(oid, what)` of each commit that holds what `place` has at stake, or `(None, what)` for a line to print.
 
-    The working tree, tracked and untracked but not ignored, is one commit and the index another where it differs from
-    both that and `HEAD`; a worktree about to go, with neither, still leaves a detached `HEAD` no ref holds."""
+    The working tree is one commit and the index another where it differs from both that and `HEAD`; a worktree about
+    to go, with neither, still leaves a detached `HEAD` no ref holds. An ignored file is in the first where the command
+    deletes it: any of a worktree about to go, and of a `git clean` with `reach` what that lists."""
     if not os.path.isdir(place) or git(place, extra, "rev-parse", "--show-toplevel", check=False) is None:
         return []
     git_dir = git(place, extra, "rev-parse", "--absolute-git-dir")
@@ -403,6 +562,8 @@ def tree_commits(place, extra, klass, command):
             if os.path.exists(index):
                 os.remove(index)
             git(top, extra, "add", "-A", "--sparse", env=env)
+        if reach is not None or klass == "worktree-remove":
+            add_ignored(place, extra, reach, env)
         tree = git(top, extra, "write-tree", env=env)
         nested = index_marks(top, extra, env)[2]
     base = (git(top, extra, "rev-parse", f"{head}^{{tree}}") if head is not None
@@ -466,14 +627,14 @@ def worktree_targets(guard, what, place, extra, command, klass, project, saved):
         if named:
             raise
         raise SnapshotError(f"{failure}. The line names no linked worktree by its path, so each one that is not clean, "
-                            "or is detached or holds a marked file or a nested repository, had to be saved; name the "
-                            "one to remove by its path, and it alone is") from failure
+                            "or is detached or holds an ignored or marked file or a nested repository, had to be "
+                            "saved; name the one to remove by its path, and it alone is") from failure
 
 
 def at_rest(path):
-    """Whether the worktree at `path` is on a branch and clean, with no file git was told to pass by and none nested."""
+    """Whether the worktree at `path` is on a branch and clean, with no file ignored or marked and none nested."""
     # Two calls pass it by, where a snapshot takes a dozen; no lock, so its index stays as it is.
-    status = git(path, (), "status", "--porcelain=v2", "--branch", "--untracked-files=normal",
+    status = git(path, (), "status", "--porcelain=v2", "--branch", "--untracked-files=normal", "--ignored",
                  env={"GIT_OPTIONAL_LOCKS": "0"}).splitlines()
     return (all(line.startswith("# ") for line in status) and "# branch.head (detached)" not in status
             and not any(index_marks(path, ())))
@@ -501,6 +662,8 @@ def targets(kind, what, place, extra, command, klass, project):
         return []
     if kind == "tree":
         return [(what, extra, oid, label) for oid, label in tree_commits(what, extra, klass, command)]
+    if kind == "clean":
+        return [(place, extra, oid, label) for oid, label in tree_commits(place, extra, klass, command, what)]
     if git(place, extra, "rev-parse", "--git-dir", check=False) is None:
         return []
     if kind == "stash":
