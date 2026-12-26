@@ -208,14 +208,16 @@ entry on 2026-11-01, #615 then landed unrefused and #613 closed. One landing is
 not a proof, so a new refusal stays `/ship`'s stop with the owner's line, and
 reopens #613.
 
-**The managed `pr-locality.sh` passes a dependency file under A, B or C, and
-the gate here refuses it.** The helper reads each class's map as a reach only;
-`.github/locality-gate/locality_gate.py` also refuses a path class E's map names
-unless the class includes E (#885) or the path is in its `HARNESS_PIN`. A body
+**The managed `pr-locality.sh`, run on an open pull request, passes a dependency
+file under A, B or C, and the gate here refuses it.** The helper reads each
+class's map as a reach only; `.github/locality-gate/locality_gate.py` also
+refuses a path class E's map names unless the class includes E (#885) or the path is in its `HARNESS_PIN`. A body
 that changes a project file, the SPA manifest, lockfile or any other file that
 fence covers inside the declared class's own map, without E, gets a clean
-verdict from the helper and goes red in CI; declaring E before the pull request
-opens is the answer, and after it a narrower diff or the change filed.
+verdict from that helper. `gh-pr-create.sh` runs the gate itself before it opens
+one, so such a body is refused there; what is left is a file pushed after the
+pull request is open, which goes red in CI, and whose answer is a narrower diff
+or the change filed.
 
 **A session writes the task list as `.harness/agent-rules.md` says, by no route
 of this repository's own.** The file sits outside every checkout;
