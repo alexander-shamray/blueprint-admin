@@ -120,6 +120,20 @@ public sealed class ApiCatalogTests : IDisposable
     }
 
     [Fact]
+    public async Task A_document_answered_401_has_the_next_load_mint_another_token()
+    {
+        ScriptedHandler handler = Platform(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized));
+        ApiCatalog catalog = Catalog(handler);
+
+        await catalog.GetAsync(Token);
+        await catalog.ReloadAsync(Token);
+
+        handler.Requests
+            .Count(r => r.Request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal))
+            .ShouldBe(2);
+    }
+
+    [Fact]
     public async Task The_catalog_is_cached_until_reloaded()
     {
         ScriptedHandler handler = Platform(Every);

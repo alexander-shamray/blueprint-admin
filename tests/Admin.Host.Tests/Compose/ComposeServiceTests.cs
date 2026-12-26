@@ -1,7 +1,12 @@
+using System.Net;
 using Admin.Host.Compose;
 using Admin.Host.Config;
 using Admin.Host.Fakes;
+using Admin.Host.Identity;
 using Admin.Host.Jobs;
+using Admin.Host.Tests.Identity;
+using Admin.Host.Tests.TestSupport;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Shouldly;
 
@@ -33,6 +38,35 @@ public sealed class ComposeServiceTests : IAsyncDisposable
         spec.FileName.ShouldBe("docker");
         spec.Arguments.ShouldBe(["compose", "-f", Paths.ComposeFile, "--progress", "json", "up", "-d", "--wait"]);
         spec.WorkingDirectory.ShouldBe("/repo/backend");
+    }
+
+    /// <summary>A reset runs both, so they cover it; one service's stop or start leaves Keycloak as it is.</summary>
+    [Theory]
+    [InlineData("up", true)]
+    [InlineData("down", true)]
+    [InlineData("down -v", true)]
+    [InlineData("start", false)]
+    public async Task An_up_or_a_down_drops_the_tokens_the_last_keycloak_signed(string verb, bool dropped)
+    {
+        string grant = $$"""{"access_token":"{{TokenServiceTests.Jwt("{}")}}","expires_in":300}""";
+        ScriptedHandler keycloak = new(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(grant),
+        });
+        TokenService tokens = new(new HttpClient(keycloak), Options.Create(new AdminOptions()), time);
+        await tokens.GetAsync("demo", "demo", TestContext.Current.CancellationToken);
+        ComposeService service = new(runner, Paths, time, tokens: tokens);
+
+        Job job = verb switch
+        {
+            "up" => service.Up(),
+            "start" => service.Start("web-bff"),
+            _ => service.Down(wipeVolumes: verb == "down -v"),
+        };
+        await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        TimeSpan wait = dropped ? TimeSpan.FromSeconds(10) : TimeSpan.FromMilliseconds(200);
+        SpinWait.SpinUntil(() => tokens.CachedCount == 0, wait).ShouldBe(dropped);
     }
 
     [Fact]

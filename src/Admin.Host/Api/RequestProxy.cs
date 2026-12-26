@@ -156,6 +156,11 @@ public sealed class RequestProxy(
                     }
                     finally
                     {
+                        if (status == StatusCodes.Status401Unauthorized && token is TokenIssued refused)
+                        {
+                            tokens.Forget(refused.AccessToken);
+                        }
+
                         answered(status);
                     }
                 }
