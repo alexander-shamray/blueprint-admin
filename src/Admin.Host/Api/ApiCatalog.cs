@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 using Admin.Host.Config;
 using Admin.Host.Identity;
@@ -166,6 +167,11 @@ public sealed class ApiCatalog(
             using HttpRequestMessage request = new(HttpMethod.Get, uri);
             request.Headers.Authorization = new("Bearer", bearer);
             using HttpResponseMessage response = await http.SendAsync(request, timeout.Token);
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                tokens.Forget(bearer);
+            }
 
             if (!response.IsSuccessStatusCode)
             {

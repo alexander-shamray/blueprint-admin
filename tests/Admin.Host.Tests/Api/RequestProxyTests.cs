@@ -88,6 +88,23 @@ public sealed class RequestProxyTests
         (Proxy(new ScriptedHandler(_ => Granted())).Validate(Get(correlationId: id)) is null).ShouldBe(adoptable);
     }
 
+    /// <summary>The 401 goes back as it came and nothing is retried; only the next request mints again.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, 2)]
+    [InlineData(HttpStatusCode.Forbidden, 1)]
+    public async Task A_token_answered_401_is_not_sent_again_and_one_answered_403_is(HttpStatusCode status, int grants)
+    {
+        ScriptedHandler handler = new(request => IsToken(request) ? Granted() : new HttpResponseMessage(status));
+        RequestProxy proxy = Proxy(handler);
+
+        ProxyResult first = await proxy.SendAsync(Get(identity: new IdentityRequest("demo", null)), Token);
+        first.ShouldBeOfType<ProxyResponded>().Status.ShouldBe((int)status);
+        handler.Requests.Count(r => !IsToken(r.Request)).ShouldBe(1);
+
+        await proxy.SendAsync(Get(identity: new IdentityRequest("demo", null)), Token);
+        handler.Requests.Count(r => IsToken(r.Request)).ShouldBe(grants);
+    }
+
     [Fact]
     public void A_correlation_id_of_129_characters_is_refused()
     {

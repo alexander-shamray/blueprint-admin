@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Admin.Host.Config;
 using Admin.Host.Identity;
+using Admin.Host.Jobs;
 using Admin.Host.Tests.TestSupport;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -116,6 +117,39 @@ public sealed class TokenServiceTests
         service.CachedCount.ShouldBe(2);
         service.Held(new IdentityRequest("demo", "still-held")).ShouldNotBeNull();
         service.Held(new IdentityRequest("demo", "demo")).ShouldNotBeNull();
+    }
+
+    [Fact]
+    public async Task Forget_drops_the_refused_token_alone_and_the_next_call_mints_another()
+    {
+        Queue<string> users = new(["demo", "browser", "demo"]);
+        ScriptedHandler handler = new(_ => Granted(users.Dequeue()));
+        TokenService service = Service(handler);
+        TokenIssued refused = (await service.GetAsync("demo", "demo", Token)).ShouldBeOfType<TokenIssued>();
+        await service.GetAsync("browser", "browser", Token);
+
+        service.Forget(refused.AccessToken);
+
+        service.Held(new IdentityRequest("demo", null)).ShouldBeNull();
+        service.Held(new IdentityRequest("browser", null)).ShouldNotBeNull();
+        await service.GetAsync("demo", "demo", Token);
+        handler.Requests.Count.ShouldBe(3);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task ForgetAfter_drops_every_token_once_the_job_ends_however_it_ended_and_none_before(int exitCode)
+    {
+        TokenService service = Service(new ScriptedHandler(_ => Granted("demo")));
+        await service.GetAsync("demo", "demo", Token);
+        Job job = new("j", new ProcessSpec("docker", ["compose", "down"], "/work"), time);
+
+        service.ForgetAfter(job).ShouldBeSameAs(job);
+        service.CachedCount.ShouldBe(1);
+        job.MarkExited(exitCode);
+
+        SpinWait.SpinUntil(() => service.CachedCount == 0, TimeSpan.FromSeconds(10)).ShouldBeTrue();
     }
 
     [Fact]
