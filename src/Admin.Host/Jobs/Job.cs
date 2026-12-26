@@ -11,7 +11,8 @@ namespace Admin.Host.Jobs;
 /// </summary>
 public sealed class Job
 {
-    /// <summary>How many trailing lines a job keeps unless its spec names another (<see cref="ProcessSpec.OutputCapacity"/>).</summary>
+    /// <summary>The lines a job keeps unless its spec names another number
+    /// (<see cref="ProcessSpec.OutputCapacity"/>).</summary>
     public const int DefaultCapacity = 2000;
 
     private readonly Lock gate = new();
