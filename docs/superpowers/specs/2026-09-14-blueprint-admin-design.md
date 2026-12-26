@@ -815,8 +815,10 @@ contract's fields to the backend.
 realm user or a custom username and password, caches the token until 30
 seconds before expiry, and returns the access token with its decoded claims
 for display. A token is dropped sooner where the Keycloak that signed it may be
-gone: every one when the console's own Up or Down ends, a reset's two among
-them, and one the platform answered 401 to, so the next request mints another.
+gone: every one when the Stack screen's Up or Down ends, a reset's two among
+them, and one the platform answered 401 to, which is what covers a Keycloak
+replaced any other way, a stress run's own up included. The next request mints
+another.
 `Anonymous` is an identity that yields no token. Keycloak's error body on a
 failed grant is returned as-is. The wire identity is
 `{ username, password }`: no username is anonymous, a username alone is
