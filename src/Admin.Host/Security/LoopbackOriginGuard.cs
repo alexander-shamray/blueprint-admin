@@ -1,19 +1,9 @@
 namespace Admin.Host.Security;
 
 /// <summary>
-/// Refuses <c>/api</c> requests that a page on another site made the browser send.
-/// Binding loopback and setting no CORS headers (spec §8) only stops such a page
-/// reading responses: a plain <c>&lt;form method=post&gt;</c> is a simple request
-/// and still reaches a body-less endpoint such as <c>POST /api/stack/backend/up</c>.
-/// So a request whose <c>Origin</c> names anything but a loopback host, or whose
-/// <c>Sec-Fetch-Site</c> is anything but <c>same-origin</c>, is a 403
-/// before any endpoint runs: <c>same-site</c> is a page on another port of the same
-/// host, which a loopback Origin alone would admit, and <c>none</c> is a navigation no
-/// page began, which a link opened from a mail or a chat makes, wherever it redirects:
-/// several reads start a process or mint a token. A request with neither header
-/// (curl, tests) passes, and so does the dev server, whose proxy forwards the
-/// browser's own <c>same-origin</c>. DNS rebinding is the other half
-/// and is closed by host filtering, pinned to <see cref="LoopbackHosts"/> in Program.cs.
+/// Refuses <c>/api</c> requests the console's own page did not send (spec §8): one whose <c>Origin</c> is another's, or
+/// whose <c>Sec-Fetch-Site</c> is not <c>same-origin</c>, <c>none</c> included, which a link opened from a mail sends.
+/// One with neither header (curl, tests) passes. Host filtering on <see cref="LoopbackHosts"/> closes DNS rebinding.
 /// </summary>
 public static class LoopbackOriginGuard
 {

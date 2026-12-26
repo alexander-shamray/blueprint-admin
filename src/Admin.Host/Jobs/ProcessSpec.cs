@@ -34,11 +34,9 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     public IReadOnlyDictionary<string, string>? Environment { get; init; }
 
     /// <summary>
-    /// Values never shown as they are, wherever this spec is: one is scrubbed out of any argument or variable that
-    /// holds it, in <see cref="CommandLine"/>, which the job list and the host's log print, and in the transcript.
-    /// No pattern can recognise these by value: the dead-letter operator's password is random hex, minted for one run
-    /// (<c>Broker/DeadLetterService.cs</c>), and a password inside a connection string may hold the character a pattern
-    /// ends at (<c>Broker/BffReplayConnections.cs</c>).
+    /// Values scrubbed out of any argument or variable that holds one, in <see cref="CommandLine"/> and the transcript.
+    /// A pattern misses them: a random password has no shape, and one in a connection string may hold the character a
+    /// pattern ends at.
     /// </summary>
     public IReadOnlySet<string> Secrets { get; init; } = new HashSet<string>();
 
