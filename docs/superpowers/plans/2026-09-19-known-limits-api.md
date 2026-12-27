@@ -27,7 +27,7 @@ with signals, Vitest via `ng test`, Playwright. Versions are
 **Spec:** `docs/superpowers/specs/2026-09-14-blueprint-admin-design.md`:
 §2.4 (identities), §5.1 (the `Users` row), §5.6 (Identity), §6 (the API
 screen's history list), §8 (no credential store). README's "Known limits"
-lines, as of `e8e4f57`:
+lines, as of `1d6bf73`:
 
 > - API history is kept only while the screen is open.
 > - The identity picker offers demo/demo and browser/browser; configuring any user

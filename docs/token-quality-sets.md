@@ -41,7 +41,7 @@ An issue joins a set only when its own body names the audit that raised it.
 | #153 | low | `bug-auditor`, round | PR #149 | the scrubber's patterns still leave part of a secret in a handful of shapes |
 
 A related third kind, found by reading rather than by a loop: #127 (`high`,
-the drift gates read against backend `8c04435`) and #42 and #44 (profiling the
+the drift gates read against backend `64225e0`) and #42 and #44 (profiling the
 harness suite). They test a reader's recall on a known diff and are kept
 beside the set, not in it.
 
@@ -104,7 +104,7 @@ next section does.
 
 ## 2026-10-15 — the nine unmatched findings, checked (#168)
 
-Each of the nine findings above was traced to its file on `main` at 8ae20e9.
+Each of the nine findings above was traced to its file on `main` at 6535abd.
 **Eight hold and one does not.** That is nine findings read by one checker,
 all `low`: it is a first read of the reviewer's precision and not a figure
 for it.
@@ -187,7 +187,7 @@ less than the live loop gives it.
 
 ### What the twenty-four reports raised that matches no row
 
-Traced to `main` at 059b8c4, nits not filed:
+Traced to `main` at 56071aa, nits not filed:
 
 | Source | Finding | Verdict | Where it went |
 |---|---|---|---|
@@ -216,15 +216,15 @@ what gives step 5 a recall to hold. #168 stays open for that alone.
 ## 2026-10-20 — the sweep set, and round-1 auditor recall over it (#168)
 
 **The sweep set is no longer empty.** On 2026-10-18 `/bug-sweep` and
-`/security-sweep` both ran over `main` at `e9731c2`, and sixteen issues carry
+`/security-sweep` both ran over `main` at `b4e54d9`, and sixteen issues carry
 the sweep's filing line. That supersedes "the sweep set is empty" above. All
 sixteen were confirmed and fixed (PRs #286–#299), so each is a **known defect at
-`e9731c2`**. That stands in for the seeded defect #168 asked for. The bug
-sweep's pinned commit is `e9731c2c184e994de8816ef8012b3815e19d6859`: the main
+`b4e54d9`**. That stands in for the seeded defect #168 asked for. The bug
+sweep's pinned commit is `b4e54d9a9a61d19f9f8f0d445dae6a44c3098b6c`: the main
 checkout's local `refs/sweeps/bug` pointed there when it was read on
 2026-10-20. That ref moves with the next clean sweep and exists on no other
 clone, so the sha is the record. The security sweep left no mark, but
-`e9731c2` was `main`'s head from before the first filing to after the last.
+`b4e54d9` was `main`'s head from before the first filing to after the last.
 
 | Issue | Sweep | Severity | Row | Slice | File the defect is in | What |
 |---|---|---|---|---|---|---|
@@ -247,10 +247,10 @@ clone, so the sha is the record. The security sweep left no mark, but
 
 ### How it was measured
 
-Two detached worktrees were made at `e9731c2` with `git-worktree-detach.sh`,
+Two detached worktrees were made at `b4e54d9` with `git-worktree-detach.sh`,
 and each sweep's plan was cut with `sweep-slices.sh <kind> <worktree> full`:
-20 bug slices and 19 security slices. The script was the one at `9a0aba3`,
-not at `e9731c2`, and the two differ: #292 changed it in between. A slice's
+20 bug slices and 19 security slices. The script was the one at `b26e357`,
+not at `b4e54d9`, and the two differ: #292 changed it in between. A slice's
 number depends on that script's `row_of` and budget, and the slice lists went
 with the worktrees. So a rerun should take the slice that holds each row's
 file, named in the table above, rather than the number. A sweep's **round 1** is one auditor

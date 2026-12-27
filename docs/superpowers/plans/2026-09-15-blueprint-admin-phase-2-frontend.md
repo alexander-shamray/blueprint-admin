@@ -55,7 +55,7 @@ README.md, CLAUDE.md                                   Task 5
 
 ## Task 0 (controller, not a subagent): branch
 
-- [ ] From the repo root on a clean `main` at or after `891dbb3`: `git switch -c feat/phase-2-frontend`, then commit this plan: `git add docs/superpowers/plans/2026-09-15-blueprint-admin-phase-2-frontend.md && git commit -m "docs: phase 2 frontend implementation plan"`.
+- [ ] From the repo root on a clean `main` at or after `2353d26`: `git switch -c feat/phase-2-frontend`, then commit this plan: `git add docs/superpowers/plans/2026-09-15-blueprint-admin-phase-2-frontend.md && git commit -m "docs: phase 2 frontend implementation plan"`.
 
 ---
 

@@ -34,7 +34,7 @@ The plan index is `2026-09-19-known-limits-index.md`.
 
 ---
 
-## What the code does today (read on 2026-09-19 at `e8e4f57`; cite, do not restate elsewhere)
+## What the code does today (read on 2026-09-19 at `1d6bf73`; cite, do not restate elsewhere)
 
 **F1: Stop on the Logs screen is browser-only.**
 - `LogsPage.stop()` (`src/Admin.Web/src/app/features/logs/logs-page.ts`)

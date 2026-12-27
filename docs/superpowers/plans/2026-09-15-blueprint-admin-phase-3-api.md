@@ -89,7 +89,7 @@ README.md, CLAUDE.md, spec §5.6/§5.7 amendments       Task 8
 
 ## Task 0 (controller, not a subagent): branch
 
-- [x] `git switch -c feat/phase-3-api` from `main` at `d287687`, then commit this plan: `git add docs/superpowers/plans/2026-09-15-blueprint-admin-phase-3-api.md && git commit -m "docs: phase 3 API implementation plan"`.
+- [x] `git switch -c feat/phase-3-api` from `main` at `925c1f1`, then commit this plan: `git add docs/superpowers/plans/2026-09-15-blueprint-admin-phase-3-api.md && git commit -m "docs: phase 3 API implementation plan"`.
 
 ---
 

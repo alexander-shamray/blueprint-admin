@@ -71,7 +71,7 @@ README.md, CLAUDE.md, spec §5.5/§5.10                      Task 6
 
 ## Task 0 (controller, not a subagent): branch
 
-- [x] `git worktree add ../blueprint-admin-phase-4-broker -b feat/phase-4-broker main` at `b738b82`; `npm ci` in `src/Admin.Web`; commit this plan: `git add docs/superpowers/plans/2026-09-15-blueprint-admin-phase-4-broker.md && git commit -m "docs: phase 4 broker implementation plan"`.
+- [x] `git worktree add ../blueprint-admin-phase-4-broker -b feat/phase-4-broker main` at `7bbf01d`; `npm ci` in `src/Admin.Web`; commit this plan: `git add docs/superpowers/plans/2026-09-15-blueprint-admin-phase-4-broker.md && git commit -m "docs: phase 4 broker implementation plan"`.
 
 ---
 

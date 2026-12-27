@@ -28,7 +28,7 @@ cd tools/token-usage && py -3.12 -m unittest                    # its suite
 
 ## 2026-10-15 — the baseline, the owner's machine
 
-Measured by the ported report at `main` 854ee92, over every transcript
+Measured by the ported report at `main` ff6f0b2, over every transcript
 under the main checkout's directory and the 37 worktree directories beside
 it. Attribution is the backend's: a command owns everything until the next
 prompt a person types.
@@ -66,7 +66,7 @@ call respectively.
 ### One named `/ship` run
 
 Session `698dc312-2b5e-4080-a6d9-6e17f0d6d782`, the run that took
-`fix/drift-gates-catch-up-with-backend` to PR #132, merged as 7a2060c.
+`fix/drift-gates-catch-up-with-backend` to PR #132, merged as 19e2c2c.
 
 | Who | Contexts | Calls | Mean context | Input equivalent | After a wake |
 |---|---|---|---|---|---|
@@ -103,7 +103,7 @@ repository's text, re-sent on every later turn.
 
 ## 2026-10-15 — since #139, the owner's machine
 
-Measured by the same report at `main` e0af55b, `--since 2026-10-15`.
+Measured by the same report at `main` ff0535e, `--since 2026-10-15`.
 #139 merged at 06:43 UTC that day, and `--since` takes a date, so the window
 holds the sessions before the merge as well as after: it is the day, not the
 effect of the cut.
@@ -136,7 +136,7 @@ merge, against this section's `/ship` row.
 
 ## 2026-10-16 — since the day after #139, the owner's machine
 
-Measured by the same report at `main` 3df4e83, `--since 2026-10-16 --models`.
+Measured by the same report at `main` 1f5f558, `--since 2026-10-16 --models`.
 The window starts the day after #139 merged, so every session in it ran with
 the cut `CLAUDE.md`; it covers 161 contexts and 2,048 calls, 55.9M input
 equivalent in all.
@@ -172,7 +172,7 @@ recorded here, not claimed for step 2's rules, which land in the same change.
 
 ## 2026-10-16 — which tool results fill a `/ship` context, the owner's machine
 
-Measured with `--tools 15 --since 2026-10-15` at `main` a8d9471, and the
+Measured with `--tools 15 --since 2026-10-15` at `main` ab8eb00, and the
 `Bash` results split by the command that produced them by a scratch script
 over the same transcripts (not part of the report; the report keys on tool
 name only). Characters, not tokens; four to a token.
@@ -205,7 +205,7 @@ measured: read it on `/ship` sessions run after the change lands.
 ## 2026-10-18 — the effect of `--interval 60`, the owner's machine
 
 #226 merged at 16:56 UTC on 2026-10-16, so every `/ship` from 2026-10-17 ran
-with the cut. Measured at `main` a07e43b with `--since 2026-10-17` (`--tools
+with the cut. Measured at `main` 153d07d with `--since 2026-10-17` (`--tools
 15` and `--models`), and the `/ship` `Bash` results split by command by a
 scratch script over the same transcripts. Its *before* is 2026-10-15 up to
 #226's merge and its *after* is the UTC day 2026-10-17, so the evening between
@@ -240,7 +240,7 @@ their first word; characters, not tokens.
 
 ## 2026-10-18 — `/ship`'s shell reads by path and step, and its wakes by wait, the owner's machine
 
-Measured at `main` fd46ad7 by a scratch script over the same transcripts and
+Measured at `main` 939d286 by a scratch script over the same transcripts and
 the same two windows as the section above, reusing the report's own prompt,
 wake and command classifiers so that a run and a wake mean what the report
 means by them. Characters, not tokens, for results; input equivalent for
@@ -331,7 +331,7 @@ completing (a task notification whose summary names an MCP task), two are backgr
 ## 2026-10-18 — the 2,674 and the 2,673, traced (#258), the owner's machine
 
 The two sections above count `/ship`'s `Bash` results over what both call
-the same *before* window and differ by one. Measured at `main` 89576f0 by
+the same *before* window and differ by one. Measured at `main` a12ccd7 by
 re-running both scratch scripts over the window and diffing the tool-result
 ids each counted, then by the report itself once it could take the window.
 
@@ -376,7 +376,7 @@ took the first named command anywhere in the call.
 
 ## 2026-12-04 — steps 7 and 7d since #655, the owner's machine
 
-Measured by the report at `main` 8cac512, `--since 2026-11-10 --until
+Measured by the report at `main` 796547c, `--since 2026-11-10 --until
 2026-12-04`, plain and with `--models`. #655 merged on 2026-11-09, so the
 span starts the day after it; its responses run to 2026-12-02. This
 checkout's transcripts start on 2026-11-06, so no `--models` span before

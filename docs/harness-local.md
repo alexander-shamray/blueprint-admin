@@ -71,7 +71,7 @@ no gate compares the two.
 
 What the managed files do not state because only this repository's tree or
 toolchain makes it true. The harness's `IMPORT.md`, *Admin audit, pinned at
-c5ec185c*, names each one's source line in this repository's copy before the
+38815924*, names each one's source line in this repository's copy before the
 first sync.
 
 **A bare `#NN` under `.claude/`, `docs/harness/` or `docs/commands/`, or in

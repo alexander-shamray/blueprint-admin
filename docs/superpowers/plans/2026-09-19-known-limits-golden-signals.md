@@ -36,7 +36,7 @@ others are kept.
 
 **G1 — The dashboard has three rows and seven query panels.**
 `blueprint-backend/deploy/observability/dashboards/golden-signals.json`
-(last changed at backend `56610db1`), read panel by panel:
+(last changed at backend `3329bc5d`), read panel by panel:
 
 | Row | Panel (id) | Grouped by | Unit |
 |---|---|---|---|

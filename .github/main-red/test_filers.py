@@ -231,8 +231,8 @@ class TheCloser(Stubbed):
         return self.calls().rstrip("\n").splitlines()[-1]
 
     def test_the_owner_s_stated_cause_is_repeated(self) -> None:
-        self.assertEqual("Cause: Mailpit moved, at 3b2b381a",
-                         self.close(comments=(("o", "Seen.\r\nCause: Mailpit moved, at 3b2b381a\r\nMore."),)))
+        self.assertEqual("Cause: Mailpit moved, at 112c802f",
+                         self.close(comments=(("o", "Seen.\r\nCause: Mailpit moved, at 112c802f\r\nMore."),)))
 
     def test_another_account_s_cause_is_not(self) -> None:
         self.assertNotIn("nonsense", self.close(comments=(("stranger", "Cause: nonsense"),)))

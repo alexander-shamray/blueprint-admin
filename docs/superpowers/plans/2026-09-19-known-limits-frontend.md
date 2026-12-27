@@ -36,7 +36,7 @@ plans: `2026-09-19-known-limits-index.md`.
 
 ---
 
-## What the code says today (read on 2026-09-19 at `e8e4f57`; cite, do not restate elsewhere)
+## What the code says today (read on 2026-09-19 at `1d6bf73`; cite, do not restate elsewhere)
 
 **F1 — Start refuses without `node_modules` and says the console will not
 fix it.** `Frontend/FrontendEndpoints.cs` answers `NotInstalled` with 409

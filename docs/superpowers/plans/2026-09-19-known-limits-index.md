@@ -1,7 +1,7 @@
 # Known limits — which are lifted, and by which plan
 
 **Spec:** `docs/superpowers/specs/2026-09-14-blueprint-admin-design.md`.
-**Source of the list:** `README.md`, "Known limits", as of `e8e4f57`.
+**Source of the list:** `README.md`, "Known limits", as of `1d6bf73`.
 
 README's list mixes two kinds of line: a gap that this repository can close,
 and a boundary that is the design working as intended or a fact another
@@ -23,7 +23,7 @@ README fact and a rule that moves is a spec fact.
 npm ci output" reads the job registry by id, and until the jobs plan stops
 recording the Stack poll's `ps` reads, an exited install is evicted from it
 within minutes. The other plans may land in any order, but not in
-isolation: each was written against `e8e4f57`, and these files are named by
+isolation: each was written against `1d6bf73`, and these files are named by
 more than one of them.
 
 | File | Plans |
@@ -41,7 +41,7 @@ The table is a warning, not the rule: it was read off the plans by hand and
 has already been found short twice. **A plan executed after another has
 landed re-reads every file it edits on `main` before its first edit to that
 file**, listed here or not, and applies its change to what is there rather
-than replaying its own code blocks, which quote `e8e4f57`. Two cases make
+than replaying its own code blocks, which quote `1d6bf73`. Two cases make
 replaying lose work rather than merely conflict: the golden-signals plan
 renames the Compose table's selector that the frontend plan's Stack tests
 use, and the frontend plan rewrites the reachability assertion that a

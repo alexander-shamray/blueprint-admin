@@ -964,7 +964,7 @@ sets from each host's service name.
 2. Tempo: each of those traces. **The broker hop is inside them.** The
    backend's outbox row stages the W3C trace context it was written under,
    and the dispatcher delivers each row as that trace's child
-   (blueprint-backend 32aa9878 and 20b0c2f2, 2026-10-07). So the request's
+   (blueprint-backend c516c73f and b05cb5a5, 2026-10-07). So the request's
    own trace — inbound HTTP, handlers, the database write that stages the
    outbox row — runs on into the dispatcher's send, every consume of it, the
    saga's steps and each later handover. Measured 2026-10-18 on a live stack:

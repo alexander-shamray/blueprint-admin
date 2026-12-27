@@ -217,7 +217,7 @@ README.md, CLAUDE.md, spec §5.8/§5.9/§5.10                 Task 6
 
 ## Task 0 (controller, not a subagent): branch
 
-- [x] `git worktree add ../blueprint-admin-phase-5-trace -b feat/phase-5-trace main` at `f55d516`;
+- [x] `git worktree add ../blueprint-admin-phase-5-trace -b feat/phase-5-trace main` at `d26fe87`;
   `npm ci` in `src/Admin.Web`; commit this plan:
   `git add docs/superpowers/plans/2026-09-16-blueprint-admin-phase-5-trace.md && git commit -m "docs: phase 5 trace implementation plan"`.
 
