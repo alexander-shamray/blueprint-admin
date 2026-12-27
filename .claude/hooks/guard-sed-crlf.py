@@ -53,7 +53,15 @@ PUNCTUATION = ";&|()<>\n"
 # Words that run the command after them, so `sed` behind one is still the command: the reserved words that open a
 # group or a clause, as in `if …; then sed -i …; fi`. They take no options.
 PREFIXES = {
-    "{", "!", "if", "then", "elif", "else", "while", "until", "do",
+    "{",
+    "!",
+    "if",
+    "then",
+    "elif",
+    "else",
+    "while",
+    "until",
+    "do",
 }
 
 # Programs and prefix commands that run the command after their own options, each with the options that take a
@@ -85,8 +93,23 @@ LIFTED = itertools.count()
 LIFT_DEPTH = 16
 # Bash's long options, which it reads before any cluster with one dash or two, and those that take the next word as
 # their value; a short option's value is the next word for each `o` and `O` in its cluster.
-SHELL_LONG = {"debug", "debugger", "dump-po-strings", "dump-strings", "help", "login", "noediting", "noprofile", "norc",
-              "posix", "pretty-print", "protected", "restricted", "verbose", "version", "wordexp"}
+SHELL_LONG = {
+    "debug",
+    "debugger",
+    "dump-po-strings",
+    "dump-strings",
+    "help",
+    "login",
+    "noediting",
+    "noprofile",
+    "norc",
+    "posix",
+    "pretty-print",
+    "protected",
+    "restricted",
+    "verbose",
+    "version",
+    "wordexp"}
 SHELL_VALUED = {"rcfile", "init-file"}
 MAX_DEPTH = 3
 
@@ -99,8 +122,23 @@ SEQUENCE = re.compile(r"([-+]?\d+|[A-Za-z])\.\.([-+]?\d+|[A-Za-z])(?:\.\.([-+]?\
 
 # GNU sed's long options, matched as `getopt_long` matches them: an exact name, or a prefix only one name has.
 LONG_OPTIONS = (
-    "binary", "debug", "expression", "file", "follow-symlinks", "help", "in-place", "line-length", "null-data",
-    "posix", "quiet", "regexp-extended", "sandbox", "separate", "silent", "unbuffered", "version",
+    "binary",
+    "debug",
+    "expression",
+    "file",
+    "follow-symlinks",
+    "help",
+    "in-place",
+    "line-length",
+    "null-data",
+    "posix",
+    "quiet",
+    "regexp-extended",
+    "sandbox",
+    "separate",
+    "silent",
+    "unbuffered",
+    "version",
     "zero-terminated",
 )
 LONG_WITH_ARGUMENT = {"expression", "file", "line-length"}
@@ -145,7 +183,10 @@ def prepared(command, substitutions=None):
     Each body is lifted out and its opener replaced by `<< <BODY><n>`, so a shell reading it can still be handed it.
     Each `$(…)`, in double quotes or outside quotes and arithmetic, goes by number into `substitutions` where one is
     given, leaving `SUBSTITUTION`'s placeholder: bash reads it as a context whose quotes close none around it."""
-    scanned = without_bodies(command) if substitutions is not None and "$(" in command else command
+    expands = "${" in command and "#" in command
+    scanned = without_bodies(command) if expands or substitutions is not None and "$(" in command else command
+    # A `#` in a `${…}` opens no comment, and only the guard's reader follows one, so there it says where comments stand.
+    states = shell_reader().quote_states(scanned) if expands else None
     out = []
     bodies = []
     pending = []
@@ -195,8 +236,8 @@ def prepared(command, substitutions=None):
         if character in "'\"":
             quote = character
             word_start = False
-        elif character == "#" and word_start:
-            while index < len(command) and command[index] != "\n":
+        elif character == "#" and word_start and (states is None or states[index] == "comment"):
+            while index < len(command) and command[index] != "\n" and (states is None or states[index] == "comment"):
                 index += 1
             continue
         elif command.startswith("((", index) or (arithmetic and command.startswith("))", index)):
@@ -404,6 +445,16 @@ def option_width(option, valued):
     return 1
 
 
+def expansion_width(words):
+    """The words the first one spans: a blank in its `${…}` split it, up to the one that closes it, or 1 where none does."""
+    opened = 0
+    for width, word in enumerate(words, 1):
+        opened += word.count("${") - word.count("}")
+        if opened <= 0:
+            return width
+    return 1
+
+
 def command_word(words):
     """The index of the word this simple command runs, past assignments, prefix words and wrappers' options."""
     index, assigns = 0, False
@@ -413,7 +464,7 @@ def command_word(words):
         # but behind `env` that word may be an assignment.
         if (ASSIGNMENT.match(word) or word in PREFIXES
                 or (assigns or word[2:3] == "S") and SUBSTITUTION.fullmatch(word)):
-            index += 1
+            index += expansion_width(words[index:]) if ASSIGNMENT.match(word) else 1
         elif word in WRAPPERS:
             assigns = word == "env"
             index += 1
@@ -740,10 +791,22 @@ def tracked(path, git):
         result = subprocess.run(
             # `literal`, or an untracked `x[ab].txt` would match a tracked `xa.txt`; `icase`, since NTFS opens the file
             # whatever case is typed, and the index may keep another than the disk does.
-            [git, "--no-literal-pathspecs", "-c", "core.fsmonitor=false", "-C", directory,
-             "ls-files", "--error-unmatch", "--", f":(icase,literal){name}"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"}, timeout=GIT_TIMEOUT,
+            [
+                git,
+                "--no-literal-pathspecs",
+                "-c",
+                "core.fsmonitor=false",
+                "-C",
+                directory,
+                "ls-files",
+                "--error-unmatch",
+                "--",
+                f":(icase,literal){name}"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"},
+            timeout=GIT_TIMEOUT,
         )
     except (OSError, subprocess.SubprocessError):
         return False
