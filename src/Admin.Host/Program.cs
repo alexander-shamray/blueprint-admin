@@ -379,7 +379,8 @@ app.UseStatusCodePages();
 // Before static files and endpoints: a cross-site page must not be able to
 // drive /api even though it cannot read the answer (spec §8).
 app.UseLoopbackOriginGuard(
-    app.Services.GetRequiredService<PhoneAccess>(), app.Services.GetRequiredService<AdminRedactor>());
+    app.Services.GetRequiredService<PhoneAccess>(),
+    app.Services.GetRequiredService<AdminRedactor>());
 
 if (spaFiles is not null)
 {

@@ -12,7 +12,9 @@ public static class LoopbackOriginGuard
     public static readonly IReadOnlyList<string> LoopbackHosts = ["127.0.0.1", "localhost", "[::1]"];
 
     public static IApplicationBuilder UseLoopbackOriginGuard(
-        this IApplicationBuilder app, PhoneAccess phone, AdminRedactor redactor) =>
+        this IApplicationBuilder app,
+        PhoneAccess phone,
+        AdminRedactor redactor) =>
         app.Use(async (context, next) =>
         {
             if (phone.Covers(context.Request))

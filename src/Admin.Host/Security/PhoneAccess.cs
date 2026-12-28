@@ -176,7 +176,8 @@ public sealed class PhoneAccess
         JsonNode? Redacted(JsonNode? node) => node switch
         {
             JsonObject o => new JsonObject(o.Select(p => KeyValuePair.Create(
-                p.Key, p.Value is not null && NamesCredential(p.Key) ? FixtureScrubber.Scrubbed : Redacted(p.Value)))),
+                p.Key,
+                p.Value is not null && NamesCredential(p.Key) ? FixtureScrubber.Scrubbed : Redacted(p.Value)))),
             JsonArray a => new JsonArray([.. a.Select(Redacted)]),
             JsonValue v when v.GetValueKind() == JsonValueKind.String => redact(v.GetValue<string>()),
             _ => node?.DeepClone(),
