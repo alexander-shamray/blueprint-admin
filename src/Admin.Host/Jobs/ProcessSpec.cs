@@ -7,6 +7,12 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     public string CommandLine => Arguments.Count == 0 ? FileName : $"{FileName} {string.Join(' ', Arguments.Select(Shown))}";
 
     /// <summary>
+    /// Whether the child is Windows PowerShell, the one the host runs that writes its console's code page and not
+    /// UTF-8 (<see cref="ProcessRunner"/>), and that prints an error's cause first (<see cref="OneShot"/>).
+    /// </summary>
+    internal bool IsPowerShell => FileName == "powershell";
+
+    /// <summary>
     /// Whether <see cref="JobRegistry"/> keeps the job, so that <c>/api/jobs</c> lists it and a screen can reopen
     /// its output by id. False for a read whose output reaches a screen only as the view its caller parses: the
     /// <c>ps</c> and the <c>exec</c> reads that <c>ComposeService</c> runs (spec §5.2). An <c>exec</c> the operator caused
@@ -28,7 +34,8 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     public IReadOnlyList<string>? Steps { get; init; }
 
     /// <summary>
-    /// Variables set for the child on top of the host's own, each a line run-locally.md gives as <c>$env:Name = …</c>.
+    /// Variables set for the child on top of the host's own, less those the host reads its own configuration and the
+    /// assistant's credential from (<see cref="ProcessRunner.DropHostOnly"/>), each a line run-locally.md gives as <c>$env:Name = …</c>.
     /// Never part of <see cref="CommandLine"/>: a value may be a connection string.
     /// </summary>
     public IReadOnlyDictionary<string, string>? Environment { get; init; }

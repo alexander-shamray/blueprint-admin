@@ -757,7 +757,8 @@ once that start has run; `start` leaves a running BFF as it is, and a start
 that fails says an Up starts it. FakePlatform's journal is the host's own, as
 the lease's is. The connections the tool reads are handed to the child as
 environment variables (`ProcessSpec.Environment`, never part of the command
-line), built from `AdminOptions` and held by the drift gate to the Compose
+line; no child inherits the host's own `Admin` keys or the assistant's
+credential, `ProcessRunner.DropHostOnly`), built from `AdminOptions` and held by the drift gate to the Compose
 model and to `run-locally.md`; the transcript prints them scrubbed. A run ends
 by watching every queue the tool sends to (`PlatformQueues.BffProjections`,
 held by the drift gate to the tool's own list) until all are empty in one

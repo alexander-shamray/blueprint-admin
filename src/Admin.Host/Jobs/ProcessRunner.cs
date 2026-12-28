@@ -33,6 +33,13 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
     private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan DefaultStopWait = TimeSpan.FromSeconds(10);
 
+    // No byte-order mark: a child reads its stdin as it is, and a BOM would lead the dead-letter password.
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    // The host's configuration by either spelling AdminConfigurationSources reads, and the assistant's credential.
+    // Not all of BLUEPRINT_: the backend's Compose files read BLUEPRINT_REGISTRY and BLUEPRINT_TAG from it.
+    private static readonly string[] HostOnly = ["ANTHROPIC_", "BLUEPRINT_Admin", "Admin__", "Admin:"];
+
     private readonly ConcurrentDictionary<string, Tracked> processes = new();
     private readonly JobRegistry registry;
     private readonly ILogger<ProcessRunner> logger;
@@ -61,33 +68,7 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
     {
         Job job = registry.Create(spec);
 
-        ProcessStartInfo info = new(ExecutableResolver.Resolve(spec.FileName))
-        {
-            WorkingDirectory = spec.WorkingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = spec.StandardInput is not null,
-        };
-
-        if (spec.StandardInput is not null)
-        {
-            // No byte-order mark: the child reads the text as it is, and a BOM would lead the dead-letter password.
-            info.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
-        }
-
-        foreach (string argument in spec.Arguments)
-        {
-            info.ArgumentList.Add(argument);
-        }
-
-        foreach ((string name, string value) in spec.Environment ?? new Dictionary<string, string>())
-        {
-            info.Environment[name] = value;
-        }
-
-        Process process = new() { StartInfo = info };
+        Process process = new() { StartInfo = StartInfo(spec) };
 
         process.OutputDataReceived += (_, e) =>
         {
@@ -139,6 +120,60 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
         _ = CompleteWhenExitedAsync(tracked);
 
         return job;
+    }
+
+    internal static ProcessStartInfo StartInfo(ProcessSpec spec)
+    {
+        ProcessStartInfo info = new(ExecutableResolver.Resolve(spec.FileName))
+        {
+            WorkingDirectory = spec.WorkingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = spec.StandardInput is not null,
+        };
+
+        if (spec.StandardInput is not null)
+        {
+            info.StandardInputEncoding = Utf8;
+        }
+
+        // Left unset, .NET decodes with the console's OEM page on Windows, and docker, npm and node write UTF-8.
+        if (!spec.IsPowerShell)
+        {
+            info.StandardOutputEncoding = Utf8;
+            info.StandardErrorEncoding = Utf8;
+        }
+
+        foreach (string argument in spec.Arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        DropHostOnly(info.Environment);
+
+        foreach ((string name, string value) in spec.Environment ?? new Dictionary<string, string>())
+        {
+            info.Environment[name] = value;
+        }
+
+        return info;
+    }
+
+    /// <summary>
+    /// Takes the host's own configuration and the assistant's credential out of what a child inherits: no child reads
+    /// either, and <c>npm start</c> runs the frontend's whole dependency tree beside them.
+    /// </summary>
+    internal static void DropHostOnly(IDictionary<string, string?> environment)
+    {
+        string[] dropped =
+            [.. environment.Keys.Where(k => HostOnly.Any(h => k.StartsWith(h, StringComparison.OrdinalIgnoreCase)))];
+
+        foreach (string name in dropped)
+        {
+            environment.Remove(name);
+        }
     }
 
     /// <summary>
