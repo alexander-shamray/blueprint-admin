@@ -78,6 +78,13 @@ export function safeSvg(svg: string): SVGElement | null {
   for (const link of [...root.getElementsByTagNameNS(SVG_NAMESPACE, 'a')]) link.replaceWith(...link.childNodes);
 
   const walk = (element: Element): void => {
+    // A browser applies a style's own text and skips the elements in it, so an element could split a word the tests
+    // below look for. The style is reduced to that text first, and what is judged is what is applied.
+    if (element.localName.toLowerCase() === 'style')
+      element.textContent = [...element.childNodes]
+        .filter((n) => n.nodeType === Node.TEXT_NODE || n.nodeType === Node.CDATA_SECTION_NODE)
+        .map((n) => n.nodeValue ?? '')
+        .join('');
     for (const child of [...element.children]) {
       if (child.namespaceURI !== SVG_NAMESPACE || !ALLOWED.has(child.localName.toLowerCase())) child.remove();
       else walk(child);
