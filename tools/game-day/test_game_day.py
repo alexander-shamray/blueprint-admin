@@ -46,6 +46,10 @@ class FakeConsole:
 class FakeCompose:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.states: dict[str, str] = {}
+
+    def state(self, service: str) -> str:
+        return self.states.get(service, "running")
 
     def __getattr__(self, verb: str):
         return lambda service: self.calls.append((verb, service))
@@ -229,6 +233,14 @@ class TheComposeRows(unittest.TestCase):
         running = world({("GET", "/api/stack"): stack([row("running")], [probe("catalog", False)])})
         self.assertEqual(service_paused.check(paused), [])
         self.assertTrue(service_paused.check(running))
+
+    def test_a_restore_unpauses_only_a_paused_service(self):
+        for state, calls in (("paused", [("unpause", "catalog-api")]), ("running", []), ("exited", [])):
+            with self.subTest(state=state):
+                w = world({})
+                w.compose.states["catalog-api"] = state
+                service_paused.restore(w)
+                self.assertEqual(w.compose.calls, calls)
 
     def test_settled_needs_running_healthy_and_up(self):
         healthy = world({("GET", "/api/stack"): stack([row("running", "healthy")], [probe("catalog", True)])})

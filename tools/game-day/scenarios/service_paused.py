@@ -25,4 +25,6 @@ def check(world: harness.World) -> list[str]:
 
 
 def restore(world: harness.World) -> None:
-    world.compose.unpause(row.SERVICE)
+    # Compose refuses to unpause a container that is not paused, which `--restore` alone may find.
+    if world.compose.state(row.SERVICE) == "paused":
+        world.compose.unpause(row.SERVICE)
