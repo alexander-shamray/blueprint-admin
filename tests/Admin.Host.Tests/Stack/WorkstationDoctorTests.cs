@@ -250,6 +250,18 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     }
 
     [Fact]
+    public void Two_replicas_of_a_service_are_one_built_image()
+    {
+        CommandOutput images = Said("""
+            [{"ContainerName":"commerce-web-bff-1","Repository":"commerce-web-bff","Created":"2026-10-04T09:00:00Z"},
+             {"ContainerName":"commerce-web-bff-2","Repository":"commerce-web-bff","Created":"2026-10-04T09:00:00Z"},
+             {"ContainerName":"commerce-catalog-api-1","Repository":"commerce-catalog-api","Created":"2026-10-04T09:00:00Z"}]
+            """);
+
+        WorkstationDoctor.Images(images, Said("HEAD@{2026-10-04T02:19:22+05:00}")).Detail.ShouldStartWith("All 2 built images");
+    }
+
+    [Fact]
     public void No_built_image_running_is_nothing_to_compare_rather_than_fine()
     {
         WorkstationDoctor.Images(Said("[]"), Said("HEAD@{2026-10-04T02:19:22+05:00}")).State.ShouldBe(DoctorState.Unknown);
