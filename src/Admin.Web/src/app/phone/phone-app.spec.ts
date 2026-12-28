@@ -196,7 +196,17 @@ describe('PhoneApp', () => {
     type('corr-2');
     await loseAndRecover();
 
-    expect(host['trace'].mock.calls.map(([id]) => id as string)).toEqual(['corr-1', 'corr-1']);
+    const asked = (): string[] => host['trace'].mock.calls.map(([id]) => id as string);
+    expect(asked()).toEqual(['corr-1', 'corr-1']);
+
+    // Reload reads a typed id when no timeline is on screen, and that one is then the last asked for.
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      'app-trace-widget button',
+    );
+    [...buttons].find((b) => b.textContent?.trim() === 'Reload')!.click();
+    await settle(fixture);
+    await loseAndRecover();
+    expect(asked().slice(2)).toEqual(['corr-2', 'corr-2']);
   });
 
   it('reads an opened map again by itself', async () => {
