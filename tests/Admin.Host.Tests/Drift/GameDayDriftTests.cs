@@ -20,6 +20,15 @@ public sealed class GameDayDriftTests
         File.Exists(Path.Combine(Backend.Dir, GameDayService.Tool)).ShouldBeTrue(GameDayService.Tool);
     }
 
+    [Fact]
+    public void The_runbooks_the_fake_holds_are_the_backends_whole()
+    {
+        foreach (string name in RunbookRecordings.Held)
+        {
+            RunbookRecordings.Markdown(name).ShouldBe(Backend.Read(Path.Combine("docs", "runbooks", $"{name}.md")).ReplaceLineEndings("\n"));
+        }
+    }
+
     /// <summary>The line a cause prints once the quiet start has passed, which opens the fire countdown.</summary>
     [Fact]
     public void A_cause_says_which_alert_it_causes_and_that_it_fires_within_a_window()

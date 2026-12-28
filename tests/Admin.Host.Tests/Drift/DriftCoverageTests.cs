@@ -38,6 +38,8 @@ public sealed class DriftCoverageTests
         ["src/Admin.Host/Fakes/FakeObjectStore.cs"] = typeof(ObjectStoreDriftTests),
         ["src/Admin.Host/Fakes/FakeOrders.cs"] = typeof(LiteralDriftTests),
         ["src/Admin.Host/Fakes/FakeRefunds.cs"] = typeof(RefundDriftTests),
+        ["src/Admin.Host/Fakes/FixtureRecordings.cs"] = typeof(GameDayDriftTests),
+        ["src/Admin.Host/Fakes/RunbookRecordings.cs"] = typeof(GameDayDriftTests),
         ["src/Admin.Host/Identity/IdentityEndpoints.cs"] = typeof(LiteralDriftTests),
         ["src/Admin.Host/Identity/RealmUser.cs"] = typeof(LiteralDriftTests),
         ["src/Admin.Host/Mail/MailContracts.cs"] = typeof(LiteralDriftTests),

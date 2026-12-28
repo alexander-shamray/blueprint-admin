@@ -35,6 +35,9 @@
     <EmbeddedResource Include="Fakes\fixtures\mailpit-messages.json" LogicalName="mailpit-messages.json" />
     <EmbeddedResource Include="Fakes\fixtures\mailpit-message.json" LogicalName="mailpit-message.json" />
     <EmbeddedResource Include="Fakes\fixtures\mailpit-headers.json" LogicalName="mailpit-headers.json" />
+    <EmbeddedResource Include="Fakes\fixtures\runbook-contact-refused.md" LogicalName="runbook-contact-refused.md" />
+    <EmbeddedResource Include="Fakes\fixtures\runbook-error-rate.md" LogicalName="runbook-error-rate.md" />
+    <EmbeddedResource Include="Fakes\fixtures\runbook-outbox-growth.md" LogicalName="runbook-outbox-growth.md" />
   </ItemGroup>
 
 </Project>
