@@ -171,6 +171,19 @@ describe('topologyOf', () => {
     expect(node('s:gateway', undefined, unprobed)).toMatchObject({ state: 'unknown', stateText: 'not probed' });
   });
 
+  it('says the broker did not answer, not that it lists no such queue, when it was not reached', () => {
+    const unread = (brokerReachable: boolean): PlatformMapView => ({
+      ...map,
+      brokerReachable,
+      services: map.services.map((s) => ({ ...s, queues: s.queues.map((q) => ({ ...q, messages: null })) })),
+    });
+    const text = (m: PlatformMapView) =>
+      topologyOf(m, reads()).nodes.find((n) => n.id === 'q:ordering-catalog-events')?.stateText;
+
+    expect(text(unread(false))).toBe('the broker did not answer');
+    expect(text(unread(true))).toBe('the broker does not list it');
+  });
+
   it('colours a queue parked over growing over holding over empty, and unknown when the broker does not list it', () => {
     expect(node('q:ordering-catalog-events', { 'ordering-catalog-events': 1 })).toMatchObject({
       state: 'parked',
