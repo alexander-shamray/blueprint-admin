@@ -165,12 +165,14 @@ public sealed partial class AssistantRuntime : IDisposable
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "A tool source could not list its tools before a conversation opened ({Exception}); the conversation uses the tools it last had")]
+        Message = "A tool source could not list its tools before a conversation opened ({Exception}); "
+            + "the conversation uses the tools it last had")]
     private static partial void PrepareFailed(ILogger logger, string exception);
 
     [LoggerMessage(
         Level = LogLevel.Information,
-        Message = "Assistant turn ended: provider {Provider}, model {Model}, conversation {Conversation}, {Reason}; tokens in {Input}, out {Output}, cached {Cached}")]
+        Message = "Assistant turn ended: provider {Provider}, model {Model}, conversation {Conversation}, {Reason}; "
+            + "tokens in {Input}, out {Output}, cached {Cached}")]
     private static partial void TurnEnded(
         ILogger logger,
         string provider,

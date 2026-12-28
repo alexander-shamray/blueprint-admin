@@ -35,7 +35,8 @@ public sealed class ReviewFlagServiceTests
         string streams = string.Join(
             ",",
             lines.Select(line =>
-                $$$"""{"stream":{"service_name":"Ordering.Api"},"values":[["{{{line.At.ToUnixTimeMilliseconds() * 1_000_000L}}}","{{{line.Message}}}"]]}"""));
+                """{"stream":{"service_name":"Ordering.Api"}"""
+                + $$$""","values":[["{{{line.At.ToUnixTimeMilliseconds() * 1_000_000L}}}","{{{line.Message}}}"]]}"""));
 
         return $$$"""{"status":"success","data":{"resultType":"streams","result":[{{{streams}}}]}}""";
     }

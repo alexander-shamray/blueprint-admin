@@ -102,7 +102,9 @@ public static partial class ShellLine
             return string.Join(
                 "; ",
                 value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                    .Select(pair => pair.Contains('=') ? $"{pair.Split('=', 2)[0]}={FixtureScrubber.Scrubbed}" : FixtureScrubber.Scrubbed));
+                    .Select(pair => pair.Contains('=')
+                        ? $"{pair.Split('=', 2)[0]}={FixtureScrubber.Scrubbed}"
+                        : FixtureScrubber.Scrubbed));
         }
 
         // X-Api-Key and its kind carry an opaque credential the scrubber's patterns cannot see in a "Name: value" word.

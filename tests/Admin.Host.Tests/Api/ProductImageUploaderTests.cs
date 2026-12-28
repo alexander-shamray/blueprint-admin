@@ -114,10 +114,8 @@ public sealed class ProductImageUploaderTests
             await Task.Delay(Timeout.Infinite, cancellationToken);
         }
 
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => SerializeToStreamAsync(
-            stream,
-            context,
-            CancellationToken.None);
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
 
         // The uploader reads a stream, as off the wire, so the read is given the deadline's token.
         protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)

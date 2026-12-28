@@ -51,7 +51,8 @@ public static class RunbookEndpoints
                 {
                     return Refused(
                         "No such phase",
-                        $"'{request.Phase}' is not an alert {name}'s script causes: {string.Join(", ", entry.Phases.Select(p => p.Alert))}.");
+                        $"'{request.Phase}' is not an alert {name}'s script causes: "
+                        + $"{string.Join(", ", entry.Phases.Select(p => p.Alert))}.");
                 }
 
                 if (phase.ConfirmWith is { } expected && request.Confirm != expected)

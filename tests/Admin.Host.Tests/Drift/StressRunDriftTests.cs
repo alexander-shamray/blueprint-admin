@@ -52,7 +52,8 @@ public sealed partial class StressRunDriftTests
         blocks.Length.ShouldBe(4);
         string.Join(
             ' ',
-            [up.FileName, .. arguments[..progress], .. arguments[(progress + ComposeService.Progress.Length)..]]).ShouldBe(blocks[^1]);
+            [up.FileName, .. arguments[..progress], .. arguments[(progress + ComposeService.Progress.Length)..]])
+            .ShouldBe(blocks[^1]);
     }
 
     [Fact]

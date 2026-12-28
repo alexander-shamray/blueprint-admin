@@ -91,7 +91,8 @@ public sealed partial class ReplayDriftTests
         string bff = Backend.Read("deploy", "compose", "services", "web-bff.yml");
 
         bff.ShouldContain(
-            $"ConnectionStrings__RabbitMq: \"{Defaults.BffBrokerConnection.Replace("127.0.0.1", "rabbitmq", StringComparison.Ordinal)}\"",
+            "ConnectionStrings__RabbitMq: "
+            + $"\"{Defaults.BffBrokerConnection.Replace("127.0.0.1", "rabbitmq", StringComparison.Ordinal)}\"",
             Case.Sensitive);
         Compose.Services().Select(s => s.Name).ShouldContain(Admin.Host.Broker.ProjectionRebuildService.BffService);
     }
@@ -123,7 +124,8 @@ public sealed partial class ReplayDriftTests
     private static string AllUnits() =>
         string.Join(
             '\n',
-            Directory.EnumerateFiles(Path.Combine(Backend.Dir, "deploy", "compose", "services"), "*.yml").Select(File.ReadAllText));
+            Directory.EnumerateFiles(Path.Combine(Backend.Dir, "deploy", "compose", "services"), "*.yml")
+                .Select(File.ReadAllText));
 
     private static string Constant(string source, string name) =>
         Regex.Match(source, $@"const string {name} = ""([^""]+)"";").Groups[1].Value;

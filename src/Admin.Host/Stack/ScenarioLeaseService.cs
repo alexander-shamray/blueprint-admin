@@ -110,7 +110,8 @@ public sealed partial class ScenarioLeaseService(
                 AcquireOutcome.UnknownChange,
                 null,
                 null,
-                $"A lease takes one or more of {string.Join(", ", ScenarioControl.Table.Keys)}, each once; this asked for {named}.");
+                $"A lease takes one or more of {string.Join(", ", ScenarioControl.Table.Keys)}, "
+                + $"each once; this asked for {named}.");
         }
 
         ScenarioChange[] changes = [.. changeIds.Select(id => ScenarioControl.Table[id])];
@@ -122,7 +123,8 @@ public sealed partial class ScenarioLeaseService(
                 AcquireOutcome.BadHold,
                 null,
                 null,
-                $"A lease for {string.Join(" and ", changeIds)} may be held for 1 to {longest.TotalSeconds:0} seconds.");
+                $"A lease for {string.Join(" and ", changeIds)} "
+                + $"may be held for 1 to {longest.TotalSeconds:0} seconds.");
         }
 
         await operations.WaitAsync(cancellationToken);
@@ -225,7 +227,8 @@ public sealed partial class ScenarioLeaseService(
                     null,
                     undone.Outcome == RestoreOutcome.Restored
                         ? $"{failure} The changes were undone."
-                        : $"{failure} They could not be undone: {undone.Detail} The lease is still held; Restore it from the Stack screen.");
+                        : $"{failure} They could not be undone: {undone.Detail} "
+                            + "The lease is still held; Restore it from the Stack screen.");
             }
 
             return new(AcquireOutcome.Held, View(lease), null, null);
@@ -261,7 +264,9 @@ public sealed partial class ScenarioLeaseService(
                 return new(
                     AddOutcome.NothingHeld,
                     null,
-                    current is null ? "No lease is held, so there is nothing to add a change to." : "The held lease is being restored.");
+                    current is null
+                        ? "No lease is held, so there is nothing to add a change to."
+                        : "The held lease is being restored.");
             }
 
             // The deadline is the lease's own and does not move, so a change added at or past it would be made on a lease whose
@@ -317,7 +322,8 @@ public sealed partial class ScenarioLeaseService(
                     null,
                     undone.Outcome == RestoreOutcome.Restored
                         ? $"{failure} The changes were undone."
-                        : $"{failure} They could not be undone: {undone.Detail} The lease is still held; Restore it from the Stack screen.");
+                        : $"{failure} They could not be undone: {undone.Detail} "
+                            + "The lease is still held; Restore it from the Stack screen.");
             }
 
             return new(AddOutcome.Held, View(lease), null);
@@ -591,7 +597,8 @@ public sealed partial class ScenarioLeaseService(
 
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "The lease journal at {Path} names no change this host knows; it was left in place for a person to read.")]
+        Message = "The lease journal at {Path} names no change this host knows; "
+            + "it was left in place for a person to read.")]
     private static partial void JournalUnknown(ILogger logger, string path);
 
     [LoggerMessage(

@@ -899,7 +899,8 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
         await File.WriteAllTextAsync(
             journal,
-            """{"id":"abc","change":"stop-everything","since":"2026-10-16T00:00:00Z","expiresAt":"2026-10-16T00:05:00Z"}""",
+            """{"id":"abc","change":"stop-everything","since":"2026-10-16T00:00:00Z","expiresAt":"2026-10-16T"""
+            + """00:05:00Z"}""",
             Token);
 
         await leases.ReconcileAsync();

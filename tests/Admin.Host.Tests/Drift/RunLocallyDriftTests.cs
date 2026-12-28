@@ -185,7 +185,8 @@ public sealed class RunLocallyDriftTests
 
         JsonNode.DeepEquals(
             read,
-            JsonNode.Parse($$"""{"a":"x","n":1.5,"list":[{"id":"{{ZeroGuid}}","q":1}],"g":"{{ZeroGuid}}"}""")).ShouldBeTrue(read.ToJsonString());
+            JsonNode.Parse($$"""{"a":"x","n":1.5,"list":[{"id":"{{ZeroGuid}}","q":1}],"g":"{{ZeroGuid}}"}"""))
+            .ShouldBeTrue(read.ToJsonString());
     }
 
     /// <summary>

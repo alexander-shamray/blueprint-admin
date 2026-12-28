@@ -27,7 +27,8 @@ public static class FrontendEndpoints
                     _ => TypedResults.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "Frontend dependencies not installed",
-                        detail: result.Detail ?? $"{paths.FrontendDir} has no node_modules. Run npm ci there; the console does not."),
+                        detail: result.Detail
+                            ?? $"{paths.FrontendDir} has no node_modules. Run npm ci there; the console does not."),
                 };
             });
 
@@ -58,11 +59,13 @@ public static class FrontendEndpoints
                     FrontendStartOutcome.AlreadyRunning => TypedResults.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "Device build already running",
-                        detail: $"npm run {FrontendSupervisor.DeviceScript} is job {result.Job!.Id}. It ends by itself."),
+                        detail:
+                            $"npm run {FrontendSupervisor.DeviceScript} is job {result.Job!.Id}. It ends by itself."),
                     _ => TypedResults.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "Frontend dependencies not installed",
-                        detail: result.Detail ?? $"{paths.FrontendDir} has no node_modules. Run npm ci there; the console does not."),
+                        detail: result.Detail
+                            ?? $"{paths.FrontendDir} has no node_modules. Run npm ci there; the console does not."),
                 };
             });
 

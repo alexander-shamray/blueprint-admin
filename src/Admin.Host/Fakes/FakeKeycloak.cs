@@ -70,7 +70,8 @@ internal static class FakeKeycloak
 
         return FakeHttp.Json(
             HttpStatusCode.OK,
-            new JsonObject { ["access_token"] = token, ["expires_in"] = 300, ["token_type"] = "Bearer" }.ToJsonString());
+            new JsonObject { ["access_token"] = token, ["expires_in"] = 300, ["token_type"] = "Bearer" }
+                .ToJsonString());
     }
 
     private static string Segment(string json) => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(json));

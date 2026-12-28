@@ -211,7 +211,8 @@ public static partial class FakePlatformScripts
                 [.. FixtureLines("rabbitmq-exchanges.json")])
             .On(
                 "docker",
-                prefix + "exec -T rabbitmq rabbitmqctl list_bindings source_name source_kind destination_name destination_kind routing_key --formatter json",
+                prefix + "exec -T rabbitmq rabbitmqctl list_bindings "
+                    + "source_name source_kind destination_name destination_kind routing_key --formatter json",
                 0,
                 [.. FixtureLines("rabbitmq-bindings.json")])
             .On(

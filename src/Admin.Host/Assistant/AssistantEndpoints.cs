@@ -58,7 +58,8 @@ public static class AssistantEndpoints
         // whose tool the policy then refuses is the host's fault, answered as a problem as a conversation's open is (400).
         app.MapGet(
             "/api/assistant/tools",
-            async Task<Results<Ok<IReadOnlyList<ToolDescriptor>>, ProblemHttpResult>> (CancellationToken cancellationToken) =>
+            async Task<Results<Ok<IReadOnlyList<ToolDescriptor>>, ProblemHttpResult>>
+                (CancellationToken cancellationToken) =>
             {
                 await runtime.PrepareAsync(cancellationToken);
 
@@ -113,7 +114,8 @@ public static class AssistantEndpoints
                     return problem;
                 }
 
-                // The platform tools are listed from the API catalogue, which a conversation's tools are fixed from (§6.5).
+                // The platform tools are listed from the API catalogue, which a conversation's tools are fixed from
+                // (§6.5).
                 await runtime.PrepareAsync(cancellationToken);
 
                 try
@@ -123,7 +125,8 @@ public static class AssistantEndpoints
                         : TypedResults.Problem(
                             statusCode: StatusCodes.Status429TooManyRequests,
                             title: "Too many conversations",
-                            detail: "Every conversation this console holds is running a turn; let one end or cancel it.");
+                            detail:
+                                "Every conversation this console holds is running a turn; let one end or cancel it.");
                 }
                 catch (ToolRefusedException refused)
                 {

@@ -198,7 +198,9 @@ public sealed partial class WorkstationDoctor(
                 "; ",
                 others
                     .GroupBy(l => (l.Process, l.Pid))
-                    .Select(g => $"{string.Join(", ", g.Select(l => l.Port))} by {g.Key.Process ?? "an unnamed process"} (pid {g.Key.Pid})"));
+                    .Select(g =>
+                        $"{string.Join(", ", g.Select(l => l.Port))} "
+                        + $"by {g.Key.Process ?? "an unnamed process"} (pid {g.Key.Pid})"));
 
             problems.Add($"Held by another program, so Up cannot publish them: {owners}.");
         }
@@ -227,8 +229,10 @@ public sealed partial class WorkstationDoctor(
             name,
             DoctorState.Ok,
             docker == 0 ? $"All {published.Count} published ports are free."
-                : docker == published.Count ? $"All {published.Count} published ports are held by this stack's running containers."
-                : $"{docker} of {published.Count} published ports are held by this stack's running containers, the rest are free.");
+                : docker == published.Count
+                    ? $"All {published.Count} published ports are held by this stack's running containers."
+                : $"{docker} of {published.Count} published ports are held by this stack's running containers, "
+                    + "the rest are free.");
     }
 
     /// <summary>Owner: blueprint-backend <c>deploy/compose/infrastructure.yml</c>: the store, its one-shot and the edge in front of it.</summary>
@@ -354,7 +358,8 @@ public sealed partial class WorkstationDoctor(
             return new(
                 name,
                 DoctorState.Problem,
-                $"The gateway's CORS is off ({CorsSwitch} is {value}), so it admits no browser origin, the client's {client} included.");
+                $"The gateway's CORS is off ({CorsSwitch} is {value}), "
+                + $"so it admits no browser origin, the client's {client} included.");
         }
 
         string[] origins = [.. environment.EnumerateObject()
@@ -524,7 +529,9 @@ public sealed partial class WorkstationDoctor(
             return new(
                 name,
                 DoctorState.Unknown,
-                $"When the backend's checkout last moved could not be read: {headMoved.Error ?? (Joined(headMoved) is { Length: > 0 } said ? said : "the reflog printed nothing")}");
+                "When the backend's checkout last moved could not be read: "
+                + (headMoved.Error
+                    ?? (Joined(headMoved) is { Length: > 0 } said ? said : "the reflog printed nothing")));
         }
 
         List<(string Repository, DateTimeOffset Tagged)> built = [];

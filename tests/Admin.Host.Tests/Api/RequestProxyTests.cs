@@ -417,7 +417,13 @@ public sealed class RequestProxyTests
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
             Proxy(handler, transcript: transcript).SendAsync(
-                new("POST", "http://localhost:5000/api/v1/orders", null, "{}", new IdentityRequest("demo", null), "c-2"),
+                new(
+                    "POST",
+                    "http://localhost:5000/api/v1/orders",
+                    null,
+                    "{}",
+                    new IdentityRequest("demo", null),
+                    "c-2"),
                 caller.Token));
 
         TranscriptEntry entry = transcript.Read().Entries.ShouldHaveSingleItem();

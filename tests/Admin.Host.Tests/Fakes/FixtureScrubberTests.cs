@@ -474,7 +474,8 @@ public sealed class FixtureScrubberTests
     [Theory]
     [InlineData("password=ab\"cd", "password=<scrubbed>\"cd")]
     [InlineData("password=\"abc def;x=1", "password=<scrubbed> def;x=1")]
-    public void A_bare_value_holding_a_double_quote_and_an_unterminated_quote_keep_what_the_value_cannot_be_told_to_include(
+    public void
+        A_bare_value_holding_a_double_quote_and_an_unterminated_quote_keep_what_the_value_cannot_be_told_to_include(
         string text,
         string expected)
     {

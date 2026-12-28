@@ -325,13 +325,15 @@ public sealed partial class DeadLetterService(
                     await File.AppendAllTextAsync(unrecorded, line.Text[UnrecordedPrefix.Length..] + "\n");
                     job.Append(
                         OutputStream.Stderr,
-                        $"The line above is the last copy of a message the tool could not record; it is kept in {unrecorded}.");
+                        "The line above is the last copy of a message the tool could not record; "
+                        + $"it is kept in {unrecorded}.");
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     job.Append(
                         OutputStream.Stderr,
-                        $"The line above is the last copy of a message the tool could not record, and {unrecorded} could not be written ({ex.Message}): copy the line now.");
+                        "The line above is the last copy of a message the tool could not record, "
+                        + $"and {unrecorded} could not be written ({ex.Message}): copy the line now.");
                 }
             }
         }
@@ -427,7 +429,8 @@ public sealed partial class DeadLetterService(
             {
                 return Failed(
                     queue,
-                    "The tool's JSON is not schema 1, the one this console reads; see the tool's README, \"The JSON contract\".");
+                    "The tool's JSON is not schema 1, the one this console reads; "
+                    + "see the tool's README, \"The JSON contract\".");
             }
 
             if (root.TryGetProperty("error", out JsonElement error))

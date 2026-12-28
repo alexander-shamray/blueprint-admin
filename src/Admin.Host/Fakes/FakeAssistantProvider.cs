@@ -22,10 +22,8 @@ public sealed class FakeAssistantProvider : IAssistantProvider
 
     public string Id => AssistantOptions.Fake;
 
-    public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(
-        true,
-        Model,
-        null));
+    public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) =>
+        ValueTask.FromResult(new ProviderStatus(true, Model, null));
 
     public async IAsyncEnumerable<ProviderEvent> TurnAsync(
         TurnRequest request,

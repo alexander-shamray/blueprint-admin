@@ -389,7 +389,7 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     [InlineData(1, 1_000, 20_000, false)]
     [InlineData(1, 1_000, 31_001, true)]
     [InlineData(0, -1, 100, false)]
-    public void A_catalogue_lacking_a_chosen_service_is_asked_for_again_no_oftener_than_every_thirty_seconds_and_the_first_time_at_once(
+    public void A_catalogue_lacking_a_chosen_service_is_asked_for_again_at_once_then_at_most_every_thirty_seconds(
         int missing,
         long last,
         long now,
@@ -547,10 +547,8 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     {
         public string Id => "calls-once";
 
-        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(
-            true,
-            "test",
-            null));
+        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ProviderStatus(true, "test", null));
 
         public async IAsyncEnumerable<ProviderEvent> TurnAsync(
             TurnRequest request,
