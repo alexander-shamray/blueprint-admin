@@ -15,7 +15,7 @@ public static class JobEndpoints
                 ? TypedResults.Ok(new JobView(JobSummary.Of(job), [.. job.Tail(200).Select(ComposeJsonLine.Plain)]))
                 : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such job", detail: id));
 
-        app.MapGet("/api/jobs/{id}/stream", IResult (string id, long? after, HttpContext context, JobRegistry registry, CancellationToken cancellationToken) =>
+        app.MapGet("/api/jobs/{id}/stream", IResult (string id, long? after, HttpContext context, JobRegistry registry, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
         {
             if (registry.Find(id) is not Job job)
             {
@@ -26,7 +26,10 @@ public static class JobEndpoints
             // an explicit ?after is stale once the browser has sent Last-Event-ID (spec §5.10).
             long resumeAfter = ParseLastEventId(context) ?? after ?? -1;
 
-            return TypedResults.ServerSentEvents(JobStream.Events(job, resumeAfter, cancellationToken));
+            return TypedResults.ServerSentEvents(StoppingStream.Until(
+                token => JobStream.Events(job, resumeAfter, token),
+                lifetime.ApplicationStopping,
+                cancellationToken));
         });
 
         return app;
