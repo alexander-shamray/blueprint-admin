@@ -220,6 +220,24 @@ describe('DeadLetterWidget', async () => {
     );
   });
 
+  it('drops a confirmation typed while a dry run was out, which was for the run armed before it', () => {
+    const fixture = render();
+    open(fixture);
+    click(fixture, 'button.dry-replay');
+    const late = new Subject<JobSummary>();
+    host.deadLetterMove.mockReturnValueOnce(late.asObservable());
+    click(fixture, 'button.dry-discard');
+    type(fixture, '--execute');
+
+    late.next(job);
+    late.complete();
+    fixture.detectChanges();
+
+    const execute = fixture.nativeElement.querySelector('button.execute') as HTMLButtonElement;
+    expect(execute.textContent).toContain('Discard for real');
+    expect(execute.disabled).toBe(true);
+  });
+
   it('a dry run that lands after the listing was closed or replaced arms nothing', () => {
     const late = new Subject<JobSummary>();
     host.deadLetterMove.mockReturnValueOnce(late.asObservable());
