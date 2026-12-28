@@ -36,7 +36,7 @@ export abstract class TraceLoad {
   readonly window = widgetSession('window', '');
   readonly shownWindow = computed(() => this.window() || this.configuredWindow());
 
-  /** The id last read, kept for the tab so a re-created widget reads it again. */
+  /** The id last read, whatever asked for it, kept for the tab so a re-created widget reads it again. */
   private readonly traced = widgetSession('traced', '');
 
   private readonly configuredId = computed(() => {
@@ -69,6 +69,7 @@ export abstract class TraceLoad {
         switchMap((id) =>
           defer(() => {
             this.loading.set(true);
+            this.traced.set(id);
 
             // Cleared before the read, not after it: an error or a timeline of the previous id would otherwise sit
             // under the new one while its read is out. A reload of the id already on screen keeps its last good
@@ -155,7 +156,6 @@ export abstract class TraceLoad {
   /** Puts `id` in the box and reads its timeline. */
   protected trace(id: string): void {
     this.correlationId.set(id);
-    this.traced.set(id);
     this.loads.next(id);
   }
 
