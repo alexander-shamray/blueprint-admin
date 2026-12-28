@@ -35,6 +35,7 @@ function setUp(): void {
     brokerQueues: vi.fn(() => NEVER),
     platformMap: vi.fn(() => NEVER),
     telemetryHealth: vi.fn(() => NEVER),
+    trace: vi.fn(() => throwError(() => new Error('network down'))),
     telemetryOutbox: vi.fn(() => NEVER),
     telemetryAlerts: vi.fn(() =>
       of({
@@ -169,6 +170,43 @@ describe('PhoneApp', () => {
     expect(texts(fixture, '.offline')).toEqual([
       'There is no connection to the console, and nothing has been read yet. It is tried again by itself.',
     ]);
+  });
+
+  it('asks for the trace on screen again once the connection is back, and for none that was only typed', async () => {
+    const fixture = render();
+    await settle(fixture);
+    const connection = TestBed.inject(PhoneConnection);
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('app-trace-widget input')!;
+    const loseAndRecover = async (): Promise<void> => {
+      connection.unanswered(Date.now());
+      await settle(fixture);
+      connection.answered();
+      await settle(fixture);
+    };
+    input.value = 'corr-1';
+    input.dispatchEvent(new Event('input'));
+    await loseAndRecover();
+    expect(host['trace']).not.toHaveBeenCalled();
+
+    input.form!.dispatchEvent(new Event('submit'));
+    await settle(fixture);
+    await loseAndRecover();
+
+    expect(host['trace'].mock.calls.map(([id]) => id as string)).toEqual(['corr-1', 'corr-1']);
+  });
+
+  it('reads an opened map again by itself', async () => {
+    host['platformMap'].mockReturnValue(throwError(() => new Error('network down')));
+    const fixture = render();
+    const map = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>('#phone-map + details')!;
+    map.open = true;
+    map.dispatchEvent(new Event('toggle'));
+    await settle(fixture);
+    const reads = host['platformMap'].mock.calls.length;
+
+    await settle(fixture, 5000);
+
+    expect(host['platformMap'].mock.calls.length).toBeGreaterThan(reads);
   });
 
   it('reads the map only once it is opened', async () => {
