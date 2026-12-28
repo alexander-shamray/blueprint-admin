@@ -119,8 +119,7 @@ export type PollVerdict =
 /**
  * Whether the sink holds exactly one message for each event the script expects. A second for one event is the defect
  * the step exists to show, so it fails at once, as an unexpected event and an unreadable sink do. A missing one is
- * waited out, since the send worker is asynchronous. A sink holding more than it listed is said, since a message past
- * the list's end is neither counted nor missed for sure.
+ * waited out, since the send worker is asynchronous. A list cut short is said, since what it left out is not judged.
  */
 export function mailVerdict(view: MailListView, orderId: string, expected: readonly string[]): PollVerdict {
   if (!view.reachable) {
