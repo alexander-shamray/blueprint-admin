@@ -233,4 +233,12 @@ public sealed class ScenarioLeaseEndpointTests
 
         (await Acquire(client, change, seconds)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task A_null_change_is_a_400()
+    {
+        await using AdminHostFactory factory = new();
+
+        (await Acquire(factory.CreateClient(), null!, 60)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
 }

@@ -519,7 +519,8 @@ paragraph first:
   1 to 600 seconds, no change may be held longer, and the host restores at the
   deadline by itself, so a page that closed without asking still leaves nothing
   changed for as long as the host runs. The deadline is armed when the lease is
-  taken, from the hold asked for, so a change that takes long does not extend it.
+  taken, from the hold asked for, so a change that takes long does not extend it:
+  a lease whose changes end past it is undone and answered as failed.
   A command still running when it is abandoned (a change that did not finish
   within three minutes, or whose request was cancelled) is ended before its
   restore starts, so the two never touch the service together. A restore that

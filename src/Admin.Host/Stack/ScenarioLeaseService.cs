@@ -91,7 +91,7 @@ public sealed partial class ScenarioLeaseService(
     public async Task<AcquireResult> AcquireAsync(IReadOnlyList<string> changeIds, TimeSpan hold, string? label, CancellationToken cancellationToken)
     {
         if (changeIds.Count == 0 || changeIds.Distinct(StringComparer.Ordinal).Count() != changeIds.Count
-            || changeIds.Any(id => !ScenarioControl.Table.ContainsKey(id)))
+            || changeIds.Any(id => id is null || !ScenarioControl.Table.ContainsKey(id)))
         {
             string named = changeIds.Count == 0 ? "none" : string.Join(", ", changeIds);
 
@@ -194,6 +194,8 @@ public sealed partial class ScenarioLeaseService(
                 throw;
             }
 
+            failure ??= Expired(journal);
+
             if (failure is not null)
             {
                 RestoreResult undone = await FinishRestoreAsync(lease, null);
@@ -274,6 +276,8 @@ public sealed partial class ScenarioLeaseService(
                     throw;
                 }
             }
+
+            failure ??= Expired(journal);
 
             if (failure is not null)
             {
@@ -475,6 +479,13 @@ public sealed partial class ScenarioLeaseService(
         return new(RestoreOutcome.Restored, null);
     }
 
+    /// <summary>
+    /// Why a lease whose changes ran past its hold is not handed over, or null while it has time left: its restore is
+    /// already due and waits only for this call to end.
+    /// </summary>
+    private string? Expired(Journal journal) =>
+        time.GetUtcNow() >= journal.ExpiresAt ? "The changes took longer than the hold the lease was asked for." : null;
+
     /// <summary>Why <paramref name="service"/> is not known to run after its restore, or null when it is.</summary>
     private async Task<string?> ServiceNotRunningAsync(string service)
     {
@@ -487,6 +498,11 @@ public sealed partial class ScenarioLeaseService(
         catch (Exception ex)
         {
             return $"docker compose ps could not be started to check {service}: {ex.Message}";
+        }
+
+        if (!status.Reachable)
+        {
+            return $"docker compose ps could not say whether {service} runs: {status.Error}";
         }
 
         return status.Services.Any(s => s.Service == service && s.State == "running")

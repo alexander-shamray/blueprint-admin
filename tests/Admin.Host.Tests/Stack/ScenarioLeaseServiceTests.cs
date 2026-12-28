@@ -262,11 +262,8 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task A_change_added_at_the_deadline_is_refused_and_stops_nothing()
+    public async Task A_lease_whose_change_ran_past_its_deadline_is_undone_and_a_change_queued_behind_it_stops_nothing()
     {
-        // The Add must run after the deadline has passed but before the deadline's restore, so it is queued behind an Acquire that
-        // is still applying its change: the restore the timer starts queues behind the Add, and the lease is still held when the
-        // Add reaches the gate. Added after the restore it would be refused for holding nothing, which is another guard's refusal.
         runner.Hang = spec => spec.Arguments.Contains("ordering-api") && runner.HungJobs.Count == 0;
         Task<AcquireResult> acquiring = Acquire(ScenarioControl.ShortWaits, seconds: 120);
         await WaitUntilAsync(() => runner.HungJobs.Count == 1);
@@ -274,11 +271,11 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
 
         time.Advance(TimeSpan.FromSeconds(121));
         runner.HungJobs[0].MarkExited(0);
-        (await acquiring).Outcome.ShouldBe(AcquireOutcome.Held);
-        AddResult result = await adding;
+        AcquireResult acquired = await acquiring;
 
-        result.Outcome.ShouldBe(AddOutcome.NothingHeld);
-        result.Detail!.ShouldContain("reached its deadline");
+        acquired.Outcome.ShouldBe(AcquireOutcome.Failed);
+        acquired.Detail!.ShouldContain("longer than the hold");
+        (await adding).Outcome.ShouldBe(AddOutcome.NothingHeld);
         Commands().ShouldNotContain(Prefix + "stop inventory-api");
         await WaitUntilAsync(() => leases.Current is null);
     }
@@ -592,6 +589,38 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         result.Outcome.ShouldBe(RestoreOutcome.Failed);
         result.Detail!.ShouldContain("is not running after the restore");
         File.Exists(journal).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task An_added_change_that_ends_past_the_deadline_undoes_the_lease()
+    {
+        await Acquire(ScenarioControl.ShortWaits, seconds: 120);
+        runner.Hang = spec => spec.Arguments.Contains("stop") && runner.HungJobs.Count == 0;
+        Task<AddResult> adding = Add();
+        await WaitUntilAsync(() => runner.HungJobs.Count == 1);
+
+        time.Advance(TimeSpan.FromSeconds(121));
+        runner.HungJobs[0].MarkExited(0);
+        AddResult result = await adding;
+
+        result.Outcome.ShouldBe(AddOutcome.Failed);
+        result.Detail!.ShouldContain("longer than the hold");
+        await WaitUntilAsync(() => leases.Current is null);
+        File.Exists(journal).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_restore_whose_check_does_not_answer_gives_composes_reason_and_not_a_stopped_service()
+    {
+        await Acquire();
+        runner.FailIf = spec => spec.Arguments.Contains("ps");
+
+        RestoreResult result = await leases.RestoreAsync();
+
+        result.Outcome.ShouldBe(RestoreOutcome.Failed);
+        string detail = result.Detail.ShouldNotBeNull();
+        detail.ShouldContain("fake: forced failure");
+        detail.ShouldNotContain("is not running");
     }
 
     [Fact]
