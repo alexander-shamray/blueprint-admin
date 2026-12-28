@@ -20,6 +20,8 @@ public static partial class FixtureScrubber
         ("a JWT", text => Jwt().Replace(text, Scrubbed)),
         ("a bearer credential", text => Bearer().Replace(text, $"$1 {Scrubbed}")),
         ("an Authorization header", text => AuthorizationHeader().Replace(text, AuthorizationValues)),
+        ("a basic credential", text => BasicHeader().Replace(text, $"$1{Scrubbed}")),
+        ("a credential field's array", text => CredentialArray().Replace(text, AuthorizationValues)),
         ("a token or API key field", text => TokenField().Replace(text, JsonValue)),
         ("a password or client secret", text => SecretField().Replace(text, JsonValue)),
         ("a password or client secret in a form", text => SecretForm().Replace(text, $"$1{Scrubbed}")),
@@ -71,6 +73,10 @@ public static partial class FixtureScrubber
     [GeneratedRegex(@"\b(Bearer)\s+(?!<scrubbed>)[A-Za-z0-9._~+/=-]{16,}", RegexOptions.IgnoreCase)]
     private static partial Regex Bearer();
 
+    /// <summary>The header as text writes it: a curl's <c>-H</c>, a log line, a PowerShell or Python table's entry.</summary>
+    [GeneratedRegex(@"(\bauthorization'?[ \t]*[:=][ \t]*[""']?basic[ \t]+)(?!<scrubbed>)[A-Za-z0-9+/=_-]+", RegexOptions.IgnoreCase)]
+    private static partial Regex BasicHeader();
+
     // A JSON string value is matched escape by escape, so a value holding \" is taken whole rather than cut short
     // with its tail left behind. The same rules read a document embedded as an escaped string, where every quote is
     // \" (WireMock.Net logs a body that way), and one embedded in that, at any depth: the run of backslashes before a
@@ -96,12 +102,18 @@ public static partial class FixtureScrubber
     [GeneratedRegex(@"(?:(?<r>\\+)""(?<c>(?>(?:[^\\\n]|\k<r>\\\k<r>\\|\k<r>\k<r>\\""|\\(?!\\*""))*))\k<r>""|""(?<c>(?:\\.|[^""\\])*)"")")]
     private static partial Regex AuthorizationElement();
 
+    /// <summary>The keys of <see cref="TokenField"/> and <see cref="SecretField"/> holding an array of strings, each one a credential.</summary>
+    [GeneratedRegex(
+        @"(?<k>\\*""[A-Za-z0-9_-]*(?:token|api[_-]?key|password|pwd|secret)\\*""\s*:\s*)(?<o>\[)(?<v>\s*" + PlainOrEscapedString + @"(?:\s*,\s*" + PlainOrEscapedString + @")*)",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex CredentialArray();
+
     // A key ending in token or api_key, so access_token, id_token, a bare token and apiKey are all covered. As with
     // SecretForm's keys, a name merely ending in one (a pagination page_token) is scrubbed too, which fails closed.
-    [GeneratedRegex(@"(?<k>\\*""[A-Za-z0-9_]*(?:token|api_?key)(?<kc>\\*)""\s*:\s*)(?:(?<r>\\+)""(?!<scrubbed>\k<r>"")(?>(?:[^\\\n]|\k<r>\\\k<r>\\|\k<r>\k<r>\\""|\\(?!\\*""))*)\k<r>""|""(?!<scrubbed>"")(?:\\.|[^""\\])*""|(?<n>-?\d[\d.eE+-]*))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<k>\\*""[A-Za-z0-9_-]*(?:token|api[_-]?key)(?<kc>\\*)""\s*:\s*)(?:(?<r>\\+)""(?!<scrubbed>\k<r>"")(?>(?:[^\\\n]|\k<r>\\\k<r>\\|\k<r>\k<r>\\""|\\(?!\\*""))*)\k<r>""|""(?!<scrubbed>"")(?:\\.|[^""\\])*""|(?<n>-?\d[\d.eE+-]*))", RegexOptions.IgnoreCase)]
     private static partial Regex TokenField();
 
-    [GeneratedRegex(@"(?<k>\\*""[A-Za-z0-9_]*(?:password|pwd|client_?secret|secret)(?<kc>\\*)""\s*:\s*)(?:(?<r>\\+)""(?!<scrubbed>\k<r>"")(?>(?:[^\\\n]|\k<r>\\\k<r>\\|\k<r>\k<r>\\""|\\(?!\\*""))*)\k<r>""|""(?!<scrubbed>"")(?:\\.|[^""\\])*""|(?<n>-?\d[\d.eE+-]*))", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<k>\\*""[A-Za-z0-9_-]*(?:password|pwd|secret)(?<kc>\\*)""\s*:\s*)(?:(?<r>\\+)""(?!<scrubbed>\k<r>"")(?>(?:[^\\\n]|\k<r>\\\k<r>\\|\k<r>\k<r>\\""|\\(?!\\*""))*)\k<r>""|""(?!<scrubbed>"")(?:\\.|[^""\\])*""|(?<n>-?\d[\d.eE+-]*))", RegexOptions.IgnoreCase)]
     private static partial Regex SecretField();
 
     /// <summary>
@@ -119,18 +131,18 @@ public static partial class FixtureScrubber
     /// unterminated quote takes the rest of the run. A bare value may hold <c>'</c> but not <c>"</c>, because in a
     /// JSON body that is where the string ends, so a bare value holding a double quote keeps the part after it.
     /// </summary>
-    [GeneratedRegex(@"((?:password|pwd|client_?secret|secret|(?:access_|refresh_|id_)?token|api_?key)=)[ \t]*(?!\\?""?<scrubbed>)(?!\\?""(?:[,}\]:](?:[\s""{}\[\],:\\]|$)|[\r\n]|$))(?:\\""(?:(?!\\"").)*\\""|""(?:""""|\\.|[^""\\])*""|'(?:''|\\.|[^'\\])*'|(?:[^&;\s""'\\]|\\\\|\\(?!""))(?:[^&;\s""\\]|\\\\|\\(?!""))*|\\?[""'][^&;\s]*)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"((?:password|pwd|client_?secret|secret|(?:access_|refresh_|id_)?token|api[_-]?key)=)[ \t]*(?!\\?""?<scrubbed>)(?!\\?""(?:[,}\]:](?:[\s""{}\[\],:\\]|$)|[\r\n]|$))(?:\\""(?:(?!\\"").)*\\""|""(?:""""|\\.|[^""\\])*""|'(?:''|\\.|[^'\\])*'|(?:[^&;\s""'\\]|\\\\|\\(?!""))(?:[^&;\s""\\]|\\\\|\\(?!""))*|\\?[""'][^&;\s]*)", RegexOptions.IgnoreCase)]
     private static partial Regex SecretForm();
 
     /// <summary>
     /// The password in a URL's userinfo, the part between the second colon and the <c>@</c>, as an AMQP connection string
-    /// carries it, raw <c>/</c>, <c>?</c> and <c>#</c> included: a valid URL percent-encodes them, but a configured value
+    /// carries it, the user before it possibly empty as in a Redis one, raw <c>/</c>, <c>?</c> and <c>#</c> included: a valid URL percent-encodes them, but a configured value
     /// is not always valid. A URL with a port and no <c>@</c> after it, such as <c>http://localhost:5000/api</c>, has no
     /// userinfo and is left alone, and so is one whose "password" is a port followed by a path, query, fragment or the bracket, comma or angle that ends a link, such as
     /// <c>https://h:443?e=a@b</c>. The password runs to the last <c>@</c> before whitespace or a quote, so a raw
     /// <c>@</c> inside it leaves nothing behind; the cost is that a later <c>@</c> in the same URL's query is taken too,
     /// which over-scrubs rather than leaks. An IPv6 literal's brackets cannot be userinfo.
     /// </summary>
-    [GeneratedRegex(@"(\b[a-z][a-z0-9+.-]*://[^:/\s@\[\]""']+:)(?!<scrubbed>@)(?!\d+[/?#\])>,])[^\s""']+(@)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(\b[a-z][a-z0-9+.-]*://[^:/\s@\[\]""']*:)(?!<scrubbed>@)(?!\d+[/?#\])>,])[^\s""']+(@)", RegexOptions.IgnoreCase)]
     private static partial Regex UrlPassword();
 }

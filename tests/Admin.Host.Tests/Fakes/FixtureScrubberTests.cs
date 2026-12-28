@@ -35,6 +35,35 @@ public sealed class FixtureScrubberTests
             .ShouldBe("""{"headers":{"authorization": [ "<scrubbed>" ]}}""");
     }
 
+    [Theory]
+    [InlineData("Authorization: Basic ZGVtbzpkZW1v", "Authorization: Basic <scrubbed>")]
+    [InlineData("curl -H \"authorization: basic ZGVtbzpkZW1v\" http://h", "curl -H \"authorization: basic <scrubbed>\" http://h")]
+    [InlineData("@{ Authorization = \"Basic ZGVtbw==\" }", "@{ Authorization = \"Basic <scrubbed>\" }")]
+    [InlineData("{ 'Authorization': 'Basic ZGVtbw==' }", "{ 'Authorization': 'Basic <scrubbed>' }")]
+    public void A_basic_credential_in_plain_text_is_scrubbed_and_the_scheme_kept(string text, string scrubbed)
+    {
+        FixtureScrubber.Scrub(text).ShouldBe(scrubbed);
+        FixtureScrubber.Findings(scrubbed).ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("""{"X-Api-Key":"k","n":1}""", """{"X-Api-Key":"<scrubbed>","n":1}""")]
+    [InlineData("""{"client-secret":"s"}""", """{"client-secret":"<scrubbed>"}""")]
+    [InlineData("""{"X-Api-Key":["k", "l"],"n":1}""", """{"X-Api-Key":["<scrubbed>", "<scrubbed>"],"n":1}""")]
+    [InlineData("""{"b":"{\"password\":[\"p\"]}"}""", """{"b":"{\"password\":[\"<scrubbed>\"]}"}""")]
+    [InlineData("""{"tokens":["left"],"api-keys":2}""", """{"tokens":["left"],"api-keys":2}""")]
+    public void A_hyphenated_key_and_a_credentials_array_are_scrubbed(string text, string scrubbed)
+    {
+        FixtureScrubber.Scrub(text).ShouldBe(scrubbed);
+        FixtureScrubber.Findings(scrubbed).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_connection_urls_password_is_scrubbed_when_it_names_no_user()
+    {
+        FixtureScrubber.Scrub("redis://:s3cret@host:6379").ShouldBe("redis://:<scrubbed>@host:6379");
+    }
+
     [Fact]
     public void A_token_responses_tokens_are_scrubbed_and_its_other_fields_kept()
     {
