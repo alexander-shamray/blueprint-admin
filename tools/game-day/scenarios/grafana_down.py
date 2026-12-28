@@ -19,10 +19,11 @@ READS = ("/api/telemetry/health", "/api/telemetry/alerts", TRACE)
 
 
 def settled(world: harness.World) -> tuple[bool, str]:
-    health = world.console.get("/api/telemetry/health")
+    views = {path: world.console.get(path) for path in READS}
     reach = world.console.reach(SERVICE)
-    ok = health.get("reachable") is True and reach is not None and reach.get("up") is True
-    return ok, f"telemetry reachable={health.get('reachable')} error={health.get('error')}, probe up={reach and reach.get('up')}"
+    ok = all(view.get("reachable") is True for view in views.values()) and reach is not None and reach.get("up") is True
+    seen = ", ".join(f"{path} reachable={v.get('reachable')} error={v.get('error')}" for path, v in views.items())
+    return ok, f"{seen}, probe up={reach and reach.get('up')}"
 
 
 def cause(world: harness.World) -> None:
