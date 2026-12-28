@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PHONE_VIEW } from '../../../core/phone/phone-view';
 import { TraceEvent, TraceEventKind } from '../../../core/host/host-types';
@@ -53,13 +53,14 @@ export class TraceWidget extends TraceLoad {
   /**
    * The id in the URL drives the load, and it is watched rather than read once: navigating from one
    * id to another reuses this component, so a constructor that only read the first param would leave
-   * the old timeline on screen.
+   * the old timeline on screen. In an effect, because the config, which names the window, arrives after the constructor.
    */
   constructor() {
     super();
-    this.route?.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
-      const id = params.get('correlationId') ?? '';
-      if (id !== '') this.trace(id);
+    const params = this.route ? toSignal(this.route.paramMap) : undefined;
+    effect(() => {
+      const id = params?.()?.get('correlationId') ?? '';
+      if (id !== '') untracked(() => this.trace(id));
     });
   }
 

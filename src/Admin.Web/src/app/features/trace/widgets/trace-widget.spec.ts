@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { TraceView } from '../../../core/host/host-types';
@@ -252,6 +252,21 @@ describe('TraceWidget', async () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.shownWindow()).toBe('6h');
+  });
+
+  it('reads the id in the route over the configured window, and the next id the route comes to name', () => {
+    configure([], { correlationId: 'from-route' });
+    const fixture = render({ window: '6h' });
+
+    expect(host.trace.mock.calls).toEqual([['from-route', '6h']]);
+
+    (TestBed.inject(ActivatedRoute).paramMap as BehaviorSubject<ParamMap>).next(
+      convertToParamMap({ correlationId: 'next' }),
+    );
+    fixture.detectChanges();
+
+    expect(host.trace).toHaveBeenLastCalledWith('next', '6h');
+    expect(host.trace).toHaveBeenCalledTimes(2);
   });
 
   it('takes the id from the built-in Trace route over any configured one', () => {
