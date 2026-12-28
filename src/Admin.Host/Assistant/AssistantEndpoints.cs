@@ -3,6 +3,7 @@ using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Admin.Host.Jobs;
 using Common.Assistant;
 using Common.Assistant.Protocol;
 using Common.Assistant.Tools;
@@ -134,7 +135,7 @@ public static class AssistantEndpoints
                     detail: "Wait for the running turn to end, or cancel it.");
         });
 
-        app.MapGet("/api/assistant/conversations/{id}/events", async Task (string id, long? after, HttpContext context, CancellationToken cancellationToken) =>
+        app.MapGet("/api/assistant/conversations/{id}/events", async Task (string id, long? after, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
         {
             if (core.Find(caller, id) is not { } session)
             {
@@ -155,7 +156,11 @@ public static class AssistantEndpoints
             context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
             await context.Response.StartAsync(cancellationToken);
             await context.Response.Body.FlushAsync(cancellationToken);
-            await SseFormatter.WriteAsync(Events(session, resumeAfter, cancellationToken), context.Response.Body, cancellationToken);
+            IAsyncEnumerable<SseItem<string>> events = StoppingStream.Until(
+                token => Events(session, resumeAfter, token),
+                lifetime.ApplicationStopping,
+                cancellationToken);
+            await SseFormatter.WriteAsync(events, context.Response.Body, cancellationToken);
         });
 
         app.MapPost("/api/assistant/conversations/{id}/tool-results", Results<NoContent, ProblemHttpResult> (string id, ClientToolResult? result) =>
