@@ -103,6 +103,18 @@ public sealed class AdminRedactorTests(AdminHostFactory factory) : IClassFixture
     }
 
     [Fact]
+    public void A_known_password_inside_another_known_one_leaves_no_tail()
+    {
+        Redactor(
+                ("Admin:Users:0:Username", "ops"),
+                ("Admin:Users:0:Password", "12ab"),
+                ("Admin:Users:1:Username", "dev"),
+                ("Admin:Users:1:Password", "Prod12ab-hunter"))
+            .Redact("signed in with Prod12ab-hunter", AssistantRuntime.Operator)
+            .ShouldBe($"signed in with {FixtureScrubber.Scrubbed}");
+    }
+
+    [Fact]
     public void A_known_password_that_opens_a_longer_unknown_one_leaves_no_tail()
     {
         // The value goes before the patterns, so what stands in for it must not read as a secret already scrubbed.

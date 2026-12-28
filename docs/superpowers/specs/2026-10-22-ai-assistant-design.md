@@ -646,9 +646,9 @@ total, so spend is visible.
   minted. A secret holding anything but ASCII letters, digits, `_` and `-`,
   or opening as a number and going on as a word, is replaced before the rules
   run, since a rule may end inside it and leave a tail that no longer
-  matches; any other is replaced after them. A gate test runs every server
-  tool against FakePlatform with known secrets planted and fails if one
-  survives. Exact values fail closed, with one exemption (#465): a realm user
+  matches, and so is a secret that contains such a one; any other is replaced
+  after them. A gate test runs every server tool against FakePlatform with
+  known secrets planted and fails if one survives. Exact values fail closed, with one exemption (#465): a realm user
   still on the password the realm export publishes for it
   (`RealmUsers.HasPublishedPassword`). Those defaults are
   each user's own name (`demo`, `browser`, `privacy`) and sit in the
