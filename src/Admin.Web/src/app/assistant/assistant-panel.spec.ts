@@ -458,6 +458,65 @@ describe('AssistantPanel', () => {
     expect(assistant.cancel).toHaveBeenCalled();
   });
 
+  it('does not send on the Enter that commits an IME composition', async () => {
+    const { fixture, assistant, element } = await render();
+    const box = element.querySelector('textarea')!;
+
+    box.value = 'にほん';
+    box.dispatchEvent(new Event('input'));
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    await fixture.whenStable();
+
+    expect(assistant.send).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.draft()).toBe('にほん');
+  });
+
+  it.each(['failed', 'turn-running'] as const)(
+    'puts a message that was not sent (%s) back in the box, unless another is being typed',
+    async (code) => {
+      const assistant = stub();
+      let answer!: () => void;
+      assistant.send.mockImplementation(
+        () =>
+          new Promise<void>((resolve) => {
+            answer = () => {
+              assistant.state.set({ ...EMPTY_CONVERSATION, problem: { code, detail: null } });
+              resolve();
+            };
+          }),
+      );
+      const { fixture } = await render(assistant);
+      const panel = fixture.componentInstance;
+
+      panel.draft.set('where are the logs?');
+      let done = panel.send();
+      expect(panel.draft()).toBe('');
+      answer();
+      await done;
+      expect(panel.draft()).toBe('where are the logs?');
+
+      done = panel.send();
+      panel.draft.set('something else');
+      answer();
+      await done;
+      expect(panel.draft()).toBe('something else');
+    },
+  );
+
+  it('leaves the box empty after a message that was sent, whatever the provider then said', async () => {
+    const assistant = stub();
+    assistant.send.mockImplementation(() => {
+      assistant.state.set({ ...EMPTY_CONVERSATION, problem: { code: 'provider', detail: 'overloaded' } });
+      return Promise.resolve();
+    });
+    const { fixture } = await render(assistant);
+
+    fixture.componentInstance.draft.set('where are the logs?');
+    await fixture.componentInstance.send();
+
+    expect(fixture.componentInstance.draft()).toBe('');
+  });
+
   it('holds no timer: the event stream, not a poll, keeps it current', async () => {
     // The test environment keeps intervals of its own; only one this console's code started counts.
     const original = globalThis.setInterval;
