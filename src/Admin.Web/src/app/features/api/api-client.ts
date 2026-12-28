@@ -1,5 +1,5 @@
 import { Injectable, InjectionToken, computed, signal } from '@angular/core';
-import { ProxyRequest, ProxyResult, TokenClockView } from '../../core/host/host-types';
+import { ProxyRequest, ProxyResult, QueuesView, TokenClockView } from '../../core/host/host-types';
 import { IdentityChoice } from '../../core/identity/identity-state';
 
 export const UUID = new InjectionToken<() => string>('UUID', { factory: () => () => crypto.randomUUID() });
@@ -39,6 +39,15 @@ export const CUSTOM = 'custom';
  */
 export const PUBLISH_OPERATION = 'PublishProduct';
 export const DRAIN_POLL_MS = 2000;
+
+/**
+ * Whether a drain watch reads on after its read number `index`, from 0. The backend sends the event after it answers
+ * the publish (`OutboxDispatcher.PollInterval` there, well inside DRAIN_POLL_MS), so a first read that finds the queue
+ * empty may only be early, and drained is taken from the second read on.
+ */
+export function watchesOn(view: QueuesView, index: number): boolean {
+  return view.reachable && view.projection.found && (index === 0 || !view.projection.drained);
+}
 /** Each poll is a docker compose exec on the host; a queue that has not drained in two minutes needs the Broker screen. */
 export const DRAIN_WATCH_MS = 120_000;
 
