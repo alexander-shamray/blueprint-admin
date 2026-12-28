@@ -657,7 +657,9 @@ class TheCiWiring(unittest.TestCase):
         for forced in ("false", ""):
             with self.subTest(forced=forced):
                 done, _ = self.read_range(before="1" * 40, forced=forced)
-                self.assertNotEqual(0, done.returncode, done.stdout)
+                self.assertEqual(128, done.returncode, done.stdout + done.stderr)
+                self.assertIn("Invalid revision range " + "1" * 40, done.stderr)
+                self.assertEqual("", done.stdout)
 
     def test_a_base_the_checkout_holds_is_kept_whatever_the_push(self) -> None:
         for forced in ("true", "false", ""):
