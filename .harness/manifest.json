@@ -1,5 +1,5 @@
 {
-  "harness_commit": "32bb408fe1e27ee6984b903b27f502f784b5c518",
+  "harness_commit": "ba2280f3588809d9b63658894d9aa5f3384c6129",
   "files": {
     ".claude/agents/branch-reviewer.md": "34e95769be8ef8585f15763518ef057fb76904eb7bb812ff603f6fd9d99d7ed5",
     ".claude/agents/bug-auditor.md": "6219201313c10252798ff249570298f4de6ad6a66690f3dc40510fd76859b4d7",
@@ -172,7 +172,7 @@
     ".claude/scripts/test_hang_watch.py": "41c3ce693293dae45750dd8c9fea128ea660f5ce29c0ef74715f417583e8dc3a",
     ".claude/scripts/test_harness_denies.py": "5b0892a367bed3ed1c811937d040410ab7566d12c85da0f387cef4f80c728a90",
     ".claude/scripts/test_harness_legs.py": "1cc16b125ea22336011241c5ecec98a6eaa8f42cecfd1971d6fdd7a5efe3b620",
-    ".claude/scripts/test_harness_shards.py": "b44856ed98d0e24a6e86e39db948fd77a5618ddd0a7b8458ef30a1f5799d56b1",
+    ".claude/scripts/test_harness_shards.py": "4255cf57cb911b86c319fa3e324bde762f0230a768135a86570d317c809cfbc5",
     ".claude/scripts/test_harness_timings.py": "4cba86a270ffdd61305dc23c711bf1f27e5cce43652ae2a39daec30181e57a5b",
     ".claude/scripts/test_heavy_work.py": "a7172cc8fb8f07c529bb3998c1d19bb0f17dc2b9778d934a11a76c35549068f9",
     ".claude/scripts/test_here_string_band.py": "ff2774ec36adcc73fbf7f752858a05356ab52d043b93eae7901541907f44bf3a",
