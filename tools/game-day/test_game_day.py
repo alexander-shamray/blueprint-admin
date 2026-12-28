@@ -255,6 +255,17 @@ class TheObservability(unittest.TestCase):
         return {("GET", "/api/telemetry/health"): view, ("GET", "/api/telemetry/alerts"): view,
                 ("GET", grafana_down.TRACE): view, ("GET", "/api/stack"): stack(reach=[probe("grafana", grafana_up)])}
 
+    def test_settled_needs_every_read_reachable_and_the_probe_up(self):
+        self.assertTrue(grafana_down.settled(world(self.routes(True, True)))[0])
+        self.assertFalse(grafana_down.settled(world(self.routes(True, False)))[0])
+        for path in grafana_down.READS:
+            with self.subTest(path=path):
+                routes = self.routes(True, True)
+                routes[("GET", path)] = (200, {"reachable": False, "error": "Connection refused"})
+                ok, seen = grafana_down.settled(world(routes))
+                self.assertFalse(ok)
+                self.assertIn(f"{path} reachable=False", seen)
+
     def test_every_read_unreachable_with_an_error_passes(self):
         self.assertEqual(grafana_down.check(world(self.routes(False, False))), [])
 
@@ -277,8 +288,14 @@ class TheObservability(unittest.TestCase):
 
 
 class TheKeycloak(unittest.TestCase):
-    def routes(self, answer: tuple[int, object]) -> dict:
-        return {("POST", "/api/identity/token"): answer, ("GET", "/api/stack"): stack(reach=[probe("keycloak", False)])}
+    def routes(self, answer: tuple[int, object], up: bool = False) -> dict:
+        return {("POST", "/api/identity/token"): answer, ("GET", "/api/stack"): stack(reach=[probe("keycloak", up)])}
+
+    def test_settled_needs_the_probe_up_and_a_token_answer_from_keycloak(self):
+        refused, unreachable = (401, {"error": "invalid_grant"}), (502, {"title": keycloak_down.TITLE})
+        self.assertTrue(keycloak_down.settled(world(self.routes(refused, up=True)))[0])
+        self.assertFalse(keycloak_down.settled(world(self.routes(refused)))[0])
+        self.assertFalse(keycloak_down.settled(world(self.routes(unreachable, up=True)))[0])
 
     def test_a_502_titled_as_promised_passes(self):
         self.assertEqual(keycloak_down.check(world(self.routes((502, {"title": keycloak_down.TITLE})))), [])

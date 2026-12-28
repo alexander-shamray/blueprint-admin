@@ -23,9 +23,17 @@ def _identity() -> dict[str, str]:
     return {"username": f"game-day-{secrets.token_hex(4)}", "password": secrets.token_hex(12)}
 
 
+def _token(world: harness.World) -> tuple[int, str | None, object]:
+    status, body = world.console.call("POST", "/api/identity/token", _identity())
+    return status, body.get("title") if isinstance(body, dict) else None, body
+
+
 def settled(world: harness.World) -> tuple[bool, str]:
     reach = world.console.reach(SERVICE)
-    return reach is not None and reach.get("up") is True, f"{SERVICE} probe: {reach}"
+    if reach is None or reach.get("up") is not True:
+        return False, f"{SERVICE} probe: {reach}"
+    status, title, _ = _token(world)
+    return (status, title) != (502, TITLE), f"{SERVICE} probe up, a token request answered {status} {title!r}"
 
 
 def cause(world: harness.World) -> None:
@@ -34,8 +42,7 @@ def cause(world: harness.World) -> None:
 
 def check(world: harness.World) -> list[str]:
     findings = []
-    status, body = world.console.call("POST", "/api/identity/token", _identity())
-    title = body.get("title") if isinstance(body, dict) else None
+    status, title, body = _token(world)
     if status != 502 or title != TITLE:
         findings.append(f"a token request with Keycloak stopped answered {status} {title!r}, not 502 {TITLE!r}: "
                         f"{str(body)[:300]}")
