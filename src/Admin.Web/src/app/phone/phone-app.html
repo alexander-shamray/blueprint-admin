@@ -5,10 +5,25 @@
       >This is a view: it reads the platform and changes nothing. Operate it on the workstation.</p
     >
   </header>
+  @if (down(); as lost) {
+    <p class="offline" role="alert">
+      @if (lost.since; as since) {
+        <ng-container i18n
+          >There is no connection to the console. What is shown stands as of {{ since | date: 'medium' }} or earlier,
+          and is read again once the connection is back.</ng-container
+        >
+      } @else {
+        <ng-container i18n
+          >There is no connection to the console, and nothing has been read yet. It is tried again by
+          itself.</ng-container
+        >
+      }
+    </p>
+  }
   <main>
     <section class="tile" aria-labelledby="phone-stack">
       <h2 id="phone-stack" i18n>Stack</h2>
-      @if (stack.value() && stack.error(); as e) {
+      @if (!down() && stack.value() && stack.error(); as e) {
         <p class="error" role="alert" i18n>The stack was not read again, so this may be out of date: {{ e }}</p>
       }
       <app-reachability-widget />

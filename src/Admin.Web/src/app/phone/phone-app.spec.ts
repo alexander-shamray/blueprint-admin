@@ -7,6 +7,7 @@ import { PHONE_VIEW } from '../core/phone/phone-view';
 import { firstRender } from '../first-render-testing';
 import { TabVisibility } from '../workspace/polled-feed';
 import { PhoneApp } from './phone-app';
+import { PhoneConnection } from './phone-connection';
 import { JOBS_REFRESH_MS } from './phone-jobs';
 
 const job = (id: string, startedAt: string, exitCode: number | null = null): JobSummary => ({
@@ -132,6 +133,42 @@ describe('PhoneApp', () => {
 
     expect(texts(fixture, stale)).toEqual(['The stack was not read again, so this may be out of date: network down']);
     expect(texts(fixture, '.reachability')).toEqual(['Gateway up 200']);
+  });
+
+  it('says once that there is no connection and since when what it shows stands, until there is an answer', async () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 10, 42, 7));
+    host['stack'].mockReturnValueOnce(
+      of({ backend: { reachable: true, error: null, services: [] }, reachability: [] }),
+    );
+    host['stack'].mockReturnValue(throwError(() => new Error('network down')));
+    const connection = TestBed.inject(PhoneConnection);
+    connection.answered();
+    const fixture = render();
+    await settle(fixture, 3000);
+    expect(texts(fixture, '.offline')).toEqual([]);
+
+    connection.unanswered(Date.now());
+    await settle(fixture);
+
+    expect(texts(fixture, '.offline')).toEqual([
+      'There is no connection to the console. What is shown stands as of Dec 29, 2026, 10:42:07 AM or earlier, ' +
+        'and is read again once the connection is back.',
+    ]);
+    expect(texts(fixture, '#phone-stack + .error')).toEqual([]);
+
+    connection.answered();
+    await settle(fixture);
+    expect(texts(fixture, '.offline')).toEqual([]);
+  });
+
+  it('says that nothing has been read yet when no answer ever came', async () => {
+    const fixture = render();
+    TestBed.inject(PhoneConnection).unanswered(Date.now());
+    await settle(fixture);
+
+    expect(texts(fixture, '.offline')).toEqual([
+      'There is no connection to the console, and nothing has been read yet. It is tried again by itself.',
+    ]);
   });
 
   it('reads the map only once it is opened', async () => {

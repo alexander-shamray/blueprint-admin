@@ -19,6 +19,17 @@
 .phone .error {
   color: var(--app-error);
 }
+/* It stays in sight however far down the page is read, clear of the phone's own bar. */
+.phone .offline {
+  position: sticky;
+  top: max(0.5rem, env(safe-area-inset-top));
+  z-index: 1;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--app-error-bg);
+  color: var(--mat-sys-on-surface);
+}
 /* minmax(0, …): a wide table must scroll in its own box, not widen the column. */
 .phone main {
   display: grid;
