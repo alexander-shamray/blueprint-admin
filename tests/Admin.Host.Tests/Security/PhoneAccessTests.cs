@@ -106,7 +106,10 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
     public async Task The_console_page_itself_is_not_refused()
     {
         using HttpResponseMessage response = await SendAsync(
-            client, "GET", "/", request => request.Headers.Add("Sec-Fetch-Site", "none"));
+            client,
+            "GET",
+            "/",
+            request => request.Headers.Add("Sec-Fetch-Site", "none"));
 
         response.StatusCode.ShouldNotBe(HttpStatusCode.Forbidden);
         response.StatusCode.ShouldNotBe(HttpStatusCode.BadRequest);
@@ -199,7 +202,11 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
         using HttpClient portedClient = ported.CreateClient();
 
         using HttpResponseMessage own = await SendAsync(
-            portedClient, "GET", "/api/stack", r => r.Headers.Add("Origin", $"https://{Name}:8443"), $"{Name}:8443");
+            portedClient,
+            "GET",
+            "/api/stack",
+            r => r.Headers.Add("Origin", $"https://{Name}:8443"),
+            $"{Name}:8443");
         using HttpResponseMessage other = await SendAsync(portedClient, "GET", "/api/stack");
 
         own.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -211,15 +218,19 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
     [InlineData(null)]
     public async Task A_request_that_did_not_come_over_https_is_refused(string? scheme)
     {
-        using HttpResponseMessage response = await SendAsync(client, "GET", "/api/stack", request =>
-        {
-            request.Headers.Remove("X-Forwarded-Proto");
-
-            if (scheme is not null)
+        using HttpResponseMessage response = await SendAsync(
+            client,
+            "GET",
+            "/api/stack",
+            request =>
             {
-                request.Headers.Add("X-Forwarded-Proto", scheme);
-            }
-        });
+                request.Headers.Remove("X-Forwarded-Proto");
+
+                if (scheme is not null)
+                {
+                    request.Headers.Add("X-Forwarded-Proto", scheme);
+                }
+            });
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
@@ -236,14 +247,19 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
         try
         {
             await File.WriteAllTextAsync(
-                Path.Combine(webRoot, "index.html"), "<title>console</title>", TestContext.Current.CancellationToken);
+                Path.Combine(webRoot, "index.html"),
+                "<title>console</title>",
+                TestContext.Current.CancellationToken);
             using WebApplicationFactory<Program> built =
                 factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:WebRoot", webRoot));
             using HttpClient page = built.CreateClient();
 
             using HttpResponseMessage own = await SendAsync(page, "GET", path);
             using HttpResponseMessage funnel = await SendAsync(
-                page, "GET", path, request => request.Headers.Add("Tailscale-Funnel-Request", "?1"));
+                page,
+                "GET",
+                path,
+                request => request.Headers.Add("Tailscale-Funnel-Request", "?1"));
             using HttpResponseMessage loopback = await SendAsync(page, "GET", path, host: "localhost");
             using HttpResponseMessage port = await SendAsync(page, "GET", path, host: $"{Name}:8443");
 
@@ -262,12 +278,13 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
     public void What_a_credentials_key_holds_is_dropped_and_the_rest_of_the_answer_stands()
     {
         string read = PhoneAccess.RedactJson(
-            """{"attributes":{"db.password":5,"access_token":["a"],"rows":2,"none":null},"line":"kept"}""", text => text);
+            """{"attributes":{"db.password":5,"id_token":["a"],"rows":2,"none":null},"line":"kept"}""",
+            text => text);
 
         using JsonDocument answer = JsonDocument.Parse(read);
         JsonElement attributes = answer.RootElement.GetProperty("attributes");
         attributes.GetProperty("db.password").GetString().ShouldBe("<scrubbed>");
-        attributes.GetProperty("access_token").GetString().ShouldBe("<scrubbed>");
+        attributes.GetProperty("id_token").GetString().ShouldBe("<scrubbed>");
         attributes.GetProperty("rows").GetInt32().ShouldBe(2);
         attributes.GetProperty("none").ValueKind.ShouldBe(JsonValueKind.Null);
         answer.RootElement.GetProperty("line").GetString().ShouldBe("kept");
@@ -287,18 +304,22 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
     [InlineData(null, "none", false)]
     public async Task Only_the_phones_own_page_may_read(string? origin, string? site, bool admitted)
     {
-        using HttpResponseMessage response = await SendAsync(client, "GET", "/api/stack", request =>
-        {
-            if (origin is not null)
+        using HttpResponseMessage response = await SendAsync(
+            client,
+            "GET",
+            "/api/stack",
+            request =>
             {
-                request.Headers.Add("Origin", origin);
-            }
+                if (origin is not null)
+                {
+                    request.Headers.Add("Origin", origin);
+                }
 
-            if (site is not null)
-            {
-                request.Headers.Add("Sec-Fetch-Site", site);
-            }
-        });
+                if (site is not null)
+                {
+                    request.Headers.Add("Sec-Fetch-Site", site);
+                }
+            });
 
         response.StatusCode.ShouldBe(admitted ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
     }
@@ -374,7 +395,11 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
     public void An_empty_setting_is_no_setting(string? value) => PhoneAccess.Parse(value).Host.ShouldBeNull();
 
     private static async Task<HttpResponseMessage> SendAsync(
-        HttpClient client, string method, string path, Action<HttpRequestMessage>? change = null, string host = Name)
+        HttpClient client,
+        string method,
+        string path,
+        Action<HttpRequestMessage>? change = null,
+        string host = Name)
     {
         using HttpRequestMessage request = new(new HttpMethod(method), path);
         request.Headers.Host = host;
@@ -384,7 +409,9 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
         change?.Invoke(request);
 
         return await client.SendAsync(
-            request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            TestContext.Current.CancellationToken);
     }
 
     private static string Filled(string route) =>
