@@ -326,6 +326,8 @@ export interface OpenApiChanges {
   statusesRemoved: string[];
   fieldsAdded: string[];
   fieldsRemoved: string[];
+  /** The compared document's hash, which an accept sends back; the host refuses one it has fetched again since. */
+  document: string | null;
   error: string | null;
 }
 

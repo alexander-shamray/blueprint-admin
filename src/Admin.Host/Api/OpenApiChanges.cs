@@ -78,7 +78,8 @@ public sealed record OpenApiChanges(
     IReadOnlyList<string> StatusesRemoved,
     IReadOnlyList<string> FieldsAdded,
     IReadOnlyList<string> FieldsRemoved,
-    string? Error = null)
+    string? Error = null,
+    string? Document = null)
 {
     public bool Any =>
         OperationsAdded.Count + OperationsRemoved.Count + StatusesAdded.Count + StatusesRemoved.Count + FieldsAdded.Count + FieldsRemoved.Count > 0;

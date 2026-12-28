@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Admin.Host.Config;
 using Admin.Host.Identity;
@@ -42,12 +44,11 @@ public sealed class ApiCatalog(
     public Task<ApiCatalogView> ReloadAsync(CancellationToken cancellationToken) => LoadCatalogAsync(force: true, cancellationToken);
 
     /// <summary>
-    /// Makes the document last fetched for <paramref name="service"/> its baseline, then reloads. Neither half is
-    /// set when no document for that name has been fetched; <c>Error</c> is a baseline that could not be written.
-    /// The name is checked against what was fetched, so it never reaches a file path unless it is one of this
-    /// catalog's own services.
+    /// Makes the document last fetched for <paramref name="service"/> its baseline, then reloads, if it is still the
+    /// one whose changes the caller was shown (<see cref="OpenApiChanges.Document"/>). The name is checked against what
+    /// was fetched, so it never reaches a file path unless it is one of this catalog's own services.
     /// </summary>
-    public async Task<(ApiCatalogView? View, string? Error)> AcceptAsync(string service, CancellationToken cancellationToken)
+    public async Task<AcceptResult> AcceptAsync(string service, string? shown, CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
 
@@ -55,12 +56,17 @@ public sealed class ApiCatalog(
         {
             if (!lastDocument.TryGetValue(service, out string? document))
             {
-                return (null, null);
+                return new(AcceptOutcome.NoDocument, null, null);
+            }
+
+            if (shown != HashOf(document))
+            {
+                return new(AcceptOutcome.Moved, null, null);
             }
 
             if (baselines.Accept(service, document) is string error)
             {
-                return (null, error);
+                return new(AcceptOutcome.NotWritten, null, error);
             }
         }
         finally
@@ -68,8 +74,11 @@ public sealed class ApiCatalog(
             gate.Release();
         }
 
-        return (await ReloadAsync(cancellationToken), null);
+        return new(AcceptOutcome.Accepted, await ReloadAsync(cancellationToken), null);
     }
+
+    private static string HashOf(string document) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(document)));
 
     private async Task<ApiCatalogView> LoadCatalogAsync(bool force, CancellationToken cancellationToken)
     {
@@ -186,7 +195,7 @@ public sealed class ApiCatalog(
             // Only a document the reader accepted is kept or compared: one it refused is the error above, not a contract.
             lastDocument[name] = text;
 
-            return (new ApiSource(name, documentUrl, true, null, baselines.Compare(name, text)), operations);
+            return (new ApiSource(name, documentUrl, true, null, baselines.Compare(name, text) with { Document = HashOf(text) }), operations);
         }
         catch (HttpRequestException e)
         {
@@ -207,3 +216,15 @@ public sealed class ApiCatalog(
         }
     }
 }
+
+/// <summary>How an accept ended; <see cref="Moved"/> is a document fetched again since its changes were shown.</summary>
+public enum AcceptOutcome
+{
+    Accepted,
+    NoDocument,
+    Moved,
+    NotWritten,
+}
+
+/// <summary>An accept's answer: the reloaded catalog once accepted, or why the baseline could not be written.</summary>
+public sealed record AcceptResult(AcceptOutcome Outcome, ApiCatalogView? View, string? Error);

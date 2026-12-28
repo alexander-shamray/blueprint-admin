@@ -35,12 +35,15 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
         changes.GetProperty("fieldsAdded").EnumerateArray().Select(f => f.GetString()).ShouldContain("PublishProductCommand.description");
         Source(reloaded, "ordering").GetProperty("changes").GetProperty("fieldsAdded").GetArrayLength().ShouldBe(0);
 
-        HttpResponseMessage accepted = await client.PostAsync("/api/catalog/baseline/catalog", null, Token);
+        (await client.PostAsJsonAsync("/api/catalog/baseline/catalog", new { document = "another" }, Token)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+
+        string? document = changes.GetProperty("document").GetString();
+        HttpResponseMessage accepted = await client.PostAsJsonAsync("/api/catalog/baseline/catalog", new { document }, Token);
         accepted.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement after = await accepted.Content.ReadFromJsonAsync<JsonElement>(Token);
         Source(after, "catalog").GetProperty("changes").GetProperty("fieldsAdded").GetArrayLength().ShouldBe(0);
 
-        (await client.PostAsync("/api/catalog/baseline/shipping", null, Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/catalog/baseline/shipping", new { document }, Token)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static JsonElement Source(JsonElement view, string name) =>
