@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input } from '@angular/core';
 import { AssistantPanel, STATUS_REASON_TEXT } from './assistant-panel';
 import { AssistantService } from './assistant-service';
 
@@ -14,7 +14,7 @@ import { AssistantService } from './assistant-service';
     @if (assistant.enabled()) {
       <app-assistant-panel [embedded]="true" />
     } @else if (assistant.status() !== null) {
-      <p class="off" role="status">{{ off }}</p>
+      <p class="off" role="status">{{ off() }}</p>
     }
   `,
   styles: `
@@ -33,7 +33,8 @@ export class AssistantWidget {
   /** Every widget is given its saved config (§6.3); this one has none to read. */
   readonly config = input<Record<string, unknown>>({});
   readonly assistant = inject(AssistantService);
-  readonly off = STATUS_REASON_TEXT.off;
+  /** Why the assistant is not on, in the words the side panel's reasons have. */
+  readonly off = computed(() => STATUS_REASON_TEXT[this.assistant.status()?.reason ?? 'off']);
 
   constructor() {
     // Showing counts as the panel being open for the conversation's event stream, which an idle, hidden one does not hold.
