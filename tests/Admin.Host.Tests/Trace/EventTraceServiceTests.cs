@@ -508,6 +508,8 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         view.Warning.ShouldNotBeNull();
         view.Warning.ShouldContain("1 of 1 trace could not be read from Tempo");
         view.Warning.ShouldContain("503");
+        view.Events[^1].Summary.ShouldContain("cannot be said");
+        view.Events[^1].Summary.ShouldNotContain("No outbox write");
     }
 
     [Fact]
@@ -534,6 +536,7 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
 
         view.Warning.ShouldNotBeNull();
         view.Warning.ShouldContain($"More than {EventTraceService.MaxLines} log lines");
+        view.Warning.ShouldContain($"only the newest {EventTraceService.MaxLines} are shown");
         // The cap is applied, not merely reported: the terminal marker is the only extra row.
         view.Events.Count.ShouldBe(EventTraceService.MaxLines + 1);
     }
