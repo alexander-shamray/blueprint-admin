@@ -245,6 +245,35 @@ describe('BffProjectionWidget', async () => {
     expect(fixture.nativeElement.querySelector('button.rebuild')).toBeNull();
   });
 
+  it('goes on polling for a kept job when it is re-created, until that job is seen to end', async () => {
+    vi.useFakeTimers();
+    try {
+      const events = new Subject<JobEvent>();
+      TestBed.configureTestingModule({
+        providers: [{ provide: WIDGET_CONTEXT, useValue: { instanceId: 'w1', pageId: 'p1' } }],
+      });
+      TestBed.overrideProvider(SseClient, { useValue: { follow: () => events } });
+      const first = render();
+      (first.nativeElement.querySelector('button.repair') as HTMLButtonElement).click();
+      first.detectChanges();
+      first.destroy();
+
+      const again = render();
+      await vi.advanceTimersByTimeAsync(0);
+      host.brokerQueues.mockClear();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(host.brokerQueues).toHaveBeenCalledTimes(2);
+
+      events.next({ kind: 'exited', exitCode: 0 });
+      again.detectChanges();
+      host.brokerQueues.mockClear();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(host.brokerQueues).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('is re-created with the confirmation empty, and its job still shown', async () => {
     TestBed.configureTestingModule({
       providers: [{ provide: WIDGET_CONTEXT, useValue: { instanceId: 'w1', pageId: 'p1' } }],

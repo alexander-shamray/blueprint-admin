@@ -119,8 +119,11 @@ export class BffProjectionWidget {
 
   readonly drained = computed(() => this.depths()?.every((d) => d.messages === 0) ?? false);
 
-  /** A run started here and not seen to end: while it goes the depths change, so the depth line follows them. */
-  private readonly running = signal(false);
+  /**
+   * A run started here and not seen to end: while it goes the depths change, so the depth line follows them. A kept job
+   * may still be running, so a re-created widget takes it to be until its output, read again, says it has ended.
+   */
+  private readonly running = signal(this.jobId() !== null);
 
   constructor() {
     this.feed.queues.refresh();
