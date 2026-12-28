@@ -352,7 +352,8 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
         PlatformMapView view = await new PlatformMapService(broker, options, stack)
             .ReadAsync(TestContext.Current.CancellationToken);
 
-        view.Services.Single(s => s.Name == "ordering").Routes.ShouldNotContain(r => r.Prefix == "/api/v1/shared-carts/");
+        view.Services.Single(s => s.Name == "ordering").Routes
+            .ShouldNotContain(r => r.Prefix == "/api/v1/shared-carts/");
         view.Disagreements.ShouldContain(d => d.Contains("/api/v1/shared-carts/", StringComparison.Ordinal));
     }
 

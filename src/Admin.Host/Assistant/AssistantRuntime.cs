@@ -61,7 +61,8 @@ public sealed partial class AssistantRuntime : IDisposable
         ProviderId = AssistantOptions.ProviderOf(options);
         AssistantLimits limits = new();
 
-        // Checked only when the assistant is on: a limit or a service name that is wrong stops startup with the key to fix.
+        // Checked only when the assistant is on: a limit or a service name that is wrong stops startup with the key to
+        // fix.
         if (ProviderId != AssistantOptions.Off)
         {
             limits = options.Assistant.Limits();

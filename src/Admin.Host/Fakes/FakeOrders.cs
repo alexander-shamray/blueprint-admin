@@ -667,7 +667,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         }
     }
 
-    /// <summary>Whether the fake placed an order under this id, which then answers in place of any recording that carries it.</summary>
+    /// <summary>
+    /// Whether the fake placed an order under this id, which then answers in place of any recording that carries it.
+    /// </summary>
     public bool HasPlaced(string orderId)
     {
         lock (gate)
@@ -677,10 +679,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     }
 
     /// <summary>
-    /// What Payments holds for an order the fake placed, in the recorded payment's shape, or null for any other id. The order
-    /// row is there from the place and the intent from the verdict on: <c>Authorised</c> once the order is confirmed, which
-    /// is where the recording stands, <c>Declined</c> once it ended declined, and none for an order that ended first. An order
-    /// the simulator answers too late for (<see cref="PaymentWaitMinorUnits"/>) has it <c>Pending</c> until the order ends.
+    /// What Payments holds for an order the fake placed, or null for any other id. The intent is there from the verdict
+    /// on: <c>Authorised</c> once confirmed, <c>Declined</c> once declined, none for an order that ended first, and
+    /// <c>Pending</c> while one the simulator answers too late for (<see cref="PaymentWaitMinorUnits"/>) waits.
     /// </summary>
     public string? Payment(string orderId)
     {
@@ -850,5 +851,10 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         public string? CorrelationId { get; init; }
     }
 
-    private sealed record Product(decimal Amount, decimal? OnHand, string Name, string? ThumbnailUrl, DateTimeOffset PublishedAt);
+    private sealed record Product(
+        decimal Amount,
+        decimal? OnHand,
+        string Name,
+        string? ThumbnailUrl,
+        DateTimeOffset PublishedAt);
 }

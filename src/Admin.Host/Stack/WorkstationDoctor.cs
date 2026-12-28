@@ -483,9 +483,15 @@ public sealed partial class WorkstationDoctor(
         string[] stale = [.. built.Where(b => b.Tagged < checkedOut).Select(b => b.Repository).Distinct().Order(StringComparer.Ordinal)];
 
         return stale.Length == 0
-            ? new(name, DoctorState.Ok, $"All {distinct} built images were tagged after the backend's checkout last moved ({at}).")
-            : new(name, DoctorState.Problem,
-                $"{stale.Length} of {distinct} built images were tagged before the backend's checkout last moved ({at}), and Up does not rebuild them: {string.Join(", ", stale)}.");
+            ? new(
+                name,
+                DoctorState.Ok,
+                $"All {distinct} built images were tagged after the backend's checkout last moved ({at}).")
+            : new(
+                name,
+                DoctorState.Problem,
+                $"{stale.Length} of {distinct} built images were tagged before the backend's checkout last moved "
+                    + $"({at}), and Up does not rebuild them: {string.Join(", ", stale)}.");
     }
 
     /// <summary>

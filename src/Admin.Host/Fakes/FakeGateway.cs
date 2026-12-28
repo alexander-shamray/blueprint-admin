@@ -141,7 +141,7 @@ internal static partial class FakeGateway
         HttpResponseMessage response = EdgePolicy(policy, permissions) ?? (request.Method.Method, path) switch
         {
             ("GET", "/api/v1/catalog/products") => FakeHttp.Json(HttpStatusCode.OK, Products),
-            ("GET", _) when productRead.Success => (orders.ProductSummary(productRead.Groups["id"].Value) ?? Listed(productRead.Groups["id"].Value)) is { } summary
+            ("GET", _) when productRead.Success => ProductSummary(orders, productRead.Groups["id"].Value) is { } summary
                 ? FakeHttp.Json(HttpStatusCode.OK, summary)
                 : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
             ("POST", "/api/v1/catalog/products") => Authorize(permissions, "catalog:write", () => Published(orders, request, options.ImageEdgeUrl)),
@@ -185,6 +185,8 @@ internal static partial class FakeGateway
         return response;
     }
 
+    private static string? ProductSummary(FakeOrders orders, string id) => orders.ProductSummary(id) ?? Listed(id);
+
     /// <summary>The recorded listing's row for <paramref name="id"/>, or null when the listing holds none.</summary>
     private static string? Listed(string id)
     {
@@ -217,7 +219,9 @@ internal static partial class FakeGateway
             ("PUT", true, _) => Stocked(orders, stock.Groups["id"].Value, request),
             ("GET", true, _) when StockCount(orders, stock.Groups["id"].Value) is { } count =>
                 FakeHttp.Json(HttpStatusCode.OK, StockBody(stock.Groups["id"].Value, count)),
-            ("GET", _, true) when reservation.Groups["action"].Value == "" && reservation.Groups["id"].Value == PlacedOrderId && !orders.HasPlaced(PlacedOrderId) => FakeHttp.Json(HttpStatusCode.OK, Reservation),
+            ("GET", _, true) when reservation.Groups["action"].Value == ""
+                && reservation.Groups["id"].Value == PlacedOrderId
+                && !orders.HasPlaced(PlacedOrderId) => FakeHttp.Json(HttpStatusCode.OK, Reservation),
             ("GET", _, true) when reservation.Groups["action"].Value == "" && orders.ReservedProduct(reservation.Groups["id"].Value) is { } product =>
                 FakeHttp.Json(HttpStatusCode.OK, Reservation.Replace(PlacedOrderId, reservation.Groups["id"].Value, StringComparison.Ordinal).Replace(StockedProductId, product, StringComparison.Ordinal)),
             // A release or reinstate is answered for a reservation the fake holds, and changes nothing.
@@ -428,7 +432,10 @@ internal static partial class FakeGateway
         return Guid.Empty.ToString("D");
     }
 
-    /// <summary>Whether the fake holds the reservation: the recorded order's until an order takes its id, or one an order it placed made.</summary>
+    /// <summary>
+    /// Whether the fake holds the reservation: the recorded order's until an order takes its id, or one an order it
+    /// placed made.
+    /// </summary>
     private static bool Holds(FakeOrders orders, string orderId) =>
         (orderId == PlacedOrderId && !orders.HasPlaced(orderId)) || orders.ReservedProduct(orderId) is not null;
 

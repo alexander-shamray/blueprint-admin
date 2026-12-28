@@ -75,7 +75,9 @@ public sealed class FakeGatewayPolicyTests
     private string? Read(string path)
     {
         using HttpRequestMessage read = new(HttpMethod.Get, $"{Origin}{path}");
-        read.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt("""["inventory:admin","payments:admin"]"""));
+        read.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            Jwt("""["inventory:admin","payments:admin"]"""));
         using HttpResponseMessage response = FakeGateway.Send(read, orders);
 
         return response.StatusCode == HttpStatusCode.OK
@@ -86,8 +88,12 @@ public sealed class FakeGatewayPolicyTests
     [Fact]
     public void Each_product_the_listing_holds_reads_by_its_id()
     {
-        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-00000000000a").ShouldNotBeNull().ShouldContain("Walnut desk");
-        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-00000000000b").ShouldNotBeNull().ShouldContain("Oak shelf");
+        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-00000000000a")
+            .ShouldNotBeNull()
+            .ShouldContain("Walnut desk");
+        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-00000000000b")
+            .ShouldNotBeNull()
+            .ShouldContain("Oak shelf");
         Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-0000000000ff").ShouldBeNull();
     }
 
@@ -135,7 +141,8 @@ public sealed class FakeGatewayPolicyTests
 
         string body = Read(path).ShouldNotBeNull();
         body.ShouldContain($"\"status\":\"{after}\"");
-        body.ShouldContain($"\"amount\":{((decimal)amount).ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        string expected = ((decimal)amount).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        body.ShouldContain($"\"amount\":{expected}");
     }
 
     private HttpStatusCode ReadSaga(string orderId, string? permissions)

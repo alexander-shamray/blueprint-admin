@@ -419,7 +419,7 @@ public sealed partial class DeadLetterService(
             _ => null,
         };
 
-    // The alphabet a manifest's queue takes (AdopterManifest), less a leading dash, which the tool would read as a flag.
+    // The alphabet a manifest's queue takes (AdopterManifest), less a leading dash, which the tool reads as a flag.
     // \z, not $: in .NET a $ also matches before a final newline, which would let "x_error\n" through to the tool's argv.
     [GeneratedRegex(@"^[A-Za-z0-9._:][A-Za-z0-9._:-]*_(error|skipped)\z")]
     private static partial Regex ParkedName();

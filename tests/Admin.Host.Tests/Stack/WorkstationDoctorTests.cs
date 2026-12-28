@@ -255,10 +255,11 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
         CommandOutput images = Said("""
             [{"ContainerName":"commerce-web-bff-1","Repository":"commerce-web-bff","Created":"2026-10-04T09:00:00Z"},
              {"ContainerName":"commerce-web-bff-2","Repository":"commerce-web-bff","Created":"2026-10-04T09:00:00Z"},
-             {"ContainerName":"commerce-catalog-api-1","Repository":"commerce-catalog-api","Created":"2026-10-04T09:00:00Z"}]
+             {"ContainerName":"commerce-catalog-1","Repository":"commerce-catalog","Created":"2026-10-04T09:00:00Z"}]
             """);
 
-        WorkstationDoctor.Images(images, Said("HEAD@{2026-10-04T02:19:22+05:00}")).Detail.ShouldStartWith("All 2 built images");
+        WorkstationDoctor.Images(images, Said("HEAD@{2026-10-04T02:19:22+05:00}")).Detail
+            .ShouldStartWith("All 2 built images");
     }
 
     [Fact]

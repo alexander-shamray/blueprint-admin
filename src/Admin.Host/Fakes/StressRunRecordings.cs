@@ -163,13 +163,18 @@ internal static partial class StressRunRecordings
         }
     }
 
-    /// <summary>The summary summarise.mjs writes, as the fake's for a path: one row a step of the plan its folder names, marked from the break on.</summary>
+    /// <summary>
+    /// The summary summarise.mjs writes, as the fake's for a path: one row a step of the plan its folder names, marked
+    /// from the break on.
+    /// </summary>
     public static IReadOnlyList<string>? ReadSummary(string path)
     {
         Match m = Folder().Match(path);
         Plan plan = PlanFor(m.Success
             ? new Dictionary<string, string> { ["STRESS_PROFILE"] = m.Groups["level"].Value, ["STRESS_STOP"] = m.Groups["stop"].Value }
             : null);
+        string Failed(int step) =>
+            step >= plan.Break && plan.Reason != "generator" ? "23.4% (past the abort rate)" : "0.0%";
 
         return
         [
@@ -183,7 +188,8 @@ internal static partial class StressRunRecordings
             "|---|---|---|---|---|---|",
             .. plan.Steps.Take(plan.EndStep).Select((users, i) => string.Create(
                 CultureInfo.InvariantCulture,
-                $"| {i + 1} | {users} | {users / 4.0:0.0} | {48 * (i + 1) * (i + 1)} | {91 * (i + 1) * (i + 1)} | {(i + 1 >= plan.Break && plan.Reason != "generator" ? "23.4% (past the abort rate)" : "0.0%")} |")),
+                $"| {i + 1} | {users} | {users / 4.0:0.0} | "
+                    + $"{48 * (i + 1) * (i + 1)} | {91 * (i + 1) * (i + 1)} | {Failed(i + 1)} |")),
         ];
     }
 

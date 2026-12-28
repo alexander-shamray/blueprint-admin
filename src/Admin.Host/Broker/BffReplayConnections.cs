@@ -43,8 +43,8 @@ public static class BffReplayConnections
     }
 
     /// <summary>
-    /// The passwords inside <see cref="For"/>'s values, for <see cref="Jobs.ProcessSpec.Secrets"/>: SQL Server's also as
-    /// its connection string spells it, where a quote inside it is doubled.
+    /// The passwords inside <see cref="For"/>'s values, for <see cref="Jobs.ProcessSpec.Secrets"/>: SQL Server's also
+    /// as its connection string spells it, where a quote inside it is doubled.
     /// </summary>
     public static IReadOnlySet<string> Secrets(AdminOptions options)
     {

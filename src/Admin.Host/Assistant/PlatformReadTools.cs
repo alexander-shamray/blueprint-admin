@@ -142,7 +142,10 @@ public sealed class PlatformReadTools(
             return new ToolOutcome(false, invalid);
         }
 
-        return Outcome(await proxy.SendAsync(request, cancellationToken, byAssistant: true), identity?.Username, redactor.Redact);
+        return Outcome(
+            await proxy.SendAsync(request, cancellationToken, byAssistant: true),
+            identity?.Username,
+            redactor.Redact);
     }
 
     /// <summary>
@@ -269,7 +272,9 @@ public sealed class PlatformReadTools(
         _ => null,
     };
 
-    /// <param name="redact">Run over the whole body before it is cut: a secret the cut went through would match nothing after.</param>
+    /// <param name="redact">
+    /// Run over the whole body before it is cut: a secret the cut went through would match nothing after.
+    /// </param>
     internal static ToolOutcome Outcome(ProxyResult result, string? identity, Func<string, string> redact)
     {
         switch (result)
@@ -313,7 +318,9 @@ public sealed class PlatformReadTools(
     {
         string[] parameters = [.. operation.PathParameters.Concat(operation.QueryParameters).Select(p => p.Name)];
 
-        string[] required = [.. operation.PathParameters.Concat(operation.QueryParameters.Where(p => p.Required)).Select(p => p.Name)];
+        IEnumerable<ApiParameter> needed = operation.PathParameters
+            .Concat(operation.QueryParameters.Where(p => p.Required));
+        string[] required = [.. needed.Select(p => p.Name)];
 
         return parameters.Length == 0 ? "no input"
             : required.Length == 0 ? $"only {string.Join(", ", parameters)}"

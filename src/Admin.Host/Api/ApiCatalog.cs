@@ -195,7 +195,14 @@ public sealed class ApiCatalog(
             // Only a document the reader accepted is kept or compared: one it refused is the error above, not a contract.
             lastDocument[name] = text;
 
-            return (new ApiSource(name, documentUrl, true, null, baselines.Compare(name, text) with { Document = HashOf(text) }), operations);
+            return (
+                new ApiSource(
+                    name,
+                    documentUrl,
+                    true,
+                    null,
+                    baselines.Compare(name, text) with { Document = HashOf(text) }),
+                operations);
         }
         catch (HttpRequestException e)
         {
@@ -217,7 +224,9 @@ public sealed class ApiCatalog(
     }
 }
 
-/// <summary>How an accept ended; <see cref="Moved"/> is a document fetched again since its changes were shown.</summary>
+/// <summary>
+/// How an accept ended; <see cref="Moved"/> is a document fetched again since its changes were shown.
+/// </summary>
 public enum AcceptOutcome
 {
     Accepted,

@@ -21,7 +21,9 @@ public sealed partial class AdminRedactor(AdminOptions options, DeadLetterServic
 
     public string Redact(string text, Caller caller) => Redact(text);
 
-    /// <summary>The same for a read tool, which redacts the text it filters or cuts before the core sees the result.</summary>
+    /// <summary>
+    /// The same for a read tool, which redacts the text it filters or cuts before the core sees the result.
+    /// </summary>
     public string Redact(string text)
     {
         string[] all = [.. Secrets().OrderByDescending(s => s.Length)];
@@ -64,9 +66,10 @@ public sealed partial class AdminRedactor(AdminOptions options, DeadLetterServic
             secrets.Add(minted);
         }
 
-        // Each also as the host writes it elsewhere, where the exact value would not match: in a PowerShell single-quoted
-        // string, a quote doubled (a load run step's command line, LoadRunService), inside JSON a service wrote (a body, a
-        // structured log line) by either encoder, and each of those inside a read tool's JSON result, escaped once more.
+        // Each also as the host writes it elsewhere, where the exact value would not match: in a PowerShell
+        // single-quoted string, a quote doubled (a load run step's command line, LoadRunService), inside JSON a service
+        // wrote (a body, a structured log line) by either encoder, and each of those inside a read tool's JSON result,
+        // escaped once more.
         return secrets
             .SelectMany(s => new[] { s, s.Replace("'", "''", StringComparison.Ordinal) })
             .SelectMany(s => new[] { s, Escaped(s), JsonEncodedText.Encode(s).Value })

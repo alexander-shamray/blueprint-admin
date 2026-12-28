@@ -125,7 +125,14 @@ public sealed class EventTraceService(
         bool consumed = traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans).Any(SpanRecogniser.IsConsumeSide);
         bool unread = linesTruncated || truncated || traces.Any(trace => !trace.Reachable);
         string summary = QueuedSummary(queues, crossed, handedToTheBroker, consumed, unread);
-        ordered.Add(new TraceEvent(snapshotAt, "broker", BrokerService.Service, TraceEventKind.Queued, summary, null, null));
+        ordered.Add(new TraceEvent(
+            snapshotAt,
+            "broker",
+            BrokerService.Service,
+            TraceEventKind.Queued,
+            summary,
+            null,
+            null));
 
         return new TraceView(correlationId, windowText, true, null, traceIds, truncated, Warnings(traceIds, traces, linesTruncated, windowText), ordered);
     }
@@ -150,7 +157,8 @@ public sealed class EventTraceService(
     /// </summary>
     private static string? LineWarning(bool linesTruncated, string windowText) =>
         linesTruncated
-            ? $"More than {MaxLines} log lines carry this correlation id in the last {windowText}; only the newest {MaxLines} are shown, and traces mentioned only in the rest are missing."
+            ? $"More than {MaxLines} log lines carry this correlation id in the last {windowText}; "
+                + $"only the newest {MaxLines} are shown, and traces mentioned only in the rest are missing."
             : null;
 
     private static string? TempoWarning(string[] traceIds, TempoResult[] traces)
@@ -187,13 +195,16 @@ public sealed class EventTraceService(
     }
 
     /// <summary>
-    /// The terminal marker's words. It states the projection queue and every other queue the timeline's spans
-    /// crossed, each with its depth and anything parked in its <c>_error</c> or <c>_skipped</c> twin, then a sentence
-    /// where the timeline alone would mislead: no handover at all, one that cannot be judged because some spans or
-    /// lines were never read (<paramref name="unread"/>), or a handover no consume has followed yet.
+    /// The terminal marker's words: the projection queue and every other queue the spans crossed, each with its depth
+    /// and anything parked in its <c>_error</c> or <c>_skipped</c> twin, then a sentence where the timeline alone would
+    /// mislead: no handover, one that cannot be judged (<paramref name="unread"/>), or one no consume has followed yet.
     /// </summary>
     private static string QueuedSummary(
-        QueuesView queues, string[] crossed, bool handedToTheBroker, bool consumed, bool unread)
+        QueuesView queues,
+        string[] crossed,
+        bool handedToTheBroker,
+        bool consumed,
+        bool unread)
     {
         ProjectionDrain projection = queues.Projection;
 

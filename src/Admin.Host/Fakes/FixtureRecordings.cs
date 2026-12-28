@@ -58,7 +58,8 @@ public static class FixtureRecordings
     ];
 
     private const string CopiedRunbook =
-        "blueprint-backend's docs/runbooks file of that name at the drift pin, copied whole and held to it by GameDayDriftTests";
+        "blueprint-backend's docs/runbooks file of that name at the drift pin, copied whole "
+        + "and held to it by GameDayDriftTests";
 
     /// <summary>Fixtures no recording run writes, each with the reason.</summary>
     public static readonly Dictionary<string, string> HandWritten = new(StringComparer.Ordinal)

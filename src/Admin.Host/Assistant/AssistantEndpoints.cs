@@ -135,33 +135,41 @@ public static class AssistantEndpoints
                     detail: "Wait for the running turn to end, or cancel it.");
         });
 
-        app.MapGet("/api/assistant/conversations/{id}/events", async Task (string id, long? after, HttpContext context, IHostApplicationLifetime lifetime, CancellationToken cancellationToken) =>
-        {
-            if (core.Find(caller, id) is not { } session)
+        app.MapGet(
+            "/api/assistant/conversations/{id}/events",
+            async Task (
+                string id,
+                long? after,
+                HttpContext context,
+                IHostApplicationLifetime lifetime,
+                CancellationToken cancellationToken) =>
             {
-                await Unknown(id).ExecuteAsync(context);
+                if (core.Find(caller, id) is not { } session)
+                {
+                    await Unknown(id).ExecuteAsync(context);
 
-                return;
-            }
+                    return;
+                }
 
-            // The header wins, as for a job's stream: EventSource reconnects to the URL it was opened with.
-            long resumeAfter = ParseLastEventId(context) ?? after ?? 0;
+                // The header wins, as for a job's stream: EventSource reconnects to the URL it was opened with.
+                long resumeAfter = ParseLastEventId(context) ?? after ?? 0;
 
-            // An idle conversation has no event to send, and a response's headers wait for its first write, so the
-            // stream is started at once: a client that waits for it to open before it sends a turn is not left waiting.
-            context.Response.ContentType = "text/event-stream";
-            context.Response.Headers.CacheControl = "no-cache,no-store";
-            context.Response.Headers.Pragma = "no-cache";
-            context.Response.Headers.ContentEncoding = "identity";
-            context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
-            await context.Response.StartAsync(cancellationToken);
-            await context.Response.Body.FlushAsync(cancellationToken);
-            IAsyncEnumerable<SseItem<string>> events = StoppingStream.Until(
-                token => Events(session, resumeAfter, token),
-                lifetime.ApplicationStopping,
-                cancellationToken);
-            await SseFormatter.WriteAsync(events, context.Response.Body, cancellationToken);
-        });
+                // An idle conversation has no event to send, and a response's headers wait for its first write, so the
+                // stream is started at once: a client that waits for it to open before it sends a turn is not left
+                // waiting.
+                context.Response.ContentType = "text/event-stream";
+                context.Response.Headers.CacheControl = "no-cache,no-store";
+                context.Response.Headers.Pragma = "no-cache";
+                context.Response.Headers.ContentEncoding = "identity";
+                context.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+                await context.Response.StartAsync(cancellationToken);
+                await context.Response.Body.FlushAsync(cancellationToken);
+                IAsyncEnumerable<SseItem<string>> events = StoppingStream.Until(
+                    token => Events(session, resumeAfter, token),
+                    lifetime.ApplicationStopping,
+                    cancellationToken);
+                await SseFormatter.WriteAsync(events, context.Response.Body, cancellationToken);
+            });
 
         app.MapPost("/api/assistant/conversations/{id}/tool-results", Results<NoContent, ProblemHttpResult> (string id, ClientToolResult? result) =>
         {

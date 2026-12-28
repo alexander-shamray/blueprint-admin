@@ -111,7 +111,11 @@ public sealed class FakeAssistantWidgetScriptTests
     {
         ToolCall status = new("c1", "stack_status", []);
 
-        string reply = Reply(await Played(Following(status, null, new ToolResult("c1", true, "{\"backend\":{\"serv"), null)));
+        string reply = Reply(await Played(Following(
+            status,
+            null,
+            new ToolResult("c1", true, "{\"backend\":{\"serv"),
+            null)));
 
         reply.ShouldNotBeNullOrWhiteSpace();
     }

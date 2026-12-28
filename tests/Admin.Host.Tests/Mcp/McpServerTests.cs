@@ -172,7 +172,9 @@ public sealed class McpServerTests
         JsonNode? reply = await Ask(
             new ScriptedHost(),
             """[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"},7]""");
-        JsonNode? silent = await Ask(new ScriptedHost(), """[{"jsonrpc":"2.0","method":"notifications/initialized"}]""");
+        JsonNode? silent = await Ask(
+            new ScriptedHost(),
+            """[{"jsonrpc":"2.0","method":"notifications/initialized"}]""");
 
         JsonArray replies = reply.ShouldBeOfType<JsonArray>();
         replies.Count.ShouldBe(2);

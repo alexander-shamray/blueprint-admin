@@ -192,9 +192,13 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
     public void A_secret_inside_a_services_json_inside_a_read_tools_json_is_redacted(bool relaxed)
     {
         const string Secret = """it's "a" pa55\&é""";
-        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting("Admin:SqlPassword", Secret));
+        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting(
+            "Admin:SqlPassword",
+            Secret));
         IRedactor redactor = host.Services.GetRequiredService<AssistantRuntime>().Core!.Redactor;
-        string body = JsonSerializer.Serialize(new { note = $"connected with {Secret} as sa" }, relaxed ? AdminReadTools.Json : null);
+        string body = JsonSerializer.Serialize(
+            new { note = $"connected with {Secret} as sa" },
+            relaxed ? AdminReadTools.Json : null);
         string result = JsonSerializer.Serialize(new { body }, AdminReadTools.Json);
 
         string redacted = redactor.Redact(result, AssistantRuntime.Operator);

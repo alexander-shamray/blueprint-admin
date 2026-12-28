@@ -80,14 +80,15 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     [InlineData("semi;colon")]
     [InlineData("'quoted\"")]
     [InlineData(" spaced ")]
-    public void A_password_the_connection_string_has_to_quote_reaches_it_whole_and_is_a_secret_either_way(string password)
+    public void A_password_the_connection_string_quotes_reaches_it_whole_and_is_a_secret_either_way(string password)
     {
         AdminOptions options = new() { SqlPassword = password };
         string connection = BffReplayConnections.For(options)["ConnectionStrings__Bff"];
 
         new DbConnectionStringBuilder { ConnectionString = connection }["Password"].ShouldBe(password);
         BffReplayConnections.Secrets(options).ShouldContain(password);
-        BffReplayConnections.Secrets(options).ShouldContain(s => s != password && s.Length > 0 && connection.Contains($"Password={s};"));
+        BffReplayConnections.Secrets(options).ShouldContain(s =>
+            s != password && s.Length > 0 && connection.Contains($"Password={s};"));
     }
 
     [Fact]

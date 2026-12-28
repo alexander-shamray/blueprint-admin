@@ -48,7 +48,9 @@ public sealed class Job
 
     private DateTimeOffset? exitedAt;
 
-    /// <summary>When the job exited, or null while it runs: what <see cref="JobRegistry"/> orders its trim by.</summary>
+    /// <summary>
+    /// When the job exited, or null while it runs: what <see cref="JobRegistry"/> orders its trim by.
+    /// </summary>
     internal DateTimeOffset? ExitedAt
     {
         get

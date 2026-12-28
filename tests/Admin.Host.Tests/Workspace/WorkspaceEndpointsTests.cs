@@ -223,8 +223,12 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     {
         string etag = await CurrentEtag();
 
-        using HttpResponseMessage put = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", document, etag), Ct);
-        using HttpResponseMessage import = await client.SendAsync(Request(HttpMethod.Post, "/api/workspace/import", document), Ct);
+        using HttpResponseMessage put = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", document, etag),
+            Ct);
+        using HttpResponseMessage import = await client.SendAsync(
+            Request(HttpMethod.Post, "/api/workspace/import", document),
+            Ct);
 
         put.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         import.StatusCode.ShouldBe(HttpStatusCode.BadRequest);

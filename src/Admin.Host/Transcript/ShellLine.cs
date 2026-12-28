@@ -29,13 +29,9 @@ public static partial class ShellLine
     private static string Secret(ProcessSpec spec, string word) => Word(spec.Shown(word));
 
     /// <summary>
-    /// The curl for the message the proxy built, headers as it sends them. The token it attached and any
-    /// Authorization a caller pasted keep their scheme and lose their value, and a Cookie keeps its names and loses
-    /// its values: the credential headers the API screen's history drops (<c>CREDENTIAL_HEADERS</c> in
-    /// request-builder.ts), which the scrubber's patterns cannot recognise in an opaque value. Each word is scrubbed
-    /// before it is quoted, as <see cref="Command"/> does, so no placeholder breaks the quoting. A GET or HEAD
-    /// carrying a body names its method, since curl would otherwise send the body as a POST. Content-Length is
-    /// curl's to set. A URL with a bracket or a brace turns curl's globbing off, which would refuse it or send several.
+    /// The curl for the message the proxy built. The credential headers the API screen's history drops
+    /// (<c>CREDENTIAL_HEADERS</c> in request-builder.ts) lose their values here, since the scrubber's patterns cannot
+    /// recognise an opaque one, and each word is scrubbed before it is quoted, as <see cref="Command"/> does.
     /// </summary>
     public static string Curl(HttpRequestMessage message, string? body)
     {
@@ -43,11 +39,13 @@ public static partial class ShellLine
         string url = message.RequestUri!.AbsoluteUri;
         List<string> words = ["curl", "-i"];
 
+        // curl's globbing would refuse a bracket or a brace, or send several requests.
         if (url.IndexOfAny(['[', ']', '{', '}']) >= 0)
         {
             words.Add("--globoff");
         }
 
+        // A GET or HEAD with a body names its method, since curl would send the body as a POST.
         words.AddRange(message.Method.Method switch
         {
             "GET" when !hasBody => [],

@@ -113,10 +113,12 @@ public sealed class ApiCatalogTests : IDisposable
         changed.Changes.FieldsAdded.ShouldContain(f => f.EndsWith(".description", StringComparison.Ordinal));
         changed.Changes.OperationsAdded.ShouldBeEmpty();
 
-        ApiSource accepted = (await catalog.AcceptAsync("catalog", changed.Changes.Document, Token)).View!.Sources.Single(s => s.Name == "catalog");
+        AcceptResult result = await catalog.AcceptAsync("catalog", changed.Changes.Document, Token);
+        ApiSource accepted = result.View!.Sources.Single(s => s.Name == "catalog");
 
         accepted.Changes!.Any.ShouldBeFalse();
-        (await catalog.AcceptAsync("../../etc", changed.Changes.Document, Token)).Outcome.ShouldBe(AcceptOutcome.NoDocument);
+        AcceptResult outside = await catalog.AcceptAsync("../../etc", changed.Changes.Document, Token);
+        outside.Outcome.ShouldBe(AcceptOutcome.NoDocument);
     }
 
     [Fact]
@@ -124,13 +126,21 @@ public sealed class ApiCatalogTests : IDisposable
     {
         string first = FixtureText("openapi-catalog.json");
         string served = first;
-        ScriptedHandler handler = Platform(url => url.Contains("5102", StringComparison.Ordinal) ? Json(HttpStatusCode.OK, served) : Every(url));
+        ScriptedHandler handler = Platform(url => url.Contains("5102", StringComparison.Ordinal) ? Json(
+            HttpStatusCode.OK,
+            served) : Every(url));
         ApiCatalog catalog = Catalog(handler);
         await catalog.GetAsync(Token);
 
-        served = first.Replace("\"commandId\": {", "\"description\": { \"type\": \"string\" }, \"commandId\": {", StringComparison.Ordinal);
+        served = first.Replace(
+            "\"commandId\": {",
+            "\"description\": { \"type\": \"string\" }, \"commandId\": {",
+            StringComparison.Ordinal);
         string? shown = (await catalog.ReloadAsync(Token)).Sources.Single(s => s.Name == "catalog").Changes!.Document;
-        served = first.Replace("\"commandId\": {", "\"unseen\": { \"type\": \"string\" }, \"commandId\": {", StringComparison.Ordinal);
+        served = first.Replace(
+            "\"commandId\": {",
+            "\"unseen\": { \"type\": \"string\" }, \"commandId\": {",
+            StringComparison.Ordinal);
         await catalog.ReloadAsync(Token);
 
         (await catalog.AcceptAsync("catalog", shown, Token)).Outcome.ShouldBe(AcceptOutcome.Moved);

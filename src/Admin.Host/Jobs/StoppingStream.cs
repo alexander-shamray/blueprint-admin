@@ -14,7 +14,9 @@ internal static class StoppingStream
         CancellationToken stopping,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopping);
+        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            stopping);
         await using IAsyncEnumerator<T> items = source(either.Token).GetAsyncEnumerator(either.Token);
 
         while (true)

@@ -298,7 +298,8 @@ builder.Services.AddSingleton(sp =>
 });
 
 builder.Services.AddSingleton(sp => new AdminRedactor(
-    sp.GetRequiredService<IOptions<AdminOptions>>().Value, sp.GetRequiredService<DeadLetterService>()));
+    sp.GetRequiredService<IOptions<AdminOptions>>().Value,
+    sp.GetRequiredService<DeadLetterService>()));
 
 // The read tools are the assistant's view of the console's reads (AI assistant design §6.2). PlatformProbe is a typed
 // client, so each read resolves a fresh one, as ResetService's polls do.

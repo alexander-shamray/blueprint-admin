@@ -3,8 +3,8 @@ using System.Collections.Concurrent;
 namespace Admin.Host.Jobs;
 
 /// <summary>
-/// Every listed job the host has started (<see cref="ProcessSpec.Listed"/>), in memory for the host's lifetime,
-/// exited ones trimmed past the fifty that exited last. The trim runs whenever a job is created or exits, so a host that stops
+/// Every listed job the host has started (<see cref="ProcessSpec.Listed"/>), in memory for the host's lifetime, exited
+/// ones trimmed past the fifty that exited last. The trim runs whenever a job is created or exits, so a host that stops
 /// creating jobs still lets go of old ones.
 /// </summary>
 public sealed class JobRegistry(TimeProvider time)
