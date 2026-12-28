@@ -427,7 +427,13 @@ describe('ScenarioWidget', async () => {
     });
   }
 
-  beforeEach(configure);
+  // The drain reads twice at least, an interval apart, so every wait here passes at once; a test that says when time
+  // passes calls vi.useFakeTimers() again, which leaves the clock to it.
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setTimerTickMode('nextTimerAsync');
+    configure();
+  });
 
   // A test that fakes the clock restores it on its success path only, so a failed assertion would leave the next test faked.
   afterEach(() => vi.useRealTimers());
@@ -602,7 +608,7 @@ describe('ScenarioWidget', async () => {
         const page = render().componentInstance.runner;
         const run = page.run();
 
-        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
         await vi.waitFor(() => expect(host.mailMessages).toHaveBeenCalledTimes(1));
         expect(page.steps()[9].state).toBe('running');
         expect(page.steps()[9].detail).toContain(
@@ -827,8 +833,8 @@ describe('ScenarioWidget', async () => {
         const page = render().componentInstance.runner;
         const run = page.run();
 
-        // Three order reads, each passing at once, each waiting out one hung process read.
-        await vi.advanceTimersByTimeAsync(3 * DRAIN_POLL_MS);
+        // The drain's second read, then three order reads, each passing at once, each waiting out one hung process read.
+        await vi.advanceTimersByTimeAsync(4 * DRAIN_POLL_MS);
         await run;
 
         expect(page.steps().every((s) => s.state === 'ok')).toBe(true);
@@ -1320,7 +1326,7 @@ describe('ScenarioWidget', async () => {
       page.pick('carrier-down');
 
       const done = page.run();
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
       const carrier = () => page.steps().find((s) => s.key === 'carrier')!;
       expect(carrier().state).toBe('running');
       expect(carrier().detail).toContain('The carrier has seen one attempt, answered 503');
@@ -1699,7 +1705,7 @@ describe('ScenarioWidget', async () => {
       page.pick('despatch-timeout');
 
       const done = page.run();
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
       const flag = () => page.steps().find((s) => s.key === 'flagged')!;
       expect(flag().state).toBe('running');
       expect(flag().detail).toContain('Ordering has not logged this order as flagged for review yet.');
@@ -1893,7 +1899,7 @@ describe('ScenarioWidget', async () => {
       page.pick('release-timeout');
 
       const done = page.run();
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
       const reservation = () => page.steps().find((s) => s.key === 'reserved')!;
       expect(reservation().state).toBe('running');
       expect(reservation().detail).toContain('Inventory answered 404: it has made no reservation for the order yet.');
@@ -2043,7 +2049,7 @@ describe('ScenarioWidget', async () => {
     const page = render().componentInstance.runner;
 
     const done = page.run();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
     const confirmed = () => page.steps().find((s) => s.key === 'confirmed')!;
     expect(confirmed().state).toBe('running');
     expect(confirmed().detail).toContain('Waiting for the fulfilment saga');
@@ -2093,7 +2099,7 @@ describe('ScenarioWidget', async () => {
     const page = render().componentInstance.runner;
 
     const done = page.run();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
     expect(page.steps()[5].body).toBe(order('placed'));
     await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
     await done;
@@ -2188,7 +2194,7 @@ describe('ScenarioWidget', async () => {
       const runner = fixture.componentInstance.runner;
 
       const done = runner.run();
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
       const before = sent().filter(isRead).length;
       fixture.destroy();
       await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS * 3);
@@ -2250,7 +2256,7 @@ describe('ScenarioWidget', async () => {
     const page = render().componentInstance.runner;
 
     const done = page.run();
-    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
     expect(page.steps()[5].regrant).toContain('minted a new one for this call');
     await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
     await done;
@@ -2270,7 +2276,7 @@ describe('ScenarioWidget', async () => {
     const page = render().componentInstance.runner;
 
     const done = page.run();
-    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS * 4);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS * 5);
     await done;
     vi.useRealTimers();
 
@@ -2388,7 +2394,7 @@ describe('ScenarioWidget', async () => {
       );
       const page = render().componentInstance.runner;
       const done = page.run();
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
       const first = page.steps()[5];
       await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS * 2);
       await done;
@@ -2506,7 +2512,7 @@ describe('ScenarioWidget', async () => {
     const page = render().componentInstance.runner;
 
     const done = page.run();
-    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS * 2);
     await done;
     vi.useRealTimers();
 
@@ -2554,7 +2560,7 @@ describe('ScenarioWidget', async () => {
     );
     vi.useFakeTimers();
     const done = page.run();
-    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS * 2);
     await done;
     vi.useRealTimers();
 
@@ -2979,6 +2985,29 @@ describe('ScenarioWidget', async () => {
     expect(page.steps()[0].correlationId).toBeNull();
     expect(page.steps()[0].status).toBe(401);
     expect(page.steps()[0].body).toBe('{"error":"invalid_grant"}');
+  });
+
+  it('reads the queue again before calling it drained, since a first empty read may precede the event', async () => {
+    vi.useFakeTimers();
+    const waiting = { ...drained.projection, messages: 1, drained: false };
+    host.brokerQueues
+      .mockReturnValueOnce(of(drained))
+      .mockReturnValueOnce(of({ ...drained, projection: waiting }))
+      .mockReturnValue(of(drained));
+    const page = render().componentInstance.runner;
+
+    const done = page.run();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(page.steps()[1].state).toBe('running');
+    expect(page.projection()).toBeNull();
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
+    expect(page.steps()[1].state).toBe('running');
+    expect(page.projection()).toEqual(waiting);
+    await vi.advanceTimersByTimeAsync(DRAIN_POLL_MS);
+    await done;
+
+    expect(page.steps()[1].state).toBe('ok');
+    expect(host.brokerQueues).toHaveBeenCalledTimes(3);
   });
 
   it('does not leave an earlier snapshot beside a broker that stopped answering', async () => {
