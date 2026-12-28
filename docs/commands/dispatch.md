@@ -287,6 +287,20 @@ ready work. Its executor ticks and closes it (`docs/commands/ship.md`,
 meanwhile leaves it open, a part landed, and the rest is held as any small
 batch is.
 
+**A larger batch lands in parts of at most 15 items**, `BATCH_PART`, or the
+`batch_part` of `.harness/config.json`, each a pull request and a session of
+its own (`docs/commands/ship.md`, *Draining the low findings batch*). The group
+claims the files of its next part and not the whole batch's: blueprint-backend's
+batch named nearly the whole tree, so it held back every other group while it
+ran (blueprint-harness#1767). `part_text` cuts the issue's text to what
+`dispatch_board.py batch` will print, by the same function, wherever a claim is
+read from it, and what a running group launched on it keeps
+(*Ready and free*). The files its conflicts cell names claim nothing
+while the part names one, since that cell was written of the whole batch or of
+an earlier part; its *Task* cell still claims, as a yield's `needs` is written
+there, so a rest's names no file. A path outside the part asks `held`, as any
+does.
+
 The task list counts the open items at the end of the row's *Task* cell. `tasks
 reconcile`, `sync` and a run-less `place` write the count from the issue, so
 between them the cell may be behind; `board` and `wake` read the issue.
@@ -439,6 +453,9 @@ the reading a new session repeats. It then keeps its files, so the ready
 groups behind it wait for every part: on 2026-12-22 one group of a backend
 night held seven that way, its third part still in CI 3 h 43 min after the
 launch, beside an idle pair (blueprint-harness#1269).
+
+A `Low findings batch` is the exception: each part takes a fresh session
+(`docs/commands/ship.md`, *Draining the low findings batch*).
 
 **So it asks first**, with the part merged and nothing uncommitted:
 `dispatch_board.py held <group> <path>... --part <run-dir>`, the paths being
@@ -1858,7 +1875,7 @@ and a command is idle only where that is also under a fifth of a core.
 On Windows that total is a job object's, and the executor is put in it as
 `run` starts it. A command's own processes, put in once the command is known,
 would come too late: `py.exe` puts its Python in a job of its own, and a
-process already in another job is refused, so a suite started by `py -3.12`
+process already in another job is refused, so a suite started by `py -3.14`
 read as nothing at all. The total is then the whole executor's, and what its
 other live processes used is taken off it; one of those that started and
 exited between two readings, a background command's say, counts as the

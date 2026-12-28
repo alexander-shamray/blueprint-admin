@@ -4490,6 +4490,16 @@ class WakeTests(InRoot):
         group = dr._entry_group("A1", state["groups"]["A1"])
         self.assertEqual(["src/a/x.cs"], dr.launch_paths(state_dir(), group))
         self.assertIsNone(dr.launch_paths(self.root / "elsewhere", group))
+        # A batch's executor starts on the files of its part alone.
+        items = "".join(f"- [ ] `src/One{n}/{n}.cs:1` x\n- [ ] `src/Hub.cs:{n}` x\n" for n in range(1, 21))
+        batch = self.root / "batch" / "bodies" / f"{group.rows[0].number}.txt"
+        batch.parent.mkdir(parents=True)
+        batch.write_text(f"{db.BATCH_TITLE}\n{items}", encoding="utf-8")
+        with mock.patch.object(db, "part_size", return_value=15):
+            self.assertEqual(
+                ["src/hub.cs"],
+                [path for path in dr.launch_paths(self.root / "batch", group)
+                 if path.startswith("src/") and path != "src/a/x.cs"])
         state["groups"]["A1"].update(status="running", worktree=".claude/worktrees/dispatch-a1", launch_paths=[])
         dr.save_state(state_dir(), state)
         make_worktree(tree)
@@ -4572,6 +4582,26 @@ class WakeTests(InRoot):
             return code, out.getvalue().splitlines()
         self.assertEqual((1, ["B2 holds src/q.cs"]), held("src/q.cs", "docs/x.md"))
         self.assertEqual((0, ["free"]), held("src/r.cs", "docs/mine.md"))
+
+    def test_a_running_group_holds_what_it_launched_on_after_its_batch_cuts_to_another_part(self):
+        self.parts_night()
+        state = dr.load_state(state_dir())
+        entry = state["groups"]["A1"]
+        entry.update(status="running", branch="feat/a1", launch_paths=["src/hub.cs"])
+        dr.save_state(state_dir(), state)
+        with mock.patch.object(dr, "main_checkout", return_value=self.root):
+            own = dr.checked_out(self.root, "feat/a1")
+            self.assertNotIn("src/hub.cs", own)
+            # `run` starts one again after a crash or a window's limit without a word in the state.
+            for status in dr.ACTIVE:
+                with self.subTest(status=status):
+                    entry["status"] = status
+                    dr.save_state(state_dir(), state)
+                    self.assertEqual(own | {"src/hub.cs"}, dr.held_by(self.root, "feat/a1"))
+            # A group that ended holds its branch's files alone.
+            entry["status"] = "done"
+            dr.save_state(state_dir(), state)
+            self.assertEqual(own, dr.held_by(self.root, "feat/a1"))
 
     def test_a_docs_branch_holds_its_documents_until_its_worktree_changes_another_file(self):
         self.parts_night()
@@ -9515,8 +9545,8 @@ class VerdictLineTests(InRoot):
     def test_the_verdict_is_read_from_the_last_lines_only(self):
         self.assertEqual((self.ASKED,), dr.verdict(self.envelope(self.ASKED)["result"]))
         self.assertEqual((), dr.verdict(f"{self.TABLE}✅ NOTHING TO APPLY"))
-        listed = "⚠️ ACTION REQUIRED — run:\n- `! bash a.sh`\n! py -3.12 b.py\n"
-        self.assertEqual(("bash a.sh", "py -3.12 b.py"), dr.verdict(listed))
+        listed = "⚠️ ACTION REQUIRED — run:\n- `! bash a.sh`\n! py -3.14 b.py\n"
+        self.assertEqual(("bash a.sh", "py -3.14 b.py"), dr.verdict(listed))
         # A verdict with prose after it is not the message's ending, and a message with none has no verdict.
         self.assertIsNone(dr.verdict(f"⚠️ ACTION REQUIRED — run: ! bash a.sh\nThen I stop."))
         self.assertIsNone(dr.verdict("PR #1690 is merged."))

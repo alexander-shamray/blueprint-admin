@@ -77,13 +77,13 @@ INDEX_GRANTS = (
 # run's own grants, since an ungranted command is the auto classifier's to refuse. The shard runner sits among them
 # for its place in the frontmatter: it serves a target's *Ship checks*, not the sync.
 SYNC_GRANTS = (
-    "Bash(py -3.12 .claude/scripts/sync_pr.py:*)",
+    "Bash(py -3.14 .claude/scripts/sync_pr.py:*)",
     "Bash(bash .claude/scripts/git-worktree-sync.sh:*)",
     "Bash(bash .claude/scripts/gh-issue-harness.sh:*)",
     "Bash(bash .claude/scripts/gh-issue-sibling.sh:*)",
     "Bash(bash .claude/scripts/gh-issue-batch.sh:*)",
-    "Bash(py -3.12 .claude/scripts/shard-harness-suite.py)",
-    "Bash(py -3.12 .claude/scripts/shard-harness-suite.py --selective)",
+    "Bash(py -3.14 .claude/scripts/shard-harness-suite.py)",
+    "Bash(py -3.14 .claude/scripts/shard-harness-suite.py --selective)",
     "Bash(bash .claude/scripts/gh-issue-list.sh)",
     "Bash(bash .claude/scripts/gh-issue-suppresses.sh:*)")
 BRANCH_GRANTS_BEFORE = (
@@ -105,24 +105,26 @@ BRANCH_GRANTS_BEFORE = (
 )
 
 # The run-less task-list moves: /branch starts a row, /pr marks it, /ship ends it; each skips under the token.
-TASK_GRANTS = tuple(f"Bash(py -3.12 .claude/scripts/dispatch_board.py tasks {action}:*)"
+TASK_GRANTS = tuple(f"Bash(py -3.14 .claude/scripts/dispatch_board.py tasks {action}:*)"
                     for action in ("start", "state", "done", "back"))
 # A dispatched hand-back's resume.json is the helper's to write, so the receipt it names is derived, never typed:
 # one of the two grants beyond section 6.2's list, which GRANTS_BEFORE's rule above otherwise holds.
-HANDOFF_GRANTS = ("Bash(py -3.12 .claude/scripts/dispatch_board.py handoff:*)",)
+HANDOFF_GRANTS = ("Bash(py -3.14 .claude/scripts/dispatch_board.py handoff:*)",)
 # The other: under the token, step 5.2's widening of an open pull request's Touch set first asks what the night holds.
-HELD_GRANTS = ("Bash(py -3.12 .claude/scripts/dispatch_board.py held:*)",)
+HELD_GRANTS = ("Bash(py -3.14 .claude/scripts/dispatch_board.py held:*)",)
+# What one pull request takes of the `Low findings batch`.
+PART_GRANTS = ("Bash(py -3.14 .claude/scripts/dispatch_board.py batch:*)",)
 # Step 6's wait on the checks.
 CHECKS_GRANTS = ("Bash(bash .claude/scripts/pr-checks.sh:*)",)
 # Step 6's repair of a red commit or closure gate, which a dispatched run makes rather than hand the change back.
 REPAIR_GRANTS = tuple(f"Bash(bash .claude/scripts/{name}.sh:*)"
                       for name in ("commit-form", "git-reword-pr", "gh-pr-body", "pr-closure-input"))
 # Step 5's check of the paths a round's brief names, before the reviewer is spawned (test_review_brief.py).
-BRIEF_GRANTS = ("Bash(py -3.12 .claude/scripts/review_brief.py:*)",)
+BRIEF_GRANTS = ("Bash(py -3.14 .claude/scripts/review_brief.py:*)",)
 # Step 2's one lock for the machine's heavy work (test_heavy_work.py).
-HEAVY_GRANTS = ("Bash(py -3.12 .claude/scripts/heavy_work.py:*)",)
+HEAVY_GRANTS = ("Bash(py -3.14 .claude/scripts/heavy_work.py:*)",)
 # The wait for GitHub's hourly limit (test_gh_limit.py).
-LIMIT_GRANTS = ("Bash(py -3.12 .claude/scripts/gh_limit.py:*)",)
+LIMIT_GRANTS = ("Bash(py -3.14 .claude/scripts/gh_limit.py:*)",)
 
 SKIP_WRITE = "Under --dispatched, skip this write"
 WHY = "(why: docs/commands/ship.md, *Dispatched: the one token /dispatch passes*)"
@@ -361,7 +363,7 @@ class TheDispatchedTokenChangesOnlyWhatTheSpecLists(unittest.TestCase):
         self.assertEqual(
             grants(SHIP),
             GRANTS_BEFORE + SYNC_GRANTS + DROP_GRANTS + MAIN_RED_GRANTS + INDEX_GRANTS
-            + TASK_GRANTS + HANDOFF_GRANTS + HELD_GRANTS + CHECKS_GRANTS + REPAIR_GRANTS + BRIEF_GRANTS
+            + TASK_GRANTS + HANDOFF_GRANTS + HELD_GRANTS + PART_GRANTS + CHECKS_GRANTS + REPAIR_GRANTS + BRIEF_GRANTS
             + HEAVY_GRANTS + LIMIT_GRANTS)
         self.assertEqual(grants(BRANCH), BRANCH_GRANTS_BEFORE + TASK_GRANTS[:1])
         self.assertIn("Write", GRANTS_BEFORE, "the result is written with a tool the command already holds")
@@ -425,7 +427,7 @@ class TheDispatchedTokenChangesOnlyWhatTheSpecLists(unittest.TestCase):
     def test_a_hand_back_writes_resume_json_through_the_helper(self):
         bullet = flat(between(ship(), "- **A dispatched hand-back on a denied edit", "\n- **"))
         self.assertIn(
-            "artifacts/handoff/resume.json with py -3.12 .claude/scripts/dispatch_board.py handoff "
+            "artifacts/handoff/resume.json with py -3.14 .claude/scripts/dispatch_board.py handoff "
             "<group> <script> --issues <n>... --paths <path>...",
             bullet)
         self.assertIn("never with Write", bullet)
@@ -436,7 +438,7 @@ class TheDispatchedTokenChangesOnlyWhatTheSpecLists(unittest.TestCase):
     def test_the_in_progress_row_carries_its_group(self):
         step = flat(branch_step_5())
         self.assertIn(
-            "py -3.12 .claude/scripts/dispatch_board.py tasks start <n> --branch <name> --worktree "
+            "py -3.14 .claude/scripts/dispatch_board.py tasks start <n> --branch <name> --worktree "
             ".claude/worktrees/<slug>",
             step)
         self.assertIn("moves the issue's row out of *Remaining* keeping its group", step)
@@ -446,13 +448,13 @@ class TheDispatchedTokenChangesOnlyWhatTheSpecLists(unittest.TestCase):
 
     def test_pr_and_ship_end_the_row_through_the_helper(self):
         pr = flat((ROOT / ".claude" / "commands" / "pr.md").read_text(encoding="utf-8"))
-        self.assertIn("py -3.12 .claude/scripts/dispatch_board.py tasks state <issue> 'PR #<n> open'", pr)
+        self.assertIn("py -3.14 .claude/scripts/dispatch_board.py tasks state <issue> 'PR #<n> open'", pr)
         self.assertIn("Under /ship --dispatched, skip this write", pr)
         self.assertIn(TASK_GRANTS[1], grants(ROOT / ".claude" / "commands" / "pr.md"))
         step = flat(ship_step_6())
         for action in ("done", "back"):
             with self.subTest(action=action):
-                self.assertIn(f"py -3.12 .claude/scripts/dispatch_board.py tasks {action} <n>", step)
+                self.assertIn(f"py -3.14 .claude/scripts/dispatch_board.py tasks {action} <n>", step)
 
     def test_the_in_progress_row_is_the_one_the_board_parses(self):
         # /dispatch never rebuilds the section, so a row the board refuses stops the next run on the list until a
