@@ -24,7 +24,8 @@ export interface TranslationFile {
 export async function loadLocale(locale: LocaleId, fetcher: typeof fetch = fetch): Promise<LocaleId> {
   if (locale === SOURCE_LOCALE) return locale;
   try {
-    const response = await fetcher(`locale/messages.${locale}.json`);
+    // The name carries no hash and the host sends no Cache-Control, so a browser could otherwise reuse a stale file.
+    const response = await fetcher(`locale/messages.${locale}.json`, { cache: 'no-cache' });
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
     const file = (await response.json()) as TranslationFile;
     loadTranslations(file.translations);
