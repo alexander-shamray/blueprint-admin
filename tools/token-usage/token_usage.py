@@ -209,8 +209,8 @@ class Report:
         # A call is an assistant's and a result a user's; an `api-request-blob` replays both, untimestamped.
         if not isinstance(content, list) or entry.get("type") not in ("assistant", "user"):
             return
-        if self.outside(entry):
-            return
+        # A call is noted whatever its time, since its result may fall inside a window that the call precedes.
+        outside = self.outside(entry)
         for block in content:
             if not isinstance(block, dict):
                 continue
@@ -218,7 +218,7 @@ class Report:
                 tools[block["id"]] = str(block.get("name") or "?")
                 if tools[block["id"]] in SHELLS:
                     self.programs[block["id"]] = program_of((block.get("input") or {}).get("command"))
-            elif block.get("type") == "tool_result":
+            elif block.get("type") == "tool_result" and not outside:
                 tool = tools.get(str(block.get("tool_use_id")), "?")
                 size = len(result_text(block.get("content")))
                 counted = self.results.setdefault((command, tool), [0, 0])

@@ -362,6 +362,30 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(report.shell, {("/ship", "gh pr checks"): [2, 40], ("/ship", "sed"): [1, 90]})
         self.assertEqual(report.results[("/ship", "Bash")], [3, 130])
 
+    def test_a_result_inside_the_window_keeps_the_tool_of_a_call_before_it(self):
+        def ran(call_id, called, answered):
+            return [
+                {
+                    "type": "assistant",
+                    "timestamp": called,
+                    "message": {"content": [
+                       {"type": "tool_use", "id": call_id, "name": "Bash", "input": {"command": "sed -n 1p x"}}]}},
+                {
+                    "type": "user",
+                    "timestamp": answered,
+                    "message": {"content": [
+                       {"type": "tool_result", "tool_use_id": call_id, "content": "x" * 5}]}}]
+
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                *ran("t1", "2026-10-07T09:57:00.000Z", "2026-10-07T09:58:00.000Z"),
+                *ran("t2", "2026-10-07T09:59:00.000Z", "2026-10-07T10:01:00.000Z")])
+        _, report = self.rows(since="2026-10-07T10:00")
+        self.assertEqual(report.results, {("/ship", "Bash"): [1, 5]})
+        self.assertEqual(report.shell, {("/ship", "sed"): [1, 5]})
+
     def test_a_program_is_the_first_command_after_any_cd_or_assignment_with_its_subcommand(self):
         for command, program in (
                 ("cd /r/repo && git diff origin/main...HEAD", "git diff"),
