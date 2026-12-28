@@ -346,9 +346,9 @@ class AdminStack(unittest.TestCase):
 
 
 class HarnessChecksFindsAGenericPyLauncher(unittest.TestCase):
-    """Windows `py -3.12` is not the only 3.12+ the helper can use.
+    """A `py -3.<minor>` selector is not the only route to a Python the helper can use.
 
-    A host with 3.13 registered and no 3.12 fails the exact selector;
+    A host with 3.13 registered and not the selected minor fails the exact selector;
     run-guard.sh already probes `py -3` next. harness-checks.sh did not, so
     /pr, /review-branch and /ship refused a machine that satisfied the floor.
     """
@@ -384,7 +384,7 @@ class HarnessChecksFindsAGenericPyLauncher(unittest.TestCase):
         py = bin_dir / "py"
         py.write_text(
             "#!/bin/sh\n"
-            'if [ "$1" = -3.12 ]; then exit 1; fi\n'
+            'case "$1" in -3.[0-9]*) exit 1 ;; esac\n'
             'if [ "$1" = -3 ]; then shift; fi\n'
             'if [ "$1" = -c ]; then exit 0; fi\n'
             f'printf "%s\\n" "$*" >> {log.as_posix()!r}\n'
@@ -592,7 +592,7 @@ class EachCheckScriptRecordsItsTime(unittest.TestCase):
     def test_harness_checks_records_its_exit_after_a_selective_run(self):
         log = self.dir / "ran"
         shim = ("py() {\n"
-                '  if [ "$1" = -3.12 ]; then shift; fi\n'
+                '  case "$1" in -3.[0-9]*) shift ;; esac\n'
                 '  if [ "$1" = -c ]; then return 0; fi\n'
                 f'  printf "%s\\n" "$*" >> {log.as_posix()!r}\n'
                 '  case "$*" in *pin-gate*) return 7 ;; esac\n'
