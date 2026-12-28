@@ -55,6 +55,38 @@ describe('App', () => {
     expect(fixture.nativeElement.textContent).toContain('(fake platform)');
   });
 
+  it('puts the title box back to the title the page has when a rename is blank, and trims one it keeps', () => {
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne('/api/workspace')
+      .flush(defaultWorkspace(), { headers: { ETag: '"e1"' } });
+    const workspace = TestBed.inject(WorkspaceService);
+    workspace.currentPageId.set('logs');
+    workspace.editing.set(true);
+    fixture.detectChanges();
+    const box: HTMLInputElement = fixture.nativeElement.querySelector('input.page-title');
+    const title = workspace.currentPage()!.title;
+    const rename = (to: string): void => {
+      box.value = to;
+      box.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    rename('  ');
+    expect(box.value).toBe(title);
+    expect(workspace.currentPage()?.title).toBe(title);
+
+    rename(' Mine ');
+    expect(box.value).toBe('Mine');
+    rename(' Mine  ');
+    expect(box.value).toBe('Mine');
+  });
+
   // Adopter manifest design §7: a refused manifest is one notice naming the path and linking the read.
   it.each([
     { state: 'refused', path: 'C:/stack/console-manifest.json', notice: true },

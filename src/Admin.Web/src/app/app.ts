@@ -112,8 +112,10 @@ export class App {
     void this.router.navigate(this.workspace.pageLink(id));
   }
 
-  rename(id: string, title: string): void {
-    this.workspace.renamePage(id, title);
+  /** The box is put back to the title the page has: a blank one is refused, and a kept one is trimmed. */
+  rename(id: string, box: HTMLInputElement): void {
+    this.workspace.renamePage(id, box.value);
+    box.value = this.workspace.pages().find((p) => p.id === id)?.title ?? box.value;
   }
 
   addWidget(pageId: string, kind: WidgetType, preset: WidgetPreset): void {
