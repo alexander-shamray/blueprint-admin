@@ -79,8 +79,22 @@ Then open `https://console.example.ts.net` on the phone. Never use
 `tailscale funnel` for this, which is the public internet, nor `serve --tcp`,
 which hides from the host that a request came from outside.
 
-To take the access away, run `tailscale serve --https=443 off`, then remove the
-variable and restart the host.
+The page can be installed there as an app, which opens without the browser's
+bar:
+
+- **Android**, in Chrome: the three dots, *Install and create shortcut*, then
+  *Install*. An older Chrome calls it *Install app* or *Add to Home screen*.
+- **iPhone or iPad**, in Safari: *Share*, *Add to Home Screen*, with
+  *Open as Web App* on where it is offered, then *Add*.
+
+With the workstation asleep, the host stopped or the tailnet down, the open
+page says that there is no connection and since when what it shows stands, and
+reads again by itself. It keeps nothing on the phone, so an app opened without
+a connection shows the browser's own error page instead.
+
+To take the access away, uninstall the app, run
+`tailscale serve --https=443 off`, then remove the variable and restart the
+host.
 
 ## No platform? Fake it
 

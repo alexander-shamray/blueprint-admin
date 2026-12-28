@@ -40,7 +40,8 @@ restates no port, count or version.
   every other call refused there
   ([`PhoneAccess`](../src/Admin.Host/Security/PhoneAccess.cs)), on a page of its
   own: one column, two on a foldable opened, and no control
-  that changes the platform
+  that changes the platform. It installs as an app, and says since when what it
+  shows stands once the connection is lost
   ([`phone-app.ts`](../src/Admin.Web/src/app/phone/phone-app.ts)).
 
 ## Running the stack
