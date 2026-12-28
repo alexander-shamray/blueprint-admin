@@ -377,6 +377,8 @@ export class DeadLetterWidget {
         if (listing !== this.generation) return;
         this.error.set(null);
         this.follow(job.id);
+        // What was typed while this was out confirmed the run armed before it, not this one.
+        this.executeText.set('');
         this.armed.set({ messageId, verb });
       },
       error: (e: unknown) => {
