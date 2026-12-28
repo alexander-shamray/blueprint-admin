@@ -2,11 +2,11 @@ import { formatDate, formatNumber } from '@angular/common';
 import { clearTranslations } from '@angular/localize';
 import { loadLocale } from './load-locale';
 
-/** A fetch that answers one translation file, recording what it was asked for. */
+/** A fetch that answers one translation file, recording what it was asked for and in which cache mode. */
 function serving(body: unknown, status = 200) {
-  const asked: string[] = [];
-  const fetcher = (async (url: string) => {
-    asked.push(url);
+  const asked: [string, RequestCache | undefined][] = [];
+  const fetcher = (async (url: string, init?: RequestInit) => {
+    asked.push([url, init?.cache]);
     return new Response(JSON.stringify(body), { status });
   }) as unknown as typeof fetch;
   return { asked, fetcher };
@@ -23,11 +23,11 @@ describe('loadLocale', () => {
     expect($localize`Undo`).toBe('Undo');
   });
 
-  it("hands the host's translations to $localize, keyed by the extracted id", async () => {
+  it("hands the host's translations to $localize, revalidated and keyed by the extracted id", async () => {
     const { asked, fetcher } = serving({ locale: 'ru-RU', translations: { '5775346636203685655': 'Отменить' } });
 
     expect(await loadLocale('ru-RU', fetcher)).toBe('ru-RU');
-    expect(asked).toEqual(['locale/messages.ru-RU.json']);
+    expect(asked).toEqual([['locale/messages.ru-RU.json', 'no-cache']]);
     expect($localize`Undo`).toBe('Отменить');
   });
 
