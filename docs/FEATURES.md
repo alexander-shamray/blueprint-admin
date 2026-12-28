@@ -171,7 +171,7 @@ restates no port, count or version.
 - Off unless a provider is configured: Anthropic's API, or scripted answers,
   which are the default under FakePlatform
   ([`AssistantOptions`](../src/Admin.Host/Assistant/AssistantOptions.cs)).
-- Redaction before a model sees a result: the fixture scrubber's rules, then
+- Redaction before a model sees a result: the fixture scrubber's rules, and
   the secrets the host holds by exact value, all but a password the realm
   export already publishes
   ([`AdminRedactor`](../src/Admin.Host/Assistant/AdminRedactor.cs)).
