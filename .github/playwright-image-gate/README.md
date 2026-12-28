@@ -36,6 +36,6 @@ suite runs in `gate-suites`, and holds the wiring too: `smoke` fails unless
 every shard succeeded, and every shard index runs once. Locally:
 
 ```bash
-py -3.12 -m unittest discover -s .github/playwright-image-gate
-py -3.12 .github/playwright-image-gate/playwright_image_gate.py
+py -3.14 -m unittest discover -s .github/playwright-image-gate
+py -3.14 .github/playwright-image-gate/playwright_image_gate.py
 ```
