@@ -52,7 +52,7 @@ cause takes it out:
 ```
 
 `paths` are prefixes, and `run` is one line of bash, run at the root of the
-merge ref with Python 3.12 set up. A check that needs the .NET SDK or Node adds
+merge ref with Python 3.14 set up. A check that needs the .NET SDK or Node adds
 that setup to the `cause` job with it.
 
 ## What it does not claim

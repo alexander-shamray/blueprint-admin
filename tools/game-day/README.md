@@ -25,7 +25,7 @@ touches this directory.
 
 ## The scenarios
 
-`py -3.12 tools/game-day/game_day.py --list` names them with their claims;
+`py -3.14 tools/game-day/game_day.py --list` names them with their claims;
 each module's docstring cites the code that makes the claim.
 
 | Scenario | Failure caused | Owner of the claim |
@@ -57,9 +57,9 @@ the backend's Compose stack up and the frontend clone installed (`npm ci`
 there), as `run-locally.md` says. From the repository root:
 
 ```bash
-py -3.12 tools/game-day/game_day.py all
-py -3.12 tools/game-day/game_day.py keycloak-down --cause    # cause and check, leave it broken
-py -3.12 tools/game-day/game_day.py keycloak-down --restore  # put it back
+py -3.14 tools/game-day/game_day.py all
+py -3.14 tools/game-day/game_day.py keycloak-down --cause    # cause and check, leave it broken
+py -3.14 tools/game-day/game_day.py keycloak-down --restore  # put it back
 ```
 
 `--host` is the console under test, by default `Admin:Port`'s default from

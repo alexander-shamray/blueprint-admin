@@ -159,7 +159,7 @@ gh api "repos/{owner}/{repo}/pulls/<n>/files" --paginate \
     --jq '.[] | {filename, previous_filename, status}' |
   jq -s --argjson pr "$(gh pr view <n> --json number,body,changedFiles)" \
     '$pr + {files: .}' |
-  py -3.12 .github/locality-gate/locality_gate.py
+  py -3.14 .github/locality-gate/locality_gate.py
 ```
 
 Exit 0 passes, 1 names each problem, 2 refuses an input it cannot judge.

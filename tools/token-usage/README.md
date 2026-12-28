@@ -4,16 +4,16 @@
 measures for; this file records what a developer needs at the keyboard.
 
 ```bash
-py -3.12 tools/token-usage/token_usage.py                      # this checkout's transcripts
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --json
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --spawns 40   # the costliest subagents and their tasks
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --tools 30    # what tool results put into main sessions
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --shell 30    # the same for shell calls, by program
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-15 --until 2026-10-16T16:56:17   # a window that ends at a merge
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --docs        # every tracked .md, who names it, how often it was opened
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --models      # each row split by the model that answered
-py -3.12 tools/token-usage/token_usage.py --session <id>      # one session and its subagents
-py -3.12 tools/token-usage/token_usage.py ~/.claude/projects/<dir> ...
+py -3.14 tools/token-usage/token_usage.py                      # this checkout's transcripts
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --json
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --spawns 40   # the costliest subagents and their tasks
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --tools 30    # what tool results put into main sessions
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --shell 30    # the same for shell calls, by program
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-15 --until 2026-10-16T16:56:17   # a window that ends at a merge
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --docs        # every tracked .md, who names it, how often it was opened
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --models      # each row split by the model that answered
+py -3.14 tools/token-usage/token_usage.py --session <id>      # one session and its subagents
+py -3.14 tools/token-usage/token_usage.py ~/.claude/projects/<dir> ...
 ```
 
 It reads Claude Code's transcripts — a `<session>.jsonl` per session and a
@@ -103,7 +103,7 @@ is measured there.
 Stdlib only, and the suite writes its transcripts to a temporary directory:
 
 ```bash
-cd tools/token-usage && py -3.12 -m unittest
+cd tools/token-usage && py -3.14 -m unittest
 ```
 
 `bash .claude/scripts/harness-checks.sh` and the `harness` job in `ci.yml` run
