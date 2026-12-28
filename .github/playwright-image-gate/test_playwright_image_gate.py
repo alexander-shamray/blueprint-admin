@@ -63,8 +63,13 @@ class TheGate(unittest.TestCase):
         self.lock = self.dir / "package-lock.json"
         self.write(image=f"mcr.microsoft.com/playwright:v1.65.0-noble@{DIGEST}")
 
-    def write(self, image: str = "", workflow: str | None = None, pinned: str = "1.65.0",
-              locked: dict[str, str] | None = None) -> None:
+    def write(
+        self,
+        image: str = "",
+        workflow: str | None = None,
+        pinned: str = "1.65.0",
+        locked: dict[str, str] | None = None
+    ) -> None:
         if workflow is None:
             workflow = WORKFLOW.format(image=image)
         self.workflow.write_text(workflow, encoding="utf-8")
@@ -81,8 +86,10 @@ class TheGate(unittest.TestCase):
 
     def test_an_image_of_another_version_than_the_manifest_pins_fails(self) -> None:
         # The Dependabot bump the issue names: the package moves and the tag does not.
-        self.write(image=f"mcr.microsoft.com/playwright:v1.65.0-noble@{DIGEST}", pinned="1.66.0",
-                   locked={name: "1.66.0" for name in gate.LOCKED})
+        self.write(
+            image=f"mcr.microsoft.com/playwright:v1.65.0-noble@{DIGEST}",
+            pinned="1.66.0",
+            locked={name: "1.66.0" for name in gate.LOCKED})
         problems = self.problems()
         self.assertEqual(4, len(problems), problems)
         self.assertIn("pins @playwright/test 1.66.0", problems[0])
@@ -103,11 +110,13 @@ class TheGate(unittest.TestCase):
         self.assertIn("not one exact version", self.problems()[0])
 
     def test_an_image_not_pinned_by_a_whole_digest_fails(self) -> None:
-        for image in ("mcr.microsoft.com/playwright:v1.65.0-noble",
-                      "mcr.microsoft.com/playwright:v1.65.0-noble@sha256:abc",
-                      "mcr.microsoft.com/playwright@" + DIGEST,
-                      f"example.com/playwright:v1.65.0-noble@{DIGEST}",
-                      "${{ matrix.image }}"):
+        for image in (
+            "mcr.microsoft.com/playwright:v1.65.0-noble",
+            "mcr.microsoft.com/playwright:v1.65.0-noble@sha256:abc",
+            "mcr.microsoft.com/playwright@" + DIGEST,
+            f"example.com/playwright:v1.65.0-noble@{DIGEST}",
+            "${{ matrix.image }}"
+        ):
             with self.subTest(image=image):
                 self.write(image=image)
                 problems = self.problems()
@@ -189,9 +198,10 @@ class TheSmokeJob(unittest.TestCase):
 
     def test_it_runs_the_gate(self) -> None:
         whole = step(job("smoke"), "The Playwright image is the version the SPA locks")
-        self.assertEqual("      - name: The Playwright image is the version the SPA locks\n"
-                         "        run: python3 .github/playwright-image-gate/playwright_image_gate.py\n",
-                         whole.rstrip("\n") + "\n")
+        self.assertEqual(
+            "      - name: The Playwright image is the version the SPA locks\n"
+            "        run: python3 .github/playwright-image-gate/playwright_image_gate.py\n",
+            whole.rstrip("\n") + "\n")
 
     def deciding(self) -> str:
         whole = step(job("smoke"), "Every shard passed")
@@ -204,8 +214,12 @@ class TheSmokeJob(unittest.TestCase):
         script = self.deciding()
         for result, status in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1), ("", 1)):
             with self.subTest(result=result):
-                ran = subprocess.run([BASH, "-c", script], env={"SHARDS": result}, capture_output=True, text=True,
-                                     encoding="utf-8")
+                ran = subprocess.run(
+                    [BASH, "-c", script],
+                    env={"SHARDS": result},
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8")
                 self.assertEqual(status, ran.returncode, ran.stdout + ran.stderr)
 
 

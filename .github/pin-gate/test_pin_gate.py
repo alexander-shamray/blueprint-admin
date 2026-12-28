@@ -66,20 +66,30 @@ class AProjectFile(unittest.TestCase):
         self.assertEqual(check("src/X/X.csproj", PLAIN), [])
 
     def test_a_version_override_fails(self) -> None:
-        refused(self, project('<ItemGroup><PackageReference Include="A" VersionOverride="9.9.9" /></ItemGroup>'),
-                "VersionOverride")
+        refused(
+            self,
+            project('<ItemGroup><PackageReference Include="A" VersionOverride="9.9.9" /></ItemGroup>'),
+            "VersionOverride")
 
     def test_an_inline_version_fails(self) -> None:
-        refused(self, project('<ItemGroup><PackageReference Include="A" Version="9.9.9" /></ItemGroup>'),
-                "sets Version")
+        refused(
+            self,
+            project('<ItemGroup><PackageReference Include="A" Version="9.9.9" /></ItemGroup>'),
+            "sets Version")
 
     def test_a_version_as_metadata_fails(self) -> None:
-        refused(self, project('<ItemGroup><PackageReference Update="A"><Version>9.9.9</Version>'
-                              '</PackageReference></ItemGroup>'), "PackageReference A sets Version")
+        refused(
+            self,
+            project('<ItemGroup><PackageReference Update="A"><Version>9.9.9</Version>'
+                    '</PackageReference></ItemGroup>'),
+            "PackageReference A sets Version")
 
     def test_a_version_given_every_reference_by_an_item_definition_fails(self) -> None:
-        refused(self, project("<ItemDefinitionGroup><PackageReference><VersionOverride>9.9.9</VersionOverride>"
-                              "</PackageReference></ItemDefinitionGroup>"), "VersionOverride")
+        refused(
+            self,
+            project("<ItemDefinitionGroup><PackageReference><VersionOverride>9.9.9</VersionOverride>"
+                    "</PackageReference></ItemDefinitionGroup>"),
+            "VersionOverride")
 
     def test_an_old_style_namespaced_project_is_read_too(self) -> None:
         text = ('<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
@@ -89,13 +99,16 @@ class AProjectFile(unittest.TestCase):
     def test_names_are_read_without_regard_to_case_as_msbuild_reads_them(self) -> None:
         # R1 of #550: NuGet honours each of these spellings.
         for body, needle in (
-            ("<PropertyGroup><managePackageVersionsCentrally>false</managePackageVersionsCentrally>"
-             "</PropertyGroup>", "managepackageversionscentrally"),
+            (
+                "<PropertyGroup><managePackageVersionsCentrally>false</managePackageVersionsCentrally>"
+                "</PropertyGroup>",
+                "managepackageversionscentrally"),
             ("<PropertyGroup><restoreSources>https://x</restoreSources></PropertyGroup>", "restoresources"),
             ('<ItemGroup><packageDownload Include="A" Version="[1.0.0]" /></ItemGroup>', "packagedownload"),
             ('<ItemGroup><PackageReference Include="A" versionOverride="9" /></ItemGroup>', "versionoverride"),
-            ('<ItemGroup><packagereference Include="A"><VERSION>9</VERSION></packagereference></ItemGroup>',
-             "sets version"),
+            (
+                '<ItemGroup><packagereference Include="A"><VERSION>9</VERSION></packagereference></ItemGroup>',
+                "sets version"),
         ):
             with self.subTest(needle=needle):
                 refused(self, project(body), needle)
@@ -108,48 +121,68 @@ class AProjectFile(unittest.TestCase):
     def test_items_that_carry_their_own_version_fail(self) -> None:
         for item in ("PackageVersion", "GlobalPackageReference", "PackageDownload"):
             with self.subTest(item=item):
-                refused(self, project(f'<ItemGroup><{item} Include="A" Version="[1.0.0]" /></ItemGroup>'),
-                        f"<{item}>")
+                refused(self, project(f'<ItemGroup><{item} Include="A" Version="[1.0.0]" /></ItemGroup>'), f"<{item}>")
 
     def test_central_management_and_feed_properties_fail(self) -> None:
-        for name in ("ManagePackageVersionsCentrally", "CentralPackageVersionOverrideEnabled",
-                     "CentralPackageTransitivePinningEnabled", "RestoreSources",
-                     "RestoreAdditionalProjectSources", "RestoreConfigFile", "NuGetAudit",
-                     "DirectoryPackagesPropsPath", "ImportDirectoryPackagesProps"):
+        for name in (
+            "ManagePackageVersionsCentrally",
+            "CentralPackageVersionOverrideEnabled",
+            "CentralPackageTransitivePinningEnabled",
+            "RestoreSources",
+            "RestoreAdditionalProjectSources",
+            "RestoreConfigFile",
+            "NuGetAudit",
+            "DirectoryPackagesPropsPath",
+            "ImportDirectoryPackagesProps"
+        ):
             with self.subTest(name=name):
                 refused(self, project(f"<PropertyGroup><{name}>x</{name}></PropertyGroup>"), f"<{name}>")
 
     def test_properties_that_import_a_file_by_path_fail(self) -> None:
         # Commit security review of #550: each imports a tracked file with no
         # <Import> element in sight.
-        for name in ("CustomAfterMicrosoftCommonTargets", "CustomBeforeMicrosoftCommonProps",
-                     "DirectoryBuildTargetsPath", "ImportDirectoryBuildProps",
-                     "ImportProjectExtensionProps", "MSBuildProjectExtensionsPath",
-                     "ForceImportBeforeCppTargets", "ImportByWildcardBeforeMicrosoftCommonTargets",
-                     # R1 of round 3: each reaches a file of any name.
-                     "MSBuildUserExtensionsPath", "MSBuildExtensionsPath", "LanguageTargets",
-                     "ImportUserLocationsByWildcardBeforeMicrosoftCommonProps",
-                     "BeforeMicrosoftNETSdkTargets", "AfterMicrosoftNETSdkTargets"):
+        for name in (
+            "CustomAfterMicrosoftCommonTargets",
+            "CustomBeforeMicrosoftCommonProps",
+            "DirectoryBuildTargetsPath",
+            "ImportDirectoryBuildProps",
+            "ImportProjectExtensionProps",
+            "MSBuildProjectExtensionsPath",
+            "ForceImportBeforeCppTargets",
+            "ImportByWildcardBeforeMicrosoftCommonTargets",
+            # R1 of round 3: each reaches a file of any name.
+            "MSBuildUserExtensionsPath",
+            "MSBuildExtensionsPath",
+            "LanguageTargets",
+            "ImportUserLocationsByWildcardBeforeMicrosoftCommonProps",
+            "BeforeMicrosoftNETSdkTargets",
+            "AfterMicrosoftNETSdkTargets"
+        ):
             with self.subTest(name=name):
                 refused(self, project(f"<PropertyGroup><{name}>x</{name}></PropertyGroup>"), f"<{name}>")
 
     def test_a_runtime_pack_version_fails(self) -> None:
         # R4 of #550: restore downloads the pack these name.
-        for name in ("RuntimeFrameworkVersion", "WindowsSdkPackageVersion",
-                     "MicrosoftNETCoreAppRefPackageVersion"):
+        for name in ("RuntimeFrameworkVersion", "WindowsSdkPackageVersion", "MicrosoftNETCoreAppRefPackageVersion"):
             with self.subTest(name=name):
                 refused(self, project(f"<PropertyGroup><{name}>9.0.0</{name}></PropertyGroup>"), name)
         for item in ("KnownFrameworkReference", "KnownAppHostPack", "KnownILLinkPack"):
             with self.subTest(item=item):
-                refused(self, project(f'<ItemGroup><{item} Update="Microsoft.NETCore.App" '
-                                      'LatestRuntimeFrameworkVersion="9.0.0" /></ItemGroup>'), item)
+                refused(
+                    self,
+                    project(f'<ItemGroup><{item} Update="Microsoft.NETCore.App" '
+                            'LatestRuntimeFrameworkVersion="9.0.0" /></ItemGroup>'),
+                    item)
 
     def test_code_in_a_project_file_fails(self) -> None:
         # Inside a target, CreateProperty or <Output PropertyName> sets what
         # no static rule sees; no project here carries one.
-        refused(self, project('<Target Name="T" BeforeTargets="_GenerateRestoreProjectSpec">'
-                              '<CreateProperty Value="https://x"><Output TaskParameter="Value" '
-                              'PropertyName="RestoreSources" /></CreateProperty></Target>'), "<Target>")
+        refused(
+            self,
+            project('<Target Name="T" BeforeTargets="_GenerateRestoreProjectSpec">'
+                    '<CreateProperty Value="https://x"><Output TaskParameter="Value" '
+                    'PropertyName="RestoreSources" /></CreateProperty></Target>'),
+            "<Target>")
         refused(self, project('<UsingTask TaskName="T" AssemblyFile="t.dll" />'), "<UsingTask>")
 
     def test_a_project_reference_to_a_file_not_named_as_a_project_fails(self) -> None:
@@ -157,27 +190,44 @@ class AProjectFile(unittest.TestCase):
         # name, and only a *proj is certain to have been read.
         # And one MSBuild expands may become another name, or several, after
         # the gate has read it.
-        for include in ("..\\lib\\x.xml", "$(Elsewhere)", "a.csproj;b.txt", "$(X).csproj",
-                        "src/*.csproj", "@(Refs)", "%(Identity).csproj"):
+        for include in (
+            "..\\lib\\x.xml",
+            "$(Elsewhere)",
+            "a.csproj;b.txt",
+            "$(X).csproj",
+            "src/*.csproj",
+            "@(Refs)",
+            "%(Identity).csproj"
+        ):
             with self.subTest(include=include):
-                refused(self, project(f'<ItemGroup><ProjectReference Include="{include}" /></ItemGroup>'),
-                        "not a literal *proj path")
+                refused(
+                    self,
+                    project(f'<ItemGroup><ProjectReference Include="{include}" /></ItemGroup>'),
+                    "not a literal *proj path")
 
     def test_a_project_reference_rooted_outside_the_repository_fails(self) -> None:
         # Commit security review of #550: a drive, a root or a share names
         # MSBuild the gate never reads, a share over the network.
         for include in ("C:\\elsewhere\\a.csproj", "\\\\host\\share\\a.csproj", "/abs/a.csproj"):
             with self.subTest(include=include):
-                refused(self, project(f'<ItemGroup><ProjectReference Include="{include}" /></ItemGroup>'),
-                        "rooted outside")
+                refused(
+                    self,
+                    project(f'<ItemGroup><ProjectReference Include="{include}" /></ItemGroup>'),
+                    "rooted outside")
 
     def test_msbuilds_underscored_inputs_and_named_imports_fail(self) -> None:
         # R1 and R3 of round 5: the underscored inputs NuGet and the SDK build
         # the pin file's and Directory.Build's paths from, and a property
         # named for a file the common targets import.
-        for name in ("_DirectoryPackagesPropsBasePath", "_DirectoryPackagesPropsFile",
-                     "_DirectoryBuildTargetsBasePath", "__RestoreSources",
-                     "CodeAnalysisTargets", "ReportingServicesTargets", "SomeImportProps"):
+        for name in (
+            "_DirectoryPackagesPropsBasePath",
+            "_DirectoryPackagesPropsFile",
+            "_DirectoryBuildTargetsBasePath",
+            "__RestoreSources",
+            "CodeAnalysisTargets",
+            "ReportingServicesTargets",
+            "SomeImportProps"
+        ):
             with self.subTest(name=name):
                 refused(self, project(f"<PropertyGroup><{name}>x</{name}></PropertyGroup>"), f"<{name}>")
 
@@ -185,33 +235,44 @@ class AProjectFile(unittest.TestCase):
         # R3 of round 5: a drive, a root, a share or a climb past the top.
         for value in ("C:\\elsewhere", "\\\\host\\share\\x", "/etc/x", "..\\..\\..\\x", "ok;..\\..\\..\\x"):
             with self.subTest(value=value):
-                refused(self, project(f"<PropertyGroup><OutputPath>{value}</OutputPath></PropertyGroup>"),
-                        "outside the repository")
+                refused(
+                    self,
+                    project(f"<PropertyGroup><OutputPath>{value}</OutputPath></PropertyGroup>"),
+                    "outside the repository")
 
     def test_a_project_reference_handing_global_properties_fails(self) -> None:
         # R1 of round 6: they outrank the referenced project's own, and the
         # pin file's, as a response file's do.
         for meta in ("Properties", "AdditionalProperties", "SetConfiguration", "SetTargetFramework"):
             with self.subTest(meta=meta, form="attribute"):
-                refused(self, project(f'<ItemGroup><ProjectReference Include="..\\A\\A.csproj" '
-                                      f'{meta}="ManagePackageVersionsCentrally=false" /></ItemGroup>'),
-                        "global properties")
+                refused(
+                    self,
+                    project(f'<ItemGroup><ProjectReference Include="..\\A\\A.csproj" '
+                            f'{meta}="ManagePackageVersionsCentrally=false" /></ItemGroup>'),
+                    "global properties")
             with self.subTest(meta=meta, form="element"):
-                refused(self, project(f'<ItemGroup><ProjectReference Include="..\\A\\A.csproj"><{meta}>'
-                                      f'x=y</{meta}></ProjectReference></ItemGroup>'), "global properties")
+                refused(
+                    self,
+                    project(f'<ItemGroup><ProjectReference Include="..\\A\\A.csproj"><{meta}>'
+                            f'x=y</{meta}></ProjectReference></ItemGroup>'),
+                    "global properties")
 
     def test_a_version_on_any_item_fails(self) -> None:
         # R2 of round 6: NuGet still restores a DotNetCliToolReference by its
         # own version.
-        refused(self, project('<ItemGroup><DotNetCliToolReference Include="T" Version="1.0.0" /></ItemGroup>'),
-                "dotnetclitoolreference t sets version")
+        refused(
+            self,
+            project('<ItemGroup><DotNetCliToolReference Include="T" Version="1.0.0" /></ItemGroup>'),
+            "dotnetclitoolreference t sets version")
 
     def test_a_reference_marked_implicit_fails(self) -> None:
         # R2 of #580: restore marks such a reference autoReferenced, which the
         # build's judge exempts as the SDK's own.
-        for item in ('<PackageReference Include="Anthropic" IsImplicitlyDefined="true" />',
-                     '<PackageReference Include="Anthropic"><IsImplicitlyDefined>true</IsImplicitlyDefined>'
-                     "</PackageReference>"):
+        for item in (
+            '<PackageReference Include="Anthropic" IsImplicitlyDefined="true" />',
+            '<PackageReference Include="Anthropic"><IsImplicitlyDefined>true</IsImplicitlyDefined>'
+            "</PackageReference>"
+        ):
             for group in ("ItemGroup", "ItemDefinitionGroup"):
                 with self.subTest(item=item, group=group):
                     refused(self, project(f"<{group}>{item}</{group}>"), "sets IsImplicitlyDefined")
@@ -219,16 +280,28 @@ class AProjectFile(unittest.TestCase):
     def test_a_property_holding_an_item_reference_fails(self) -> None:
         for value in ("@(Pinned)", "%(Identity)", "a;@(Pinned->'%(Version)')"):
             with self.subTest(value=value):
-                refused(self, project(f"<PropertyGroup><Pinned>{value}</Pinned></PropertyGroup>"),
-                        "holds an item reference")
+                refused(
+                    self,
+                    project(f"<PropertyGroup><Pinned>{value}</Pinned></PropertyGroup>"),
+                    "holds an item reference")
 
     def test_a_value_inside_or_built_from_properties_passes(self) -> None:
         # The built one is the residual the README names.
-        for value in ("..\\shared", "bin", "$(MSBuildThisFileDirectory)artifacts", "$(NoWarn);CA1707",
-                      "https://example.com/x", "net10.0"):
+        for value in (
+            "..\\shared",
+            "bin",
+            "$(MSBuildThisFileDirectory)artifacts",
+            "$(NoWarn);CA1707",
+            "https://example.com/x",
+            "net10.0"
+        ):
             with self.subTest(value=value):
-                self.assertEqual(check("src/X/X.csproj", project(
-                    f"<PropertyGroup><OutputPath>{value}</OutputPath></PropertyGroup>")), [])
+                self.assertEqual(
+                    check(
+                        "src/X/X.csproj",
+                        project(
+                            f"<PropertyGroup><OutputPath>{value}</OutputPath></PropertyGroup>")),
+                    [])
 
     def test_a_package_reference_copying_another_items_metadata_fails(self) -> None:
         # R4 of round 5: the transform carries Version across unread.
@@ -236,18 +309,26 @@ class AProjectFile(unittest.TestCase):
         # one holding a transform is refused in the property and the item.
         for attr, value in (("Include", "@(Pinned)"), ("Update", "%(Identity)"), ("Include", "$(Pinned)")):
             with self.subTest(attr=attr):
-                refused(self, project(f'<ItemGroup><PackageReference {attr}="{value}" /></ItemGroup>'),
-                        "copies another item's metadata")
+                refused(
+                    self,
+                    project(f'<ItemGroup><PackageReference {attr}="{value}" /></ItemGroup>'),
+                    "copies another item's metadata")
 
     def test_a_property_set_inside_a_choose_is_read(self) -> None:
-        refused(self, project("<Choose><When Condition=\"true\"><PropertyGroup>"
-                              "<RestoreSources>https://x</RestoreSources></PropertyGroup></When></Choose>"),
-                "<RestoreSources>")
+        refused(
+            self,
+            project("<Choose><When Condition=\"true\"><PropertyGroup>"
+                    "<RestoreSources>https://x</RestoreSources></PropertyGroup></When></Choose>"),
+            "<RestoreSources>")
 
     def test_an_ordinary_property_beside_them_passes(self) -> None:
         # The prefixes stop at their own names.
-        self.assertEqual(check("src/X/X.csproj", project(
-            "<PropertyGroup><RootNamespace>X</RootNamespace><Nullable>enable</Nullable></PropertyGroup>")), [])
+        self.assertEqual(
+            check(
+                "src/X/X.csproj",
+                project(
+                    "<PropertyGroup><RootNamespace>X</RootNamespace><Nullable>enable</Nullable></PropertyGroup>")),
+            [])
 
     def test_an_import_fails(self) -> None:
         refused(self, project('<Import Project="..\\elsewhere.props" />'), "<Import>")
@@ -257,8 +338,12 @@ class AProjectFile(unittest.TestCase):
 
     def test_a_versioned_or_foreign_project_sdk_fails(self) -> None:
         # R4 of #550: Functions shares the prefix and is a NuGet package.
-        for sdk in ("Microsoft.NET.Sdk/10.0.100", "Some.Sdk", "Microsoft.NET.Sdk;Some.Sdk/1.0",
-                    "Microsoft.NET.Sdk.Functions"):
+        for sdk in (
+            "Microsoft.NET.Sdk/10.0.100",
+            "Some.Sdk",
+            "Microsoft.NET.Sdk;Some.Sdk/1.0",
+            "Microsoft.NET.Sdk.Functions"
+        ):
             with self.subTest(sdk=sdk):
                 self.assertTrue(check("src/X/X.csproj", project("", sdk=sdk)))
 
@@ -281,13 +366,13 @@ class ThePinFile(unittest.TestCase):
     def test_overrides_left_on_fail(self) -> None:
         for value in ("true", ""):
             with self.subTest(value=value):
-                text = PIN.replace("<CentralPackageVersionOverrideEnabled>false",
-                                   f"<CentralPackageVersionOverrideEnabled>{value}")
+                text = PIN.replace(
+                    "<CentralPackageVersionOverrideEnabled>false",
+                    f"<CentralPackageVersionOverrideEnabled>{value}")
                 self.assertEqual(len(pin_problems(text)), 1)
 
     def test_overrides_never_mentioned_fail(self) -> None:
-        text = re.sub(r"\s*<CentralPackageVersionOverrideEnabled>.*?</CentralPackageVersionOverrideEnabled>",
-                      "", PIN)
+        text = re.sub(r"\s*<CentralPackageVersionOverrideEnabled>.*?</CentralPackageVersionOverrideEnabled>", "", PIN)
         self.assertEqual(len(pin_problems(text)), 1)
 
     def test_central_management_off_fails(self) -> None:
@@ -296,29 +381,44 @@ class ThePinFile(unittest.TestCase):
 
     def test_a_setting_under_a_condition_or_set_twice_fails(self) -> None:
         # The value read here would be one MSBuild may never evaluate.
-        conditional = PIN.replace("<CentralPackageVersionOverrideEnabled>",
-                                  "<CentralPackageVersionOverrideEnabled Condition=\"'$(X)'==''\">")
+        conditional = PIN.replace(
+            "<CentralPackageVersionOverrideEnabled>",
+            "<CentralPackageVersionOverrideEnabled Condition=\"'$(X)'==''\">")
         group = PIN.replace("<PropertyGroup>", "<PropertyGroup Condition=\"'$(X)'==''\">")
-        twice = PIN.replace("</PropertyGroup>",
-                            "<CentralPackageVersionOverrideEnabled>true</CentralPackageVersionOverrideEnabled>"
-                            "</PropertyGroup>")
+        twice = PIN.replace(
+            "</PropertyGroup>",
+            "<CentralPackageVersionOverrideEnabled>true</CentralPackageVersionOverrideEnabled>"
+            "</PropertyGroup>")
         # R3 of #550: a definition inside a <Choose> or a target is not the
         # value MSBuild evaluates either.
         override = "<CentralPackageVersionOverrideEnabled>false</CentralPackageVersionOverrideEnabled>"
         moved = PIN.replace(override, "")
-        chosen = moved.replace("<ItemGroup>", f"<Choose><When Condition=\"'$(X)'==''\"><PropertyGroup>"
-                                              f"{override}</PropertyGroup></When></Choose><ItemGroup>", 1)
-        targeted = moved.replace("<ItemGroup>", f"<Target Name=\"T\"><PropertyGroup>{override}"
-                                                f"</PropertyGroup></Target><ItemGroup>", 1)
-        for name, text in (("condition", conditional), ("group", group), ("twice", twice),
-                           ("choose", chosen), ("target", targeted)):
+        chosen = moved.replace(
+            "<ItemGroup>",
+            f"<Choose><When Condition=\"'$(X)'==''\"><PropertyGroup>"
+            f"{override}</PropertyGroup></When></Choose><ItemGroup>",
+            1)
+        targeted = moved.replace(
+            "<ItemGroup>",
+            f"<Target Name=\"T\"><PropertyGroup>{override}"
+            f"</PropertyGroup></Target><ItemGroup>",
+            1)
+        for name, text in (
+            ("condition", conditional),
+            ("group", group),
+            ("twice", twice),
+            ("choose", chosen),
+            ("target", targeted)
+        ):
             with self.subTest(name):
                 self.assertTrue(pin_problems(text))
 
     def test_its_feed_and_import_are_refused_as_anywhere_else(self) -> None:
-        for extra in ("<PropertyGroup><RestoreSources>https://x</RestoreSources></PropertyGroup>",
-                      '<Import Project="other.props" />',
-                      '<ItemGroup><PackageDownload Include="A" Version="[1.0.0]" /></ItemGroup>'):
+        for extra in (
+            "<PropertyGroup><RestoreSources>https://x</RestoreSources></PropertyGroup>",
+            '<Import Project="other.props" />',
+            '<ItemGroup><PackageDownload Include="A" Version="[1.0.0]" /></ItemGroup>'
+        ):
             with self.subTest(extra=extra):
                 self.assertEqual(len(pin_problems(PIN.replace("</Project>", extra + "</Project>"))), 1)
 
@@ -336,13 +436,20 @@ class OtherRestoreInputs(unittest.TestCase):
         for data in ("", "\n", "# Stops the walk upward.\n", b"# bytes\r\n\r\n", "#\t-p:X=1\n"):
             with self.subTest(data=data):
                 self.assertEqual(check_other("Directory.Build.rsp", data), [])
-        for path, data in (("Directory.Build.rsp", "# comment\n-p:RestoreSources=https://x\n"),
-                           ("Directory.Build.rsp", "-logger:X,C:/x.dll"),
-                           ("Directory.Build.rsp", "\x1f# -p:X=1"), ("Directory.Build.rsp", "# a\u2028-p:X=1"),
-                           ("Directory.Build.rsp", "# a\x0b-p:X=1"),
-                           ("Directory.Build.rsp", "# a\r-p:X=1"), ("Directory.Build.rsp", "  # indented"),
-                           ("Directory.Build.rsp", b"\xef\xbb\xbf# bom"), ("Directory.Build.rsp", b"# \xff"),
-                           ("directory.build.rsp", ""), ("src/Directory.Build.rsp", ""), ("MSBuild.rsp", "")):
+        for path, data in (
+            ("Directory.Build.rsp", "# comment\n-p:RestoreSources=https://x\n"),
+            ("Directory.Build.rsp", "-logger:X,C:/x.dll"),
+            ("Directory.Build.rsp", "\x1f# -p:X=1"),
+            ("Directory.Build.rsp", "# a\u2028-p:X=1"),
+            ("Directory.Build.rsp", "# a\x0b-p:X=1"),
+            ("Directory.Build.rsp", "# a\r-p:X=1"),
+            ("Directory.Build.rsp", "  # indented"),
+            ("Directory.Build.rsp", b"\xef\xbb\xbf# bom"),
+            ("Directory.Build.rsp", b"# \xff"),
+            ("directory.build.rsp", ""),
+            ("src/Directory.Build.rsp", ""),
+            ("MSBuild.rsp", "")
+        ):
             with self.subTest(path=path, data=data):
                 self.assertTrue(check_other(path, data))
 
@@ -356,8 +463,10 @@ class OtherRestoreInputs(unittest.TestCase):
         # Each entry must be a tracked file, matched as Windows matches it.
         self.assertEqual(check_other("BlueprintAdmin.slnx", good, frozenset({"src/a/a.csproj"})), [])
         self.assertTrue(check_other("BlueprintAdmin.slnx", good, frozenset({"src/b/b.csproj"})))
-        self.assertTrue(check_other("BlueprintAdmin.slnx", good.replace("src/A", "../out"),
-                                    frozenset({"src/a/a.csproj"})))
+        self.assertTrue(check_other(
+            "BlueprintAdmin.slnx",
+            good.replace("src/A", "../out"),
+            frozenset({"src/a/a.csproj"})))
 
     def test_a_pin_file_below_the_root_fails(self) -> None:
         # R2 of round 5: NuGet takes the nearest one above a project.
@@ -383,8 +492,12 @@ class OtherRestoreInputs(unittest.TestCase):
     def test_a_nuget_lock_file_anywhere_fails(self) -> None:
         # The plain name and the per-project one, as the README's restore
         # inputs list them.
-        for path in ("packages.lock.json", "src/Admin.Host/packages.lock.json",
-                     "tests/X/Packages.Lock.JSON", "src/Admin.Host/packages.Admin.Host.lock.json"):
+        for path in (
+            "packages.lock.json",
+            "src/Admin.Host/packages.lock.json",
+            "tests/X/Packages.Lock.JSON",
+            "src/Admin.Host/packages.Admin.Host.lock.json"
+        ):
             with self.subTest(path=path):
                 self.assertTrue(check_other(path, '{"version": 1, "dependencies": {}}'))
         # npm's lock file is no restore input of NuGet's.
@@ -429,18 +542,17 @@ class TheTree(unittest.TestCase):
             # R2 of #550: a plain .proj; R1: a project by any other name,
             # which a ProjectReference or an import path reaches.
             Path("dirs.proj").write_text("<Project />", encoding="utf-8")
-            Path("src/lib.xml").write_text('<?xml version="1.0"?>\n<!-- a -->\n<Project>\n</Project>',
-                                           encoding="utf-8")
+            Path("src/lib.xml").write_text('<?xml version="1.0"?>\n<!-- a -->\n<Project>\n</Project>', encoding="utf-8")
             # Round 3: the root is found by parsing, so a processing
             # instruction holding `>`, a prefix, or UTF-16 with no byte-order
             # mark does not hide it; an HTML page is no import.
             Path("src/pi.xml").write_text('<?xml version="1.0"?><?other a>b?>\n<Project />', encoding="utf-8")
             Path("src/prefixed.xml").write_text(
-                '<m:Project xmlns:m="http://schemas.microsoft.com/developer/msbuild/2003" />', encoding="utf-8")
+                '<m:Project xmlns:m="http://schemas.microsoft.com/developer/msbuild/2003" />',
+                encoding="utf-8")
             Path("src/narrow.xml").write_bytes('<?xml version="1.0" encoding="UTF-16"?><Project />'
                                                .encode("utf-16-le"))
-            Path("src/page.html").write_text("<!doctype html>\n<html><body><br></body></html>",
-                                             encoding="utf-8")
+            Path("src/page.html").write_text("<!doctype html>\n<html><body><br></body></html>", encoding="utf-8")
             Path("src/other.xml").write_text("<configuration />", encoding="utf-8")
             Path("src/wide.csproj").write_bytes(PLAIN.encode("utf-16"))
             Path("src/logo.png").write_bytes(b"\x89PNG\r\n\x1a\n\xff\xfe\x00")
@@ -448,12 +560,22 @@ class TheTree(unittest.TestCase):
             Path("src/package-lock.json").write_text("{}", encoding="utf-8")
             run("git", "add", ".")
             Path("src/Untracked.csproj").write_text(project('<Import Project="x" />'), encoding="utf-8")
-            self.assertEqual(collect(), ["Admin.Assistant/Admin.Assistant.csproj", "Directory.Build.rsp",
-                                         PIN_FILE, "dirs.proj",
-                                         "global.json", "src/A.csproj",
-                                         "src/A.csproj.user", "src/B.targets", "src/lib.xml",
-                                         "src/narrow.xml", "src/pi.xml", "src/prefixed.xml",
-                                         "src/wide.csproj"])
+            self.assertEqual(
+                collect(),
+                [
+                    "Admin.Assistant/Admin.Assistant.csproj",
+                    "Directory.Build.rsp",
+                    PIN_FILE,
+                    "dirs.proj",
+                    "global.json",
+                    "src/A.csproj",
+                    "src/A.csproj.user",
+                    "src/B.targets",
+                    "src/lib.xml",
+                    "src/narrow.xml",
+                    "src/pi.xml",
+                    "src/prefixed.xml",
+                    "src/wide.csproj"])
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(main([]), 0)
 
@@ -467,7 +589,8 @@ class TheTree(unittest.TestCase):
             Path("Directory.Build.rsp").write_text("-p:RestoreSources=https://x", encoding="utf-8")
             Path("after.anything").write_text(
                 '<Project><PropertyGroup><CentralPackageVersionOverrideEnabled>true'
-                '</CentralPackageVersionOverrideEnabled></PropertyGroup></Project>', encoding="utf-8")
+                '</CentralPackageVersionOverrideEnabled></PropertyGroup></Project>',
+                encoding="utf-8")
             Path("B.csproj").write_bytes(b"\xff\x00\xfe")
             # Read as an import and refused: UTF-32, which expat cannot
             # decode, and a DOCTYPE'd root the gate cannot name unexpanded.
@@ -478,8 +601,9 @@ class TheTree(unittest.TestCase):
             Path("unicode.xml").write_bytes('<?xml version="1.0" encoding="unicode"?><Project />'
                                             .encode("utf-16"))
             # A reference to a file outside the repository, or untracked.
-            Path("C.csproj").write_text(project(
-                '<ItemGroup><ProjectReference Include="..\\outside\\x.csproj" /></ItemGroup>'),
+            Path("C.csproj").write_text(
+                project(
+                    '<ItemGroup><ProjectReference Include="..\\outside\\x.csproj" /></ItemGroup>'),
                 encoding="utf-8")
             # A NuGet lock file, which chooses transitive versions.
             Path("src").mkdir()
@@ -488,9 +612,18 @@ class TheTree(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 self.assertEqual(main([]), 1)
-            for path in ("A.csproj.user", "Directory.Build.rsp", "after.anything", "B.csproj",
-                         "wide32.xml", "dtd.xml", "jis.xml", "unicode.xml", "C.csproj",
-                         "src/packages.lock.json"):
+            for path in (
+                "A.csproj.user",
+                "Directory.Build.rsp",
+                "after.anything",
+                "B.csproj",
+                "wide32.xml",
+                "dtd.xml",
+                "jis.xml",
+                "unicode.xml",
+                "C.csproj",
+                "src/packages.lock.json"
+            ):
                 with self.subTest(path=path):
                     self.assertIn(f"::error::{path}", out.getvalue())
 
@@ -552,8 +685,9 @@ class TheStepSlice(unittest.TestCase):
              "      - run: dotnet build\n")
 
     def test_a_key_after_a_comment_inside_the_step_is_read(self) -> None:
-        self.assertEqual("      - run: python3 gate.py\n        continue-on-error: true\n",
-                         step(self.BLOCK, "- run: python3 gate.py"))
+        self.assertEqual(
+            "      - run: python3 gate.py\n        continue-on-error: true\n",
+            step(self.BLOCK, "- run: python3 gate.py"))
 
     def test_the_step_ends_at_the_next_step_and_at_a_shallower_line(self) -> None:
         self.assertNotIn("dotnet build", step(self.BLOCK, "gate.py"))
@@ -574,8 +708,9 @@ class TheCiWiring(unittest.TestCase):
         block = job("host")
         self.gate_before_build(block, "python3 .github/pin-gate/pin_gate.py")
         # The step whole, so a condition that never holds or a failure let through is a finding.
-        self.assertEqual("      - if: runner.os == 'Linux'\n        run: python3 .github/pin-gate/pin_gate.py\n",
-                         step(block, "run: python3 .github/pin-gate/pin_gate.py"))
+        self.assertEqual(
+            "      - if: runner.os == 'Linux'\n        run: python3 .github/pin-gate/pin_gate.py\n",
+            step(block, "run: python3 .github/pin-gate/pin_gate.py"))
         self.assertNotIn("continue-on-error", block)
 
     def test_the_commits_job_runs_the_gate_on_each_commit_before_building_it(self) -> None:
@@ -630,22 +765,35 @@ class TheCiWiring(unittest.TestCase):
             repo = Path(scratch) / "repo"
             repo.mkdir()
             (Path(scratch) / "gitconfig").write_bytes(b"")
-            env = os.environ | {"GIT_CONFIG_GLOBAL": str(Path(scratch) / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
-                                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-                                "GIT_COMMITTER_EMAIL": "t@t"}
+            env = os.environ | {
+                "GIT_CONFIG_GLOBAL": str(Path(scratch) / "gitconfig"),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@t",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@t"}
 
             def git(*args: str) -> str:
-                return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, encoding="utf-8",
-                                      check=True).stdout.strip()
+                return subprocess.run(
+                    ["git", *args],
+                    cwd=repo,
+                    env=env,
+                    capture_output=True,
+                    encoding="utf-8",
+                    check=True).stdout.strip()
 
             git("init", "--quiet", "--initial-branch=main")
             for name in ("one", "two", "three"):
                 git("commit", "--quiet", "--allow-empty", "-m", name)
             shas = git("rev-list", "--reverse", "HEAD").splitlines()
             (Path(scratch) / "step.sh").write_bytes(body.encode())
-            done = subprocess.run([bash, str(Path(scratch) / "step.sh")], cwd=repo, capture_output=True,
-                                  encoding="utf-8", check=False,
-                                  env=env | {"BASE_SHA": before or shas[0], "HEAD_SHA": shas[-1], "FORCED": forced})
+            done = subprocess.run(
+                [bash, str(Path(scratch) / "step.sh")],
+                cwd=repo,
+                capture_output=True,
+                encoding="utf-8",
+                check=False,
+                env=env | {"BASE_SHA": before or shas[0], "HEAD_SHA": shas[-1], "FORCED": forced})
         return done, shas
 
     def test_a_forced_push_whose_before_is_gone_reads_from_the_heads_parent(self) -> None:
@@ -710,20 +858,31 @@ class TheWorkflowLintReach(unittest.TestCase):
         bash = find_bash()
         self.assertIsNotNone(bash, "bash is required: the step under test is bash")
         whole = step(job("workflow-lint-reach"), "id: reach")
-        self.assertIn("        env:\n          EVENT: ${{ github.event_name }}\n"
-                      "          BEFORE: ${{ github.event.before }}\n", whole)
+        self.assertIn(
+            "        env:\n          EVENT: ${{ github.event_name }}\n"
+            "          BEFORE: ${{ github.event.before }}\n",
+            whole)
         body = textwrap.dedent(whole.split("        run: |\n", 1)[1])
         with tempfile.TemporaryDirectory() as scratch:
             repo = Path(scratch) / "repo"
             repo.mkdir()
             (Path(scratch) / "gitconfig").write_bytes(b"")
-            env = os.environ | {"GIT_CONFIG_GLOBAL": str(Path(scratch) / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
-                                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-                                "GIT_COMMITTER_EMAIL": "t@t"}
+            env = os.environ | {
+                "GIT_CONFIG_GLOBAL": str(Path(scratch) / "gitconfig"),
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@t",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@t"}
 
             def git(*args: str) -> str:
-                return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, encoding="utf-8",
-                                      check=True).stdout.strip()
+                return subprocess.run(
+                    ["git", *args],
+                    cwd=repo,
+                    env=env,
+                    capture_output=True,
+                    encoding="utf-8",
+                    check=True).stdout.strip()
 
             git("init", "--quiet", "--initial-branch=main")
             for path in [*changes, ".github/workflows/ci.yml"]:
@@ -746,24 +905,33 @@ class TheWorkflowLintReach(unittest.TestCase):
                 git("merge", "--quiet", "--no-ff", "-m", "merge", "change")
             (Path(scratch) / "step.sh").write_bytes(body.encode())
             output = Path(scratch) / "output"
-            done = subprocess.run([bash, str(Path(scratch) / "step.sh")], cwd=repo, capture_output=True,
-                                  encoding="utf-8", check=False,
-                                  env=env | {"EVENT": event, "BEFORE": base if before is None else before,
-                                             "GITHUB_OUTPUT": str(output)})
+            done = subprocess.run(
+                [bash, str(Path(scratch) / "step.sh")],
+                cwd=repo,
+                capture_output=True,
+                encoding="utf-8",
+                check=False,
+                env=env | {"EVENT": event, "BEFORE": base if before is None else before, "GITHUB_OUTPUT": str(output)})
             self.assertEqual(0, done.returncode, done.stdout + done.stderr)
             lines = output.read_text(encoding="utf-8").splitlines()
         self.assertEqual(1, len(lines), lines)
         return lines[0]
 
     def test_a_pull_request_reaching_a_workflow_an_action_the_config_or_the_fixture_lints(self) -> None:
-        for path in (".github/workflows/ci.yml", ".github/workflows/new.yml", ".github/actions/setup/action.yml",
-                     ".github/actionlint.yaml", ".github/workflow-lint/broken-reference.yml"):
+        for path in (
+            ".github/workflows/ci.yml",
+            ".github/workflows/new.yml",
+            ".github/actions/setup/action.yml",
+            ".github/actionlint.yaml",
+            ".github/workflow-lint/broken-reference.yml"
+        ):
             with self.subTest(path=path):
                 self.assertEqual("lint=true", self.decide("pull_request", **{path: "add"}))
 
     def test_a_pull_request_reaching_none_of_them_skips(self) -> None:
-        self.assertEqual("lint=false", self.decide("pull_request", **{"src/Admin.Host/Program.cs": "add",
-                                                                      ".github/pin-gate/pin_gate.py": "add"}))
+        self.assertEqual(
+            "lint=false",
+            self.decide("pull_request", **{"src/Admin.Host/Program.cs": "add", ".github/pin-gate/pin_gate.py": "add"}))
 
     def test_a_workflow_moved_out_lints_by_the_side_it_left(self) -> None:
         self.assertEqual("lint=true", self.decide("pull_request", **{".github/workflows/old.yml": "move:docs/old.yml"}))
@@ -798,17 +966,20 @@ class TheEnforcingWorkflow(unittest.TestCase):
     def test_every_job_holds_a_pull_requests_run_alone(self) -> None:
         self.assertIn("    if: github.event.workflow_run.event == 'pull_request'\n", job("pin-gate", "pin-gate.yml"))
         # No status is written for a fork's head, a commit a branch here may also hold.
-        self.assertIn("    if: >-\n      github.event.workflow_run.event == 'pull_request' &&\n"
-                      "      github.event.workflow_run.head_repository.full_name == github.repository\n",
-                      job("pending", "pin-gate.yml"))
+        self.assertIn(
+            "    if: >-\n      github.event.workflow_run.event == 'pull_request' &&\n"
+            "      github.event.workflow_run.head_repository.full_name == github.repository\n",
+            job("pending", "pin-gate.yml"))
         # The verdict waits on `pending`, so it is skipped wherever `pending` was.
-        self.assertIn("    needs: [pending, pin-gate]\n    if: always() && needs.pending.result == 'success'\n",
-                      job("report", "pin-gate.yml"))
+        self.assertIn(
+            "    needs: [pending, pin-gate]\n    if: always() && needs.pending.result == 'success'\n",
+            job("report", "pin-gate.yml"))
 
     def test_its_token_writes_statuses_alone_and_only_where_nothing_of_the_head_runs(self) -> None:
         self.assertIn("\npermissions: {}\n", self.TEXT)
-        self.assertIn("    permissions:\n      contents: read\n      packages: read\n    steps:",
-                      job("pin-gate", "pin-gate.yml"))
+        self.assertIn(
+            "    permissions:\n      contents: read\n      packages: read\n    steps:",
+            job("pin-gate", "pin-gate.yml"))
         self.assertEqual(["statuses", "statuses"], re.findall(r"(\w+):\s*write\b", self.TEXT))
         for name in ("pending", "report"):
             block = job(name, "pin-gate.yml")
@@ -867,19 +1038,27 @@ sleep() { echo "$1" >> slept; }
             (where / "step.sh").write_bytes((self.STUBS + textwrap.dedent(body)).encode())
             for n, read in enumerate(reads, 1):
                 # The report job is listed beside the legs, and has no conclusion while it runs.
-                rows = [("pending", "success"), *((f"judge ({leg})", end) for leg, end in read.items()),
-                        ("report", "none")]
+                rows = [
+                    ("pending", "success"),
+                    *((f"judge ({leg})", end) for leg, end in read.items()),
+                    ("report", "none")]
                 (where / f"answer-{n}").write_bytes("".join(f"{name}\t{end}\n" for name, end in rows).encode())
             env = os.environ | {"REPO": "o/r", "HEAD_SHA": "0" * 40, "RUN_ID": "1", "RUN_ATTEMPT": "1", "RUN_URL": "u"}
-            done = subprocess.run([bash, "step.sh"], cwd=where, env=env, capture_output=True, encoding="utf-8",
-                                  check=False)
+            done = subprocess.run(
+                [bash, "step.sh"],
+                cwd=where,
+                env=env,
+                capture_output=True,
+                encoding="utf-8",
+                check=False)
             self.assertEqual(0, done.returncode, done.stderr)
             lines = (where / "posted").read_text(encoding="utf-8").splitlines()
             slept = where / "slept"
             sleeps = [int(line) for line in slept.read_text(encoding="utf-8").split()] if slept.exists() else []
         posts = [lines[at:at + 3] for at in range(0, len(lines), 3)]
-        self.assertEqual(["context=pin-gate (ubuntu-latest)", "context=pin-gate (windows-latest)"],
-                         [context for _, context, _ in posts])
+        self.assertEqual(
+            ["context=pin-gate (ubuntu-latest)", "context=pin-gate (windows-latest)"],
+            [context for _, context, _ in posts])
         return {context.removeprefix("context="): [state, text] for state, context, text in posts}, sleeps
 
     def test_a_leg_whose_conclusion_is_not_recorded_yet_is_read_again(self) -> None:
@@ -891,9 +1070,11 @@ sleep() { echo "$1" >> slept; }
 
     def test_a_leg_whose_conclusion_never_comes_is_an_error_inside_the_jobs_timeout(self) -> None:
         posted, sleeps = self.verdicts({"ubuntu-latest": "success", "windows-latest": "none"})
-        self.assertEqual({"pin-gate (ubuntu-latest)": self.PASSED,
-                          "pin-gate (windows-latest)": ["state=error", "description=the leg did not finish: none"]},
-                         posted)
+        self.assertEqual(
+            {
+                "pin-gate (ubuntu-latest)": self.PASSED,
+                "pin-gate (windows-latest)": ["state=error", "description=the leg did not finish: none"]},
+            posted)
         timeout = re.search(r"^    timeout-minutes: (\d+)$", job("report", "pin-gate.yml"), re.MULTILINE)
         self.assertIsNotNone(timeout)
         self.assertGreater(sum(sleeps), 0)
@@ -902,15 +1083,19 @@ sleep() { echo "$1" >> slept; }
     def test_a_recorded_conclusion_is_posted_at_the_first_read(self) -> None:
         posted, sleeps = self.verdicts({"ubuntu-latest": "failure", "windows-latest": "cancelled"})
         self.assertEqual(
-            {"pin-gate (ubuntu-latest)": ["state=failure",
-                                          "description=a judge refused the head, or its build failed"],
-             "pin-gate (windows-latest)": ["state=error", "description=the leg did not finish: cancelled"]}, posted)
+            {
+                "pin-gate (ubuntu-latest)": [
+                    "state=failure",
+                    "description=a judge refused the head, or its build failed"],
+                "pin-gate (windows-latest)": ["state=error", "description=the leg did not finish: cancelled"]},
+            posted)
         self.assertEqual([], sleeps)
 
     def test_a_leg_the_run_does_not_list_is_an_error_at_the_first_read(self) -> None:
         posted, sleeps = self.verdicts({"ubuntu-latest": "success"})
-        self.assertEqual(["state=error", "description=the leg did not finish: no such job"],
-                         posted["pin-gate (windows-latest)"])
+        self.assertEqual(
+            ["state=error", "description=the leg did not finish: no such job"],
+            posted["pin-gate (windows-latest)"])
         self.assertEqual([], sleeps)
 
     def test_a_fork_is_refused_before_anything_is_checked_out(self) -> None:
@@ -937,12 +1122,13 @@ sleep() { echo "$1" >> slept; }
 
     def test_the_static_judge_runs_before_the_head_builds_and_each_log_before_the_next(self) -> None:
         judge = 'run: python -I "$RUNNER_TEMP/pin-gate/judge_build.py" '
-        order = ["Take both judges from the base commit",
-                 'run: python -I "$RUNNER_TEMP/pin-gate/pin_gate.py"\n',
-                 "- run: dotnet build -bl:${{ runner.temp }}/debug.binlog",
-                 judge + '"$RUNNER_TEMP/debug.binlog"\n',
-                 "- run: dotnet build --configuration Release -bl:${{ runner.temp }}/release.binlog",
-                 judge + '"$RUNNER_TEMP/release.binlog"\n']
+        order = [
+            "Take both judges from the base commit",
+            'run: python -I "$RUNNER_TEMP/pin-gate/pin_gate.py"\n',
+            "- run: dotnet build -bl:${{ runner.temp }}/debug.binlog",
+            judge + '"$RUNNER_TEMP/debug.binlog"\n',
+            "- run: dotnet build --configuration Release -bl:${{ runner.temp }}/release.binlog",
+            judge + '"$RUNNER_TEMP/release.binlog"\n']
         at = 0
         for text in order:
             self.assertIn(text, self.TEXT[at:], text)

@@ -93,13 +93,30 @@ class TheReport(unittest.TestCase):
         (self.dir / "stub.sh").write_bytes(STUB.encode())
         (self.dir / "issues.json").write_bytes(b"[]")
 
-    def attempt(self, drift: str, behind: str = "", tip: str = TIP, days: int = 0,
-                **env: str) -> subprocess.CompletedProcess:
-        base = {"BASH_ENV": (self.dir / "stub.sh").as_posix(), "STUB": self.dir.as_posix(), "GH_REPO": "o/r",
-                "PIN": PIN, "TIP": tip, "DRIFT": drift, "BEHIND": behind, "RUN_URL": "https://run/9",
-                "NOW": str(int((NOW + datetime.timedelta(days=days)).timestamp()))}
-        return subprocess.run([BASH, (HERE / "report.sh").as_posix()], env=os.environ | base | env,
-                              capture_output=True, encoding="utf-8", check=False)
+    def attempt(
+        self,
+        drift: str,
+        behind: str = "",
+        tip: str = TIP,
+        days: int = 0,
+        **env: str
+    ) -> subprocess.CompletedProcess:
+        base = {
+            "BASH_ENV": (self.dir / "stub.sh").as_posix(),
+            "STUB": self.dir.as_posix(),
+            "GH_REPO": "o/r",
+            "PIN": PIN,
+            "TIP": tip,
+            "DRIFT": drift,
+            "BEHIND": behind,
+            "RUN_URL": "https://run/9",
+            "NOW": str(int((NOW + datetime.timedelta(days=days)).timestamp()))}
+        return subprocess.run(
+            [BASH, (HERE / "report.sh").as_posix()],
+            env=os.environ | base | env,
+            capture_output=True,
+            encoding="utf-8",
+            check=False)
 
     def report(self, *args: str, **kwargs: object) -> None:
         done = self.attempt(*args, **kwargs)

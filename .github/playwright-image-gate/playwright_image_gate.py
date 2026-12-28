@@ -34,8 +34,11 @@ def job_block(workflow: str, name: str) -> str | None:
     if "\njobs:\n" not in workflow:
         return None
     jobs = workflow.split("\njobs:\n", 1)[1]
-    match = re.search(rf"^  {re.escape(name)}:[ \t]*(?:#.*)?\n(.*?)(?=^  [A-Za-z0-9_-]+:[ \t]*(?:#.*)?\n|^\S|\Z)",
-                      jobs, re.MULTILINE | re.DOTALL)
+    match = re.search(
+        rf"^  {re.escape(name)}:[ \t]*(?:#.*)?\n(.*?)(?=^  [A-Za-z0-9_-]+:[ \t]*(?:#.*)?\n|^\S|\Z)",
+        jobs,
+        re.MULTILINE | re.DOTALL
+    )
     return match.group(1) if match else None
 
 

@@ -98,10 +98,21 @@ class Stubbed(unittest.TestCase):
         (self.dir / f"{name}.json").write_text(json.dumps(value), encoding="utf-8")
 
     def bash(self, *args: str, **env: str) -> subprocess.CompletedProcess:
-        base = {"BASH_ENV": (self.dir / "stub.sh").as_posix(), "STUB": self.dir.as_posix(), "TIP": TIP, "NEW": URL,
-                "GH_REPO": "o/r", "OWNER": "o", "HEAD_SHA": TIP, "RUN_URL": "https://run/9"}
-        return subprocess.run([BASH, "-e", *args], env=os.environ | base | env, capture_output=True,
-                              encoding="utf-8", check=False)
+        base = {
+            "BASH_ENV": (self.dir / "stub.sh").as_posix(),
+            "STUB": self.dir.as_posix(),
+            "TIP": TIP,
+            "NEW": URL,
+            "GH_REPO": "o/r",
+            "OWNER": "o",
+            "HEAD_SHA": TIP,
+            "RUN_URL": "https://run/9"}
+        return subprocess.run(
+            [BASH, "-e", *args],
+            env=os.environ | base | env,
+            capture_output=True,
+            encoding="utf-8",
+            check=False)
 
     def calls(self) -> str:
         path = self.dir / "calls"
@@ -153,8 +164,9 @@ class TheFilers(Reported):
     def test_a_green_main_hands_every_open_one_to_the_closer_and_closes_none_itself(self) -> None:
         for workflow in FILERS:
             with self.subTest(workflow=workflow):
-                self.assertEqual({"green": "5 6"},
-                                 self.report(workflow, False, [self.issue(6, "stranger"), self.issue(5)]))
+                self.assertEqual(
+                    {"green": "5 6"},
+                    self.report(workflow, False, [self.issue(6, "stranger"), self.issue(5)]))
                 self.assertEqual({"green": ""}, self.report(workflow, False, []))
                 self.assertNotIn("issue close", self.calls())
 
@@ -219,8 +231,19 @@ class TheWiring(unittest.TestCase):
                 self.assertIn("        if: steps.report.outputs.filed != ''\n", block)
                 self.assertIn('        run: bash .github/main-red/record.sh "$ISSUE"', block)
                 names = set(re.findall(r"^          ([A-Z_]+):", block, re.MULTILINE))
-                self.assertLessEqual({"GH_TOKEN", "GH_REPO", "RUN_ID", "RUN_URL", "HEAD_SHA", "WORKFLOW", "EVENT",
-                                      "ISSUE", "CODE_JOBS", "CODE_TESTS"}, names)
+                self.assertLessEqual(
+                    {
+                        "GH_TOKEN",
+                        "GH_REPO",
+                        "RUN_ID",
+                        "RUN_URL",
+                        "HEAD_SHA",
+                        "WORKFLOW",
+                        "EVENT",
+                        "ISSUE",
+                        "CODE_JOBS",
+                        "CODE_TESTS"},
+                    names)
 
     def test_the_closer_runs_on_a_green_run_alone(self) -> None:
         for workflow in FILERS:
@@ -242,8 +265,9 @@ class TheWiring(unittest.TestCase):
             with self.subTest(workflow=workflow):
                 grants = dict(re.findall(r"^      ([a-z-]+): (read|write)$", job(workflow), re.MULTILINE))
                 self.assertIn(grants.get("actions"), ("read", "write"))
-                self.assertEqual(("read", "write", "read"),
-                                 (grants.get("contents"), grants.get("issues"), grants.get("pull-requests")))
+                self.assertEqual(
+                    ("read", "write", "read"),
+                    (grants.get("contents"), grants.get("issues"), grants.get("pull-requests")))
 
 
 class TheCodeAreas(unittest.TestCase):
@@ -257,8 +281,11 @@ class TheCodeAreas(unittest.TestCase):
 
     def matching(self, pattern: str, names: list[str]) -> list[str]:
         script = 'p=$1; shift; for n; do if [[ $n == $p ]]; then printf "%s\\n" "$n"; fi; done'
-        done = subprocess.run([BASH, "-c", script, "_", pattern, *names], capture_output=True, encoding="utf-8",
-                              check=True)
+        done = subprocess.run(
+            [BASH, "-c", script, "_", pattern, *names],
+            capture_output=True,
+            encoding="utf-8",
+            check=True)
         return done.stdout.splitlines()
 
     def test_both_filers_name_the_same_ones(self) -> None:
@@ -284,8 +311,9 @@ class TheCloser(Stubbed):
 
     def close(self, body: str = BODY, comments: tuple = (), messages: tuple | None = (), head: str = TIP) -> str:
         """The closing comment's last line, its `Cause:`."""
-        self.fixture("issue", {"body": body, "comments": [{"author": {"login": who}, "body": text}
-                                                          for who, text in comments]})
+        self.fixture(
+            "issue",
+            {"body": body, "comments": [{"author": {"login": who}, "body": text} for who, text in comments]})
         if messages is not None:
             self.fixture("compare", {"commits": [{"commit": {"message": m}} for m in messages]})
         done = self.bash((HERE / "close.sh").as_posix(), "5", HEAD_SHA=head)
@@ -294,8 +322,9 @@ class TheCloser(Stubbed):
         return self.calls().rstrip("\n").splitlines()[-1]
 
     def test_the_owner_s_stated_cause_is_repeated(self) -> None:
-        self.assertEqual("Cause: Mailpit moved, at 112c802f",
-                         self.close(comments=(("o", "Seen.\r\nCause: Mailpit moved, at 112c802f\r\nMore."),)))
+        self.assertEqual(
+            "Cause: Mailpit moved, at 112c802f",
+            self.close(comments=(("o", "Seen.\r\nCause: Mailpit moved, at 112c802f\r\nMore."),)))
 
     def test_another_account_s_cause_is_not(self) -> None:
         self.assertNotIn("nonsense", self.close(comments=(("stranger", "Cause: nonsense"),)))
@@ -307,8 +336,9 @@ class TheCloser(Stubbed):
         self.fixture("commit", {"commit": {"message": "feat: x\n\nPR: #4"}})
         for message in (self.revert(RED, 4), self.revert(OTHER, 4), f"Revert\n\nThis reverts commit {RED}."):
             with self.subTest(message=message):
-                self.assertEqual(f"Cause: `smoke`, `web` failed, at {RED}, which was reverted before `main` went green",
-                                 self.close(messages=("fix: other", message)))
+                self.assertEqual(
+                    f"Cause: `smoke`, `web` failed, at {RED}, which was reverted before `main` went green",
+                    self.close(messages=("fix: other", message)))
 
     def test_a_revert_of_anything_else_is_no_cause(self) -> None:
         for red_head in ("feat: x\n\nPR: #4", "chore(deps): no trailer"):

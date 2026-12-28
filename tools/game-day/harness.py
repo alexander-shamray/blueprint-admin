@@ -45,9 +45,15 @@ class Timeout(GameDayError):
     pass
 
 
-def wait_until(predicate: Callable[[], tuple[bool, str]], seconds: float, what: str, *,
-               clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-               every: float = 2.0) -> float:
+def wait_until(
+    predicate: Callable[[], tuple[bool, str]],
+    seconds: float,
+    what: str,
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+    every: float = 2.0
+) -> float:
     """Poll until the predicate holds; returns how long it took. The predicate says what it saw, so a timeout names
     the last state rather than only that the deadline passed."""
     started = clock()
@@ -114,8 +120,13 @@ class Console:
         return next((row for row in self.stack()["reachability"] if row.get("name") == name), None)
 
 
-def run_process(args: list[str], *, cwd: Path | None = None, timeout: float = 300,
-                stdin: str | None = None) -> subprocess.CompletedProcess:
+def run_process(
+    args: list[str],
+    *,
+    cwd: Path | None = None,
+    timeout: float = 300,
+    stdin: str | None = None
+) -> subprocess.CompletedProcess:
     return subprocess.run(args, cwd=cwd, input=stdin, capture_output=True, text=True, timeout=timeout, check=False)
 
 
@@ -161,9 +172,12 @@ class Ports:
 
     def listeners(self, port: int) -> list[int]:
         if self._platform.startswith("win"):
-            done = self._run(["powershell", "-NoProfile", "-Command",
-                              f"(Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue)"
-                              ".OwningProcess"])
+            done = self._run([
+                "powershell",
+                "-NoProfile",
+                "-Command",
+                f"(Get-NetTCPConnection -LocalPort {port} -State Listen -ErrorAction SilentlyContinue)"
+                ".OwningProcess"])
             return sorted({int(word) for word in done.stdout.split() if word.isdigit() and int(word) > 0})
         if self._platform.startswith("linux"):
             # ss, not lsof: on ubuntu-latest ss names the pid of a listener that `lsof -t` misses.
@@ -204,8 +218,15 @@ class Hosts:
         # tree, from a group of its own; killing the CLI alone would leave it serving and the read below never ending.
         group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform.startswith("win")
                  else {"start_new_session": True})
-        with subprocess.Popen([*self.command, *args], cwd=self.cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              text=True, env=os.environ.copy(), **group) as process:
+        with subprocess.Popen(
+            [*self.command, *args],
+            cwd=self.cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            env=os.environ.copy(),
+            **group
+        ) as process:
             try:
                 output, _ = process.communicate(timeout=seconds)
                 return HostRun(process.returncode, output)

@@ -168,8 +168,10 @@ class TouchSetGrammar(unittest.TestCase):
                    for row in (" | Class | D |", "Class | D |", "\t|Touch set| `docs/**` |")]
         for name, text in bodies:
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row sits in a fenced block after a list, block quote "
-                                  "or HTML block$"):
+                InputRefused,
+                "^a Class or Touch set row sits in a fenced block after a list, block quote "
+                "or HTML block$"
+            ):
                 read_rows(text)
 
     def test_a_row_or_fence_after_an_open_html_comment_is_refused(self) -> None:
@@ -188,8 +190,10 @@ class TouchSetGrammar(unittest.TestCase):
             ("opener in a fence after a container", "- note\n\n  ```\n<!--\n```\n" + table),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row, or a fence line, sits after an HTML comment left "
-                                  "open, which GitHub may hide$"):
+                InputRefused,
+                "^a Class or Touch set row, or a fence line, sits after an HTML comment left "
+                "open, which GitHub may hide$"
+            ):
                 read_rows(text)
 
     def test_a_comment_closed_on_its_line_or_unseen_hides_nothing(self) -> None:
@@ -229,7 +233,9 @@ class TouchSetGrammar(unittest.TestCase):
             ("at the end", table + "\r"),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^the body carries a carriage return that is not part of a CRLF line ending$"):
+                InputRefused,
+                "^the body carries a carriage return that is not part of a CRLF line ending$"
+            ):
                 read_rows(text)
         crlf = (table + "\n```\n" + example + "```\n").replace("\n", "\r\n")
         self.assertEqual(read_rows(crlf), (["D"], ["docs/**"]))
@@ -241,38 +247,84 @@ class TouchSetGrammar(unittest.TestCase):
         # only this gate reads: a label spelled by a character reference, a non-ASCII letter or a tag with a quoted
         # `>`, and one before a later pipe than the first unescaped one.
         table = "| Class | D |\n| Touch set | `docs/**` |\n"
-        for row in (" | Class | A |", "   | Touch set | `src/**` |", "Class | A |", "Touch set | `src/**` |",
-                    "|\tClass | A |", "\t| Class | A |", "| Touch set\t| `src/**` |", "| class | A |",
-                    "| CLASS | A |", "| Touch Set | `src/**` |", "| Touch  set | `src/**` |", "> | Class | A |",
-                    ">| Class | A |", "> > | Touch set | `src/**` |", "- | Class | A |", "1. | Class | A |",
-                    "| **Class** | A |", "| `Class` | A |", "| _Touch set_ | `src/**` |",
-                    "| Cl&#97;ss | A |", "| &#67;lass | A |", "| <b>Class</b> | A |", "| Class<!-- x --> | A |",
-                    "| Cl\\ass | A |", "| Сlass | A |", "| Ｃｌａｓｓ | A |", "| Τouch set | `src/**` |",
-                    "| Тоuсh ѕеt | `src/**` |", "| СӀаѕѕ | A |", "| Ϲlαss | A |", "| Touϲһ set | `src/**` |",
-                    "| Clάss | A |", "| ΤΟUCH SЁT | `src/**` |", "| Tσuch set | `src/**` |",
-                    "| Тоцch set | `src/**` |", "| *Тоиch set* | `src/**` |",
-                    "| Touch set | `src/**` |", "| Cla​ss | A |", "> - | Class | A |",
-                    "| Class: | A |", "| [Class](x) | A |", "| CIass | A |", "| C1ass | A |",
-                    "| Cláss | A |", "| Clㅤass | A |", "| Touch-set | `src/**` |",
-                    "| \\| Class | A |", "| Cl\\|ass | A |", "| Class \\\\| A |", "| Cl\\\\|ass | A |",
-                    "| Cl<span title=\">x\">a</span>ss | A |",
-                    # An autolink the page shows as its text, which dropping it as a tag would read as no label.
-                    "| <Class:> | A |", "| <Cl:ass> | A |", "| <Touch:set> | `src/**` |",
-                    # The same beside other markup, which keeping all of it would read as no label either.
-                    "| <Cl:a>s<b></b>s | A |", "| <Cl@a>s<!-- x -->s | A |",
-                    "| <Cl:a>s<span title=\"&quot;\">s | A |",
-                    # A reference that unbalances a tag's quotes beside one that spells a letter, read only by
-                    # dropping the markup raw and decoding after.
-                    "| <Cl:a>&#115;<span title=\"&quot;\">s | A |", "| Cl&#97;<span title=\"&quot;\">ss | A |"):
+        for row in (
+            " | Class | A |",
+            "   | Touch set | `src/**` |",
+            "Class | A |",
+            "Touch set | `src/**` |",
+            "|\tClass | A |",
+            "\t| Class | A |",
+            "| Touch set\t| `src/**` |",
+            "| class | A |",
+            "| CLASS | A |",
+            "| Touch Set | `src/**` |",
+            "| Touch  set | `src/**` |",
+            "> | Class | A |",
+            ">| Class | A |",
+            "> > | Touch set | `src/**` |",
+            "- | Class | A |",
+            "1. | Class | A |",
+            "| **Class** | A |",
+            "| `Class` | A |",
+            "| _Touch set_ | `src/**` |",
+            "| Cl&#97;ss | A |",
+            "| &#67;lass | A |",
+            "| <b>Class</b> | A |",
+            "| Class<!-- x --> | A |",
+            "| Cl\\ass | A |",
+            "| Сlass | A |",
+            "| Ｃｌａｓｓ | A |",
+            "| Τouch set | `src/**` |",
+            "| Тоuсh ѕеt | `src/**` |",
+            "| СӀаѕѕ | A |",
+            "| Ϲlαss | A |",
+            "| Touϲһ set | `src/**` |",
+            "| Clάss | A |",
+            "| ΤΟUCH SЁT | `src/**` |",
+            "| Tσuch set | `src/**` |",
+            "| Тоцch set | `src/**` |",
+            "| *Тоиch set* | `src/**` |",
+            "| Touch set | `src/**` |",
+            "| Cla​ss | A |",
+            "> - | Class | A |",
+            "| Class: | A |",
+            "| [Class](x) | A |",
+            "| CIass | A |",
+            "| C1ass | A |",
+            "| Cláss | A |",
+            "| Clㅤass | A |",
+            "| Touch-set | `src/**` |",
+            "| \\| Class | A |",
+            "| Cl\\|ass | A |",
+            "| Class \\\\| A |",
+            "| Cl\\\\|ass | A |",
+            "| Cl<span title=\">x\">a</span>ss | A |",
+            # An autolink the page shows as its text, which dropping it as a tag would read as no label.
+            "| <Class:> | A |",
+            "| <Cl:ass> | A |",
+            "| <Touch:set> | `src/**` |",
+            # The same beside other markup, which keeping all of it would read as no label either.
+            "| <Cl:a>s<b></b>s | A |",
+            "| <Cl@a>s<!-- x -->s | A |",
+            "| <Cl:a>s<span title=\"&quot;\">s | A |",
+            # A reference that unbalances a tag's quotes beside one that spells a letter, read only by
+            # dropping the markup raw and decoding after.
+            "| <Cl:a>&#115;<span title=\"&quot;\">s | A |",
+            "| Cl&#97;<span title=\"&quot;\">ss | A |"
+        ):
             for text in (table + row + "\n", row + "\n\n" + table):
                 with self.subTest(row=row, first=text.startswith(row)), self.assertRaisesRegex(
-                        InputRefused, "^a Class or Touch set row is indented, quoted, listed, marked up, in another "
-                                      "case or in look-alike letters, has no leading pipe or has a tab beside its "
-                                      "label, which GitHub may still show as the table$"):
+                    InputRefused,
+                    "^a Class or Touch set row is indented, quoted, listed, marked up, in another "
+                    "case or in look-alike letters, has no leading pipe or has a tab beside its "
+                    "label, which GitHub may still show as the table$"
+                ):
                     read_rows(text)
         # The same spellings inside a fence no container precedes are an example, and are still skipped.
-        self.assertEqual(read_rows("```\n | Class | A |\nClass | A |\n| class | A |\n> | Class | A |\n```\n"
-                                   + table), (["D"], ["docs/**"]))
+        self.assertEqual(
+            read_rows("```\n | Class | A |\nClass | A |\n| class | A |\n> | Class | A |\n```\n"
+                      + table),
+            (["D"], ["docs/**"]))
 
     def test_a_cell_in_another_script_of_a_label_s_length_is_no_row(self) -> None:
         # A Cyrillic or Greek letter listed as drawing as one label letter, or as none, is read so, so a word in
@@ -280,19 +332,36 @@ class TouchSetGrammar(unittest.TestCase):
         # those scripts or another, still counts as a look-alike, failing closed.
         table = "| Class | D |\n| Touch set | `docs/**` |\n"
         # Сбаѕѕ differs from the label only by б, so it passes only while `_DRAWS_AS_NONE` names б.
-        for row in ("| Файлы | x |", "| Описание | x |", "| Слово | x |", "| Κλάση | x |", "| Ετικέτες | x |",
-                    "| Сбаѕѕ | x |"):
+        for row in (
+            "| Файлы | x |",
+            "| Описание | x |",
+            "| Слово | x |",
+            "| Κλάση | x |",
+            "| Ετικέτες | x |",
+            "| Сбаѕѕ | x |"
+        ):
             with self.subTest(row=row):
                 self.assertEqual(read_rows(table + row + "\n"), (["D"], ["docs/**"]))
         # A mark lengthens no label: neither an iota subscript, which case folding makes a second letter, nor a
         # standalone ypogegrammeni. п and г draw as ū and ī in the Serbian italic forms.
-        for row in ("| Ꮯlass | A |", "| Ццццц | x |", "| σσσσσ | x |", "| Toμch set | x |", "| Cλass | A |",
-                    "| Clᾳss | A |", "| Toucῃ set | x |", "| Clasͅs | A |", "| Toпch set | x |",
-                    "| Clгss | A |"):
+        for row in (
+            "| Ꮯlass | A |",
+            "| Ццццц | x |",
+            "| σσσσσ | x |",
+            "| Toμch set | x |",
+            "| Cλass | A |",
+            "| Clᾳss | A |",
+            "| Toucῃ set | x |",
+            "| Clasͅs | A |",
+            "| Toпch set | x |",
+            "| Clгss | A |"
+        ):
             with self.subTest(row=row), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row is indented, quoted, listed, marked up, in another case "
-                                  "or in look-alike letters, has no leading pipe or has a tab beside its label, "
-                                  "which GitHub may still show as the table$"):
+                InputRefused,
+                "^a Class or Touch set row is indented, quoted, listed, marked up, in another case "
+                "or in look-alike letters, has no leading pipe or has a tab beside its label, "
+                "which GitHub may still show as the table$"
+            ):
                 read_rows(table + row + "\n")
 
     def test_a_row_after_a_link_reference_definition_is_refused(self) -> None:
@@ -306,8 +375,10 @@ class TouchSetGrammar(unittest.TestCase):
             ("a label across lines", "[x\ny]: /url \"title\n" + table + "\"\n"),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row sits after a link reference definition, whose title "
-                                  "GitHub may carry past its line$"):
+                InputRefused,
+                "^a Class or Touch set row sits after a link reference definition, whose title "
+                "GitHub may carry past its line$"
+            ):
                 read_rows(text)
         for name, text in (
             ("a definition after the table", table + "\n[x]: /url \"title\n"),
@@ -329,9 +400,11 @@ class TouchSetGrammar(unittest.TestCase):
             ("prose between", "- note\n\n  ~~~\n  code\n~~~\ntext\n\n" + table),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row sits after a fence opened after a list, block quote or "
-                                  "HTML block that holds a line less indented than its opener, where GitHub may end "
-                                  "the fence and open a new one$"):
+                InputRefused,
+                "^a Class or Touch set row sits after a fence opened after a list, block quote or "
+                "HTML block that holds a line less indented than its opener, where GitHub may end "
+                "the fence and open a new one$"
+            ):
                 read_rows(text)
         self.assertEqual(read_rows("- note\n\n  ```\n  code\n\n  ```\n" + table), (["D"], ["docs/**"]))
 
@@ -357,8 +430,10 @@ class TouchSetGrammar(unittest.TestCase):
             ("in a fence GitHub may have ended", "- note\n\n  ```\n<![CDATA[\n```\n" + hidden),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row, or a fence line, sits after an HTML comment left "
-                                  "open, which GitHub may hide$"):
+                InputRefused,
+                "^a Class or Touch set row, or a fence line, sits after an HTML comment left "
+                "open, which GitHub may hide$"
+            ):
                 read_rows(text)
         # A `>` on the opener's line ends what it drops, and `<!` before a non-letter is no declaration.
         for name, text in (
@@ -396,8 +471,9 @@ class TouchSetGrammar(unittest.TestCase):
             ("cdata", "<![CDATA[ x ]]>\n\n" + table),
             ("an indented row after the start", "<div>\n | Class | D |\n"),
             ("a colon only in an attribute", "<div title=\"a:b\">\n\n" + table),
-            ("script in a fence after a list",
-             "- note\n\n  ```\n<script>\n```\n| Class | A |\n| Touch set | `src/**` |\n</script>\n"),
+            (
+                "script in a fence after a list",
+                "- note\n\n  ```\n<script>\n```\n| Class | A |\n| Touch set | `src/**` |\n</script>\n"),
             # Opened mid-line, a quoted attribute value may run past its line and an element past its paragraph.
             ("an unclosed double quote", "note <span title=\"\n| Class | A |\n\">x</span>\n\n" + table),
             ("an unclosed single quote", "note <a title='\n| Class | A |\n'>x</a>\n\n" + table),
@@ -426,7 +502,9 @@ class TouchSetGrammar(unittest.TestCase):
             ("an end tag in a link destination", "x <details>[a](</details>)\n\n" + table),
         ):
             with self.subTest(name=name), self.assertRaisesRegex(
-                    InputRefused, "^a Class or Touch set row sits after an HTML block start, which GitHub may hide$"):
+                InputRefused,
+                "^a Class or Touch set row sits after an HTML block start, which GitHub may hide$"
+            ):
                 read_rows(text)
 
     def test_html_that_starts_no_block_before_the_table_hides_nothing(self) -> None:
@@ -693,8 +771,9 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(problems, [])
 
     def test_a_file_outside_the_class_map_is_caught_and_named(self) -> None:
-        problems = check(payload(["src/Services/Catalog/X.cs", "CLAUDE.md"],
-                                 touch_cell="`src/Services/Catalog/**`, `CLAUDE.md`"), self.map)
+        problems = check(
+            payload(["src/Services/Catalog/X.cs", "CLAUDE.md"], touch_cell="`src/Services/Catalog/**`, `CLAUDE.md`"),
+            self.map)
         self.assertEqual(len(problems), 1)
         self.assertIn("CLAUDE.md", problems[0])
         self.assertIn("class A", problems[0])
@@ -719,15 +798,20 @@ class Verdicts(unittest.TestCase):
         self.assertTrue(any("declared touch set" in p for p in problems))
 
     def test_every_offending_file_is_named_not_just_the_first(self) -> None:
-        problems = check(payload(["docs/a.md", "docs/b.md", "src/Services/Catalog/ok.cs"],
-                                 touch_cell="`src/Services/Catalog/**`, `docs/**`"), self.map)
+        problems = check(
+            payload(
+                ["docs/a.md", "docs/b.md", "src/Services/Catalog/ok.cs"],
+                touch_cell="`src/Services/Catalog/**`, `docs/**`"),
+            self.map)
         self.assertEqual(len(problems), 2)
         self.assertTrue(any("docs/a.md" in p for p in problems))
         self.assertTrue(any("docs/b.md" in p for p in problems))
 
     def test_a_joined_class_is_the_union_of_its_members(self) -> None:
-        files = ["src/BuildingBlocks/Common.Web/Common.Web.csproj", "Directory.Packages.props",
-                 "src/BuildingBlocks/Common.Web/Thing.cs"]
+        files = [
+            "src/BuildingBlocks/Common.Web/Common.Web.csproj",
+            "Directory.Packages.props",
+            "src/BuildingBlocks/Common.Web/Thing.cs"]
         touch = "`src/BuildingBlocks/Common.Web/**`, `Directory.Packages.props`"
         self.assertEqual(check(payload(files, class_cell="B+E", touch_cell=touch), self.map), [])
         # And without E, the pin and the project file B's own set reaches are both E's.
@@ -751,15 +835,19 @@ class Verdicts(unittest.TestCase):
         upper = check(payload(["src/Services/Catalog/Catalog.CSPROJ"]), self.map)
         self.assertEqual(len(upper), 1)
         self.assertIn("does not include E", upper[0])
-        moved = check(payload([{"filename": "src/Services/Catalog/Old.txt",
-                                "previous_filename": "src/Services/Catalog/Catalog.csproj",
-                                "status": "renamed"}]), self.map)
+        moved = check(
+            payload([{
+                "filename": "src/Services/Catalog/Old.txt",
+                "previous_filename": "src/Services/Catalog/Catalog.csproj",
+                "status": "renamed"}]),
+            self.map)
         self.assertEqual(len(moved), 1)
         self.assertIn("Catalog.csproj", moved[0])
 
     def test_class_d_does_not_reach_src(self) -> None:
-        problems = check(payload(["docs/testing.md", "src/Services/Catalog/X.cs"],
-                                 class_cell="D", touch_cell="`docs/**`, `src/**`"), self.map)
+        problems = check(
+            payload(["docs/testing.md", "src/Services/Catalog/X.cs"], class_cell="D", touch_cell="`docs/**`, `src/**`"),
+            self.map)
         self.assertEqual(len(problems), 1)
         self.assertIn("src/Services/Catalog/X.cs", problems[0])
 
@@ -850,8 +938,10 @@ class Verdicts(unittest.TestCase):
     def test_a_rename_counts_once_against_changed_files(self) -> None:
         # GitHub counts a rename as one changed file and the endpoint returns
         # one entry for it, so the comparison is over entries, not paths.
-        data = payload([{"filename": "docs/b.md", "previous_filename": "docs/a.md"}],
-                       class_cell="D", touch_cell="`docs/**`")
+        data = payload(
+            [{"filename": "docs/b.md", "previous_filename": "docs/a.md"}],
+            class_cell="D",
+            touch_cell="`docs/**`")
         data["changedFiles"] = 1
         self.assertEqual(check(data, self.map), [])
 
@@ -865,8 +955,13 @@ class Verdicts(unittest.TestCase):
 class Main(unittest.TestCase):
     """The exit codes, because the workflow reads nothing else."""
 
-    def run_main(self, payload_text: str, map_text: str = MAP, *extra: str,
-                 policy_text: str | None = POLICY_TEXT) -> tuple[int, str, str]:
+    def run_main(
+        self,
+        payload_text: str,
+        map_text: str = MAP,
+        *extra: str,
+        policy_text: str | None = POLICY_TEXT
+    ) -> tuple[int, str, str]:
         import io
         import tempfile
         from contextlib import redirect_stderr, redirect_stdout
@@ -916,8 +1011,9 @@ class Main(unittest.TestCase):
         import json
         for policy_text in (None, "nonsense\n", ""):
             with self.subTest(policy=policy_text):
-                code, _, err = self.run_main(json.dumps(payload(["src/Services/Catalog/X.cs"])),
-                                             policy_text=policy_text)
+                code, _, err = self.run_main(
+                    json.dumps(payload(["src/Services/Catalog/X.cs"])),
+                    policy_text=policy_text)
                 self.assertEqual(code, 2)
                 self.assertIn("policy", err)
 
@@ -969,9 +1065,11 @@ class PolicyGrammar(unittest.TestCase):
                 read_policy(text)
 
     def test_a_policy_missing_a_key_or_a_path_is_refused(self) -> None:
-        for text, phrase in ((self.OWNER, "does not set admit_ade"),
-                             ("admit_ade: false\n", "names no owner_only path"),
-                             ("admit_ade: false\nowner_only:\n", "names no owner_only path")):
+        for text, phrase in (
+            (self.OWNER, "does not set admit_ade"),
+            ("admit_ade: false\n", "names no owner_only path"),
+            ("admit_ade: false\nowner_only:\n", "names no owner_only path")
+        ):
             with self.subTest(text=text), self.assertRaisesRegex(InputRefused, phrase):
                 read_policy(text)
 
@@ -998,16 +1096,18 @@ class OwnerOnly(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             git(Path(directory), "init", "-q")
             self.assertEqual(ignored_paths([".claude/settings.local.json"], Path(directory)), set())
-        problems = check(payload([".claude/settings.local.json"], class_cell="D", touch_cell="`.claude/**`"),
-                         read_map(MAP))
+        problems = check(
+            payload([".claude/settings.local.json"], class_cell="D", touch_cell="`.claude/**`"),
+            read_map(MAP))
         self.assertEqual(len(problems), 1)
         self.assertIn("`.claude/settings.local.json` is the owner's", problems[0])
 
     def test_a_case_folded_spelling_and_either_end_of_a_rename_are_refused(self) -> None:
         class_map = read_map(MAP)
         for entry in (".MCP.json", {"filename": "docs/x.json", "previous_filename": ".mcp.json"}):
-            problems = check(payload([entry], class_cell="D", touch_cell="`.MCP.json`, `.mcp.json`, `docs/**`"),
-                             class_map)
+            problems = check(
+                payload([entry], class_cell="D", touch_cell="`.MCP.json`, `.mcp.json`, `docs/**`"),
+                class_map)
             self.assertEqual(len(problems), 1, entry)
             self.assertIn("owner's", problems[0])
 
@@ -1036,9 +1136,10 @@ class IgnoredPaths(unittest.TestCase):
         (self.root / ".gitignore").write_text("docs/local.json\n.claude/settings.local.json\n", encoding="utf-8")
 
     def test_a_removal_leaves_nothing_and_a_rename_leaves_its_destination(self) -> None:
-        entries = ["docs/a.md",
-                   {"filename": "docs/b.md", "previous_filename": "docs/local.json", "status": "renamed"},
-                   {"filename": "docs/local.json", "previous_filename": None, "status": "removed"}]
+        entries = [
+            "docs/a.md",
+            {"filename": "docs/b.md", "previous_filename": "docs/local.json", "status": "renamed"},
+            {"filename": "docs/local.json", "previous_filename": None, "status": "removed"}]
         self.assertEqual(arriving(entries), ["docs/a.md", "docs/b.md"])
 
     def test_an_ignored_path_is_reported_and_a_plain_one_is_not(self) -> None:
@@ -1095,8 +1196,10 @@ class IgnoredPaths(unittest.TestCase):
 
     def test_main_exits_one_on_a_force_add_and_zero_on_its_removal(self) -> None:
         import json
-        added = payload([{"filename": "docs/local.json", "previous_filename": None, "status": "added"}],
-                        class_cell="D", touch_cell="`docs/**`")
+        added = payload(
+            [{"filename": "docs/local.json", "previous_filename": None, "status": "added"}],
+            class_cell="D",
+            touch_cell="`docs/**`")
         code, _, err = Main().run_main(json.dumps(added), MAP, "--root", str(self.root))
         self.assertEqual(code, 1)
         self.assertIn("docs/local.json", err)
@@ -1113,12 +1216,27 @@ class TheShippedIgnoreRules(unittest.TestCase):
         self.assertEqual(ignored_paths(sorted(wanted), ROOT), wanted)
 
     def test_no_tracked_file_is_ignored(self) -> None:
-        tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True,
-                                 encoding="utf-8", check=True).stdout.splitlines()
+        tracked = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files"],
+            capture_output=True,
+            encoding="utf-8",
+            check=True).stdout.splitlines()
         self.assertGreater(len(tracked), 100, "ls-files found almost nothing")
-        listed = subprocess.run(["git", "-C", str(ROOT), "-c", "core.ignorecase=true",
-                                 "-c", f"core.excludesFile={os.devnull}", "ls-files", "-ci", "--exclude-standard"],
-                                capture_output=True, encoding="utf-8", check=True).stdout.splitlines()
+        listed = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(ROOT),
+                "-c",
+                "core.ignorecase=true",
+                "-c",
+                f"core.excludesFile={os.devnull}",
+                "ls-files",
+                "-ci",
+                "--exclude-standard"],
+            capture_output=True,
+            encoding="utf-8",
+            check=True).stdout.splitlines()
         self.assertEqual(listed, [])
 
 
@@ -1154,34 +1272,46 @@ class TheShippedMap(unittest.TestCase):
         self.assertEqual(reached, [])
 
     def test_a_class_a_change_to_claude_md_is_caught(self) -> None:
-        problems = check(payload(["src/Admin.Host/Program.cs", "CLAUDE.md"],
-                                 touch_cell="`src/Admin.Host/**`, `CLAUDE.md`"), self.map)
+        problems = check(
+            payload(["src/Admin.Host/Program.cs", "CLAUDE.md"], touch_cell="`src/Admin.Host/**`, `CLAUDE.md`"),
+            self.map)
         self.assertEqual(len(problems), 1)
         self.assertIn("CLAUDE.md", problems[0])
 
     def test_a_class_a_change_touching_two_slices_is_caught_by_the_declared_set(self) -> None:
-        problems = check(payload(["src/Admin.Host/Program.cs", "src/Admin.Web/src/main.ts"],
-                                 touch_cell="`src/Admin.Host/**`, `tests/Admin.Host.Tests/**`"), self.map)
+        problems = check(
+            payload(
+                ["src/Admin.Host/Program.cs", "src/Admin.Web/src/main.ts"],
+                touch_cell="`src/Admin.Host/**`, `tests/Admin.Host.Tests/**`"),
+            self.map)
         self.assertEqual(len(problems), 1)
         self.assertIn("src/Admin.Web/src/main.ts", problems[0])
 
     def test_class_e_reaches_a_project_file_at_any_depth(self) -> None:
-        problems = check(payload(["Directory.Packages.props",
-                                  "src/Admin.Host/Admin.Host.csproj"],
-                                 class_cell="E", touch_cell="`Directory.Packages.props`, `**/*.csproj`"),
-                         self.map)
+        problems = check(
+            payload(
+                ["Directory.Packages.props", "src/Admin.Host/Admin.Host.csproj"],
+                class_cell="E",
+                touch_cell="`Directory.Packages.props`, `**/*.csproj`"),
+            self.map)
         self.assertEqual(problems, [])
 
     # A file of one of these names is a dependency or registry file wherever it sits.
-    MANIFEST = re.compile(r"(^|/)(package\.json|package-lock\.json|\.npmrc|[^/]*\.csproj|nuget\.config|global\.json"
-                          r"|\.nvmrc|Directory\.[^/]*\.(props|targets|rsp)|[^/]*\.slnx?)$", re.IGNORECASE)
+    MANIFEST = re.compile(
+        r"(^|/)(package\.json|package-lock\.json|\.npmrc|[^/]*\.csproj|nuget\.config|global\.json"
+        r"|\.nvmrc|Directory\.[^/]*\.(props|targets|rsp)|[^/]*\.slnx?)$",
+        re.IGNORECASE)
 
     def tracked_manifests(self) -> list[str]:
         listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True)
         paths = [p for p in listed.stdout.decode("utf-8").split("\0") if p and self.MANIFEST.search(p)]
         # The walk must find the files the fence exists for, or every assertion below is over an empty subject.
-        for expected in ("src/Admin.Web/package.json", "src/Admin.Web/package-lock.json", "src/Admin.Web/.npmrc",
-                         "src/Admin.Host/Admin.Host.csproj"):
+        for expected in (
+            "src/Admin.Web/package.json",
+            "src/Admin.Web/package-lock.json",
+            "src/Admin.Web/.npmrc",
+            "src/Admin.Host/Admin.Host.csproj"
+        ):
             self.assertIn(expected, paths)
         return paths
 
@@ -1195,8 +1325,9 @@ class TheShippedMap(unittest.TestCase):
         fenced = [path for path in self.tracked_manifests() if path not in HARNESS_PIN]
         admitted = sorted(f"{klass}: {path}" for path in fenced for klass in "ABCD"
                           if not any("does not include E" in p
-                                     for p in check(payload([path], class_cell=klass, touch_cell=f"`{path}`"),
-                                                    self.map)))
+                                     for p in check(
+                                         payload([path], class_cell=klass, touch_cell=f"`{path}`"),
+                                         self.map)))
         self.assertEqual(admitted, [])
 
     def test_the_harness_pin_is_class_d_s_and_no_other_manifest_beside_it_is(self) -> None:
@@ -1204,20 +1335,32 @@ class TheShippedMap(unittest.TestCase):
             self.assertEqual(check(payload([path], class_cell="D", touch_cell=f"`{path}`"), self.map), [], path)
             for klass in "ABC":
                 self.assertTrue(check(payload([path], class_cell=klass, touch_cell=f"`{path}`"), self.map), path)
-        for path in (".github/duplication-gate/.npmrc", ".github/duplication-gate/x/package.json",
-                     ".github/Duplication-Gate/package.json", ".github/comment-gate/package.json"):
+        for path in (
+            ".github/duplication-gate/.npmrc",
+            ".github/duplication-gate/x/package.json",
+            ".github/Duplication-Gate/package.json",
+            ".github/comment-gate/package.json"
+        ):
             problems = check(payload([path], class_cell="D", touch_cell=f"`{path}`"), self.map)
             self.assertTrue(any("does not include E" in p for p in problems), path)
 
     def test_a_new_dependency_or_registry_file_at_any_depth_needs_e(self) -> None:
         # Untracked names, so the walk above cannot see them: each toolchain reads
         # one below the root as well as at it, so a nested one counts too.
-        new = ("src/Admin.Web/.npmrc", "src/Admin.Web/projects/x/.npmrc", ".npmrc",
-               "src/Admin.Host/nuget.config", "src/Admin.Host/Directory.Packages.props",
-               "src/Admin.Host/Directory.Build.props", "src/Admin.Host/Directory.Build.targets",
-               "src/Admin.Host/Directory.Build.rsp", "src/Admin.Mcp/global.json",
-               "src/Admin.Web/projects/x/package.json", "src/Admin.Web/projects/x/package-lock.json",
-               "tests/Admin.Host.Tests/Directory.Build.props", "tools/x/package.json")
+        new = (
+            "src/Admin.Web/.npmrc",
+            "src/Admin.Web/projects/x/.npmrc",
+            ".npmrc",
+            "src/Admin.Host/nuget.config",
+            "src/Admin.Host/Directory.Packages.props",
+            "src/Admin.Host/Directory.Build.props",
+            "src/Admin.Host/Directory.Build.targets",
+            "src/Admin.Host/Directory.Build.rsp",
+            "src/Admin.Mcp/global.json",
+            "src/Admin.Web/projects/x/package.json",
+            "src/Admin.Web/projects/x/package-lock.json",
+            "tests/Admin.Host.Tests/Directory.Build.props",
+            "tools/x/package.json")
         for path in new:
             klass = "D" if path.startswith("tools/") else "A"
             problems = check(payload([path], class_cell=klass, touch_cell=f"`{path}`"), self.map)
@@ -1231,10 +1374,14 @@ class TheShippedMap(unittest.TestCase):
             self.assertTrue(any("does not include E" in p for p in problems), path)
 
     def test_this_gate_is_a_class_d_change(self) -> None:
-        files = [".github/locality-gate/classes.yml", ".github/locality-gate/policy.yml",
-                 ".github/locality-gate/locality_gate.py",
-                 ".github/workflows/ci.yml", "docs/change-locality.md", "CLAUDE.md",
-                 ".gitattributes"]
+        files = [
+            ".github/locality-gate/classes.yml",
+            ".github/locality-gate/policy.yml",
+            ".github/locality-gate/locality_gate.py",
+            ".github/workflows/ci.yml",
+            "docs/change-locality.md",
+            "CLAUDE.md",
+            ".gitattributes"]
         touch = ("`.github/locality-gate/**`, `.github/workflows/ci.yml`, `docs/**`, "
                  "`CLAUDE.md`, `.gitattributes`")
         self.assertEqual(check(payload(files, class_cell="D", touch_cell=touch), self.map), [])
@@ -1245,8 +1392,9 @@ class TheShippedMap(unittest.TestCase):
         self.assertEqual(named, [])
         admitted = sorted(f"{klass}: {path}" for klass, tokens in self.map.items()
                           for path in POLICY.owner_only
-                          if "owner's" not in "".join(check(payload([path], class_cell=klass,
-                                                                    touch_cell=f"`{path}`"), self.map)))
+                          if "owner's" not in "".join(check(
+                              payload([path], class_cell=klass, touch_cell=f"`{path}`"),
+                              self.map)))
         self.assertEqual(admitted, [])
 
     def test_the_harness_sync_files_are_a_class_d_change(self) -> None:

@@ -14,8 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from judge_build import (JudgeError, config_sources, imports, judge, judge_assets, main, pin_versions,
-                         read_assets)
+from judge_build import (JudgeError, config_sources, imports, judge, judge_assets, main, pin_versions, read_assets)
 from test_pin_gate import TAKE_FROM_BASE, inside as cwd, job, run, step
 
 PIN = """<Project>
@@ -38,24 +37,31 @@ def line(imported: str, importer: str) -> str:
 
 class TheImportLines(unittest.TestCase):
     def test_each_line_names_the_file_and_its_importer_whatever_its_prefix(self) -> None:
-        lines = ["                   " + line("/sdk/Sdk.props", "/repo/A.csproj"),
-                 "10:01:27.338     0>" + line("/repo/Directory.Build.props", "/sdk/Sdk.props"),
-                 "3>" + line("/sdk/x.targets", "/repo/A.csproj") + "\r\n"]
-        self.assertEqual(imports(lines), [("/sdk/Sdk.props", "/repo/A.csproj"),
-                                          ("/repo/Directory.Build.props", "/sdk/Sdk.props"),
-                                          ("/sdk/x.targets", "/repo/A.csproj")])
+        lines = [
+            "                   " + line("/sdk/Sdk.props", "/repo/A.csproj"),
+            "10:01:27.338     0>" + line("/repo/Directory.Build.props", "/sdk/Sdk.props"),
+            "3>" + line("/sdk/x.targets", "/repo/A.csproj") + "\r\n"]
+        self.assertEqual(
+            imports(lines),
+            [
+                ("/sdk/Sdk.props", "/repo/A.csproj"),
+                ("/repo/Directory.Build.props", "/sdk/Sdk.props"),
+                ("/sdk/x.targets", "/repo/A.csproj")])
 
     def test_other_lines_name_nothing(self) -> None:
-        lines = ['Project "/outside/x.props" was not imported by "/repo/A.csproj" at (1,1), due to false condition',
-                 "Property reassignment: $(X)=\"/outside/y.props\""]
+        lines = [
+            'Project "/outside/x.props" was not imported by "/repo/A.csproj" at (1,1), due to false condition',
+            "Property reassignment: $(X)=\"/outside/y.props\""]
         self.assertEqual(imports(lines), [])
 
     def test_an_import_line_it_cannot_read_fails_rather_than_naming_nothing(self) -> None:
         # A quote in a path would let the first half end early, on a prefix
         # inside the repository.
-        for text in ['Importing project "/repo/a" into project "b/../../outside.props" into project "/repo/A.csproj" '
-                     "at (1,1).",
-                     'Importing project "/outside/x.props" into project "/repo/A.csproj".']:
+        for text in [
+            'Importing project "/repo/a" into project "b/../../outside.props" into project "/repo/A.csproj" '
+            "at (1,1).",
+            'Importing project "/outside/x.props" into project "/repo/A.csproj".'
+        ]:
             with self.subTest(text=text), self.assertRaises(JudgeError):
                 imports([text])
 
@@ -75,9 +81,12 @@ class TheConfigAndThePinFile(unittest.TestCase):
         pin = ('<Project><ItemGroup><packageversion include="Anthropic"><Version> 1.0.0 </Version></packageversion>'
                '<GLOBALPACKAGEREFERENCE Include="Analyzer" VERSION="2.0.0" />'
                '<PackageVersion Include="Other" Version="3.0.0"><Note>x</Note></PackageVersion></ItemGroup></Project>')
-        self.assertEqual(pin_versions(pin), {("packageversion", "anthropic"): "1.0.0",
-                                             ("globalpackagereference", "analyzer"): "2.0.0",
-                                             ("packageversion", "other"): "3.0.0"})
+        self.assertEqual(
+            pin_versions(pin),
+            {
+                ("packageversion", "anthropic"): "1.0.0",
+                ("globalpackagereference", "analyzer"): "2.0.0",
+                ("packageversion", "other"): "3.0.0"})
 
     def test_a_doctype_is_refused_in_either(self) -> None:
         with self.assertRaises(JudgeError):
@@ -116,8 +125,9 @@ class TheJudgement(unittest.TestCase):
 
     def assets(self, **restore: object) -> dict:
         return {
-            "libraries": {"Anthropic/1.0.0": {"type": "package", "path": "anthropic/1.0.0"},
-                          "B/1.0.0": {"type": "project", "path": "../B/B.csproj"}},
+            "libraries": {
+                "Anthropic/1.0.0": {"type": "package", "path": "anthropic/1.0.0"},
+                "B/1.0.0": {"type": "project", "path": "../B/B.csproj"}},
             "packageFolders": {self.packages + os.sep: {}},
             "project": {
                 "restore": {
@@ -132,28 +142,40 @@ class TheJudgement(unittest.TestCase):
                 },
                 "frameworks": {"net10.0": {
                     "centralPackageVersions": {"Anthropic": "1.0.0"},
-                    "dependencies": {"Anthropic": {"target": "Package", "version": "[1.0.0, )",
-                                                   "versionCentrallyManaged": True},
-                                     "NETStandard.Library": {"target": "Package", "version": "[2.0.3, )",
-                                                             "autoReferenced": True}},
+                    "dependencies": {
+                        "Anthropic": {"target": "Package", "version": "[1.0.0, )", "versionCentrallyManaged": True},
+                        "NETStandard.Library": {"target": "Package", "version": "[2.0.3, )", "autoReferenced": True}},
                 }},
             },
         }
 
     def imported(self, *extra: tuple[str, str]) -> list[tuple[str, str]]:
-        return [(os.path.join(self.dotnet, "sdk", "Sdk.props"), self.project),
-                (os.path.join(self.root, "Directory.Build.props"), self.project),
-                (os.path.join(self.obj, "A.csproj.nuget.g.props"), self.project),
-                (os.path.join(self.packages, "anthropic", "1.0.0", "build", "Anthropic.props"),
-                 os.path.join(self.obj, "A.csproj.nuget.g.props")),
-                *extra]
+        return [
+            (os.path.join(self.dotnet, "sdk", "Sdk.props"), self.project),
+            (os.path.join(self.root, "Directory.Build.props"), self.project),
+            (os.path.join(self.obj, "A.csproj.nuget.g.props"), self.project),
+            (
+                os.path.join(self.packages, "anthropic", "1.0.0", "build", "Anthropic.props"),
+                os.path.join(self.obj, "A.csproj.nuget.g.props")),
+            *extra]
 
-    def problems(self, imported: list[tuple[str, str]] | None = None, assets: dict | None = None,
-                 tracked: set[str] = frozenset()) -> list[str]:
+    def problems(
+        self,
+        imported: list[tuple[str, str]] | None = None,
+        assets: dict | None = None,
+        tracked: set[str] = frozenset()
+    ) -> list[str]:
         restored = {os.path.join(self.obj, "project.assets.json"): assets or self.assets()}
-        return judge(self.imported() if imported is None else imported, restored.get, root=self.root,
-                     dotnet=self.dotnet, projects=["src/A/A.csproj"], config=self.config,
-                     sources={FEED.lower()}, pinned=self.pinned, tracked=set(tracked))
+        return judge(
+            self.imported() if imported is None else imported,
+            restored.get,
+            root=self.root,
+            dotnet=self.dotnet,
+            projects=["src/A/A.csproj"],
+            config=self.config,
+            sources={FEED.lower()},
+            pinned=self.pinned,
+            tracked=set(tracked))
 
     def refused(self, needle: str, **kwargs: object) -> None:
         problems = self.problems(**kwargs)
@@ -161,8 +183,14 @@ class TheJudgement(unittest.TestCase):
         self.assertIn(needle, problems[0])
 
     def assets_problems(self, assets: dict) -> list[str]:
-        return judge_assets(assets, where="src/A/A.csproj", root=self.root, dotnet=self.dotnet,
-                            config=self.config, sources={FEED.lower()}, pinned=self.pinned)
+        return judge_assets(
+            assets,
+            where="src/A/A.csproj",
+            root=self.root,
+            dotnet=self.dotnet,
+            config=self.config,
+            sources={FEED.lower()},
+            pinned=self.pinned)
 
     def test_a_build_that_imports_from_the_repository_the_install_and_its_packages_passes(self) -> None:
         self.assertEqual(self.problems(), [])
@@ -171,12 +199,14 @@ class TheJudgement(unittest.TestCase):
         # #562 and #566: a value built from other properties, under a
         # condition keyed on what the build alone sets, lands here once the
         # build has expanded it.
-        self.refused("outside the repository",
-                     imported=self.imported((os.path.join(self.root, "..", "elsewhere", "x.targets"), self.project)))
+        self.refused(
+            "outside the repository",
+            imported=self.imported((os.path.join(self.root, "..", "elsewhere", "x.targets"), self.project)))
 
     def test_an_import_from_a_sibling_whose_name_starts_with_the_root_fails(self) -> None:
-        self.refused("outside the repository",
-                     imported=self.imported((self.root + "-other" + os.sep + "x.props", self.project)))
+        self.refused(
+            "outside the repository",
+            imported=self.imported((self.root + "-other" + os.sep + "x.props", self.project)))
 
     def test_an_import_from_a_package_restore_did_not_resolve_fails(self) -> None:
         # The cache holds whatever any build on the machine restored; only a
@@ -191,13 +221,21 @@ class TheJudgement(unittest.TestCase):
         # With no restore of its own in the log, its packages are no one's.
         problems = self.problems(imported=self.imported()[3:])
         self.assertIn("never evaluated", problems[0])
-        self.refused("no restore of it",
-                     imported=[pair for pair in self.imported() if not pair[0].endswith("nuget.g.props")][:2])
+        self.refused(
+            "no restore of it",
+            imported=[pair for pair in self.imported() if not pair[0].endswith("nuget.g.props")][:2])
 
     def test_restore_output_with_no_assets_file_or_a_tracked_one_fails(self) -> None:
-        problems = judge(self.imported(), lambda _: None, root=self.root, dotnet=self.dotnet,
-                         projects=["src/A/A.csproj"], config=self.config, sources={FEED.lower()},
-                         pinned=self.pinned, tracked=set())
+        problems = judge(
+            self.imported(),
+            lambda _: None,
+            root=self.root,
+            dotnet=self.dotnet,
+            projects=["src/A/A.csproj"],
+            config=self.config,
+            sources={FEED.lower()},
+            pinned=self.pinned,
+            tracked=set())
         self.assertTrue(any("no project.assets.json sits beside it" in p for p in problems), problems)
         tracked = {os.path.normcase(os.path.join(self.obj, "project.assets.json"))}
         problems = self.problems(tracked=tracked)
@@ -231,8 +269,11 @@ class TheJudgement(unittest.TestCase):
         self.refused("inside the repository", assets=self.assets(configFilePaths=[self.config, nested]))
 
     def test_a_source_the_root_config_does_not_name_fails(self) -> None:
-        for source in ("https://feed.example/v3/index.json", os.path.join(self.root, "feed"),
-                       os.path.join(self.base, "feed")):
+        for source in (
+            "https://feed.example/v3/index.json",
+            os.path.join(self.root, "feed"),
+            os.path.join(self.base, "feed")
+        ):
             with self.subTest(source=source):
                 self.refused("does not name", assets=self.assets(sources={FEED + "/": {}, source: {}}))
 
@@ -304,11 +345,13 @@ class ALiveBuild(unittest.TestCase):
         (root / "Directory.Packages.props").write_text(PIN, encoding="utf-8")
         (root / "nuget.config").write_text(
             f'<configuration><packageSources><clear /><add key="local" value="{base / "feed"}" />'
-            "</packageSources></configuration>", encoding="utf-8")
+            "</packageSources></configuration>",
+            encoding="utf-8")
         for name, (properties, items) in projects.items():
             (root / name).mkdir()
-            (root / name / f"{name}.csproj").write_text(PROJECT.format(properties=properties, items=items),
-                                                        encoding="utf-8")
+            (root / name / f"{name}.csproj").write_text(
+                PROJECT.format(properties=properties, items=items),
+                encoding="utf-8")
         with cwd(root):
             run("git", "init", "-q")
             run("git", "add", ".")
@@ -316,9 +359,15 @@ class ALiveBuild(unittest.TestCase):
 
     def build(self, base: Path, root: Path, project: str) -> tuple[int, str]:
         binlog = base / "build.binlog"
-        done = subprocess.run(["dotnet", "build", project, f"-bl:{binlog}", "-nologo"], cwd=root,
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-                              env={**os.environ, "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"})
+        done = subprocess.run(
+            ["dotnet", "build", project, f"-bl:{binlog}", "-nologo"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            env={**os.environ, "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"})
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         out = io.StringIO()
         with cwd(root), contextlib.redirect_stdout(out):
@@ -326,8 +375,9 @@ class ALiveBuild(unittest.TestCase):
         return status, out.getvalue()
 
     def test_a_build_that_imports_nothing_from_outside_passes(self) -> None:
-        base, root = self.tree(A=("", '  <ItemGroup><ProjectReference Include="../B/B.csproj" /></ItemGroup>'),
-                               B=("", ""))
+        base, root = self.tree(
+            A=("", '  <ItemGroup><ProjectReference Include="../B/B.csproj" /></ItemGroup>'),
+            B=("", ""))
         status, out = self.build(base, root, "A/A.csproj")
         self.assertEqual(status, 0, out)
 
@@ -336,12 +386,15 @@ class ALiveBuild(unittest.TestCase):
         # restore's own output: an evaluation before the build sees neither.
         up = "    <Up>$(MSBuildThisFileDirectory)..\\..</Up>\n"
         base, root = self.tree(
-            A=(up + "    <CustomAfterMicrosoftCommonTargets Condition=\"'$(MSBuildIsRestoring)' == 'true'\">"
-                    "$(Up)\\restoring.targets</CustomAfterMicrosoftCommonTargets>",
-               '  <ItemGroup><ProjectReference Include="../B/B.csproj" /></ItemGroup>'),
-            B=(up + "    <CustomAfterMicrosoftCommonTargets "
-                    "Condition=\"Exists('$(MSBuildThisFileDirectory)obj\\project.assets.json')\">"
-                    "$(Up)\\restored.targets</CustomAfterMicrosoftCommonTargets>", ""))
+            A=(
+                up + "    <CustomAfterMicrosoftCommonTargets Condition=\"'$(MSBuildIsRestoring)' == 'true'\">"
+                     "$(Up)\\restoring.targets</CustomAfterMicrosoftCommonTargets>",
+                '  <ItemGroup><ProjectReference Include="../B/B.csproj" /></ItemGroup>'),
+            B=(
+                up + "    <CustomAfterMicrosoftCommonTargets "
+                     "Condition=\"Exists('$(MSBuildThisFileDirectory)obj\\project.assets.json')\">"
+                     "$(Up)\\restored.targets</CustomAfterMicrosoftCommonTargets>",
+                ""))
         for name in ("restoring.targets", "restored.targets"):
             (base / name).write_text("<Project />", encoding="utf-8")
         status, out = self.build(base, root, "A/A.csproj")
@@ -363,11 +416,12 @@ class TheCiWiring(unittest.TestCase):
         # restores over it (R1).
         block = job("host")
         judge = "- run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} .github/pin-gate/judge_build.py "
-        order = ["- run: dotnet build -bl:${{ runner.temp }}/debug.binlog",
-                 judge + "${{ runner.temp }}/debug.binlog\n",
-                 "- run: dotnet build --configuration Release -bl:${{ runner.temp }}/release.binlog",
-                 judge + "${{ runner.temp }}/release.binlog\n",
-                 "- run: dotnet test"]
+        order = [
+            "- run: dotnet build -bl:${{ runner.temp }}/debug.binlog",
+            judge + "${{ runner.temp }}/debug.binlog\n",
+            "- run: dotnet build --configuration Release -bl:${{ runner.temp }}/release.binlog",
+            judge + "${{ runner.temp }}/release.binlog\n",
+            "- run: dotnet test"]
         at = 0
         for text in order:
             self.assertIn(text, block[at:], text)
@@ -390,8 +444,13 @@ class TheCiWiring(unittest.TestCase):
         fork = block[block.index("git merge-base"):block.index('for sha in "${shas[@]}"')]
         self.assertIn('refusals judge_build.py "$RUNNER_TEMP/build.binlog"', fork)
         loop = block[block.index('for sha in "${shas[@]}"'):]
-        order = ["git clean", "found=$(refusals pin_gate.py)", 'held "$found"', "\n            build\n",
-                 'found=$(refusals judge_build.py "$RUNNER_TEMP/build.binlog")', 'held "$found"']
+        order = [
+            "git clean",
+            "found=$(refusals pin_gate.py)",
+            'held "$found"',
+            "\n            build\n",
+            'found=$(refusals judge_build.py "$RUNNER_TEMP/build.binlog")',
+            'held "$found"']
         at = 0
         for text in order:
             self.assertIn(text, loop[at:], text)

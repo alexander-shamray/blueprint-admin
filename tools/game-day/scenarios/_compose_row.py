@@ -28,8 +28,9 @@ def shows(world: harness.World, state: str) -> list[str]:
         reach = world.console.reach(PROBE)
         if row is None or reach is None:
             return False, f"/api/stack lists no {SERVICE} row or no {PROBE} probe"
-        return (row.get("state") == state and reach.get("up") is False,
-                f"{SERVICE} state={row.get('state')}, {PROBE} up={reach.get('up')} status={reach.get('status')}")
+        return (
+            row.get("state") == state and reach.get("up") is False,
+            f"{SERVICE} state={row.get('state')}, {PROBE} up={reach.get('up')} status={reach.get('status')}")
 
     try:
         took = world.wait(seen, SEEN_SECONDS, f"/api/stack showing {SERVICE} {state} and {PROBE} down")

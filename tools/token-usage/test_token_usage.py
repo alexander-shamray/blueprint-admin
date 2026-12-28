@@ -18,7 +18,9 @@ from token_usage import MAIN, NO_COMMAND, SUBAGENT, Report
 
 def usage(read=0, write_5m=0, write_1h=0, output=0, fresh=0):
     return {
-        "input_tokens": fresh, "cache_read_input_tokens": read, "output_tokens": output,
+        "input_tokens": fresh,
+        "cache_read_input_tokens": read,
+        "output_tokens": output,
         "cache_creation_input_tokens": write_5m + write_1h,
         "cache_creation": {"ephemeral_5m_input_tokens": write_5m, "ephemeral_1h_input_tokens": write_1h},
     }
@@ -40,8 +42,11 @@ def ship(at="2026-10-07T09:00:00.000Z"):
 
 
 def tool_result(at="2026-10-07T09:30:00.000Z", **result):
-    return {"type": "user", "timestamp": at, "toolUseResult": result,
-            "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "done"}]}}
+    return {
+        "type": "user",
+        "timestamp": at,
+        "toolUseResult": result,
+        "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "done"}]}}
 
 
 class Transcripts:
@@ -69,8 +74,14 @@ class ReportTests(unittest.TestCase):
         return {(r["command"], r["agent"]): r for r in report.rows()}, report
 
     def test_each_row_splits_by_the_model_that_answered(self):
-        self.files.write("s.jsonl", [ship(), reply("m1", model="opus", read=100), reply("m2", model="opus", read=50),
-                                     reply("m3", model="sonnet", read=200), reply("m4", read=10)])
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", model="opus", read=100),
+                reply("m2", model="opus", read=50),
+                reply("m3", model="sonnet", read=200),
+                reply("m4", read=10)])
         report = Report()
         report.read_project(self.root)
         split = {(r["agent"], r["model"]): r for r in report.rows(by_model=True)}
@@ -100,21 +111,32 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rows["/ship", "main"]["cache_read"], 150)
 
     def test_usage_before_any_prompt_and_after_a_plain_prompt_has_no_command(self):
-        self.files.write("s.jsonl", [reply("m0", read=1), ship(), reply("m1", read=2),
-                                     prompt("thanks", "2026-10-07T11:00:00.000Z"), reply("m2", read=4)])
+        self.files.write(
+            "s.jsonl",
+            [
+                reply("m0", read=1),
+                ship(),
+                reply("m1", read=2),
+                prompt("thanks", "2026-10-07T11:00:00.000Z"),
+                reply("m2", read=4)])
         rows, _ = self.rows()
         self.assertEqual(rows[NO_COMMAND, "main"]["cache_read"], 5)
         self.assertEqual(rows["/ship", "main"]["cache_read"], 2)
 
     def test_text_the_harness_writes_as_a_user_entry_does_not_end_the_command(self):
         injected = [
-            {"type": "user", "isCompactSummary": True, "timestamp": "2026-10-07T09:10:00.000Z",
-             "message": {"content": "This session is being continued from a previous conversation..."}},
+            {
+                "type": "user",
+                "isCompactSummary": True,
+                "timestamp": "2026-10-07T09:10:00.000Z",
+                "message": {"content": "This session is being continued from a previous conversation..."}},
             prompt("<bash-input>git status</bash-input>", "2026-10-07T09:11:00.000Z"),
             prompt("<bash-stdout>On branch main</bash-stdout><bash-stderr></bash-stderr>", "2026-10-07T09:12:00.000Z"),
             prompt("<local-command-stdout>Compacted</local-command-stdout>", "2026-10-07T09:13:00.000Z"),
-            {"type": "user", "timestamp": "2026-10-07T09:13:30.000Z",
-             "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}},
+            {
+                "type": "user",
+                "timestamp": "2026-10-07T09:13:30.000Z",
+                "message": {"content": [{"type": "text", "text": "[Request interrupted by user]"}]}},
         ]
         for entry in injected:
             entry.pop("origin", None)
@@ -125,13 +147,22 @@ class ReportTests(unittest.TestCase):
 
     def test_a_wake_keeps_the_command_and_its_work_is_counted_beside_it(self):
         def wake(at):
-            return {"type": "user", "timestamp": at, "origin": {"kind": "task-notification"},
-                    "message": {"content": "<task-notification>pending</task-notification>"}}
-        self.files.write("s.jsonl", [
-            ship(), reply("m1", read=10),
-            wake("2026-10-07T11:00:00.000Z"), reply("m2", at="2026-10-07T11:01:00.000Z", read=20),
-            wake("2026-10-07T12:00:00.000Z"), reply("m3", at="2026-10-07T12:01:00.000Z", read=40),
-            prompt("thanks", "2026-10-07T13:00:00.000Z"), reply("m4", at="2026-10-07T13:01:00.000Z", read=80)])
+            return {
+                "type": "user",
+                "timestamp": at,
+                "origin": {"kind": "task-notification"},
+                "message": {"content": "<task-notification>pending</task-notification>"}}
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", read=10),
+                wake("2026-10-07T11:00:00.000Z"),
+                reply("m2", at="2026-10-07T11:01:00.000Z", read=20),
+                wake("2026-10-07T12:00:00.000Z"),
+                reply("m3", at="2026-10-07T12:01:00.000Z", read=40),
+                prompt("thanks", "2026-10-07T13:00:00.000Z"),
+                reply("m4", at="2026-10-07T13:01:00.000Z", read=80)])
         self.files.write("s/subagents/agent-w.jsonl", [reply("x1", at="2026-10-07T11:30:00.000Z", read=160)])
         rows, _ = self.rows()
         ship_main = rows["/ship", "main"]
@@ -142,12 +173,19 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rows["TOTAL", ""]["woken_equivalent"], 22)
 
     def test_a_wakes_cache_writes_are_priced_by_their_ttl_apart_from_its_reads(self):
-        wake = {"type": "user", "timestamp": "2026-10-07T11:00:00.000Z", "origin": {"kind": "task-notification"},
-                "message": {"content": "<task-notification>pending</task-notification>"}}
-        self.files.write("s.jsonl", [
-            ship(), reply("m1", write_5m=1000),
-            wake, reply("m2", at="2026-10-07T11:01:00.000Z", write_5m=40, write_1h=10, read=100),
-            reply("m3", at="2026-10-07T11:02:00.000Z", read=100)])
+        wake = {
+            "type": "user",
+            "timestamp": "2026-10-07T11:00:00.000Z",
+            "origin": {"kind": "task-notification"},
+            "message": {"content": "<task-notification>pending</task-notification>"}}
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", write_5m=1000),
+                wake,
+                reply("m2", at="2026-10-07T11:01:00.000Z", write_5m=40, write_1h=10, read=100),
+                reply("m3", at="2026-10-07T11:02:00.000Z", read=100)])
         rows, _ = self.rows()
         ship_main = rows["/ship", "main"]
         self.assertEqual((ship_main["woken_write"], ship_main["woken_equivalent"]), (70, 90))
@@ -156,10 +194,15 @@ class ReportTests(unittest.TestCase):
     def test_a_harness_command_typed_mid_run_leaves_the_run_its_command(self):
         compact = prompt("<command-name>/compact</command-name>", "2026-10-07T10:00:00.000Z")
         reload = prompt("<command-name>/reload-plugins</command-name>", "2026-10-07T10:30:00.000Z")
-        self.files.write("s.jsonl", [
-            ship(), reply("m1", read=1),
-            compact, reply("m2", at="2026-10-07T10:01:00.000Z", read=2),
-            reload, reply("m3", at="2026-10-07T10:31:00.000Z", read=4)])
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", read=1),
+                compact,
+                reply("m2", at="2026-10-07T10:01:00.000Z", read=2),
+                reload,
+                reply("m3", at="2026-10-07T10:31:00.000Z", read=4)])
         rows, _ = self.rows()
         self.assertEqual((rows["/ship", "main"]["cache_read"], rows["/ship", "main"]["contexts"]), (7, 1))
         self.assertEqual(set(rows), {("/ship", "main"), ("TOTAL", "")})
@@ -170,17 +213,23 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rows["/ship", "main"]["cache_read"], 7)
 
     def test_each_prompt_is_one_context(self):
-        self.files.write("s.jsonl", [ship(), reply("m1"), ship("2026-10-07T12:00:00.000Z"),
-                                     reply("m2", at="2026-10-07T12:01:00.000Z")])
+        self.files.write(
+            "s.jsonl",
+            [ship(), reply("m1"), ship("2026-10-07T12:00:00.000Z"), reply("m2", at="2026-10-07T12:01:00.000Z")])
         rows, _ = self.rows()
         self.assertEqual(rows["/ship", "main"]["contexts"], 2)
 
     def test_a_subagent_takes_its_type_from_its_meta_file_and_its_command_from_its_start(self):
         self.files.write("s.jsonl", [ship(), reply("m1"), prompt("other", "2026-10-07T13:00:00.000Z")])
-        self.files.write("s/subagents/agent-a1.jsonl", [
-            {"type": "user", "isSidechain": True, "timestamp": "2026-10-07T09:10:00.000Z",
-             "message": {"content": "task"}},
-            reply("x1", at="2026-10-07T09:11:00.000Z", read=30, write_5m=10)])
+        self.files.write(
+            "s/subagents/agent-a1.jsonl",
+            [
+                {
+                    "type": "user",
+                    "isSidechain": True,
+                    "timestamp": "2026-10-07T09:10:00.000Z",
+                    "message": {"content": "task"}},
+                reply("x1", at="2026-10-07T09:11:00.000Z", read=30, write_5m=10)])
         (self.root / "s/subagents/agent-a1.meta.json").write_text('{"agentType": "bug-auditor"}')
         rows, _ = self.rows()
         self.assertEqual(rows["/ship", "bug-auditor"]["cache_read"], 30)
@@ -200,9 +249,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rows["/ship", "subagent"]["cache_read"], 9)
 
     def test_a_skill_loaded_without_a_typed_command_names_the_work_after_it(self):
-        loads = {"type": "assistant", "timestamp": "2026-10-07T09:05:00.000Z", "message": {
-            "id": "m1", "usage": usage(read=1),
-            "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "bug-sweep"}}]}}
+        loads = {
+            "type": "assistant",
+            "timestamp": "2026-10-07T09:05:00.000Z",
+            "message": {
+                "id": "m1",
+                "usage": usage(read=1),
+                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "bug-sweep"}}]}}
         self.files.write("s.jsonl", [prompt("sweep the tree"), loads, reply("m2", read=2)])
         self.files.write("s/subagents/agent-a5.jsonl", [reply("x5", at="2026-10-07T09:06:00.000Z", read=4)])
         rows, _ = self.rows()
@@ -211,50 +264,72 @@ class ReportTests(unittest.TestCase):
 
     def test_a_later_skill_relabels_a_run_a_skill_labelled(self):
         def loads(message_id, at, skill):
-            return {"type": "assistant", "timestamp": at, "message": {
-                "id": message_id, "usage": usage(read=1),
-                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": skill}}]}}
-        self.files.write("s.jsonl", [
-            prompt("plan it"), loads("m1", "2026-10-07T09:05:00.000Z", "superpowers:writing-plans"),
-            loads("m2", "2026-10-07T10:00:00.000Z", "superpowers:executing-plans"),
-            reply("m3", at="2026-10-07T10:01:00.000Z", read=2)])
+            return {
+                "type": "assistant",
+                "timestamp": at,
+                "message": {
+                    "id": message_id,
+                    "usage": usage(read=1),
+                    "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": skill}}]}}
+        self.files.write(
+            "s.jsonl",
+            [
+                prompt("plan it"),
+                loads("m1", "2026-10-07T09:05:00.000Z", "superpowers:writing-plans"),
+                loads("m2", "2026-10-07T10:00:00.000Z", "superpowers:executing-plans"),
+                reply("m3", at="2026-10-07T10:01:00.000Z", read=2)])
         rows, _ = self.rows()
         self.assertEqual(rows["skill:superpowers:writing-plans", "main"]["cache_read"], 1)
         self.assertEqual(rows["skill:superpowers:executing-plans", "main"]["cache_read"], 3)
 
     def test_a_repository_command_loaded_as_a_skill_keeps_the_commands_it_loads(self):
         def loads(message_id, at, skill):
-            return {"type": "assistant", "timestamp": at, "message": {
-                "id": message_id, "usage": usage(read=1),
-                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": skill}}]}}
-        self.files.write("s.jsonl", [
-            prompt("ship it"), loads("m1", "2026-10-07T09:05:00.000Z", "ship"),
-            loads("m2", "2026-10-07T10:00:00.000Z", "branch"),
-            reply("m3", at="2026-10-07T10:01:00.000Z", read=2)])
+            return {
+                "type": "assistant",
+                "timestamp": at,
+                "message": {
+                    "id": message_id,
+                    "usage": usage(read=1),
+                    "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": skill}}]}}
+        self.files.write(
+            "s.jsonl",
+            [
+                prompt("ship it"),
+                loads("m1", "2026-10-07T09:05:00.000Z", "ship"),
+                loads("m2", "2026-10-07T10:00:00.000Z", "branch"),
+                reply("m3", at="2026-10-07T10:01:00.000Z", read=2)])
         rows, _ = self.rows()
         self.assertEqual(rows["skill:ship", "main"]["cache_read"], 4)
         self.assertNotIn(("skill:branch", "main"), rows)
 
     def test_a_typed_plugin_command_keeps_the_skills_it_loads(self):
-        loads = {"type": "assistant", "timestamp": "2026-10-07T09:05:00.000Z", "message": {
-            "id": "m1", "usage": usage(read=1),
-            "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "superpowers:writing-plans"}}]}}
+        loads = {
+            "type": "assistant",
+            "timestamp": "2026-10-07T09:05:00.000Z",
+            "message": {
+                "id": "m1",
+                "usage": usage(read=1),
+                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "superpowers:writing-plans"}}]}}
         typed = prompt("<command-name>/superpowers:brainstorm</command-name>")
         self.files.write("s.jsonl", [typed, loads, reply("m2", at="2026-10-07T09:06:00.000Z", read=2)])
         rows, _ = self.rows()
         self.assertEqual(rows["/superpowers:brainstorm", "main"]["cache_read"], 3)
 
     def test_a_skill_loaded_by_a_typed_command_stays_that_command(self):
-        loads = {"type": "assistant", "message": {
-            "id": "m1", "usage": usage(read=1),
-            "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "branch"}}]}}
+        loads = {
+            "type": "assistant",
+            "message": {
+                "id": "m1",
+                "usage": usage(read=1),
+                "content": [{"type": "tool_use", "name": "Skill", "input": {"skill": "branch"}}]}}
         self.files.write("s.jsonl", [ship(), loads, reply("m2", read=2)])
         rows, _ = self.rows()
         self.assertEqual(rows["/ship", "main"]["cache_read"], 3)
 
     def test_the_span_is_the_first_and_last_day_counted(self):
-        self.files.write("s.jsonl", [ship(), reply("m1", at="2026-09-01T00:00:00.000Z"),
-                                     reply("m2", at="2026-10-02T00:00:00.000Z")])
+        self.files.write(
+            "s.jsonl",
+            [ship(), reply("m1", at="2026-09-01T00:00:00.000Z"), reply("m2", at="2026-10-02T00:00:00.000Z")])
         _, report = self.rows()
         self.assertEqual(report.span, ["2026-09-01", "2026-10-02"])
 
@@ -268,16 +343,24 @@ class ReportTests(unittest.TestCase):
         self.assertEqual((total["cache_read"], total["calls"]), (3, 2))
 
     def test_since_drops_earlier_responses(self):
-        self.files.write("s.jsonl", [ship(), reply("m1", at="2026-10-01T00:00:00.000Z", read=1),
-                                     reply("m2", at="2026-10-07T00:00:00.000Z", read=2)])
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", at="2026-10-01T00:00:00.000Z", read=1),
+                reply("m2", at="2026-10-07T00:00:00.000Z", read=2)])
         rows, _ = self.rows(since="2026-10-05")
         self.assertEqual(rows["/ship", "main"]["cache_read"], 2)
 
     def test_a_window_bounded_by_times_keeps_since_and_drops_until(self):
-        self.files.write("s.jsonl", [ship(), reply("m1", at="2026-10-07T09:59:59.999Z", read=1),
-                                     reply("m2", at="2026-10-07T10:00:00.000Z", read=2),
-                                     reply("m3", at="2026-10-07T16:56:04.035Z", read=4),
-                                     reply("m4", at="2026-10-07T16:56:17.000Z", read=8)])
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", at="2026-10-07T09:59:59.999Z", read=1),
+                reply("m2", at="2026-10-07T10:00:00.000Z", read=2),
+                reply("m3", at="2026-10-07T16:56:04.035Z", read=4),
+                reply("m4", at="2026-10-07T16:56:17.000Z", read=8)])
         rows, _ = self.rows(since="2026-10-07T10:00", until="2026-10-07T16:56:17")
         self.assertEqual(rows["/ship", "main"]["cache_read"], 2 + 4)
         rows, _ = self.rows(until="2026-10-07T16:56")
@@ -295,8 +378,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(rows["/ship", "main"]["input_equivalent"], 10 + 125 + 200 + 100)
 
     def test_the_mean_context_is_what_a_call_sent_counting_fresh_input_writes_and_reads(self):
-        self.files.write("s.jsonl", [ship(), reply("m1", fresh=10, write_5m=20, write_1h=30, read=140),
-                                     reply("m2", read=400), reply("m3", read=0)])
+        self.files.write(
+            "s.jsonl",
+            [
+                ship(),
+                reply("m1", fresh=10, write_5m=20, write_1h=30, read=140),
+                reply("m2", read=400),
+                reply("m3", read=0)])
         rows, _ = self.rows()
         self.assertEqual(rows["/ship", "main"]["mean_context"], (10 + 20 + 30 + 140 + 400) // 3)
         self.assertEqual(rows["TOTAL", ""]["mean_context"], 200)
@@ -309,38 +397,58 @@ class ReportTests(unittest.TestCase):
 
     def test_each_subagent_is_a_spawn_with_its_task_and_its_own_cost(self):
         self.files.write("s.jsonl", [ship(), reply("m1", read=1)])
-        self.files.write("s/subagents/agent-a6.jsonl", [reply("x6", at="2026-10-07T09:20:00.000Z", read=10),
-                                                        reply("x7", at="2026-10-07T09:21:00.000Z", read=20)])
+        self.files.write(
+            "s/subagents/agent-a6.jsonl",
+            [reply("x6", at="2026-10-07T09:20:00.000Z", read=10), reply("x7", at="2026-10-07T09:21:00.000Z", read=20)])
         (self.root / "s/subagents/agent-a6.meta.json").write_text(
             '{"agentType": "general-purpose", "description": "Review the diff"}')
         _, report = self.rows()
         spawn, = report.spawns
-        self.assertEqual((spawn["command"], spawn["agent"], spawn["description"]),
-                         ("/ship", "general-purpose", "Review the diff"))
+        self.assertEqual(
+            (spawn["command"], spawn["agent"], spawn["description"]),
+            ("/ship", "general-purpose", "Review the diff"))
         self.assertEqual((spawn["calls"], spawn["cache_read"], spawn["started"]), (2, 30, "2026-10-07"))
 
 
     def test_tool_results_are_counted_per_command_and_tool_in_the_main_session(self):
-        calls = {"type": "assistant", "timestamp": "2026-10-07T09:05:00.000Z", "message": {
-            "id": "m1", "usage": usage(read=1), "content": [
-                {"type": "tool_use", "id": "t1", "name": "Bash", "input": {}},
-                {"type": "tool_use", "id": "t2", "name": "Read", "input": {}}]}}
-        results = {"type": "user", "timestamp": "2026-10-07T09:06:00.000Z", "message": {"content": [
-            {"type": "tool_result", "tool_use_id": "t1", "content": "x" * 40},
-            {"type": "tool_result", "tool_use_id": "t2", "content": [{"type": "text", "text": "y" * 8}]}]}}
+        calls = {
+            "type": "assistant",
+            "timestamp": "2026-10-07T09:05:00.000Z",
+            "message": {
+                "id": "m1",
+                "usage": usage(read=1),
+                "content": [
+                    {"type": "tool_use", "id": "t1", "name": "Bash", "input": {}},
+                    {"type": "tool_use", "id": "t2", "name": "Read", "input": {}}]}}
+        results = {
+            "type": "user",
+            "timestamp": "2026-10-07T09:06:00.000Z",
+            "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": "x" * 40},
+                {"type": "tool_result", "tool_use_id": "t2", "content": [{"type": "text", "text": "y" * 8}]}]}}
         sidechain = {**results, "isSidechain": True}
         self.files.write("s.jsonl", [ship(), calls, results, sidechain])
         _, report = self.rows()
         self.assertEqual(report.results, {("/ship", "Bash"): [1, 40], ("/ship", "Read"): [1, 8]})
 
     def test_a_request_blob_replaying_a_result_is_not_counted_again(self):
-        calls = {"type": "assistant", "timestamp": "2026-10-07T09:05:00.000Z", "message": {
-            "id": "m1", "usage": usage(read=1), "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}
-        results = {"type": "user", "timestamp": "2026-10-07T09:06:00.000Z", "message": {"content": [
-            {"type": "tool_result", "tool_use_id": "t1", "content": "x" * 40}]}}
+        calls = {
+            "type": "assistant",
+            "timestamp": "2026-10-07T09:05:00.000Z",
+            "message": {
+                "id": "m1",
+                "usage": usage(read=1),
+                "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}
+        results = {
+            "type": "user",
+            "timestamp": "2026-10-07T09:06:00.000Z",
+            "message": {"content": [
+                {"type": "tool_result", "tool_use_id": "t1", "content": "x" * 40}]}}
         # Claude Code writes the request it sent as an untimestamped blob holding the same blocks.
-        blob = {"type": "api-request-blob", "hash": "h", "message": {"content": [
-            *calls["message"]["content"], *results["message"]["content"]]}}
+        blob = {
+            "type": "api-request-blob",
+            "hash": "h",
+            "message": {"content": [*calls["message"]["content"], *results["message"]["content"]]}}
         self.files.write("s.jsonl", [ship(), calls, results, blob])
         _, report = self.rows(since="2026-10-05")
         self.assertEqual(report.results, {("/ship", "Bash"): [1, 40]})
@@ -349,14 +457,23 @@ class ReportTests(unittest.TestCase):
         def run(call_id, command):
             return {"type": "tool_use", "id": call_id, "name": "Bash", "input": {"command": command}}
 
-        calls = {"type": "assistant", "timestamp": "2026-10-07T09:05:00.000Z", "message": {
-            "id": "m1", "usage": usage(read=1), "content": [
-                run("t1", "cd /r/repo && gh pr checks 258 --watch"), run("t2", "gh pr checks 257"),
-                run("t3", "sed -n 1,90p docs/x.md"),
-                {"type": "tool_use", "id": "t4", "name": "Read", "input": {"file_path": "x.md"}}]}}
-        results = {"type": "user", "timestamp": "2026-10-07T09:06:00.000Z", "message": {"content": [
-            {"type": "tool_result", "tool_use_id": t, "content": "x" * n} for t, n in
-            (("t1", 30), ("t2", 10), ("t3", 90), ("t4", 7))]}}
+        calls = {
+            "type": "assistant",
+            "timestamp": "2026-10-07T09:05:00.000Z",
+            "message": {
+                "id": "m1",
+                "usage": usage(read=1),
+                "content": [
+                    run("t1", "cd /r/repo && gh pr checks 258 --watch"),
+                    run("t2", "gh pr checks 257"),
+                    run("t3", "sed -n 1,90p docs/x.md"),
+                    {"type": "tool_use", "id": "t4", "name": "Read", "input": {"file_path": "x.md"}}]}}
+        results = {
+            "type": "user",
+            "timestamp": "2026-10-07T09:06:00.000Z",
+            "message": {"content": [
+                {"type": "tool_result", "tool_use_id": t, "content": "x" * n} for t, n in
+                (("t1", 30), ("t2", 10), ("t3", 90), ("t4", 7))]}}
         self.files.write("s.jsonl", [ship(), calls, results])
         _, report = self.rows()
         self.assertEqual(report.shell, {("/ship", "gh pr checks"): [2, 40], ("/ship", "sed"): [1, 90]})
@@ -388,26 +505,34 @@ class ReportTests(unittest.TestCase):
 
     def test_a_program_is_the_first_command_after_any_cd_or_assignment_with_its_subcommand(self):
         for command, program in (
-                ("cd /r/repo && git diff origin/main...HEAD", "git diff"),
-                ('S=/d/tmp/s; py -3.12 -I "$S/ship_split.py" x', "py ship_split.py"),
-                ("bash .claude/scripts/host-checks.sh all 2>&1 | tail -5", "bash host-checks.sh"),
-                ("py -3.12 -I - <<'EOF'\nprint(1)\nEOF", "py"),
-                ("gh issue view 258 --json title", "gh issue view"),
-                ("sed -n '1,90p' docs/token-usage.md", "sed"),
-                ("FOO=1 npm test", "npm test"),
-                ('git -C "$path" rev-parse --git-dir', "git rev-parse"),
-                ("git -c core.quotePath=off ls-files -z", "git ls-files"),
-                ("gh -R owner/repo pr view 259", "gh pr view"),
-                ("npm --prefix src/Admin.Web run lint", "npm run"),
-                ("cd tools", "?"), ("", "?"), (None, "?")):
+            ("cd /r/repo && git diff origin/main...HEAD", "git diff"),
+            ('S=/d/tmp/s; py -3.12 -I "$S/ship_split.py" x', "py ship_split.py"),
+            ("bash .claude/scripts/host-checks.sh all 2>&1 | tail -5", "bash host-checks.sh"),
+            ("py -3.12 -I - <<'EOF'\nprint(1)\nEOF", "py"),
+            ("gh issue view 258 --json title", "gh issue view"),
+            ("sed -n '1,90p' docs/token-usage.md", "sed"),
+            ("FOO=1 npm test", "npm test"),
+            ('git -C "$path" rev-parse --git-dir', "git rev-parse"),
+            ("git -c core.quotePath=off ls-files -z", "git ls-files"),
+            ("gh -R owner/repo pr view 259", "gh pr view"),
+            ("npm --prefix src/Admin.Web run lint", "npm run"),
+            ("cd tools", "?"),
+            ("", "?"),
+            (None, "?")
+        ):
             with self.subTest(command=command):
                 self.assertEqual(token_usage.program_of(command), program)
 
 
 def call(tool, at="2026-10-07T09:10:00.000Z", cwd="/r/repo", call_id=None, **given):
-    return {"type": "assistant", "timestamp": at, "cwd": cwd, "message": {
-        "id": call_id or tool + json.dumps(given), "content": [
-            {"type": "tool_use", "id": call_id or tool + json.dumps(given), "name": tool, "input": given}]}}
+    return {
+        "type": "assistant",
+        "timestamp": at,
+        "cwd": cwd,
+        "message": {
+            "id": call_id or tool + json.dumps(given),
+            "content": [
+                {"type": "tool_use", "id": call_id or tool + json.dumps(given), "name": tool, "input": given}]}}
 
 
 class DocsTests(unittest.TestCase):
@@ -415,8 +540,9 @@ class DocsTests(unittest.TestCase):
         read = token_usage.markdown_read
         self.assertEqual(read("Read", {"file_path": "/r/repo/docs/a.md"}), ["/r/repo/docs/a.md"])
         self.assertEqual(read("Read", {"file_path": "/r/repo/src/A.cs"}), [])
-        self.assertEqual(read("Bash", {"command": "cd x && sed -n 1,5p docs/a.md | head -3; cat 'docs/b.md'"}),
-                         ["docs/a.md", "docs/b.md"])
+        self.assertEqual(
+            read("Bash", {"command": "cd x && sed -n 1,5p docs/a.md | head -3; cat 'docs/b.md'"}),
+            ["docs/a.md", "docs/b.md"])
         self.assertEqual(read("Bash", {"command": "grep -n x docs/a.md"}), [])
         self.assertEqual(read("PowerShell", {"command": "Get-Content docs\\c.md"}), ["docs\\c.md"])
         self.assertEqual(read("Grep", {"path": "docs/a.md"}), [])
@@ -435,28 +561,50 @@ class DocsTests(unittest.TestCase):
         self.assertEqual(token_usage.absolute("../docs/a.md", "/r/repo/src"), "/r/repo/docs/a.md")
 
     def test_a_document_is_named_by_path_by_a_relative_link_by_a_unique_name_or_by_a_template(self):
-        docs = dict.fromkeys(["docs/a.md", "docs/b.md", "docs/c/README.md", "README.md", "docs/commands/ship.md",
-                              "docs/commands/pr.md", "skill/references/x.md", "docs/unique.md", "skill/SKILL.md"], "")
+        docs = dict.fromkeys(
+            [
+                "docs/a.md",
+                "docs/b.md",
+                "docs/c/README.md",
+                "README.md",
+                "docs/commands/ship.md",
+                "docs/commands/pr.md",
+                "skill/references/x.md",
+                "docs/unique.md",
+                "skill/SKILL.md"],
+            "")
         named = token_usage.named_in
-        self.assertEqual(named("skill/SKILL.md", "see docs/a.md and references/x.md", docs),
-                         {"docs/a.md", "skill/references/x.md"})
+        self.assertEqual(
+            named("skill/SKILL.md", "see docs/a.md and references/x.md", docs),
+            {"docs/a.md", "skill/references/x.md"})
         self.assertEqual(named("x/s.md", "unique.md, but README.md is two files", docs), {"docs/unique.md"})
-        self.assertEqual(named("s.md", "docs/commands/<name>.md; <next-file>.md", docs),
-                         {"docs/commands/ship.md", "docs/commands/pr.md"})
+        self.assertEqual(
+            named("s.md", "docs/commands/<name>.md; <next-file>.md", docs),
+            {"docs/commands/ship.md", "docs/commands/pr.md"})
         dotted = dict.fromkeys([".claude/commands/go.md", ".claude/commands/stop.md", "docs/commands/ship.md"], "")
-        self.assertEqual(named("s.md", ".claude/commands/<name>.md", dotted),
-                         {".claude/commands/go.md", ".claude/commands/stop.md"})
+        self.assertEqual(
+            named("s.md", ".claude/commands/<name>.md", dotted),
+            {".claude/commands/go.md", ".claude/commands/stop.md"})
 
     def test_each_document_is_grouped_by_who_names_it_and_counted_by_who_opened_it(self):
-        docs = {"CLAUDE.md": "docs/claude.md", ".claude/commands/go.md": "read docs/named.md",
-                "docs/named.md": "", "docs/claude.md": "", "docs/orphan.md": "", ".claude/notes/x.md": ""}
-        reads = {("/r/repo/docs/named.md", MAIN): 2, ("/r/repo/docs/named.md", SUBAGENT): 3,
-                 ("/r/repo/CLAUDE.md", MAIN): 9, ("/r/other/docs/orphan.md", MAIN): 4}
+        docs = {
+            "CLAUDE.md": "docs/claude.md",
+            ".claude/commands/go.md": "read docs/named.md",
+            "docs/named.md": "",
+            "docs/claude.md": "",
+            "docs/orphan.md": "",
+            ".claude/notes/x.md": ""}
+        reads = {
+            ("/r/repo/docs/named.md", MAIN): 2,
+            ("/r/repo/docs/named.md", SUBAGENT): 3,
+            ("/r/repo/CLAUDE.md", MAIN): 9,
+            ("/r/other/docs/orphan.md", MAIN): 4}
         rows = {r["doc"]: r for r in token_usage.doc_rows(docs, reads, "/r/repo")}
         self.assertNotIn("CLAUDE.md", rows)
         self.assertEqual(rows[".claude/commands/go.md"]["named_by"], "entry point")
-        self.assertEqual({k: rows["docs/named.md"][k] for k in ("named_by", "reads", "main", "subagents")},
-                         {"named_by": "named by entry", "reads": 5, "main": 2, "subagents": 3})
+        self.assertEqual(
+            {k: rows["docs/named.md"][k] for k in ("named_by", "reads", "main", "subagents")},
+            {"named_by": "named by entry", "reads": 5, "main": 2, "subagents": 3})
         self.assertEqual(rows["docs/claude.md"]["named_by"], "CLAUDE.md only")
         self.assertEqual((rows["docs/orphan.md"]["named_by"], rows["docs/orphan.md"]["reads"]), ("none", 0))
         self.assertEqual(rows[".claude/notes/x.md"]["named_by"], "none")
@@ -468,16 +616,25 @@ class DocReadTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             files = Transcripts(Path(directory))
             sidechain = {**call("Read", call_id="c2", file_path="/r/repo/docs/a.md"), "isSidechain": True}
-            files.write("s.jsonl", [ship(), call("Read", file_path="/r/repo/docs/a.md"),
-                                    call("Bash", command="sed -n 1,9p docs/a.md", cwd="/r/repo/.claude"),
-                                    call("Read", at="2026-10-01T00:00:00.000Z", file_path="/r/repo/docs/a.md"),
-                                    sidechain])
-            files.write("s/subagents/agent-a.jsonl", [sidechain, call("Read", call_id="c3",
-                                                                      file_path="/r/repo/docs/a.md")])
+            files.write(
+                "s.jsonl",
+                [
+                    ship(),
+                    call("Read", file_path="/r/repo/docs/a.md"),
+                    call("Bash", command="sed -n 1,9p docs/a.md", cwd="/r/repo/.claude"),
+                    call("Read", at="2026-10-01T00:00:00.000Z", file_path="/r/repo/docs/a.md"),
+                    sidechain])
+            files.write(
+                "s/subagents/agent-a.jsonl",
+                [sidechain, call("Read", call_id="c3", file_path="/r/repo/docs/a.md")])
             report = Report("2026-10-07")
             report.read_project(Path(directory))
-        self.assertEqual(report.reads, {("/r/repo/docs/a.md", MAIN): 1, ("/r/repo/.claude/docs/a.md", MAIN): 1,
-                                        ("/r/repo/docs/a.md", SUBAGENT): 2})
+        self.assertEqual(
+            report.reads,
+            {
+                ("/r/repo/docs/a.md", MAIN): 1,
+                ("/r/repo/.claude/docs/a.md", MAIN): 1,
+                ("/r/repo/docs/a.md", SUBAGENT): 2})
 
     def test_docs_lists_every_tracked_markdown_file_of_the_checkout(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -500,13 +657,15 @@ class DocReadTests(unittest.TestCase):
 class CommandLineTests(unittest.TestCase):
     def test_a_project_is_named_by_its_path_with_dashes_on_either_platform(self):
         self.assertEqual(token_usage.project_name("/home/user/blueprint-backend"), "-home-user-blueprint-backend")
-        self.assertEqual(token_usage.project_name("C:\\dev\\ashamray\\blueprint-backend"),
-                         "C--dev-ashamray-blueprint-backend")
+        self.assertEqual(
+            token_usage.project_name("C:\\dev\\ashamray\\blueprint-backend"),
+            "C--dev-ashamray-blueprint-backend")
 
     def test_the_default_directory_is_under_the_home_projects_directory(self):
         root = Path.cwd().resolve()
-        self.assertEqual(token_usage.default_project(root),
-                         Path.home() / ".claude" / "projects" / token_usage.project_name(str(root)))
+        self.assertEqual(
+            token_usage.default_project(root),
+            Path.home() / ".claude" / "projects" / token_usage.project_name(str(root)))
 
     def test_the_default_reads_every_worktree_from_the_checkout_or_a_worktree_and_no_unrelated_sibling(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -516,7 +675,9 @@ class CommandLineTests(unittest.TestCase):
             worktree.mkdir(parents=True)
             projects = base / "home" / ".claude" / "projects"
             main = projects / token_usage.project_name(str(checkout))
-            beside = [projects / (main.name + suffix) for suffix in ("--claude-worktrees-feature", "--claude-worktrees-other")]
+            beside = [projects / (main.name + suffix) for suffix in (
+                "--claude-worktrees-feature",
+                "--claude-worktrees-other")]
             unrelated = [projects / "unrelated", projects / (main.name + "-tools"), projects / (main.name + "-fork")]
             for directory in (main, *beside, *unrelated):
                 directory.mkdir(parents=True)
@@ -581,7 +742,8 @@ class CommandLineTests(unittest.TestCase):
             files.write("s.jsonl", [ship()])
             files.write("s/subagents/agent-a.jsonl", [reply("x1", at="2026-10-07T09:20:00.000Z", read=1)])
             (Path(directory) / "s/subagents/agent-a.meta.json").write_text(
-                '{"agentType": "Explore", "description": "Check \\u2192 ship"}', encoding="utf-8")
+                '{"agentType": "Explore", "description": "Check \\u2192 ship"}',
+                encoding="utf-8")
             raw = io.BytesIO()
             console = io.TextIOWrapper(raw, encoding="cp1252")
             with mock.patch.object(token_usage.sys, "stdout", console), contextlib.redirect_stderr(io.StringIO()):
