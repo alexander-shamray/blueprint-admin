@@ -41,7 +41,9 @@ message takes these; a change to one changes every message that uses it.
 These stay Latin: service names (Ordering, Catalog, Inventory, Payments,
 Shipping, Notifications, Privacy, BFF, edge), correlation id, realm, parked,
 platform status values (confirmed, dispatched, Reserved), commands, paths and
-headers.
+headers. So does a built-in page named in a message («Broker», «Stack»), since
+its title is never translated. A control is named by its Russian label: Up is
+«Поднять».
 
 Counts read «noun: N» without agreement, because `$localize` has no run-time
 ICU plural; a template's own ICU plural gets every Russian form. The
