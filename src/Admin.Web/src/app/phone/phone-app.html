@@ -61,7 +61,7 @@
       <details #map (toggle)="mapOpen.set(map.open)">
         <summary i18n>Services, routes and queues</summary>
         @if (mapOpen()) {
-          <div class="wide"><app-map-widget /></div>
+          <div class="wide"><app-map-widget [config]="watched" /></div>
         }
       </details>
     </section>
