@@ -95,10 +95,10 @@ which must accept and refuse the same tokens.
 
 ## The policy
 
-`policy.yml` beside the map holds what this repository's gate decides beyond
-it: whether the three-member class `A+D+E` is a class, and the paths no class
-admits (#833). `pr-locality.sh` reads the checkout's copy and CI the base
-commit's, so the two agree on both wherever those copies are the same.
+`policy.yml` beside the map holds what this repository's gate decides beyond it: whether the three-member class `A+D+E`
+is a class, and the paths no class admits (#833). `pr-locality.sh` reads the checkout's copy and CI the base commit's,
+so where those copies are the same the two agree on the class, and on a listed path at the root. Below a directory they
+differ: the gate refuses a listed path there too, and the helper, which compares the whole path, does not hold it.
 
 A policy outside its grammar refuses the run. Besides comments and blank lines
 it holds `admit_ade: true` or `admit_ade: false`, once, and `owner_only:`,
@@ -135,12 +135,10 @@ the rules, with no user excludes file, and a git that cannot answer refuses the
 run rather than reading as "none ignored". A `removed` entry leaves nothing in
 the tree, so it is not judged.
 
-The ignore rules are the checkout's, so a pull request that also un-ignores the
-path passes that check. So the paths `owner_only` in `policy.yml` names,
-`.claude/settings.local.json` and `.mcp.json` (#797), are refused in every
-class whatever the ignore rules say, each for the reason it carries there; the
-policy is taken from the base commit, so the same pull request cannot lift
-that.
+The ignore rules are the checkout's, so a pull request that also un-ignores the path passes that check. So the paths
+`owner_only` in `policy.yml` names, `.claude/settings.local.json` and `.mcp.json` (#797), are refused in every class
+whatever the ignore rules say, at the root and below any directory, `src/Admin.Web/.mcp.json` as the root's, each for
+the reason it carries there; the policy is taken from the base commit, so the same pull request cannot lift that.
 `docs/harness-local.md` *Residuals* states what this leaves open.
 
 ## Running it
