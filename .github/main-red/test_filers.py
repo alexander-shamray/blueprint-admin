@@ -119,9 +119,15 @@ class Reported(Stubbed):
         output = self.dir / "output"
         output.write_bytes(b"")
         result = "failure" if red else "success"
-        done = self.bash(script.as_posix(), GITHUB_OUTPUT=output.as_posix(), TITLE="main is red", GITHUB_SHA=TIP,
-                         GITHUB_RUN_ATTEMPT="2", RUN_ID="9", CONCLUSION=conclusion or result,
-                         NEEDS=json.dumps({"web": {"result": result}, "host": {"result": "success"}}))
+        done = self.bash(
+            script.as_posix(),
+            GITHUB_OUTPUT=output.as_posix(),
+            TITLE="main is red",
+            GITHUB_SHA=TIP,
+            GITHUB_RUN_ATTEMPT="2",
+            RUN_ID="9",
+            CONCLUSION=conclusion or result,
+            NEEDS=json.dumps({"web": {"result": result}, "host": {"result": "success"}}))
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         return dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
 
@@ -166,8 +172,10 @@ class ACancelledFirstRun(Reported):
             old.unlink()
         (self.dir / "calls").unlink(missing_ok=True)
         if jobs is not None:
-            self.fixture("jobs", {"jobs": [{"id": n, "name": f"job-{n}", "conclusion": how, "steps": []}
-                                           for n, how in jobs.items()]})
+            self.fixture(
+                "jobs",
+                {"jobs": [{"id": n, "name": f"job-{n}", "conclusion": how, "steps": []}
+                          for n, how in jobs.items()]})
         for number, messages in notes.items():
             self.fixture(f"notes-{number}", [{"annotation_level": "failure", "message": m} for m in messages])
         return self.report("main-red.yml", True, [], "cancelled")
