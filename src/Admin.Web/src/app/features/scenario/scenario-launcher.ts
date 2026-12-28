@@ -1,9 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
 /**
- * How long a palette request lives, counted from the key press. The palette navigates to the Scenario page as it asks,
- * so the wait covers the widget's lazy load and then the catalog's, the users' and the runbooks'. It lapses here
- * whatever is still loading, so no run starts long after anybody asked for one, nor on a Scenario widget created later.
+ * How long a palette request lives from the key press, covering the Scenario widget's lazy load and what Run rests on.
+ * It lapses whatever is still loading, so no run starts long after anybody asked, nor on a widget created later.
  * A widget drops it sooner once all has loaded and Run is still blocked, and when it goes.
  */
 export const LAUNCH_WINDOW_MS = 10_000;
