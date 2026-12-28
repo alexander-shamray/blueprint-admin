@@ -51,7 +51,7 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
 
     [Theory]
     [InlineData("ordering-catalog-events")]
-    [InlineData("Not_error")]
+    [InlineData("-not_error")]
     public async Task A_queue_that_is_not_parked_is_refused_before_anything_runs(string queue)
     {
         HttpResponseMessage response = await client.PostAsync($"/api/broker/dead-letters/{queue}/inspect", null, Token);
@@ -103,6 +103,7 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     [Theory]
     [InlineData("replay", """{"messageIds": [], "execute": false}""")]
     [InlineData("replay", """{"messageIds": ["--all"], "execute": false}""")]
+    [InlineData("replay", """{"messageIds": [null], "execute": false}""")]
     [InlineData("purge", """{"messageIds": ["0199b2a0-5c1d-7e2f-8a3b-4c5d6e7f8a90"], "execute": false}""")]
     [InlineData("Replay", """{"messageIds": ["0199b2a0-5c1d-7e2f-8a3b-4c5d6e7f8a90"], "execute": false}""")]
     public async Task A_move_with_no_message_a_flag_for_an_id_or_another_verb_is_refused(string verb, string body)

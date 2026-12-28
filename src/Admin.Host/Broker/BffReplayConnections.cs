@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Text;
 using Admin.Host.Config;
 
 namespace Admin.Host.Broker;
@@ -40,11 +42,25 @@ public static class BffReplayConnections
         return connections;
     }
 
-    /// <summary>The passwords inside <see cref="For"/>'s values, for <see cref="Jobs.ProcessSpec.Secrets"/>.</summary>
-    public static IReadOnlySet<string> Secrets(AdminOptions options) =>
-        BrokerPassword(options) is { } broker
-            ? new HashSet<string>(StringComparer.Ordinal) { options.SqlPassword, broker }
-            : new HashSet<string>(StringComparer.Ordinal) { options.SqlPassword };
+    /// <summary>
+    /// The passwords inside <see cref="For"/>'s values, for <see cref="Jobs.ProcessSpec.Secrets"/>: SQL Server's also as
+    /// its connection string spells it, where a quote inside it is doubled.
+    /// </summary>
+    public static IReadOnlySet<string> Secrets(AdminOptions options)
+    {
+        HashSet<string> secrets = new(StringComparer.Ordinal)
+        {
+            options.SqlPassword,
+            SqlPasswordPair(options)["Password=".Length..],
+        };
+
+        if (BrokerPassword(options) is { } broker)
+        {
+            secrets.Add(broker);
+        }
+
+        return secrets;
+    }
 
     /// <summary>
     /// The password as <see cref="AdminOptions.BffBrokerConnection"/> spells it, or null when it holds none. Read by
@@ -63,5 +79,14 @@ public static class BffReplayConnections
     }
 
     private static string Sql(AdminOptions options, string database) =>
-        $"Server={SqlServer};Database={database};User Id=sa;Password={options.SqlPassword};TrustServerCertificate=True";
+        $"Server={SqlServer};Database={database};User Id=sa;{SqlPasswordPair(options)};TrustServerCertificate=True";
+
+    // Quoted where it has to be: a ';' or a leading quote would otherwise end the value early.
+    private static string SqlPasswordPair(AdminOptions options)
+    {
+        StringBuilder pair = new();
+        DbConnectionStringBuilder.AppendKeyValuePair(pair, "Password", options.SqlPassword);
+
+        return pair.ToString();
+    }
 }

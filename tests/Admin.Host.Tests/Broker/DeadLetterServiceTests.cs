@@ -293,7 +293,8 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     [InlineData("bff-order-events_skipped", true)]
     [InlineData("ordering-catalog-events", false)]
     [InlineData("_error", false)]
-    [InlineData("Ordering_error", false)]
+    [InlineData("Loyalty.Order:Events_error", true)]
+    [InlineData("-all_error", false)]
     [InlineData("ordering-catalog-events_error --all", false)]
     [InlineData("ordering-catalog-events_error\n", false)]
     public void Only_an_endpoints_parked_queue_is_handed_to_the_tool(string queue, bool parked) =>
