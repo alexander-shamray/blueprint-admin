@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, linkedSignal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DrainedIndicator } from '../../../shared/drained-indicator/drained-indicator';
 import { pretty } from '../../api/request-builder';
@@ -20,7 +20,7 @@ const STATE_WORDS: Record<StepState, string> = {
 /**
  * The Scenario widget (widget-workspace spec §5.2): the script, who it runs as, Run, Cancel and Export, and the run's
  * steps, as a view of the one `ScenarioRunner`. Two Scenario widgets show the same run, and Run is refused while it
- * goes; leaving the page destroys this view and leaves the run going.
+ * goes; leaving the page destroys this view, with the confirmations typed in it, and leaves the run going.
  */
 @Component({
   selector: 'app-scenario-widget',
@@ -38,6 +38,30 @@ export class ScenarioWidget {
   /** The manifest's scenarios its checks refused, listed with their failures; none can be chosen (§6.2). */
   readonly refused = computed(() => this.runner.scripts().filter((s) => s.errors.length > 0));
 
+  /**
+   * What each cause's confirmation was answered with here, by step id. Held by the widget and nowhere else, so it is
+   * empty on every render (widget-workspace spec §4.2), and forgotten on each pick and run.
+   */
+  readonly confirmations = linkedSignal<number, Record<string, string>>({
+    source: () => this.runner.asks(),
+    computation: () => ({}),
+  });
+
+  /** The runner's `canRun`, with every cause that takes a confirmation given the one its phase names. */
+  readonly canRun = computed(
+    () =>
+      this.runner.canRun() &&
+      this.runner.causes().every((c) => c.confirmWith === null || this.confirmations()[c.step] === c.confirmWith),
+  );
+
+  /** Whether something `canRun` rests on has not been read yet. */
+  private readonly loading = computed(
+    () =>
+      this.runner.catalog() === null ||
+      this.runner.identity.users().length === 0 ||
+      (this.runner.scenario() !== null && this.runner.runbooks() === null),
+  );
+
   /** The confirmation box's accessible name, with the word to type in it, as the Runbooks screen's. */
   typeLabel = (word: string | null): string => $localize`Type ${word}:word: to confirm the cause`;
 
@@ -53,7 +77,7 @@ export class ScenarioWidget {
   }
 
   private answer(cause: ScenarioCause, value: string | null): void {
-    this.runner.confirmations.update((all) => {
+    this.confirmations.update((all) => {
       const next = { ...all };
       if (value === null) delete next[cause.step];
       else next[cause.step] = value;
@@ -61,22 +85,26 @@ export class ScenarioWidget {
     });
   }
 
+  run(): void {
+    void this.runner.run(this.confirmations());
+  }
+
   constructor() {
     // A request this view never acted on would otherwise start a run on the next visit, unasked.
     inject(DestroyRef).onDestroy(() => this.launcher.take());
     this.runner.load();
-    // The palette's "Run" waits for the catalog and a user, as the button does; one asked for during a run is dropped
-    // rather than queued behind it, so a second keystroke never orders twice.
+    // The palette's "Run" waits only while what Run rests on loads, and no longer than `LAUNCH_WINDOW_MS`: blocked once
+    // loaded, it is dropped, so a box ticked or a script picked later starts nothing. One asked for during a run is
+    // dropped rather than queued behind it, so a second keystroke never orders twice.
     effect(() => {
       if (!this.launcher.pending()) return;
       const running = this.runner.running();
-      const canRun = this.runner.canRun();
+      const canRun = this.canRun();
+      const loading = this.loading();
       untracked(() => {
-        // This view is here to take the request, so it waits for the catalog and a user however long they take,
-        // whether it asked before the view was created or while it was open, rather than lapsing.
-        this.launcher.hold();
-        if (running) this.launcher.take();
-        else if (canRun && this.launcher.take()) void this.runner.run();
+        if (canRun) {
+          if (this.launcher.take()) this.run();
+        } else if (running || !loading) this.launcher.take();
       });
     });
   }

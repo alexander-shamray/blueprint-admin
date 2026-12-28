@@ -8,6 +8,7 @@ import {
   MailListView,
   ManifestProcess,
   ManifestView,
+  RunbookCatalogue,
   ProxyRequest,
   ProxyResult,
   QueuesView,
@@ -374,6 +375,7 @@ describe('ScenarioWidget', async () => {
     scenarioExport: ReturnType<typeof vi.fn>;
     transcript: ReturnType<typeof vi.fn>;
     manifest: ReturnType<typeof vi.fn>;
+    runbooks: ReturnType<typeof vi.fn>;
   };
   let uuids: number;
   /** The mail the sink holds by default: the picked script's own set, which `render` follows. */
@@ -413,6 +415,7 @@ describe('ScenarioWidget', async () => {
       scenarioExport: vi.fn((markdown: string) => of(markdown)),
       transcript: vi.fn(() => of({ entries: [{ sequence: 7 }, { sequence: 9 }], dropped: 0 })),
       manifest: vi.fn(() => of(manifestWith([]))),
+      runbooks: vi.fn(() => of({ runbooks: [], error: null })),
     };
     TestBed.configureTestingModule({
       imports: [ScenarioWidget],
@@ -2631,7 +2634,7 @@ describe('ScenarioWidget', async () => {
     expect(host.proxy).not.toHaveBeenCalled();
   });
 
-  it('keeps a palette request for a Scenario widget that is here, however long its catalog takes, and then runs', async () => {
+  it('lapses a palette request whose catalog is still loading after the window, so a later answer runs nothing', async () => {
     vi.useFakeTimers();
     try {
       const catalogs = new Subject<ApiCatalogView>();
@@ -2640,19 +2643,148 @@ describe('ScenarioWidget', async () => {
       launcher.request();
       const fixture = render();
 
-      await vi.advanceTimersByTimeAsync(LAUNCH_WINDOW_MS * 3);
-      expect(launcher.pending()).toBe(true);
-
+      await vi.advanceTimersByTimeAsync(LAUNCH_WINDOW_MS);
       catalogs.next(catalog);
       fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(0);
 
       expect(launcher.pending()).toBe(false);
-      expect(host.proxy).toHaveBeenCalled();
-      fixture.componentInstance.runner.cancel();
+      expect(host.proxy).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('runs a palette request once the catalog answers within the window', async () => {
+    const catalogs = new Subject<ApiCatalogView>();
+    host.operations.mockReturnValue(catalogs);
+    const launcher = TestBed.inject(ScenarioLauncher);
+    launcher.request();
+    const fixture = render();
+    expect(launcher.pending()).toBe(true);
+
+    catalogs.next(catalog);
+    fixture.detectChanges();
+
+    expect(launcher.pending()).toBe(false);
+    await vi.waitFor(() => expect(host.proxy).toHaveBeenCalled());
+    fixture.componentInstance.runner.cancel();
+  });
+
+  it('drops a palette request that Run is blocked for once everything has loaded, so unblocking it runs nothing', () => {
+    const quoteless = { ...catalog, operations: catalog.operations.filter((o) => o.id !== 'bff:Quote') };
+    host.operations.mockReturnValue(of(quoteless));
+    const launcher = TestBed.inject(ScenarioLauncher);
+    launcher.request();
+
+    const fixture = render();
+    expect(launcher.pending()).toBe(false);
+    fixture.componentInstance.runner.pick('image');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canRun()).toBe(true);
+    expect(host.proxy).not.toHaveBeenCalled();
+  });
+
+  describe('a cause that takes a confirmation', () => {
+    const acme: ManifestView = {
+      ...manifestWith([]),
+      state: 'loaded',
+      name: 'acme-shop',
+      owner: 'acme/shop-stack',
+      scenarios: [
+        {
+          name: 'lagging',
+          title: 'Lagging',
+          intro: 'Lagging.',
+          owner: null,
+          errors: [],
+          steps: [
+            { id: 'lag', kind: 'cause', runbook: 'outbox-growth', within: 60 },
+            { id: 'unlag', kind: 'restore', runbook: 'outbox-growth', within: 60 },
+          ],
+        },
+      ],
+    };
+    const gameDay: RunbookCatalogue = {
+      error: null,
+      runbooks: [
+        {
+          runbook: 'outbox-growth',
+          alerts: ['OutboxGrowth'],
+          script: true,
+          reason: null,
+          phases: [
+            {
+              alert: 'OutboxGrowth',
+              impact: 'outage',
+              sustained: false,
+              firesWithinSeconds: 60,
+              clearsWithinSeconds: 60,
+              confirmation: 'confirm',
+              confirmWith: 'yes',
+            },
+          ],
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      host.manifest.mockReturnValue(of(acme));
+      host.runbooks.mockReturnValue(of(gameDay));
+    });
+
+    function open() {
+      const fixture = render();
+      fixture.componentInstance.runner.pick('acme-shop/lagging');
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const box = () => element.querySelector<HTMLInputElement>('.confirm-cause input')!;
+      const run = () => element.querySelector<HTMLButtonElement>('button.run')!;
+      const tick = () => {
+        box().click();
+        fixture.detectChanges();
+      };
+      return { fixture, box, run, tick };
+    }
+
+    it('is empty again for a widget created after the first was left', () => {
+      const first = open();
+      first.tick();
+      expect(first.run().disabled).toBe(false);
+      first.fixture.destroy();
+
+      const again = open();
+
+      expect(again.box().checked).toBe(false);
+      expect(again.run().disabled).toBe(true);
+    });
+
+    it('is forgotten when another script is picked and then this one again', () => {
+      const widget = open();
+      widget.tick();
+
+      widget.fixture.componentInstance.runner.pick('deliver');
+      widget.fixture.detectChanges();
+      widget.fixture.componentInstance.runner.pick('acme-shop/lagging');
+      widget.fixture.detectChanges();
+
+      expect(widget.box().checked).toBe(false);
+      expect(widget.run().disabled).toBe(true);
+    });
+
+    it('drops a palette request rather than running when the box is ticked later', () => {
+      TestBed.inject(ScenarioRunner).pick('acme-shop/lagging');
+      const launcher = TestBed.inject(ScenarioLauncher);
+      launcher.request();
+
+      const widget = open();
+      expect(launcher.pending()).toBe(false);
+      widget.tick();
+
+      expect(widget.run().disabled).toBe(false);
+      expect(widget.fixture.componentInstance.runner.running()).toBe(false);
+    });
   });
 
   describe('the pack step', () => {

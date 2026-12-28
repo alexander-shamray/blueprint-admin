@@ -16,18 +16,13 @@ import { SCRIPTS, SCRIPT_KEYS, Script, ScriptKey, resolveOperations } from './sc
 /**
  * The Scenario screen's library (adopter manifest design §6.2): the platform's scripts in `SCRIPT_KEYS`'s order, then the
  * manifest's scenarios, each marked with the manifest's name and a refused one with its failures; the one chosen; and
- * what a chosen scenario is resolved against before Run, its causes' confirmations among them.
+ * what a chosen scenario is resolved against before Run, its causes among them.
  */
 export class ScenarioLibrary {
   /** The adopter's manifest as the host read it; null with no answer. */
   readonly manifest = signal<ManifestView | null>(null);
   /** The game day's runbooks, which a scenario's causes and restores are resolved against (§5.8); null until read. */
   readonly runbooks = signal<RunbookCatalogue | null>(null);
-  /**
-   * What each cause's confirmation was answered with on this page, by step id (§6.2). Never kept past the choice or the
-   * run, as the Runbooks screen keeps none.
-   */
-  readonly confirmations = signal<Record<string, string>>({});
   /** The chosen entry's key: a `ScriptKey`, or a manifest scenario's `<manifest>/<name>`. */
   readonly script = signal<string>('deliver');
 
@@ -50,11 +45,6 @@ export class ScenarioLibrary {
     const scenario = this.scenario();
     return scenario ? causesOf(scenario, this.runbooks()) : [];
   });
-
-  /** Whether every cause that takes a confirmation has been given the one its phase names. */
-  readonly confirmed = computed(() =>
-    this.causes().every((c) => c.confirmWith === null || this.confirmations()[c.step] === c.confirmWith),
-  );
 
   constructor(private readonly host: HostClient) {}
 
