@@ -86,7 +86,9 @@ has stay here.
   [`main-red.yml`](../.github/workflows/main-red.yml)**, which reruns the
   failed jobs of a red first attempt of `ci` on `main`'s tip once, writing it
   on the flaky tests tracker, and `ci.yml`'s `main-red` job turns a red later
-  attempt into one, which outlives the run and the mail. While it is open,
+  attempt into one, which outlives the run and the mail. A cancelled first
+  attempt, as a job past its time limit leaves, is red unless a newer run
+  replaced it. While the issue is open,
   [`main-red-retry.yml`](../.github/workflows/main-red-retry.yml) gives the
   failed jobs three more tries, as *CI* says. Whichever files one records it
   on the *Red main tracker* through `.github/main-red/record.sh`, and

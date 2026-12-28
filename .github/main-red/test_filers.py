@@ -36,6 +36,8 @@ gh() {
     "api repos/o/r/commits/main") echo "$TIP"; return ;;
     "api repos/o/r/compare/"*) file=compare ;;
     "api repos/o/r/commits/"*) file=commit ;;
+    "api repos/o/r/actions/runs/9/attempts/1/jobs?per_page=100") file=jobs ;;
+    "api repos/o/r/check-runs/"*"/annotations?per_page=100") file=${2#*check-runs/}; file=notes-${file%%/*} ;;
     "issue list") file=issues ;;
     "issue view") file=issue ;;
     "issue create") echo "$NEW"; return ;;
@@ -106,18 +108,19 @@ class Stubbed(unittest.TestCase):
         return path.read_text(encoding="utf-8") if path.exists() else ""
 
 
-class TheFilers(Stubbed):
-    def report(self, workflow: str, red: bool, issues: list[dict]) -> dict[str, str]:
-        """The outputs the filer's first step sets for a red or green run on main's tip."""
+class Reported(Stubbed):
+    def report(self, workflow: str, red: bool, issues: list[dict], conclusion: str = "") -> dict[str, str]:
+        """The outputs the filer's first step sets for a red or green run on main's tip, or one that ended otherwise."""
         self.fixture("issues", issues)
-        self.fixture("jobs", {"jobs": [{"name": "web", "conclusion": "failure", "steps": []}]})
+        if not conclusion:
+            self.fixture("jobs", {"jobs": [{"name": "web", "conclusion": "failure", "steps": []}]})
         script = self.dir / "step.sh"
         script.write_bytes(textwrap.dedent(step(workflow, "id: report").split("        run: |\n", 1)[1]).encode())
         output = self.dir / "output"
         output.write_bytes(b"")
         result = "failure" if red else "success"
         done = self.bash(script.as_posix(), GITHUB_OUTPUT=output.as_posix(), TITLE="main is red", GITHUB_SHA=TIP,
-                         GITHUB_RUN_ATTEMPT="2", RUN_ID="9", CONCLUSION=result,
+                         GITHUB_RUN_ATTEMPT="2", RUN_ID="9", CONCLUSION=conclusion or result,
                          NEEDS=json.dumps({"web": {"result": result}, "host": {"result": "success"}}))
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         return dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
@@ -126,6 +129,8 @@ class TheFilers(Stubbed):
     def issue(number: int, login: str = "o") -> dict:
         return {"number": number, "title": "main is red", "author": {"login": login, "is_bot": False}}
 
+
+class TheFilers(Reported):
     def test_a_red_main_with_no_issue_open_is_filed_and_handed_to_the_recorder(self) -> None:
         for workflow in FILERS:
             with self.subTest(workflow=workflow):
@@ -148,7 +153,56 @@ class TheFilers(Stubbed):
                 self.assertNotIn("issue close", self.calls())
 
 
+class ACancelledFirstRun(Reported):
+    """main-red.yml's reading of a `cancelled` run, by the failure annotations of each job that did not pass."""
+
+    # The platform's own words, each read from a run.
+    LIMIT = "The job has exceeded the maximum execution time of 20m0s"
+    REPLACED = "Canceling since a higher priority waiting request for ci-refs/heads/main exists"
+    BESIDE_BOTH = "The operation was canceled."
+
+    def cancelled(self, jobs: dict[int, str] | None, notes: dict[int, list[str]]) -> dict[str, str]:
+        for old in self.dir.glob("*.json"):
+            old.unlink()
+        (self.dir / "calls").unlink(missing_ok=True)
+        if jobs is not None:
+            self.fixture("jobs", {"jobs": [{"id": n, "name": f"job-{n}", "conclusion": how, "steps": []}
+                                           for n, how in jobs.items()]})
+        for number, messages in notes.items():
+            self.fixture(f"notes-{number}", [{"annotation_level": "failure", "message": m} for m in messages])
+        return self.report("main-red.yml", True, [], "cancelled")
+
+    def test_a_run_its_time_limit_cut_is_rerun_and_filed_with_the_reason(self) -> None:
+        for messages in ([self.LIMIT, self.BESIDE_BOTH], [self.REPLACED, self.LIMIT]):
+            with self.subTest(messages=messages):
+                self.assertEqual({"filed": "77"}, self.cancelled({1: "success", 2: "cancelled"}, {2: messages}))
+                self.assertIn("run rerun 9 --failed", self.calls())
+                self.assertIn("A job hit its time limit.\n\n- `job-2` (cancelled)", self.calls())
+                self.assertNotIn("check-runs/1/", self.calls())
+
+    def test_a_run_a_newer_one_replaced_is_neither_rerun_nor_filed(self) -> None:
+        for jobs in ({1: "success", 2: "cancelled"}, {}):
+            with self.subTest(jobs=jobs):
+                self.assertEqual({}, self.cancelled(jobs, {2: [self.REPLACED, self.BESIDE_BOTH]}))
+                self.assertNotIn("run rerun", self.calls())
+                self.assertNotIn("issue c", self.calls())
+
+    def test_a_cancel_nothing_explains_is_red_rather_than_silent(self) -> None:
+        self.assertEqual({"filed": "77"}, self.cancelled({2: "cancelled"}, {2: [self.BESIDE_BOTH]}))
+        self.assertIn("Nothing says a newer run replaced it.", self.calls())
+
+    def test_a_run_that_could_not_be_read_is_red_rather_than_silent(self) -> None:
+        unread = [(None, {}), ({2: "cancelled", 3: "cancelled"}, {3: [self.REPLACED]})]
+        for jobs, notes in unread:
+            with self.subTest(jobs=jobs):
+                self.assertEqual({"filed": "77"}, self.cancelled(jobs, notes))
+                self.assertIn("Why it was cancelled could not be read.", self.calls())
+
+
 class TheWiring(unittest.TestCase):
+    def test_the_job_that_reads_why_a_run_was_cancelled_may_read_annotations(self) -> None:
+        self.assertIn("      checks: read\n", job("main-red.yml"))
+
     def test_the_recorder_runs_on_a_filing_alone_with_all_it_reads(self) -> None:
         for workflow in FILERS:
             with self.subTest(workflow=workflow):
