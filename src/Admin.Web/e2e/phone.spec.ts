@@ -137,6 +137,26 @@ test('it can be installed as an app: a manifest the browser accepts, its icons, 
   }
 });
 
+test('with the connection lost it says since when what it shows stands, and reads again by itself', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('app-reachability-widget .reachability').first()).toBeVisible();
+  const offline = page.locator('.offline');
+  await expect(offline).toHaveCount(0);
+
+  await context.setOffline(true);
+  await expect(offline).toContainText('What is shown stands as of');
+  await expect(page.locator('app-reachability-widget .reachability').first()).toBeVisible();
+  await page.locator('#phone-map').scrollIntoViewIfNeeded();
+  await expect(offline).toBeInViewport();
+  expect(await pageOverflow(page)).toBe(0);
+
+  await context.setOffline(false);
+  await expect(offline).toHaveCount(0);
+});
+
 test('a foldable opened gets two columns', async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 800 });
   await openPhone(page);
