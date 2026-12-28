@@ -67,8 +67,9 @@ exactly so after a reload, a host restart and a reboot.
 - Free-form metrics charting. The golden-signal queries stay
   `GoldenSignals.cs`'s; Grafana remains the place for ad-hoc PromQL (spec
   §13, "Replacing Grafana").
-- A mobile layout. The console is a desktop tool (spec §13); the grid must
-  not break at a narrow window, nothing more.
+- A mobile layout of the workspace. Its pages and its grid are the desktop's
+  and must not break at a narrow window, nothing more. What the operator's
+  phone may read is the spec's §8, and nothing of it is written here.
 
 **Anti-goals** — this fails, however well it works otherwise, if:
 

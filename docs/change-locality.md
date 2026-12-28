@@ -152,7 +152,8 @@ What this repository adds:
   A commit that only claims both addresses is a deliberate bypass: branch
   protection and the owner's review bound that, not this check (#400).
 - The dialect in [`style-guide.md`](style-guide.md).
-- Loopback only; no credential store (spec §8).
+- Loopback only; no credential store; at the phone's address, the reads
+  `PhoneAccess.Reads` lists and nothing else (spec §8).
 
 ## 7. Checklist
 
