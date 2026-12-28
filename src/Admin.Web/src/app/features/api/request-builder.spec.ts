@@ -46,11 +46,23 @@ describe('request-builder', () => {
   });
 
   it('replaces commandId in a JSON object body and leaves anything else untouched', () => {
-    expect(withFreshCommandId('{"commandId":"0","name":"x"}', 'new-id')).toBe(
-      '{\n  "commandId": "new-id",\n  "name": "x"\n}',
-    );
+    expect(withFreshCommandId('{"commandId":"0","name":"x"}', 'new-id')).toBe('{"commandId":"new-id","name":"x"}');
     expect(withFreshCommandId('{"name":"x"}', 'new-id')).toBe('{"name":"x"}');
     expect(withFreshCommandId('not json', 'new-id')).toBe('not json');
+    expect(withFreshCommandId('[{"commandId":"0"}]', 'new-id')).toBe('[{"commandId":"0"}]');
+  });
+
+  it('replaces commandId without rewriting the rest: big numbers, escapes, repeated keys and spacing stay as typed', () => {
+    expect(
+      withFreshCommandId(
+        '{ "n": 90071992547409931, "a":1.50,"a":2,\n\t"line":{"commandId":"kept"}, "s":"caf\\u00e9 \\"commandId\\":,}",' +
+          '"commandId" : {"x":[1,2]} , "command\\u0049d":null }',
+        'new-id',
+      ),
+    ).toBe(
+      '{ "n": 90071992547409931, "a":1.50,"a":2,\n\t"line":{"commandId":"kept"}, "s":"caf\\u00e9 \\"commandId\\":,}",' +
+        '"commandId" : "new-id" , "command\\u0049d":"new-id" }',
+    );
   });
 
   it('pretty-prints JSON and returns other text as-is', () => {

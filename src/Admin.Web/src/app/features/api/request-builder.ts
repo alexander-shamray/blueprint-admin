@@ -44,20 +44,39 @@ export function parseHeaders(text: string): { headers: Record<string, string>; i
   return { headers, invalid };
 }
 
+/** A JSON text's strings and punctuation; what lies between two of them is a number, a literal or whitespace. */
+const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]/g;
+
 /**
  * The platform keys idempotency on `commandId` (Common.Application IdempotencyBehavior), so a
- * resend with the same one is the same intent. Each Send is a new intent (spec §6).
+ * resend with the same one is the same intent. Each Send is a new intent (spec §6). Only the value of the
+ * object's own `commandId` changes: the rest is sent as typed, for `reindent`'s reason.
  */
 export function withFreshCommandId(body: string, uuid: string): string {
   try {
-    const parsed: unknown = JSON.parse(body);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && 'commandId' in parsed) {
-      return JSON.stringify({ ...parsed, commandId: uuid }, null, 2);
-    }
+    JSON.parse(body);
   } catch {
-    // Not JSON: sent as typed.
+    return body;
   }
-  return body;
+  let out = '';
+  let copied = 0;
+  let depth = 0;
+  let last = '';
+  let valueAt = -1;
+  for (const { 0: token, index } of body.matchAll(JSON_TOKEN)) {
+    if (depth === 1 && valueAt >= 0 && (token === ',' || token === '}')) {
+      const value = body.slice(valueAt, index);
+      const start = valueAt + value.length - value.trimStart().length;
+      out += body.slice(copied, start) + JSON.stringify(uuid);
+      copied = valueAt + value.trimEnd().length;
+      valueAt = -1;
+    }
+    if (depth === 1 && token === ':' && JSON.parse(last) === 'commandId') valueAt = index + 1;
+    if (token === '{' || token === '[') depth++;
+    else if (token === '}' || token === ']') depth--;
+    last = token;
+  }
+  return out + body.slice(copied);
 }
 
 export function pretty(body: string): string {
