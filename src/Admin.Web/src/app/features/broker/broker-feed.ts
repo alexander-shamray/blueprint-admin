@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, catchError, finalize, of } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
 import { PHONE_VIEW } from '../../core/phone/phone-view';
 import { PolledFeed, TabVisibility } from '../../workspace/polled-feed';
@@ -10,6 +10,36 @@ import { PolledFeed, TabVisibility } from '../../workspace/polled-feed';
  * (spec §5.2), so a tick costs one short process per read and nothing that lasts.
  */
 export const AUTO_REFRESH_MS = 5000;
+
+/**
+ * A tool's plan, which does not change while the host runs, so one that was given is kept: undefined while the host has
+ * not answered, null when it did not, until it is asked again.
+ */
+class ToolPlan<T> {
+  private readonly held = signal<T | null | undefined>(undefined);
+  readonly value = this.held.asReadonly();
+  private reading = false;
+
+  constructor(
+    private readonly read: () => Observable<T | null>,
+    private readonly destroyRef: DestroyRef,
+  ) {
+    this.readIfMissing();
+  }
+
+  /** One read, unless the plan is held or a read of it is out. */
+  readIfMissing(): void {
+    if (this.reading || untracked(this.held)) return;
+    this.reading = true;
+    this.read()
+      .pipe(
+        catchError(() => of(null)),
+        finalize(() => (this.reading = false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((plan) => untracked(() => this.held.set(plan)));
+  }
+}
 
 /**
  * The Broker widgets' data (widget-workspace spec §4.2, §4.3): the four broker reads, each its own `PolledFeed`, so
@@ -47,14 +77,24 @@ export class BrokerFeed {
    * The projection tool's plan: undefined while the host has not answered, null when it did not (the widget then has
    * no actions, and the queues say why).
    */
-  readonly projectionPlan = toSignal(
-    this.phone ? of(null) : this.host.projectionPlan().pipe(catchError(() => of(null))),
+  private readonly projection = new ToolPlan(
+    () => (this.phone ? of(null) : this.host.projectionPlan()),
+    this.destroyRef,
   );
+  readonly projectionPlan = this.projection.value;
 
   /** The dead-letter tool's plan: undefined while pending, null when the host did not answer (no queue offers to open). */
-  readonly deadLetterPlan = toSignal(
-    this.phone ? of(null) : this.host.deadLetterPlan().pipe(catchError(() => of(null))),
+  private readonly deadLetter = new ToolPlan(
+    () => (this.phone ? of(null) : this.host.deadLetterPlan()),
+    this.destroyRef,
   );
+  readonly deadLetterPlan = this.deadLetter.value;
+
+  /** Asks again for a plan the host did not give, so one failed read does not hide a tool until a reload. */
+  readMissingPlans(): void {
+    this.projection.readIfMissing();
+    this.deadLetter.readIfMissing();
+  }
 
   /** A queue read owed because something happened while a read was out: that read may predate it. */
   private readonly queuesOwed = signal(false);

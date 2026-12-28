@@ -303,6 +303,7 @@ export class DeadLetterWidget {
   });
 
   constructor() {
+    this.feed.readMissingPlans();
     this.feed.workbenches.update((n) => n + 1);
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;

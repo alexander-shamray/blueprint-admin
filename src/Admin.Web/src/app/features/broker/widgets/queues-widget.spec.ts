@@ -4,7 +4,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { QueuesView } from '../../../core/host/host-types';
 import { firstRender } from '../../../first-render-testing';
 import { BrokerFeed } from '../broker-feed';
-import { polledBroker, queues, rows } from '../broker-testing';
+import { deadLetterPlan, polledBroker, queues, rows } from '../broker-testing';
 import { QueuesWidget } from './queues-widget';
 
 describe('QueuesWidget', async () => {
@@ -135,6 +135,20 @@ describe('QueuesWidget', async () => {
     inFlight.complete();
     fixture.detectChanges();
     expect(button.disabled).toBe(false);
+  });
+
+  it('refresh asks again for a plan the host did not give, and not for one it did', () => {
+    host.deadLetterPlan.mockReturnValue(throwError(() => new Error('down')));
+    const fixture = render();
+    expect(TestBed.inject(BrokerFeed).deadLetterPlan()).toBeNull();
+    host.deadLetterPlan.mockClear();
+    host.deadLetterPlan.mockReturnValue(of(deadLetterPlan));
+
+    (fixture.nativeElement.querySelector('button.refresh') as HTMLButtonElement).click();
+    (fixture.nativeElement.querySelector('button.refresh') as HTMLButtonElement).click();
+
+    expect(TestBed.inject(BrokerFeed).deadLetterPlan()).toEqual(deadLetterPlan);
+    expect(host.deadLetterPlan).toHaveBeenCalledTimes(1);
   });
 
   it('a failed read shows the host error and keeps the last queues on screen', () => {
