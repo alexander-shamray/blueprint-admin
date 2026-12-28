@@ -213,9 +213,10 @@ describe('TraceWidgets', async () => {
 
   it('reloads when the route param changes, because the component is reused', () => {
     configure('demo-trace-0001');
-    render();
+    const fixture = render();
 
     paramMap.next(convertToParamMap({ correlationId: 'another-id' }));
+    fixture.detectChanges();
 
     expect(host.trace).toHaveBeenCalledTimes(2);
     expect(host.trace).toHaveBeenLastCalledWith('another-id', '15m');
