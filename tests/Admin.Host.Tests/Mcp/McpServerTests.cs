@@ -184,6 +184,22 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public async Task A_message_of_a_batch_that_cannot_be_read_does_not_take_the_others_replies_with_it()
+    {
+        using StringReader input = new(
+            """[{"jsonrpc":"2.0","id":1,"method":"ping"},{"id":2,"id":3},{"id":"\ud800","method":"\ud800"}]""");
+        using StringWriter output = new() { NewLine = "\n" };
+
+        await new McpServer(new ScriptedHost()).RunAsync(input, output, Ct);
+
+        JsonArray replies = JsonNode.Parse(output.ToString()).ShouldBeOfType<JsonArray>();
+        replies.Count.ShouldBe(3);
+        replies[0]!["id"]!.GetValue<int>().ShouldBe(1);
+        replies[1]!["error"]!["code"]!.GetValue<int>().ShouldBe(-32600);
+        replies[2]!["error"]!["code"]!.GetValue<int>().ShouldBe(-32600);
+    }
+
+    [Fact]
     public async Task A_message_that_parses_and_cannot_be_read_is_refused_and_the_next_is_answered()
     {
         using StringReader input = new("""

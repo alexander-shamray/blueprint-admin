@@ -39,9 +39,9 @@ public sealed class McpServer(IAdminHost host)
                 continue;
             }
 
-            if (await AnswerAsync(line, cancellationToken) is { } reply)
+            if (await HandleAsync(line, cancellationToken) is { } reply)
             {
-                await output.WriteLineAsync(reply);
+                await output.WriteLineAsync(reply.ToJsonString());
                 await output.FlushAsync(cancellationToken);
             }
         }
@@ -49,16 +49,19 @@ public sealed class McpServer(IAdminHost host)
 
     // A line can parse and still not be readable: a repeated key or half a surrogate pair throws only when it is read,
     // or when the reply that echoes it is written. Either is that one message's fault and must not end the agent's
-    // server.
-    private async Task<string?> AnswerAsync(string line, CancellationToken cancellationToken)
+    // server, nor take the other replies of its batch with it.
+    private async Task<JsonNode?> AnswerAsync(JsonNode? message, CancellationToken cancellationToken)
     {
         try
         {
-            return (await HandleAsync(line, cancellationToken))?.ToJsonString();
+            JsonNode? reply = await HandleAsync(message, cancellationToken);
+            _ = reply?.ToJsonString();
+
+            return reply;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return Failure(null, InvalidRequest, "The message cannot be read.").ToJsonString();
+            return Failure(null, InvalidRequest, "The message cannot be read.");
         }
     }
 
@@ -81,14 +84,14 @@ public sealed class McpServer(IAdminHost host)
 
         if (message is not JsonArray { Count: > 0 } batch)
         {
-            return await HandleAsync(message, cancellationToken);
+            return await AnswerAsync(message, cancellationToken);
         }
 
         JsonArray replies = [];
 
         foreach (JsonNode? one in batch)
         {
-            if (await HandleAsync(one, cancellationToken) is { } reply)
+            if (await AnswerAsync(one, cancellationToken) is { } reply)
             {
                 replies.Add(reply);
             }
