@@ -33,7 +33,8 @@ public sealed class PlatformReadTools(
     TokenService tokens,
     IOptions<AdminOptions> options,
     AdminReadTools consoleReads,
-    StackServices services)
+    StackServices services,
+    AdminRedactor redactor)
     : IPreparedToolSource, IDisposable
 {
     /// <summary>
@@ -141,7 +142,7 @@ public sealed class PlatformReadTools(
             return new ToolOutcome(false, invalid);
         }
 
-        return Outcome(await proxy.SendAsync(request, cancellationToken, byAssistant: true), identity?.Username);
+        return Outcome(await proxy.SendAsync(request, cancellationToken, byAssistant: true), identity?.Username, redactor.Redact);
     }
 
     /// <summary>
@@ -268,25 +269,27 @@ public sealed class PlatformReadTools(
         _ => null,
     };
 
-    internal static ToolOutcome Outcome(ProxyResult result, string? identity)
+    /// <param name="redact">Run over the whole body before it is cut: a secret the cut went through would match nothing after.</param>
+    internal static ToolOutcome Outcome(ProxyResult result, string? identity, Func<string, string> redact)
     {
         switch (result)
         {
             case ProxyResponded responded:
-                int keep = Math.Min(responded.Body.Length, MaxBodyChars);
+                string body = redact(responded.Body);
+                int keep = Math.Min(body.Length, MaxBodyChars);
 
                 while (true)
                 {
                     // Not through a surrogate pair: half of one is not text.
-                    int end = keep > 0 && char.IsHighSurrogate(responded.Body[keep - 1]) ? keep - 1 : keep;
+                    int end = keep > 0 && char.IsHighSurrogate(body[keep - 1]) ? keep - 1 : keep;
                     string json = JsonSerializer.Serialize(
                         new Read(
                             responded.Status,
-                            end < responded.Body.Length || responded.BodyTruncated,
+                            end < body.Length || responded.BodyTruncated,
                             responded.BodyError,
                             responded.CorrelationId,
                             identity,
-                            responded.Body[..end]),
+                            body[..end]),
                         AdminReadTools.Json);
 
                     // Escaping can lengthen a body (every quote of a JSON one), so the cut is made until the result fits.
@@ -306,13 +309,15 @@ public sealed class PlatformReadTools(
         }
     }
 
-    private static string Describe(ApiOperation operation)
+    internal static string Describe(ApiOperation operation)
     {
         string[] parameters = [.. operation.PathParameters.Concat(operation.QueryParameters).Select(p => p.Name)];
 
-        return parameters.Length == 0
-            ? "no input"
-            : $"only {string.Join(", ", parameters)}, with {string.Join(", ", operation.PathParameters.Select(p => p.Name))} required";
+        string[] required = [.. operation.PathParameters.Concat(operation.QueryParameters.Where(p => p.Required)).Select(p => p.Name)];
+
+        return parameters.Length == 0 ? "no input"
+            : required.Length == 0 ? $"only {string.Join(", ", parameters)}"
+            : $"only {string.Join(", ", parameters)}, with {string.Join(", ", required)} required";
     }
 
     // The body is last: if the core ever cuts a result, it is the body that goes, not the status and the flags.

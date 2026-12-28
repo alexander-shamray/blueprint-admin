@@ -296,6 +296,9 @@ builder.Services.AddSingleton(sp =>
     return new WorkspaceStore(workspaceDir, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<WorkspaceStore>>());
 });
 
+builder.Services.AddSingleton(sp => new AdminRedactor(
+    sp.GetRequiredService<IOptions<AdminOptions>>().Value, sp.GetRequiredService<DeadLetterService>()));
+
 // The read tools are the assistant's view of the console's reads (AI assistant design §6.2). PlatformProbe is a typed
 // client, so each read resolves a fresh one, as ResetService's polls do.
 builder.Services.AddSingleton(sp => new AdminReadTools(
@@ -311,7 +314,8 @@ builder.Services.AddSingleton(sp => new AdminReadTools(
     sp.GetRequiredService<EventTraceService>(),
     sp.GetRequiredService<ApiCatalog>(),
     sp.GetRequiredService<GameDayService>(),
-    sp.GetRequiredService<StackServices>()));
+    sp.GetRequiredService<StackServices>(),
+    sp.GetRequiredService<AdminRedactor>()));
 
 // The platform's GET operations as tools (AI assistant design §6.5), read through the same proxy and tokens as the API screen.
 builder.Services.AddSingleton(sp => new PlatformReadTools(
@@ -320,7 +324,8 @@ builder.Services.AddSingleton(sp => new PlatformReadTools(
     sp.GetRequiredService<TokenService>(),
     sp.GetRequiredService<IOptions<AdminOptions>>(),
     sp.GetRequiredService<AdminReadTools>(),
-    sp.GetRequiredService<StackServices>()));
+    sp.GetRequiredService<StackServices>(),
+    sp.GetRequiredService<AdminRedactor>()));
 
 // The assistant is decided once, from options: off builds no provider and resolves no credential (AI assistant design
 // §9.1), so the providers, the redactor and the read tools are handed over as factories the runtime calls only when it
@@ -330,7 +335,7 @@ builder.Services.AddSingleton(sp => new AssistantRuntime(
     sp.GetRequiredService<IConfiguration>(),
     () => new FakeAssistantProvider(),
     () => AnthropicProviderFactory.Create(sp.GetRequiredService<IOptions<AdminOptions>>().Value.Assistant, sp.GetRequiredService<TimeProvider>()),
-    () => new AdminRedactor(sp.GetRequiredService<IOptions<AdminOptions>>().Value, sp.GetRequiredService<DeadLetterService>()),
+    sp.GetRequiredService<AdminRedactor>,
     () => [sp.GetRequiredService<AdminReadTools>(), sp.GetRequiredService<PlatformReadTools>()],
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<ILogger<AssistantRuntime>>(),

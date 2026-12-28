@@ -36,7 +36,8 @@ public sealed class AdminReadTools(
     EventTraceService trace,
     ApiCatalog catalog,
     GameDayService gameDay,
-    StackServices stack) : IToolSource
+    StackServices stack,
+    AdminRedactor redactor) : IToolSource
 {
     /// <summary>The most lines <c>recent_logs</c> returns, and how many it returns when the model names no count.</summary>
     public const int MaxLogLines = 200;
@@ -198,7 +199,11 @@ public sealed class AdminReadTools(
 
         if (!string.IsNullOrEmpty(filter))
         {
-            lines = lines.Where(l => l.Text.Contains(filter, StringComparison.OrdinalIgnoreCase));
+            // Redacted before the filter reads it: whether a line came back would otherwise confirm a guess at what the
+            // redactor hides from the result.
+            lines = lines
+                .Select(l => l with { Text = redactor.Redact(l.Text) })
+                .Where(l => l.Text.Contains(filter, StringComparison.OrdinalIgnoreCase));
         }
 
         return Result(new LogsRead(JobSummary.Of(job), [.. lines.TakeLast(count).Select(l => new LogLine(l.At, l.Text))]));
