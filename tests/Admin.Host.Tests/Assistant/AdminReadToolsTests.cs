@@ -186,6 +186,39 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
         JsonNode.Parse(redacted)!["text"]!.GetValue<string>().ShouldBe($"connected with {FixtureScrubber.Scrubbed} as sa");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_secret_inside_a_services_json_inside_a_read_tools_json_is_redacted(bool relaxed)
+    {
+        const string Secret = """it's "a" pa55\&é""";
+        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting("Admin:SqlPassword", Secret));
+        IRedactor redactor = host.Services.GetRequiredService<AssistantRuntime>().Core!.Redactor;
+        string body = JsonSerializer.Serialize(new { note = $"connected with {Secret} as sa" }, relaxed ? AdminReadTools.Json : null);
+        string result = JsonSerializer.Serialize(new { body }, AdminReadTools.Json);
+
+        string redacted = redactor.Redact(result, AssistantRuntime.Operator);
+
+        redacted.ShouldNotContain("pa55");
+        JsonNode.Parse(JsonNode.Parse(redacted)!["body"]!.GetValue<string>())!["note"]!.GetValue<string>()
+            .ShouldBe($"connected with {FixtureScrubber.Scrubbed} as sa");
+    }
+
+    [Fact]
+    public async Task A_log_filter_matches_only_text_the_redactor_leaves()
+    {
+        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(_ => { });
+        await FollowAsync(host);
+        JsonObject input = new() { ["filter"] = "Hosting" };
+        (await Tools(host).InvokeAsync("recent_logs", input, Context, Ct)).Content.ShouldContain("Lifetime");
+
+        host.Services.GetRequiredService<IOptions<AdminOptions>>().Value.SqlPassword = "Hosting";
+
+        ToolOutcome guess = await Tools(host).InvokeAsync("recent_logs", input, Context, Ct);
+        guess.Ok.ShouldBeTrue();
+        guess.Content.ShouldNotContain("Lifetime");
+    }
+
     [Fact]
     public void A_secret_with_a_quote_is_redacted_as_a_load_run_steps_command_line_writes_it_too()
     {

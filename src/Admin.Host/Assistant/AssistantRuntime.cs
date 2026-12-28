@@ -59,11 +59,12 @@ public sealed partial class AssistantRuntime : IDisposable
         this.logger = logger;
         RefuseSecretNamedKeys(configuration.GetSection($"{AdminOptions.Section}:Assistant"));
         ProviderId = AssistantOptions.ProviderOf(options);
-        AssistantLimits limits = options.Assistant.Limits();
+        AssistantLimits limits = new();
 
-        // Checked only when the assistant is on, like the limits: a wrong service name stops startup with the key to fix.
+        // Checked only when the assistant is on: a limit or a service name that is wrong stops startup with the key to fix.
         if (ProviderId != AssistantOptions.Off)
         {
+            limits = options.Assistant.Limits();
             _ = options.Assistant.PlatformReadServices(services);
             tools = sources();
         }

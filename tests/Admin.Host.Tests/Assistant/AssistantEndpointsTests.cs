@@ -293,6 +293,23 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
         runtime.Core.ShouldBeNull();
     }
 
+    [Fact]
+    public void A_limit_that_is_wrong_stops_startup_only_while_the_assistant_is_on()
+    {
+        static AssistantRuntime Runtime(string provider) => new(
+            new AdminOptions { FakePlatform = true, Assistant = { Provider = provider, MaxSteps = 0 } },
+            new ConfigurationBuilder().Build(),
+            () => new FakeAssistantProvider(),
+            () => new FakeAssistantProvider(),
+            () => new Unredacted(),
+            () => [],
+            TimeProvider.System,
+            NullLogger<AssistantRuntime>.Instance);
+
+        Should.NotThrow(() => Runtime("off")).Core.ShouldBeNull();
+        Should.Throw<Exception>(() => Runtime("fake")).Message.ShouldContain(nameof(AssistantOptions.MaxSteps));
+    }
+
     [Theory]
     [InlineData("off", false)]
     [InlineData("", true)]

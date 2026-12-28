@@ -19,7 +19,10 @@ public sealed partial class AdminRedactor(AdminOptions options, DeadLetterServic
     // it: Scrubbed there would read as a value already clean, and what follows it would stay.
     private const string Taken = "RedactedBeforeTheRules";
 
-    public string Redact(string text, Caller caller)
+    public string Redact(string text, Caller caller) => Redact(text);
+
+    /// <summary>The same for a read tool, which redacts the text it filters or cuts before the core sees the result.</summary>
+    public string Redact(string text)
     {
         string[] all = [.. Secrets().OrderByDescending(s => s.Length)];
         string[] broken = [.. all.Where(s => !Unbroken().IsMatch(s))];
@@ -62,12 +65,16 @@ public sealed partial class AdminRedactor(AdminOptions options, DeadLetterServic
         }
 
         // Each also as the host writes it elsewhere, where the exact value would not match: in a PowerShell single-quoted
-        // string, a quote doubled (a load run step's command line, LoadRunService), and inside a read tool's JSON
-        // result, escaped by the encoder AdminReadTools serializes with.
+        // string, a quote doubled (a load run step's command line, LoadRunService), inside JSON a service wrote (a body, a
+        // structured log line) by either encoder, and each of those inside a read tool's JSON result, escaped once more.
         return secrets
             .SelectMany(s => new[] { s, s.Replace("'", "''", StringComparison.Ordinal) })
-            .SelectMany(s => new[] { s, JsonEncodedText.Encode(s, AdminReadTools.Json.Encoder).Value })
+            .SelectMany(s => new[] { s, Escaped(s), JsonEncodedText.Encode(s).Value })
+            .SelectMany(s => new[] { s, Escaped(s) })
             .Where(s => s.Length > 0)
             .Distinct(StringComparer.Ordinal);
     }
+
+    /// <summary>As the encoder <see cref="AdminReadTools"/> serializes with writes it.</summary>
+    private static string Escaped(string secret) => JsonEncodedText.Encode(secret, AdminReadTools.Json.Encoder).Value;
 }

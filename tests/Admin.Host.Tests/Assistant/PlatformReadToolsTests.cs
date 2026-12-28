@@ -96,6 +96,19 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     }
 
     [Fact]
+    public void A_refusal_names_every_required_parameter_and_none_when_there_is_none()
+    {
+        ApiOperation plain = Get("catalog", "GetItem") with { PathParameters = [], QueryParameters = [] };
+        ApiParameter page = new("page", false, "integer");
+        ApiParameter from = new("from", true, "string");
+
+        PlatformReadTools.Describe(plain).ShouldBe("no input");
+        PlatformReadTools.Describe(plain with { QueryParameters = [page] }).ShouldBe("only page");
+        PlatformReadTools.Describe(plain with { PathParameters = [new("id", true, "string")], QueryParameters = [page, from] })
+            .ShouldBe("only id, page, from, with id, from required");
+    }
+
+    [Fact]
     public async Task Privacy_is_offered_only_when_the_operator_names_it()
     {
         using WebApplicationFactory<Program> without = factory.WithWebHostBuilder(_ => { });
@@ -331,10 +344,22 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         string body = new string('a', PlatformReadTools.MaxBodyChars - 1) + "\U0001F600" + "tail";
         ProxyResponded responded = new(200, new Dictionary<string, string[]>(), body, false, null, 5, "corr-2");
 
-        string kept = JsonNode.Parse(PlatformReadTools.Outcome(responded, null).Content)!["body"]!.GetValue<string>();
+        string kept = JsonNode.Parse(PlatformReadTools.Outcome(responded, null, b => b).Content)!["body"]!.GetValue<string>();
 
         kept.Length.ShouldBe(PlatformReadTools.MaxBodyChars - 1);
         char.IsHighSurrogate(kept[^1]).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void A_secret_the_cut_would_go_through_is_redacted_before_it()
+    {
+        const string Secret = "Sql-Pa55-planted";
+        string body = new string('a', PlatformReadTools.MaxBodyChars - 5) + Secret + "tail";
+        ProxyResponded responded = new(200, new Dictionary<string, string[]>(), body, false, null, 5, "corr-3");
+
+        ToolOutcome outcome = PlatformReadTools.Outcome(responded, null, b => b.Replace(Secret, "-", StringComparison.Ordinal));
+
+        outcome.Content.ShouldNotContain("Sql-P");
     }
 
     [Fact]
@@ -343,7 +368,7 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         string quoted = string.Concat(Enumerable.Repeat("{\"a\":\"b\"}", 1_500));
         ProxyResponded responded = new(200, new Dictionary<string, string[]>(), quoted, false, null, 5, "corr-1");
 
-        ToolOutcome outcome = PlatformReadTools.Outcome(responded, "demo");
+        ToolOutcome outcome = PlatformReadTools.Outcome(responded, "demo", b => b);
 
         outcome.Ok.ShouldBeTrue();
         outcome.Content.Length.ShouldBeLessThanOrEqualTo(PlatformReadTools.MaxResultChars);
@@ -401,9 +426,9 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         const string Planted = "Authorised";
         using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(_ => { });
         PlatformReadTools tools = await Prepared(host);
-        host.Services.GetRequiredService<IOptions<AdminOptions>>().Value.SqlPassword = Planted;
         JsonObject input = new() { ["orderId"] = PlacedOrder };
         ((await tools.InvokeAsync("get_payment", input, Context(), Ct)).Content).ShouldContain(Planted);
+        host.Services.GetRequiredService<IOptions<AdminOptions>>().Value.SqlPassword = Planted;
 
         AssistantCore core = new(
             new CallsOnce("get_payment", input),
