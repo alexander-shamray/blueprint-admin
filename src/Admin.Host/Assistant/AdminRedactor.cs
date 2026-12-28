@@ -21,14 +21,17 @@ public sealed partial class AdminRedactor(AdminOptions options, DeadLetterServic
 
     public string Redact(string text, Caller caller)
     {
-        ILookup<bool, string> secrets = Secrets().OrderByDescending(s => s.Length).ToLookup(s => Unbroken().IsMatch(s));
+        string[] all = [.. Secrets().OrderByDescending(s => s.Length)];
+        string[] broken = [.. all.Where(s => !Unbroken().IsMatch(s))];
 
         // A rule may end inside a secret that is not unbroken, and the rest would no longer match the exact value, so
-        // those go first. The others wait, since one may be a key's name ("secret") a rule needs.
-        string taken = Replace(text, secrets[false], Taken);
+        // those go first, and with them any that holds one, which would lose its middle. The others wait, since one may
+        // be a key's name ("secret") a rule needs.
+        ILookup<bool, string> first = all.ToLookup(s => broken.Any(b => s.Contains(b, StringComparison.Ordinal)));
+        string taken = Replace(text, first[true], Taken);
         string scrubbed = Replace(FixtureScrubber.Scrub(taken), [Taken], FixtureScrubber.Scrubbed);
 
-        return Replace(scrubbed, secrets[true], FixtureScrubber.Scrubbed);
+        return Replace(scrubbed, first[false], FixtureScrubber.Scrubbed);
     }
 
     private static string Replace(string text, IEnumerable<string> secrets, string replacement) =>
