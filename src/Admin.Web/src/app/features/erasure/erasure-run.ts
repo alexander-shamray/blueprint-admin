@@ -50,8 +50,13 @@ export class ErasureRun {
   /** The error showing was set by a watch tick, which the next good tick clears; the operator's own errors stay. */
   private quietFailure = false;
   readonly watch = signal(false);
-  /** The correlation id of the raise, which Trace reads the whole fan-out under. */
-  readonly raisedUnder = signal<string | null>(null);
+  /** The last raise made here: the request it answered with, and its correlation id. */
+  private readonly raised = signal<{ requestId: string; correlationId: string | null } | null>(null);
+  /** The correlation id of the shown request's raise, which Trace reads the whole fan-out under; null when it was not raised here. */
+  readonly raisedUnder = computed(() => {
+    const raised = this.raised();
+    return raised !== null && raised.requestId === this.request()?.requestId ? raised.correlationId : null;
+  });
 
   /** Not gated on `busy`: a raise and a reissue read the request from inside their own call, while it is still out. */
   readonly canRead = computed(() => GUID.test(this.requestId().trim()));
@@ -121,11 +126,11 @@ export class ErasureRun {
   }
 
   /**
-   * Reads the holders when none has been read yet: the run is a root singleton, so a failed first read is otherwise
-   * never made again. A widget opening calls it, and so does its retry.
+   * Reads the holders until the broker has answered: the run is a root singleton, so a first read that failed, or found
+   * the broker unreachable, is otherwise never made again. A widget opening calls it, and so does its retry.
    */
   loadHolders(): void {
-    if (this.holders() !== null) return;
+    if (this.holders()?.reachable) return;
     this.holdersError.set(null);
     this.host
       .erasureHolders()
@@ -152,7 +157,7 @@ export class ErasureRun {
           const id = JSON.parse(body) as unknown;
           if (typeof id !== 'string') throw new Error('not an id');
           this.requestId.set(id);
-          this.raisedUnder.set(result.correlationId);
+          this.raised.set({ requestId: id, correlationId: result.correlationId });
           this.request.set(null);
           this.read();
         } catch {
@@ -168,7 +173,10 @@ export class ErasureRun {
     this.fetchRequest().subscribe();
   }
 
-  /** `POST .../{id}/reissue`: asks the holders again under the same request, then reads it. Keyed, since a repeat would broadcast again. */
+  /**
+   * `POST .../{id}/reissue`: asks the holders again under the same request, then reads that request, whatever the input
+   * names by then. Keyed, since a repeat would broadcast again.
+   */
   reissue(): void {
     const request = this.request();
     if (!request || !this.overdue() || this.busy()) return;
@@ -177,7 +185,10 @@ export class ErasureRun {
       `/api/v1/privacy/erasure-requests/${request.requestId}/reissue`,
       JSON.stringify({ commandId: crypto.randomUUID() }),
     ).subscribe((result) => {
-      if (this.expect(result, $localize`Reissuing the request`) !== null) this.read();
+      if (this.expect(result, $localize`Reissuing the request`) === null) return;
+      // Another request may have been read while this call was out, and it stays on screen.
+      const replaced = () => this.request()?.requestId !== request.requestId;
+      if (!replaced()) this.fetchRequest(false, request.requestId, replaced).subscribe();
     });
   }
 
@@ -186,11 +197,13 @@ export class ErasureRun {
   }
 
   /** `quiet` is the watch's read: it is not a call of the operator's, so it neither counts as busy nor clears an error. */
-  private fetchRequest(quiet = false): Observable<void> {
-    const id = this.requestId().trim();
+  private fetchRequest(
+    quiet = false,
+    id = this.requestId().trim(),
     // An answer for an id the operator has since replaced is not heard, quiet or not: it would show, reissue or stop
     // watching a request other than the one the input names.
-    const stale = () => this.requestId().trim() !== id;
+    stale = () => this.requestId().trim() !== id,
+  ): Observable<void> {
     return this.send('GET', `/api/v1/privacy/erasure-requests/${id}`, null, quiet, stale).pipe(
       tap((result) => {
         // A tick whose answer lands after an operator's call has begun is not heard: that call's own read follows it.
@@ -209,7 +222,8 @@ export class ErasureRun {
         try {
           const view = JSON.parse(body) as ErasureRequestView;
           this.request.set(view);
-          if (view.status === 'Closed') this.setWatch(false);
+          // The watch reads the request the input names, which a reissued one need not be.
+          if (view.status === 'Closed' && this.requestId().trim() === id) this.setWatch(false);
           this.refreshDepths();
         } catch {
           if (quiet) this.quietFailure = true;
