@@ -46,17 +46,12 @@ export class PhoneApp {
   private readonly trace = viewChild.required(TraceWidget);
 
   constructor() {
-    // A trace is read when asked and never polled, so the one on screen is asked for again once the connection is back.
+    // A trace is read when asked and never polled, so the last one asked for is read again after a loss.
     let lost = false;
     effect(() => {
       const back = lost && this.down() === null;
       lost = this.down() !== null;
-      if (back) untracked(() => this.readTraceAgain());
+      if (back) untracked(() => this.trace().readAgain());
     });
-  }
-
-  private readTraceAgain(): void {
-    const trace = this.trace();
-    if (trace.view() || trace.error()) trace.reload();
   }
 }

@@ -180,6 +180,12 @@ export abstract class TraceLoad {
     if (id !== '') this.loads.next(id);
   }
 
+  /** Reads the id last asked for again, whatever has been typed since; nothing when none was. */
+  readAgain(): void {
+    const id = this.traced();
+    if (id !== '') this.loads.next(id);
+  }
+
   /** Prefers a problem-detail body's `detail`/`title`, else the HttpErrorResponse's own `message`. */
   private describeError(e: unknown): string {
     const err = e as { error?: { detail?: string; title?: string }; message?: string } | null;
