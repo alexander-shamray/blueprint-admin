@@ -15,7 +15,8 @@ namespace Admin.Host.Fakes;
 public sealed partial class FixtureRecorder
 {
     /// <summary>LF whatever the platform, so recordings made on Windows and on Linux differ only in content.</summary>
-    // Relaxed, because the default encoder escapes the marker's angle brackets, which the fixture gate then reads as unscrubbed.
+    // Relaxed, because the default encoder escapes the marker's angle brackets, which the fixture gate then reads as
+    // unscrubbed.
     private static readonly JsonSerializerOptions Indented = new()
     {
         WriteIndented = true,

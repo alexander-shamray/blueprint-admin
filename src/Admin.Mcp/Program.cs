@@ -34,6 +34,8 @@ internal static class McpProcess
         return 0;
     }
 
-    /// <summary>The console host's handler, with no proxy: HTTP_PROXY would otherwise be asked for a loopback address.</summary>
+    /// <summary>
+    /// The console host's handler, with no proxy: HTTP_PROXY would otherwise be asked for a loopback address.
+    /// </summary>
     internal static SocketsHttpHandler Handler() => new() { UseProxy = false };
 }

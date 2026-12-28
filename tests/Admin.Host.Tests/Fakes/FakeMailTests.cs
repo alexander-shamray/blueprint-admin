@@ -48,7 +48,8 @@ public sealed class FakeMailTests
         time.Advance(FakeOrders.Step * 3);
         using HttpRequestMessage read = new(HttpMethod.Get, "http://localhost:8025/api/v1/messages?limit=50");
         using HttpResponseMessage response = FakeMailSink.Send(read, orders);
-        JsonNode list = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        JsonNode list = JsonNode.Parse(body)!;
 
         JsonArray messages = list["messages"]!.AsArray();
         messages.Count.ShouldBe(50);

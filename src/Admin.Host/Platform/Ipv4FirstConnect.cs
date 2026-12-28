@@ -16,7 +16,8 @@ public static class Ipv4FirstConnect
     /// </summary>
     public static SocketsHttpHandler Handler(Action<SocketsHttpHandler>? configure = null)
     {
-        // No proxy: HTTP_PROXY would otherwise take the realm passwords and every bearer token off loopback in clear text.
+        // No proxy: HTTP_PROXY would otherwise take the realm passwords and every bearer token off loopback in clear
+        // text.
         SocketsHttpHandler handler = new() { ConnectCallback = ConnectAsync, UseProxy = false };
         configure?.Invoke(handler);
 

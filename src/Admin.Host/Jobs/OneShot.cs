@@ -8,12 +8,9 @@ public static class OneShot
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Waits at most <see cref="Timeout"/> for a one-shot command. One that does not answer is stopped and
-    /// reported rather than awaited, so a stuck daemon costs a screen one slow answer, not a hang.
-    /// On a non-zero exit the message is the first stderr line starting with "Error" (rabbitmqctl's
-    /// usage banner otherwise pushes the real cause off the last line), else the last non-blank
-    /// stderr line, else the exit code. Windows PowerShell puts the cause first and a position and an
-    /// error id after it, so its message is the first non-blank stderr line.
+    /// Waits at most <see cref="Timeout"/>, then stops the command and reports it. A failure's message is the first
+    /// stderr line starting with "Error" (rabbitmqctl prints a usage banner after it), else the last non-blank one, or
+    /// the first from Windows PowerShell, which puts the cause first; else the exit code.
     /// </summary>
     public static async Task<CommandOutput> CompleteAsync(
         IProcessRunner runner, Job job, string name, TimeProvider time, CancellationToken cancellationToken)

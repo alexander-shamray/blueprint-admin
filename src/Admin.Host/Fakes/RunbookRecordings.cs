@@ -125,7 +125,9 @@ public static class RunbookRecordings
 ]
 """"";
 
-    /// <summary>The runbooks the fake holds the text of, each embedded whole as blueprint-backend has it at the drift pin.</summary>
+    /// <summary>
+    /// The runbooks the fake holds the text of, each embedded whole as blueprint-backend has it at the drift pin.
+    /// </summary>
     internal static readonly string[] Held = ["outbox-growth", "error-rate", "contact-refused"];
 
     /// <summary>The recorded runbook, or null for one the fake holds no text of: the host then says so, as it does for a missing file.</summary>

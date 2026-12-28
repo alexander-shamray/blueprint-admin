@@ -234,7 +234,9 @@ public static partial class AdopterManifest
                 routes,
                 errors);
             ConsistentSpans(
-                services, [.. spans.Where(s => s.Service is null || !failedServices.Contains(s.Service))], errors);
+                services,
+                [.. spans.Where(s => s.Service is null || !failedServices.Contains(s.Service))],
+                errors);
             ConsistentProcesses(services, [.. processes.Where(p => !failedServices.Contains(p.Service))], errors);
 
             return errors.Count == 0

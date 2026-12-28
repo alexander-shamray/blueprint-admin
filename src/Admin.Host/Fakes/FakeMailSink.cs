@@ -58,9 +58,16 @@ internal static class FakeMailSink
 
     /// <summary>The list's <c>limit</c>, or Mailpit's own 50 when the query names none.</summary>
     private static int LimitOf(Uri uri) =>
-        int.TryParse(HttpUtility.ParseQueryString(uri.Query)["limit"], NumberStyles.None, CultureInfo.InvariantCulture, out int limit) ? limit : 50;
+        int.TryParse(
+            HttpUtility.ParseQueryString(uri.Query)["limit"],
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out int limit) ? limit : 50;
 
-    /// <summary>The recorded list with the Scenario's messages added, in the sink's shape: the newest <paramref name="limit"/>, with <c>total</c> counting all.</summary>
+    /// <summary>
+    /// The recorded list with the Scenario's messages added, in the sink's shape: the newest <paramref name="limit"/>,
+    /// with <c>total</c> counting all.
+    /// </summary>
     private static string List(IReadOnlyList<FakeMail> mail, int limit)
     {
         JsonObject list = JsonNode.Parse(Fixture("mailpit-messages.json"))!.AsObject();
@@ -82,8 +89,11 @@ internal static class FakeMailSink
         }
 
         list["total"] = (int)list["total"]! + mail.Count;
-        list["messages"] = new JsonArray(
-            [.. messages.OrderByDescending(m => m!["Created"]!.GetValue<DateTimeOffset>()).Take(limit).Select(m => m!.DeepClone())]);
+        IEnumerable<JsonNode?> newest = messages
+            .OrderByDescending(m => m!["Created"]!.GetValue<DateTimeOffset>())
+            .Take(limit)
+            .Select(m => m!.DeepClone());
+        list["messages"] = new JsonArray([.. newest]);
 
         return list.ToJsonString();
     }

@@ -23,7 +23,12 @@ public sealed class OneShotTests
         job.Append(OutputStream.Stderr, "    + FullyQualifiedErrorId : CommandNotFoundException");
         job.MarkExited(1);
 
-        CommandOutput output = await OneShot.CompleteAsync(runner, job, program, time, TestContext.Current.CancellationToken);
+        CommandOutput output = await OneShot.CompleteAsync(
+            runner,
+            job,
+            program,
+            time,
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBe(expected);
     }

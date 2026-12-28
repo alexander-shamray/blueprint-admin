@@ -25,7 +25,8 @@ public sealed class GameDayDriftTests
     {
         foreach (string name in RunbookRecordings.Held)
         {
-            RunbookRecordings.Markdown(name).ShouldBe(Backend.Read(Path.Combine("docs", "runbooks", $"{name}.md")).ReplaceLineEndings("\n"));
+            string backends = Backend.Read(Path.Combine("docs", "runbooks", $"{name}.md"));
+            RunbookRecordings.Markdown(name).ShouldBe(backends.ReplaceLineEndings("\n"));
         }
     }
 

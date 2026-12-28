@@ -66,7 +66,8 @@ public static class BrokerEndpoints
                 return Refused("Unknown verb", $"'{verb}' is neither replay nor discard.");
             }
 
-            if (request.MessageIds is not { Count: > 0 } ids || !ids.All(id => id is not null && DeadLetterService.IsMessageId(id)))
+            if (request.MessageIds is not { Count: > 0 } ids
+                || !ids.All(id => id is not null && DeadLetterService.IsMessageId(id)))
             {
                 return Refused("Messages required", "Name each message by the message_id an inspection gave it.");
             }

@@ -257,7 +257,8 @@ public sealed class AdopterManifestTests : IDisposable
         string text = Loyalty().ToJsonString().Replace("\"loyalty\"", "\"\\ud800\"", StringComparison.Ordinal);
         File.WriteAllText(System.IO.Path.Combine(root, "half.json"), text);
 
-        AdopterManifest.Load(new AdminOptions { ServiceManifest = "half.json" }, root).State.ShouldBe(ManifestState.Refused);
+        AdopterManifest.Load(new AdminOptions { ServiceManifest = "half.json" }, root).State
+            .ShouldBe(ManifestState.Refused);
     }
 
     [Fact]

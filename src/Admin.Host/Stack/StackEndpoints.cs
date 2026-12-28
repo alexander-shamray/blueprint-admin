@@ -209,7 +209,7 @@ public static partial class StackEndpoints
 
         // A name goes into `docker compose logs -f --tail 200 <names>`, so one that starts with '-' would be an option.
         app.MapPost("/api/logs/follow", async Task<Results<Accepted<JobSummary>, ProblemHttpResult>> (FollowRequest request, LogFollower follower, CancellationToken cancellationToken) =>
-            (request.Services ?? []).Where(s => s is null || !ServiceName().IsMatch(s)).Select(s => s ?? "null").FirstOrDefault() is { } refused
+            Refused(request.Services ?? []) is { } refused
                 ? TypedResults.Problem(
                     statusCode: StatusCodes.Status400BadRequest,
                     title: "Not a service name",
@@ -302,6 +302,12 @@ public static partial class StackEndpoints
         Services = [.. backend.Services.Select(s =>
             s with { Name = stack.All.FirstOrDefault(p => p.ComposeService == s.Service)?.Name })],
     };
+
+    /// <summary>The first name that is not a service's, as the refusal words it, or null when each is one.</summary>
+    private static string? Refused(IEnumerable<string?> services) => services
+        .Where(s => s is null || !ServiceName().IsMatch(s))
+        .Select(s => s ?? "null")
+        .FirstOrDefault();
 
     [GeneratedRegex(@"\A[A-Za-z0-9][A-Za-z0-9._-]*\z")]
     private static partial Regex ServiceName();

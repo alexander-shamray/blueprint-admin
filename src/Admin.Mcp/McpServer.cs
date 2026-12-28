@@ -47,8 +47,9 @@ public sealed class McpServer(IAdminHost host)
         }
     }
 
-    // A line can parse and still not be readable: a repeated key or half a surrogate pair throws only when it is read, or
-    // when the reply that echoes it is written. Either is that one message's fault and must not end the agent's server.
+    // A line can parse and still not be readable: a repeated key or half a surrogate pair throws only when it is read,
+    // or when the reply that echoes it is written. Either is that one message's fault and must not end the agent's
+    // server.
     private async Task<string?> AnswerAsync(string line, CancellationToken cancellationToken)
     {
         try
@@ -62,8 +63,8 @@ public sealed class McpServer(IAdminHost host)
     }
 
     /// <summary>
-    /// One line to its reply; null for a notification, which is never answered. A batch, which revision 2025-03-26 has a
-    /// server accept, is answered by an array of its messages' replies, or by nothing when none of them has one.
+    /// One line to its reply; null for a notification, which is never answered. A batch, which revision 2025-03-26 has
+    /// a server accept, is answered by an array of its messages' replies, or by nothing when none of them has one.
     /// </summary>
     internal async Task<JsonNode?> HandleAsync(string line, CancellationToken cancellationToken)
     {

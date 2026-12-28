@@ -104,7 +104,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
 
         PlatformReadTools.Describe(plain).ShouldBe("no input");
         PlatformReadTools.Describe(plain with { QueryParameters = [page] }).ShouldBe("only page");
-        PlatformReadTools.Describe(plain with { PathParameters = [new("id", true, "string")], QueryParameters = [page, from] })
+        PlatformReadTools.Describe(plain with
+        {
+            PathParameters = [new("id", true, "string")],
+            QueryParameters = [page, from]
+        })
             .ShouldBe("only id, page, from, with id, from required");
     }
 
@@ -344,7 +348,8 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         string body = new string('a', PlatformReadTools.MaxBodyChars - 1) + "\U0001F600" + "tail";
         ProxyResponded responded = new(200, new Dictionary<string, string[]>(), body, false, null, 5, "corr-2");
 
-        string kept = JsonNode.Parse(PlatformReadTools.Outcome(responded, null, b => b).Content)!["body"]!.GetValue<string>();
+        ToolOutcome cut = PlatformReadTools.Outcome(responded, null, b => b);
+        string kept = JsonNode.Parse(cut.Content)!["body"]!.GetValue<string>();
 
         kept.Length.ShouldBe(PlatformReadTools.MaxBodyChars - 1);
         char.IsHighSurrogate(kept[^1]).ShouldBeFalse();
@@ -357,7 +362,10 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         string body = new string('a', PlatformReadTools.MaxBodyChars - 5) + Secret + "tail";
         ProxyResponded responded = new(200, new Dictionary<string, string[]>(), body, false, null, 5, "corr-3");
 
-        ToolOutcome outcome = PlatformReadTools.Outcome(responded, null, b => b.Replace(Secret, "-", StringComparison.Ordinal));
+        ToolOutcome outcome = PlatformReadTools.Outcome(
+            responded,
+            null,
+            b => b.Replace(Secret, "-", StringComparison.Ordinal));
 
         outcome.Content.ShouldNotContain("Sql-P");
     }

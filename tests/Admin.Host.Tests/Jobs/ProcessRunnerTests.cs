@@ -48,7 +48,10 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task What_a_child_writes_in_UTF_8_is_read_as_UTF_8()
     {
-        ProcessSpec spec = new("node", ["-e", "console.log('\\u2714 \\u043e\\u043a'); console.error('\\u2718')"], Environment.CurrentDirectory);
+        ProcessSpec spec = new(
+            "node",
+            ["-e", "console.log('\\u2714 \\u043e\\u043a'); console.error('\\u2718')"],
+            Environment.CurrentDirectory);
 
         Job job = Runner.Start(spec);
         await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);

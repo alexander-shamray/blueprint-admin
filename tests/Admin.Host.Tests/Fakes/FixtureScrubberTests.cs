@@ -37,7 +37,9 @@ public sealed class FixtureScrubberTests
 
     [Theory]
     [InlineData("Authorization: Basic ZGVtbzpkZW1v", "Authorization: Basic <scrubbed>")]
-    [InlineData("curl -H \"authorization: basic ZGVtbzpkZW1v\" http://h", "curl -H \"authorization: basic <scrubbed>\" http://h")]
+    [InlineData(
+        "curl -H \"authorization: basic ZGVtbzpkZW1v\" http://h",
+        "curl -H \"authorization: basic <scrubbed>\" http://h")]
     [InlineData("@{ Authorization = \"Basic ZGVtbw==\" }", "@{ Authorization = \"Basic <scrubbed>\" }")]
     [InlineData("{ 'Authorization': 'Basic ZGVtbw==' }", "{ 'Authorization': 'Basic <scrubbed>' }")]
     public void A_basic_credential_in_plain_text_is_scrubbed_and_the_scheme_kept(string text, string scrubbed)
