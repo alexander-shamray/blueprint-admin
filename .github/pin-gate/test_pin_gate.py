@@ -615,13 +615,17 @@ class TheCiWiring(unittest.TestCase):
         self.assertLess(block.index(read), block.index(mapped))
 
     def read_range(self, *, before: str, forced: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-        """The commits step up to its judges, in a repository of three commits, and those commits."""
+        """The commits step through its range read, in a repository of three commits, and those commits.
+
+        It stops before `mapfile`, which macOS's bash 3.2 lacks; the step itself runs on Ubuntu alone.
+        """
         bash = find_bash()
         self.assertIsNotNone(bash, "bash is required: the step under test is bash")
         whole = step(job("commits"), "name: Every commit before the head builds")
         self.assertIn("          FORCED: ${{ github.event.forced }}\n", whole)
         body = textwrap.dedent(whole.split("        run: |\n", 1)[1])
-        body = body[:body.index('installed=""')] + 'echo "base=$BASE_SHA"\n'
+        read = 'range=$(git rev-list --reverse "$BASE_SHA..$HEAD_SHA")\n'
+        body = body[:body.index(read) + len(read)] + 'echo "base=$BASE_SHA" "range="$range\n'
         with tempfile.TemporaryDirectory() as scratch:
             repo = Path(scratch) / "repo"
             repo.mkdir()
@@ -649,8 +653,7 @@ class TheCiWiring(unittest.TestCase):
         done, shas = self.read_range(before="1" * 40, forced="true")
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertIn("::warning::", done.stdout)
-        self.assertIn("0 commit(s) besides the head\n", done.stdout)
-        self.assertIn(f"base={shas[1]}\n", done.stdout)
+        self.assertIn(f"base={shas[1]} range={shas[2]}\n", done.stdout)
 
     def test_a_base_that_is_gone_stops_any_other_event(self) -> None:
         # A pull request's payload has no `forced`, which reads as an empty string.
@@ -667,8 +670,7 @@ class TheCiWiring(unittest.TestCase):
                 done, shas = self.read_range(before="", forced=forced)
                 self.assertEqual(0, done.returncode, done.stdout + done.stderr)
                 self.assertNotIn("::warning::", done.stdout)
-                self.assertIn("1 commit(s) besides the head\n", done.stdout)
-                self.assertIn(f"base={shas[0]}\n", done.stdout)
+                self.assertIn(f"base={shas[0]} range={shas[1]} {shas[2]}\n", done.stdout)
 
     def test_main_red_needs_every_other_job(self) -> None:
         # main-red reruns only as a dependent of the jobs a rerun replays, and
