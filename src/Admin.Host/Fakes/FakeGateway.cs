@@ -66,14 +66,16 @@ internal static partial class FakeGateway
     /// and description (blueprint-backend <c>ResultExtensions</c>, <c>ProductErrors</c>).
     /// </summary>
     internal static HttpResponseMessage Rule(string code, string detail) =>
-        FakeHttp.RecordedProblem(HttpStatusCode.UnprocessableEntity, JsonSerializer.Serialize(new
-        {
-            type = "https://tools.ietf.org/html/rfc4918#section-11.2",
-            title = "Unprocessable Entity",
-            status = 422,
-            code,
-            detail,
-        }));
+        FakeHttp.RecordedProblem(
+            HttpStatusCode.UnprocessableEntity,
+            JsonSerializer.Serialize(new
+            {
+                type = "https://tools.ietf.org/html/rfc4918#section-11.2",
+                title = "Unprocessable Entity",
+                status = 422,
+                code,
+                detail,
+            }));
 
     /// <summary>The content types the BFF signs an upload for, and the extension each key carries (<c>ProductImageKeys</c>).</summary>
     private static readonly Dictionary<string, string> ImageExtensions = new(StringComparer.Ordinal)
@@ -144,23 +146,50 @@ internal static partial class FakeGateway
             ("GET", _) when productRead.Success => ProductSummary(orders, productRead.Groups["id"].Value) is { } summary
                 ? FakeHttp.Json(HttpStatusCode.OK, summary)
                 : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
-            ("POST", "/api/v1/catalog/products") => Authorize(permissions, "catalog:write", () => Published(orders, request, options.ImageEdgeUrl)),
-            ("POST", "/bff/v1/product-images") => Authorize(permissions, "catalog:write", () => ImageUpload(orders, request, options.ObjectStoreUrl)),
-            ("GET", "/bff/v1/saved-address") => Authorize(permissions, null, () => orders.Address(Seller(request)) is { } saved
-                ? FakeHttp.Json(HttpStatusCode.OK, saved)
-                : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")),
+            ("POST", "/api/v1/catalog/products") => Authorize(
+                permissions,
+                "catalog:write",
+                () => Published(orders, request, options.ImageEdgeUrl)),
+            ("POST", "/bff/v1/product-images") => Authorize(
+                permissions,
+                "catalog:write",
+                () => ImageUpload(orders, request, options.ObjectStoreUrl)),
+            ("GET", "/bff/v1/saved-address") => Authorize(
+                permissions,
+                null,
+                () => orders.Address(Seller(request)) is { } saved
+                    ? FakeHttp.Json(HttpStatusCode.OK, saved)
+                    : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")),
             ("PUT", "/bff/v1/saved-address") => Authorize(permissions, null, () => SavedAddress(orders, request)),
             ("POST", "/api/v1/orders") => Authorize(permissions, "orders:write", () => Placed(orders, request)),
-            ("POST", var p) when CancelPath().Match(p) is { Success: true } cancel => Authorize(permissions, "orders:cancel", () => Cancelled(orders, cancel.Groups["id"].Value)),
+            ("POST", var p) when CancelPath().Match(p) is { Success: true } cancel => Authorize(
+                permissions,
+                "orders:cancel",
+                () => Cancelled(orders, cancel.Groups["id"].Value)),
             ("POST", var p) when PackingPath().Match(p) is { Success: true } packing =>
                 Authorize(permissions, "orders:fulfil", () => Packing(orders, packing)),
-            ("GET", var p) when SagaPath().Match(p) is { Success: true } saga => Authorize(permissions, "orders:saga-read", () => orders.Saga(saga.Groups["id"].Value) is { } state
-                ? FakeHttp.Json(HttpStatusCode.OK, state)
-                : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")),
-            ("POST", "/bff/v1/checkout/quote") => Authorize(permissions, null, () => FakeHttp.Json(HttpStatusCode.OK, Quote)),
-            ("GET", "/bff/v1/orders") => Authorize(permissions, null, () => FakeHttp.Json(HttpStatusCode.OK, orders.Page())),
-            ("GET", _) when orderRead.Success => Authorize(permissions, null, () => OrderRead(orders, orderRead.Groups["id"].Value)),
-            (_, var p) when p.StartsWith("/api/v1/inventory/", StringComparison.Ordinal) => Authorize(permissions, "inventory:admin", () => Inventory(orders, request, p)),
+            ("GET", var p) when SagaPath().Match(p) is { Success: true } saga => Authorize(
+                permissions,
+                "orders:saga-read",
+                () => orders.Saga(saga.Groups["id"].Value) is { } state
+                    ? FakeHttp.Json(HttpStatusCode.OK, state)
+                    : FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")),
+            ("POST", "/bff/v1/checkout/quote") => Authorize(
+                permissions,
+                null,
+                () => FakeHttp.Json(HttpStatusCode.OK, Quote)),
+            ("GET", "/bff/v1/orders") => Authorize(
+                permissions,
+                null,
+                () => FakeHttp.Json(HttpStatusCode.OK, orders.Page())),
+            ("GET", _) when orderRead.Success => Authorize(
+                permissions,
+                null,
+                () => OrderRead(orders, orderRead.Groups["id"].Value)),
+            (_, var p) when p.StartsWith("/api/v1/inventory/", StringComparison.Ordinal) => Authorize(
+                permissions,
+                "inventory:admin",
+                () => Inventory(orders, request, p)),
             ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action =>
                 Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
             ("POST", var p) when PaymentRefundPath().Match(p) is { Success: true } refund
@@ -169,9 +198,14 @@ internal static partial class FakeGateway
             ("GET", var p) when p.StartsWith("/api/v1/payments/", StringComparison.Ordinal) =>
                 Authorize(permissions, "payments:admin", () => Payments(orders, p)),
             // A caller's request about themselves (ADR-374): the subject is the token's, and no permission is asked.
-            ("POST", "/api/v1/privacy/erasure-requests/mine") => Authorize(permissions, null,
+            ("POST", "/api/v1/privacy/erasure-requests/mine") => Authorize(
+                permissions,
+                null,
                 () => FakeHttp.Json(HttpStatusCode.OK, $"\"{orders.Erasures.Raise(Guid.Parse(Seller(request)))}\"")),
-            (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(permissions, "privacy:erase", () => Privacy(orders.Erasures, request, p)),
+            (_, var p) when p.StartsWith("/api/v1/privacy/", StringComparison.Ordinal) => Authorize(
+                permissions,
+                "privacy:erase",
+                () => Privacy(orders.Erasures, request, p)),
             (_, var p) when p.StartsWith("/api/v1/exchange/", StringComparison.Ordinal) =>
                 Authorize(permissions, "exchange:admin", () => FakeExchange.Answer(request, p)),
             _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
@@ -223,7 +257,12 @@ internal static partial class FakeGateway
                 && reservation.Groups["id"].Value == PlacedOrderId
                 && !orders.HasPlaced(PlacedOrderId) => FakeHttp.Json(HttpStatusCode.OK, Reservation),
             ("GET", _, true) when reservation.Groups["action"].Value == "" && orders.ReservedProduct(reservation.Groups["id"].Value) is { } product =>
-                FakeHttp.Json(HttpStatusCode.OK, Reservation.Replace(PlacedOrderId, reservation.Groups["id"].Value, StringComparison.Ordinal).Replace(StockedProductId, product, StringComparison.Ordinal)),
+                FakeHttp.Json(
+                    HttpStatusCode.OK,
+                    Reservation.Replace(PlacedOrderId, reservation.Groups["id"].Value, StringComparison.Ordinal).Replace(
+                        StockedProductId,
+                        product,
+                        StringComparison.Ordinal)),
             // A release or reinstate is answered for a reservation the fake holds, and changes nothing.
             ("POST", _, true) when reservation.Groups["action"].Value != ""
                 && Holds(orders, reservation.Groups["id"].Value) =>
@@ -258,14 +297,18 @@ internal static partial class FakeGateway
                 && Guid.TryParse(subject.GetString(), out Guid subjectId)
                 && subjectId != Guid.Empty
                     ? FakeHttp.Json(HttpStatusCode.OK, $"\"{erasures.Raise(subjectId)}\"")
-                    : FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"SubjectId":["'Subject Id' must not be empty."]}}"""),
+                    : FakeHttp.RecordedProblem(
+                        HttpStatusCode.BadRequest,
+                        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"SubjectId":["'Subject Id' must not be empty."]}}"""),
             ("GET", true, false) => erasures.Read(id) is { } view
                 ? FakeHttp.Json(HttpStatusCode.OK, view)
                 : FakeHttp.RecordedProblem(HttpStatusCode.NotFound, ErasureNotFound),
             ("POST", true, true) => erasures.Reissue(id) switch
             {
                 Reissued.Asked => new HttpResponseMessage(HttpStatusCode.NoContent),
-                Reissued.Closed => Rule("erasure_request.closed", "The request has closed, so it no longer holds the subject to ask about."),
+                Reissued.Closed => Rule(
+                    "erasure_request.closed",
+                    "The request has closed, so it no longer holds the subject to ask about."),
                 _ => FakeHttp.RecordedProblem(HttpStatusCode.NotFound, ErasureNotFound),
             },
             _ => FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found"),
@@ -306,7 +349,9 @@ internal static partial class FakeGateway
     /// bare 404 of a path with no route, and one that is gets the order as the BFF writes its id, in lower case.
     /// </summary>
     private static HttpResponseMessage OrderRead(FakeOrders orders, string segment) =>
-        !Guid.TryParse(Uri.UnescapeDataString(segment), out Guid id) ? FakeHttp.Problem(HttpStatusCode.NotFound, "Not Found")
+        !Guid.TryParse(Uri.UnescapeDataString(segment), out Guid id) ? FakeHttp.Problem(
+            HttpStatusCode.NotFound,
+            "Not Found")
         : orders.Detail(id.ToString("D")) is { } detail ? FakeHttp.Json(HttpStatusCode.OK, detail)
         : FakeHttp.RecordedProblem(HttpStatusCode.NotFound, OrderNotFound);
 
@@ -345,7 +390,9 @@ internal static partial class FakeGateway
         string productKey = "products/" + key["uploads/".Length..];
         orders.ServeImage(productKey);
 
-        return FakeHttp.Json(HttpStatusCode.OK, $"\"{orders.Publish(amount, name, $"{imageEdgeUrl.TrimEnd('/')}/{productKey}")}\"");
+        return FakeHttp.Json(
+            HttpStatusCode.OK,
+            $"\"{orders.Publish(amount, name, $"{imageEdgeUrl.TrimEnd('/')}/{productKey}")}\"");
     }
 
     /// <summary>
@@ -360,18 +407,26 @@ internal static partial class FakeGateway
 
         if (contentType is null || !ImageExtensions.TryGetValue(contentType, out string? extension) || size is not (> 0 and <= MaxImageBytes))
         {
-            return FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
+            return FakeHttp.RecordedProblem(
+                HttpStatusCode.BadRequest,
+                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
         }
 
         string key = $"uploads/{Seller(request)}/{Guid.CreateVersion7():D}.{extension}";
 
-        return FakeHttp.Json(HttpStatusCode.OK, JsonSerializer.Serialize(new
-        {
-            uploadUrl = $"{objectStoreUrl.TrimEnd('/')}/{FakeObjectStore.Bucket}/{key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=300&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=fake",
-            headers = new Dictionary<string, string> { ["Content-Type"] = contentType, ["Content-Length"] = size.Value.ToString(System.Globalization.CultureInfo.InvariantCulture) },
-            key,
-            expiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
-        }));
+        return FakeHttp.Json(
+            HttpStatusCode.OK,
+            JsonSerializer.Serialize(new
+            {
+                uploadUrl = $"{objectStoreUrl.TrimEnd('/')}/{FakeObjectStore.Bucket}/{key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=300&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=fake",
+                headers = new Dictionary<string, string>
+                {
+                    ["Content-Type"] = contentType,
+                    ["Content-Length"] = size.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                },
+                key,
+                expiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
+            }));
     }
 
     /// <summary>§10.9's saved address: the caller's own, trimmed, the country upper case, and refused where a required line is empty or the country is not two letters.</summary>
@@ -389,7 +444,9 @@ internal static partial class FakeGateway
         if (string.IsNullOrEmpty(line1) || string.IsNullOrEmpty(city) || string.IsNullOrEmpty(postalCode)
             || country is not { Length: 2 } || !country.All(char.IsAsciiLetter))
         {
-            return FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
+            return FakeHttp.RecordedProblem(
+                HttpStatusCode.BadRequest,
+                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
         }
 
         string saved = JsonSerializer.Serialize(new
@@ -481,7 +538,10 @@ internal static partial class FakeGateway
     {
         { ValueKind: JsonValueKind.Number } number when number.TryGetDecimal(out decimal count) => count,
         { ValueKind: JsonValueKind.String } text when decimal.TryParse(
-            text.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal count) => count,
+            text.GetString(),
+            NumberStyles.Float,
+            CultureInfo.InvariantCulture,
+            out decimal count) => count,
         _ => null,
     };
 
@@ -532,13 +592,22 @@ internal static partial class FakeGateway
     // The route policy comes first on the platform, whatever the destination goes on to serve (GatewayRoutes owns the
     // table), so a path the fake does not model still answers 401 with no token. Null admits the call.
     private static HttpResponseMessage? EdgePolicy(string policy, string[]? permissions) =>
-        permissions is null && policy != "anonymous" && policy != GatewayRoutes.NoRoute ? FakeHttp.Problem(HttpStatusCode.Unauthorized, "Unauthorized")
-        : permissions is not null && policy.Contains(':', StringComparison.Ordinal) && !permissions.Contains(policy) ? FakeHttp.Problem(HttpStatusCode.Forbidden, "Forbidden")
+        permissions is null && policy != "anonymous" && policy != GatewayRoutes.NoRoute ? FakeHttp.Problem(
+            HttpStatusCode.Unauthorized,
+            "Unauthorized")
+        : permissions is not null && policy.Contains(':', StringComparison.Ordinal) && !permissions.Contains(policy) ? FakeHttp.Problem(
+            HttpStatusCode.Forbidden,
+            "Forbidden")
         : null;
 
-    private static HttpResponseMessage Authorize(string[]? permissions, string? required, Func<HttpResponseMessage> allowed) =>
+    private static HttpResponseMessage Authorize(
+        string[]? permissions,
+        string? required,
+        Func<HttpResponseMessage> allowed) =>
         permissions is null ? FakeHttp.Problem(HttpStatusCode.Unauthorized, "Unauthorized")
-        : required is not null && !permissions.Contains(required) ? FakeHttp.Problem(HttpStatusCode.Forbidden, "Forbidden")
+        : required is not null && !permissions.Contains(required) ? FakeHttp.Problem(
+            HttpStatusCode.Forbidden,
+            "Forbidden")
         : allowed();
 
     /// <summary>

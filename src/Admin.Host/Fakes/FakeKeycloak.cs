@@ -15,28 +15,44 @@ internal static class FakeKeycloak
 {
     internal static readonly Dictionary<string, (string Password, string[] Permissions)> Users = new(StringComparer.Ordinal)
     {
-        ["demo"] = ("demo",
-        [
-            "catalog:write", "catalog:admin", "orders:write", "orders:cancel", "inventory:admin", "payments:admin",
-            "orders:saga-read", "orders:list", "orders:fulfil", "exchange:admin"
-        ]),
+        ["demo"] = (
+            "demo",
+            [
+                "catalog:write",
+                "catalog:admin",
+                "orders:write",
+                "orders:cancel",
+                "inventory:admin",
+                "payments:admin",
+                "orders:saga-read",
+                "orders:list",
+                "orders:fulfil",
+                "exchange:admin"
+            ]),
         ["browser"] = ("browser", []),
         ["privacy"] = ("privacy", ["privacy:erase"]),
     };
 
-    public static async Task<HttpResponseMessage> TokenAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    public static async Task<HttpResponseMessage> TokenAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         string form = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
         Dictionary<string, string> fields = form
             .Split('&', StringSplitOptions.RemoveEmptyEntries)
             .Select(pair => pair.Split('=', 2))
-            .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => p.Length > 1 ? WebUtility.UrlDecode(p[1]) : "", StringComparer.Ordinal);
+            .ToDictionary(
+                p => WebUtility.UrlDecode(p[0]),
+                p => p.Length > 1 ? WebUtility.UrlDecode(p[1]) : "",
+                StringComparer.Ordinal);
 
         string username = fields.GetValueOrDefault("username") ?? "";
 
         if (!Users.TryGetValue(username, out (string Password, string[] Permissions) user) || user.Password != fields.GetValueOrDefault("password"))
         {
-            return FakeHttp.Json(HttpStatusCode.Unauthorized, """{"error":"invalid_grant","error_description":"Invalid user credentials"}""");
+            return FakeHttp.Json(
+                HttpStatusCode.Unauthorized,
+                """{"error":"invalid_grant","error_description":"Invalid user credentials"}""");
         }
 
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -52,7 +68,9 @@ internal static class FakeKeycloak
         };
         string token = $"{Segment("""{"alg":"none","typ":"JWT"}""")}.{Segment(payload.ToJsonString())}.fake";
 
-        return FakeHttp.Json(HttpStatusCode.OK, new JsonObject { ["access_token"] = token, ["expires_in"] = 300, ["token_type"] = "Bearer" }.ToJsonString());
+        return FakeHttp.Json(
+            HttpStatusCode.OK,
+            new JsonObject { ["access_token"] = token, ["expires_in"] = 300, ["token_type"] = "Bearer" }.ToJsonString());
     }
 
     private static string Segment(string json) => Base64Url.EncodeToString(Encoding.UTF8.GetBytes(json));

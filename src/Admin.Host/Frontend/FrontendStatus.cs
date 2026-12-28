@@ -7,7 +7,11 @@ namespace Admin.Host.Frontend;
 /// build, and why the clone's <c>node_modules</c> is not usable, null while it is. Whether port 5173 answers is the
 /// <c>client</c> entry of the stack's reachability, not repeated here.
 /// </summary>
-public sealed record FrontendStatus(JobSummary? Job, bool Installed, JobSummary? DeviceJob, string? InstallProblem = null);
+public sealed record FrontendStatus(
+    JobSummary? Job,
+    bool Installed,
+    JobSummary? DeviceJob,
+    string? InstallProblem = null);
 
 public enum FrontendStartOutcome
 {

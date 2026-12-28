@@ -62,8 +62,17 @@ public sealed partial class WorkspaceStoreTests : IDisposable
             root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("BlueprintAdmin.slnx not found above the test output.");
         }
 
-        string source = File.ReadAllText(Path.Combine(root, "src", "Admin.Web", "src", "app", "workspace", "built-in-pages.ts"));
-        List<(string Path, string Label)> screens = [.. ScreenRow().Matches(source).Select(m => (m.Groups[1].Value, m.Groups[2].Value))];
+        string source = File.ReadAllText(Path.Combine(
+            root,
+            "src",
+            "Admin.Web",
+            "src",
+            "app",
+            "workspace",
+            "built-in-pages.ts"));
+        List<(string Path, string Label)> screens = [.. ScreenRow().Matches(source).Select(m => (
+            m.Groups[1].Value,
+            m.Groups[2].Value))];
 
         WorkspaceDefaults.Screens.ShouldBe(screens);
     }
@@ -193,7 +202,9 @@ public sealed partial class WorkspaceStoreTests : IDisposable
     [Fact]
     public void An_unknown_widget_type_and_unknown_fields_are_saved_back_untouched()
     {
-        JsonObject doc = Valid(type: "from-the-future", config: new JsonObject { ["nested"] = new JsonObject { ["n"] = 1.50, ["list"] = new JsonArray(1, "two") } });
+        JsonObject doc = Valid(
+            type: "from-the-future",
+            config: new JsonObject { ["nested"] = new JsonObject { ["n"] = 1.50, ["list"] = new JsonArray(1, "two") } });
         doc["theme"] = "solar";
         doc["pages"]![0]!["pinned"] = true;
         doc["pages"]![0]!["widgets"]![0]!["z"] = 9;
@@ -474,7 +485,9 @@ public sealed partial class WorkspaceStoreTests : IDisposable
     [Fact]
     public void A_secret_word_in_a_value_is_not_a_secret_key()
     {
-        WorkspaceSchema.Validate(Valid(config: new JsonObject { ["text"] = "the password is in the vault" }), WorkspaceSchema.Current).ShouldBeNull();
+        WorkspaceSchema.Validate(
+            Valid(config: new JsonObject { ["text"] = "the password is in the vault" }),
+            WorkspaceSchema.Current).ShouldBeNull();
     }
 
     [Fact]

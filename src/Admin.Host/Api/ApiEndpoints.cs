@@ -6,11 +6,15 @@ public static class ApiEndpoints
 {
     public static IEndpointRouteBuilder MapApi(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/catalog/operations", async (ApiCatalog catalog, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await catalog.GetAsync(cancellationToken)));
+        app.MapGet(
+            "/api/catalog/operations",
+            async (ApiCatalog catalog, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await catalog.GetAsync(cancellationToken)));
 
-        app.MapPost("/api/catalog/reload", async (ApiCatalog catalog, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await catalog.ReloadAsync(cancellationToken)));
+        app.MapPost(
+            "/api/catalog/reload",
+            async (ApiCatalog catalog, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await catalog.ReloadAsync(cancellationToken)));
 
         app.MapPost(
             "/api/catalog/baseline/{service}",
@@ -41,15 +45,31 @@ public static class ApiEndpoints
                 };
             });
 
-        app.MapPost("/api/proxy", async Task<Results<Ok<ProxyResult>, ProblemHttpResult>> (ProxyRequest request, RequestProxy proxy, CancellationToken cancellationToken) =>
-            proxy.Validate(request) is string problem
-                ? TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Request not sent", detail: problem)
-                : TypedResults.Ok(await proxy.SendAsync(request, cancellationToken)));
+        app.MapPost(
+            "/api/proxy",
+            async Task<Results<Ok<ProxyResult>, ProblemHttpResult>> (
+                ProxyRequest request,
+                RequestProxy proxy,
+                CancellationToken cancellationToken) =>
+                proxy.Validate(request) is string problem
+                    ? TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Request not sent",
+                        detail: problem)
+                    : TypedResults.Ok(await proxy.SendAsync(request, cancellationToken)));
 
-        app.MapPost("/api/product-images/upload", async Task<Results<Ok<ProxyResult>, ProblemHttpResult>> (ProductImageUploadRequest request, ProductImageUploader uploader, CancellationToken cancellationToken) =>
-            uploader.Validate(request) is string problem
-                ? TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Upload not sent", detail: problem)
-                : TypedResults.Ok(await uploader.SendAsync(request, cancellationToken)));
+        app.MapPost(
+            "/api/product-images/upload",
+            async Task<Results<Ok<ProxyResult>, ProblemHttpResult>> (
+                ProductImageUploadRequest request,
+                ProductImageUploader uploader,
+                CancellationToken cancellationToken) =>
+                uploader.Validate(request) is string problem
+                    ? TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Upload not sent",
+                        detail: problem)
+                    : TypedResults.Ok(await uploader.SendAsync(request, cancellationToken)));
 
         return app;
     }

@@ -97,14 +97,27 @@ public sealed class ObjectStoreDriftTests
     [Fact]
     public void Catalog_sniffs_what_it_attaches_and_answers_its_rule_errors_as_the_fake_does()
     {
-        string errors = Backend.Read("src", "Services", "Catalog", "Catalog.Application", "Products", "ProductErrors.cs");
+        string errors = Backend.Read(
+            "src",
+            "Services",
+            "Catalog",
+            "Catalog.Application",
+            "Products",
+            "ProductErrors.cs");
 
         errors.ShouldContain("\"product.image_key_invalid\"");
         errors.ShouldContain("\"product.image_not_uploaded\"");
         errors.ShouldContain("\"product.image_not_an_image\"");
         Backend.Read("src", "BuildingBlocks", "Common.Web", "ResultExtensions.cs")
             .ShouldContain("ErrorType.Rule => StatusCodes.Status422UnprocessableEntity");
-        Backend.Read("src", "Services", "Catalog", "Catalog.Application", "Products", "PublishProduct", "PublishProductHandler.cs")
+        Backend.Read(
+            "src",
+            "Services",
+            "Catalog",
+            "Catalog.Application",
+            "Products",
+            "PublishProduct",
+            "PublishProductHandler.cs")
             .ShouldContain("ImageAttachOutcome.NotAnImage");
     }
 

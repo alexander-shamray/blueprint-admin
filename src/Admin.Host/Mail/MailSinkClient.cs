@@ -49,7 +49,9 @@ public sealed partial class MailSinkClient(HttpClient http, IOptions<AdminOption
 
         try
         {
-            (int status, string body) = await GetAsync(new Uri(root, $"api/v1/messages?limit={Limit}"), cancellationToken);
+            (int status, string body) = await GetAsync(
+                new Uri(root, $"api/v1/messages?limit={Limit}"),
+                cancellationToken);
 
             if (status is < 200 or >= 300)
             {
@@ -198,9 +200,24 @@ public sealed partial class MailSinkClient(HttpClient http, IOptions<AdminOption
 
     private sealed record SinkAddress(string? Name, string? Address);
 
-    private sealed record SinkSummary(string? Id, string? MessageID, SinkAddress? From, SinkAddress[]? To, string? Subject, DateTimeOffset Created, string? Snippet, bool Read);
+    private sealed record SinkSummary(
+        string? Id,
+        string? MessageID,
+        SinkAddress? From,
+        SinkAddress[]? To,
+        string? Subject,
+        DateTimeOffset Created,
+        string? Snippet,
+        bool Read);
 
     private sealed record SinkList(int Total, SinkSummary[]? Messages);
 
-    private sealed record SinkMessage(SinkAddress? From, SinkAddress[]? To, SinkAddress[]? Cc, string? Subject, DateTimeOffset Date, string? Text, string? Html);
+    private sealed record SinkMessage(
+        SinkAddress? From,
+        SinkAddress[]? To,
+        SinkAddress[]? Cc,
+        string? Subject,
+        DateTimeOffset Date,
+        string? Text,
+        string? Html);
 }

@@ -46,9 +46,15 @@ internal static class FakeGrafana
         }
 
         string requested = CorrelationIdIn(request.RequestUri!.Query) ?? RecordedCorrelationId;
-        string body = Fixture("grafana-loki-query.json").Replace(RecordedCorrelationId, requested, StringComparison.Ordinal);
+        string body = Fixture("grafana-loki-query.json").Replace(
+            RecordedCorrelationId,
+            requested,
+            StringComparison.Ordinal);
 
-        if (requested.StartsWith(MovingPrefix, StringComparison.Ordinal) && MovingFetches.AddOrUpdate(requested, 1, (_, n) => n + 1) > 1)
+        if (requested.StartsWith(MovingPrefix, StringComparison.Ordinal) && MovingFetches.AddOrUpdate(
+            requested,
+            1,
+            (_, n) => n + 1) > 1)
         {
             int result = body.IndexOf(ResultArray, StringComparison.Ordinal) + ResultArray.Length;
             body = body.Insert(result, LaterLine.Replace(RecordedCorrelationId, requested, StringComparison.Ordinal));
@@ -64,13 +70,15 @@ internal static class FakeGrafana
     /// </summary>
     private static string ReviewFlags(string orderId, FakeOrders orders)
     {
-        string streams = string.Join(",", orders.ReviewFlags(orderId).Select(flag =>
-        {
-            long nanoseconds = flag.At.ToUnixTimeMilliseconds() * 1_000_000L;
-            string line = $"Order {orderId} flagged for review: {flag.Reason}.";
+        string streams = string.Join(
+            ",",
+            orders.ReviewFlags(orderId).Select(flag =>
+            {
+                long nanoseconds = flag.At.ToUnixTimeMilliseconds() * 1_000_000L;
+                string line = $"Order {orderId} flagged for review: {flag.Reason}.";
 
-            return $$$"""{"stream":{"service_name":"Ordering.Api","severity_text":"Information"},"values":[["{{{nanoseconds}}}","{{{line}}}"]]}""";
-        }));
+                return $$$"""{"stream":{"service_name":"Ordering.Api","severity_text":"Information"},"values":[["{{{nanoseconds}}}","{{{line}}}"]]}""";
+            }));
 
         return $$$"""{"status":"success","data":{"resultType":"streams","result":[{{{streams}}}]}}""";
     }
@@ -151,12 +159,16 @@ internal static class FakeGrafana
 
         if (GoldenSignalOf(request.RequestUri!) is not { } field)
         {
-            return FakeHttp.Json(HttpStatusCode.OK, """{"status":"success","data":{"resultType":"vector","result":[]}}""");
+            return FakeHttp.Json(
+                HttpStatusCode.OK,
+                """{"status":"success","data":{"resultType":"vector","result":[]}}""");
         }
 
         string answer = recording.RootElement.GetProperty(field).GetRawText();
 
-        return FakeHttp.Json(HttpStatusCode.OK, users > 0 ? Scaled(answer, (double)users / LoadRunRecordings.Users) : answer);
+        return FakeHttp.Json(
+            HttpStatusCode.OK,
+            users > 0 ? Scaled(answer, (double)users / LoadRunRecordings.Users) : answer);
     }
 
     /// <summary>A vector answer with each sample's value multiplied by <paramref name="factor"/>.</summary>
@@ -167,7 +179,9 @@ internal static class FakeGrafana
         foreach (JsonNode? series in document["data"]!["result"]!.AsArray())
         {
             JsonArray value = series!["value"]!.AsArray();
-            double sample = double.Parse(value[1]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
+            double sample = double.Parse(
+                value[1]!.GetValue<string>(),
+                System.Globalization.CultureInfo.InvariantCulture);
             value[1] = (sample * factor).ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         }
 
@@ -182,7 +196,9 @@ internal static class FakeGrafana
     {
         string recording = Fixture("grafana-prometheus-rules.json");
 
-        return FakeHttp.Json(HttpStatusCode.OK, stack.CausedAlerts is { Count: > 0 } caused ? Caused(recording, caused) : recording);
+        return FakeHttp.Json(
+            HttpStatusCode.OK,
+            stack.CausedAlerts is { Count: > 0 } caused ? Caused(recording, caused) : recording);
     }
 
     /// <summary>
@@ -200,7 +216,11 @@ internal static class FakeGrafana
                 rule["state"] = "firing";
                 rule["alerts"] = new JsonArray(new JsonObject
                 {
-                    ["labels"] = new JsonObject { ["alertname"] = name, ["severity"] = rule["labels"]?["severity"]?.GetValue<string>() },
+                    ["labels"] = new JsonObject
+                    {
+                        ["alertname"] = name,
+                        ["severity"] = rule["labels"]?["severity"]?.GetValue<string>()
+                    },
                     ["state"] = "firing",
                 });
             }

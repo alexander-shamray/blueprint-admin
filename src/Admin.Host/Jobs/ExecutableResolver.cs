@@ -23,9 +23,16 @@ public static class ExecutableResolver
         Environment.GetEnvironmentVariable("PATHEXT"),
         File.Exists);
 
-    public static string Resolve(string fileName, bool isWindows, string? path, string? pathExt, Func<string, bool> fileExists)
+    public static string Resolve(
+        string fileName,
+        bool isWindows,
+        string? path,
+        string? pathExt,
+        Func<string, bool> fileExists)
     {
-        if (!isWindows || string.IsNullOrEmpty(path) || Path.HasExtension(fileName) || fileName.AsSpan().IndexOfAny('/', '\\') >= 0)
+        if (!isWindows || string.IsNullOrEmpty(path) || Path.HasExtension(fileName) || fileName.AsSpan().IndexOfAny(
+            '/',
+            '\\') >= 0)
         {
             return fileName;
         }

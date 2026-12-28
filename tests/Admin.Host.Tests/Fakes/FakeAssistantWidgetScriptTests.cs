@@ -16,11 +16,21 @@ public sealed class FakeAssistantWidgetScriptTests
         new("broker", "Broker", "/broker", "The broker page."),
         new("widget:queues", "Queues", "/broker", "Queues help."),
         new("widget:dead-letters", "Dead-letter workbench", "/broker", "Dead letters help."),
-        new("widget:note", "Note", "on no built-in page: add it to a page with Add widget in the layout editor", "Note help."),
+        new(
+            "widget:note",
+            "Note",
+            "on no built-in page: add it to a page with Add widget in the layout editor",
+            "Note help."),
     ];
 
     private static ToolDescriptor Client(string name) =>
-        new(name, name, "A tool.", new JsonObject { ["type"] = "object" }, new ToolAnnotations(true, false, true, false), ToolSide.Client);
+        new(
+            name,
+            name,
+            "A tool.",
+            new JsonObject { ["type"] = "object" },
+            new ToolAnnotations(true, false, true, false),
+            ToolSide.Client);
 
     private static TurnRequest Asking(string text) =>
         new(
@@ -97,9 +107,17 @@ public sealed class FakeAssistantWidgetScriptTests
         ToolCall highlight = new("c2", "highlight_widget", new JsonObject { ["widget"] = "widget:queues" });
         ToolCall propose = new("c3", "propose_widget", new JsonObject { ["type"] = "widget:note" });
 
-        string found = Reply(await Played(Following(open, highlight, new ToolResult("c1", true, "ok"), new ToolResult("c2", true, "ok"))));
+        string found = Reply(await Played(Following(
+            open,
+            highlight,
+            new ToolResult("c1", true, "ok"),
+            new ToolResult("c2", true, "ok"))));
         string offered = Reply(await Played(Following(propose, null, new ToolResult("c3", true, "ok"), null)));
-        string failed = Reply(await Played(Following(open, highlight, new ToolResult("c1", true, "ok"), new ToolResult("c2", false, "not on screen"))));
+        string failed = Reply(await Played(Following(
+            open,
+            highlight,
+            new ToolResult("c1", true, "ok"),
+            new ToolResult("c2", false, "not on screen"))));
 
         found.ShouldBe("The Queues widget is on the Broker page; I outlined it.");
         offered.ShouldBe("Press the button under this reply to add the Note widget.");

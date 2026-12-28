@@ -31,7 +31,13 @@ public sealed class RabbitCtlJsonTests
     [Fact]
     public void Lines_before_the_array_are_not_part_of_it()
     {
-        IReadOnlyList<Row> rows = RabbitCtlJson.Parse<Row>(["Listing exchanges for vhost / ...", "[", """{"name":"amq.fanout","type":"fanout"}""", "]"]);
+        IReadOnlyList<Row> rows = RabbitCtlJson.Parse<Row>(
+            [
+                "Listing exchanges for vhost / ...",
+                "[",
+                """{"name":"amq.fanout","type":"fanout"}""",
+                "]"
+            ]);
 
         rows.Single().Name.ShouldBe("amq.fanout");
     }

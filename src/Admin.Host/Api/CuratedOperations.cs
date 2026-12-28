@@ -155,7 +155,18 @@ public static class CuratedOperations
     ];
 
     private static ApiOperation Health(string host, string baseUrl) =>
-        new($"health:{host}", "health", $"{host} ready", "GET", Join(baseUrl, "/health/ready"), [], [], null, false, GatewayRoutes.Direct, true);
+        new(
+            $"health:{host}",
+            "health",
+            $"{host} ready",
+            "GET",
+            Join(baseUrl, "/health/ready"),
+            [],
+            [],
+            null,
+            false,
+            GatewayRoutes.Direct,
+            true);
 
     private static string Join(string baseUrl, string path) => baseUrl.TrimEnd('/') + path;
 }

@@ -11,7 +11,11 @@ namespace Admin.Host.Compose;
 /// lines run-locally.md gives, each with a loaded manifest's Compose files in its <c>-f</c> list (<see cref="Files"/>).
 /// </summary>
 public sealed class ComposeService(
-    IProcessRunner runner, RepoPaths paths, TimeProvider time, StackServices? stack = null, TokenService? tokens = null)
+    IProcessRunner runner,
+    RepoPaths paths,
+    TimeProvider time,
+    StackServices? stack = null,
+    TokenService? tokens = null)
 {
     private readonly ImmutableArray<string> files = Files(paths, stack ?? StackServices.Platform);
 
@@ -72,8 +76,15 @@ public sealed class ComposeService(
             ? runner.Start(new ProcessSpec(
                 "docker",
                 [
-                    "compose", .. files, "-f", ShortTimeoutsFile(paths.ComposeFile),
-                    "up", "-d", "--no-deps", "--wait", service,
+                    "compose",
+                    .. files,
+                    "-f",
+                    ShortTimeoutsFile(paths.ComposeFile),
+                    "up",
+                    "-d",
+                    "--no-deps",
+                    "--wait",
+                    service,
                 ],
                 paths.BackendDir))
             : Run("up", "-d", "--no-deps", "--wait", service);
@@ -97,7 +108,10 @@ public sealed class ComposeService(
     /// <paramref name="standardInput"/> reaches it on <c>-T</c>'s stdin (<see cref="ProcessSpec.StandardInput"/>).
     /// </summary>
     public Task<CommandOutput> ExecListedAsync(
-        string service, string[] args, string? standardInput, CancellationToken cancellationToken) =>
+        string service,
+        string[] args,
+        string? standardInput,
+        CancellationToken cancellationToken) =>
         CompleteAsync(
             runner.Start(Spec(["exec", "-T", service, .. args]) with { StandardInput = standardInput }),
             $"docker compose exec {service}",
@@ -116,7 +130,10 @@ public sealed class ComposeService(
 
     public async Task<ComposeStatus> PsAsync(CancellationToken cancellationToken)
     {
-        CommandOutput output = await CompleteAsync(Read("ps", "-a", "--format", "json"), "docker compose ps", cancellationToken);
+        CommandOutput output = await CompleteAsync(
+            Read("ps", "-a", "--format", "json"),
+            "docker compose ps",
+            cancellationToken);
 
         if (output.Error is not null)
         {

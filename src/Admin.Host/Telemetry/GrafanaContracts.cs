@@ -60,7 +60,14 @@ public sealed record PrometheusResult(bool Reachable, string? Error, IReadOnlyLi
 /// evaluation worked (<c>ok</c>, <c>err</c>, <c>unknown</c>). <paramref name="Alerts"/> counts the instances the rule has
 /// alight; <paramref name="Severity"/> and <paramref name="Summary"/> are the rule's own label and annotation, null where it has none.
 /// </summary>
-public sealed record AlertRule(string Name, string Group, string State, string Health, string? Severity, string? Summary, int Alerts);
+public sealed record AlertRule(
+    string Name,
+    string Group,
+    string State,
+    string Health,
+    string? Severity,
+    string? Summary,
+    int Alerts);
 
 /// <summary>A rules read outcome. A Grafana/Prometheus that does not answer is a state, not an exception (spec §9).</summary>
 public sealed record RulesResult(bool Reachable, string? Error, IReadOnlyList<AlertRule> Rules);

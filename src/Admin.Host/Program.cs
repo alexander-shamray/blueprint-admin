@@ -114,7 +114,9 @@ builder.Services.AddSingleton(sp => FakePlatformScripts.Script(
 builder.Services.AddSingleton<IProcessRunner>(sp => new TranscribingProcessRunner(
     sp.GetRequiredService<IOptions<AdminOptions>>().Value.FakePlatform ? sp.GetRequiredService<FakeProcessRunner>()
     : sp.GetRequiredService<FixtureRecorder>().On ? new RecordingProcessRunner(
-        sp.GetRequiredService<ProcessRunner>(), sp.GetRequiredService<FixtureRecorder>(), sp.GetRequiredService<RepoPaths>())
+        sp.GetRequiredService<ProcessRunner>(),
+        sp.GetRequiredService<FixtureRecorder>(),
+        sp.GetRequiredService<RepoPaths>())
     : sp.GetRequiredService<ProcessRunner>(),
     sp.GetRequiredService<OperatorTranscript>()));
 
@@ -220,14 +222,20 @@ builder.Services.AddSingleton<InstallReader>(sp =>
         : FrontendInstall.Read);
 
 builder.Services.AddSingleton(sp => new FrontendSupervisor(
-    sp.GetRequiredService<IProcessRunner>(), sp.GetRequiredService<RepoPaths>(), sp.GetRequiredService<InstallReader>()));
+    sp.GetRequiredService<IProcessRunner>(),
+    sp.GetRequiredService<RepoPaths>(),
+    sp.GetRequiredService<InstallReader>()));
 
 // The fake gateway's orders outlive the handlers the client factory rotates, so they advance across them.
-builder.Services.AddSingleton(sp => new FakeOrders(sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<FakeStack>()));
+builder.Services.AddSingleton(sp => new FakeOrders(
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<FakeStack>()));
 
 builder.Services.AddHttpClient<PlatformProbe>().ConfigurePrimaryHttpMessageHandler(sp =>
     sp.GetRequiredService<IOptions<AdminOptions>>().Value.FakePlatform
-        ? new FakePlatformHandler(sp.GetRequiredService<IOptions<AdminOptions>>().Value, sp.GetRequiredService<FakeOrders>())
+        ? new FakePlatformHandler(
+            sp.GetRequiredService<IOptions<AdminOptions>>().Value,
+            sp.GetRequiredService<FakeOrders>())
         : Ipv4FirstConnect.Handler());
 
 // One client for Keycloak, the OpenAPI documents and the proxy. No redirects and no cookies: a
@@ -244,7 +252,8 @@ builder.Services.AddHttpClient("platform")
                 h.UseCookies = false;
             }))
     .AddHttpMessageHandler(sp => new RecordingHandler(
-        sp.GetRequiredService<FixtureRecorder>(), sp.GetRequiredService<IOptions<AdminOptions>>()));
+        sp.GetRequiredService<FixtureRecorder>(),
+        sp.GetRequiredService<IOptions<AdminOptions>>()));
 
 builder.Services.AddSingleton(sp => new TokenService(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("platform"),
@@ -298,7 +307,10 @@ builder.Services.AddSingleton(sp =>
         ? Path.Combine(Path.GetTempPath(), "blueprint-admin-fake", $"workspace-{Guid.NewGuid():N}")
         : Path.GetFullPath(o.DataDir, clonesBase);
 
-    return new WorkspaceStore(workspaceDir, sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<WorkspaceStore>>());
+    return new WorkspaceStore(
+        workspaceDir,
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<WorkspaceStore>>());
 });
 
 builder.Services.AddSingleton(sp => new AdminRedactor(
@@ -340,7 +352,9 @@ builder.Services.AddSingleton(sp => new AssistantRuntime(
     sp.GetRequiredService<IOptions<AdminOptions>>().Value,
     sp.GetRequiredService<IConfiguration>(),
     () => new FakeAssistantProvider(),
-    () => AnthropicProviderFactory.Create(sp.GetRequiredService<IOptions<AdminOptions>>().Value.Assistant, sp.GetRequiredService<TimeProvider>()),
+    () => AnthropicProviderFactory.Create(
+        sp.GetRequiredService<IOptions<AdminOptions>>().Value.Assistant,
+        sp.GetRequiredService<TimeProvider>()),
     sp.GetRequiredService<AdminRedactor>,
     () => [sp.GetRequiredService<AdminReadTools>(), sp.GetRequiredService<PlatformReadTools>()],
     sp.GetRequiredService<TimeProvider>(),
@@ -364,8 +378,7 @@ _ = app.Services.GetRequiredService<AssistantRuntime>();
 // build yet the directory does not exist, so static files and the fallback
 // below are skipped entirely and the API is unaffected — PhysicalFileProvider
 // throws on a missing root.
-string webRootPath = Path.GetFullPath(
-    app.Services.GetRequiredService<IOptions<AdminOptions>>().Value.WebRoot, baseDir);
+string webRootPath = Path.GetFullPath(app.Services.GetRequiredService<IOptions<AdminOptions>>().Value.WebRoot, baseDir);
 IFileProvider? spaFiles = Directory.Exists(webRootPath) ? new PhysicalFileProvider(webRootPath) : null;
 
 // Its inline scripts' hashes are read from the build's index.html (spec §8).

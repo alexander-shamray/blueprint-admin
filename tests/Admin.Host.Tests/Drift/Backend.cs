@@ -45,7 +45,9 @@ internal static class Backend
         get
         {
             string path = Path.GetFullPath(Path.Combine(Dir, "..", "run-locally.md"));
-            Assert.SkipUnless(File.Exists(path), "run-locally.md is at the workspace root, which no repository carries.");
+            Assert.SkipUnless(
+                File.Exists(path),
+                "run-locally.md is at the workspace root, which no repository carries.");
             return path;
         }
     }
@@ -57,7 +59,10 @@ internal static class Backend
     public static string Read(params string[] relative) => File.ReadAllText(Path.Combine([Dir, .. relative]));
 
     private static bool Required =>
-        string.Equals(Environment.GetEnvironmentVariable("ADMIN_DRIFT_REQUIRED"), "true", StringComparison.OrdinalIgnoreCase);
+        string.Equals(
+            Environment.GetEnvironmentVariable("ADMIN_DRIFT_REQUIRED"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
 
     private static string? Locate()
     {

@@ -148,12 +148,16 @@ public sealed class LoopbackOriginGuardTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Configuring_AllowedHosts_to_any_host_still_rejects_a_foreign_host_name()
     {
-        using WebApplicationFactory<Program> widened = factory.WithWebHostBuilder(builder => builder.UseSetting("AllowedHosts", "*"));
+        using WebApplicationFactory<Program> widened = factory.WithWebHostBuilder(builder => builder.UseSetting(
+            "AllowedHosts",
+            "*"));
         using HttpClient widenedClient = widened.CreateClient();
         using HttpRequestMessage request = new(HttpMethod.Get, "/api/config");
         request.Headers.Host = "evil.example";
 
-        using HttpResponseMessage response = await widenedClient.SendAsync(request, TestContext.Current.CancellationToken);
+        using HttpResponseMessage response = await widenedClient.SendAsync(
+            request,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -161,6 +165,11 @@ public sealed class LoopbackOriginGuardTests : IClassFixture<AdminHostFactory>
     [Fact]
     public void Allowed_hosts_are_the_loopback_names_only()
     {
-        factory.Services.GetRequiredService<IOptions<HostFilteringOptions>>().Value.AllowedHosts.ShouldBe(["127.0.0.1", "localhost", "[::1]"]);
+        factory.Services.GetRequiredService<IOptions<HostFilteringOptions>>().Value.AllowedHosts.ShouldBe(
+            [
+                "127.0.0.1",
+                "localhost",
+                "[::1]"
+            ]);
     }
 }

@@ -8,7 +8,10 @@ namespace Admin.Host.Fakes;
 /// fixture that holds several answers names the key each one goes under, and a request it gives no key is not
 /// recorded.
 /// </summary>
-public sealed record HttpRecording(string Fixture, Func<AdminOptions, Uri, bool> Answers, Func<Uri, string?>? KeyOf = null);
+public sealed record HttpRecording(
+    string Fixture,
+    Func<AdminOptions, Uri, bool> Answers,
+    Func<Uri, string?>? KeyOf = null);
 
 /// <summary>A fixture written from a Compose command's standard output: the arguments after <c>compose -f &lt;file&gt;</c>.</summary>
 public sealed record ProcessRecording(string Fixture, IReadOnlyList<string> ComposeArguments);
@@ -27,13 +30,21 @@ public static class FixtureRecordings
     [
         // The platform's documents alone: Record writes the platform's fixtures (adopter manifest design §6).
         .. StackServices.Platform.WithOpenApi.Select(s =>
-            new HttpRecording($"openapi-{s.Name}.json", (o, uri) => FakePlatformHandler.Is(uri, s.Url!(o)) && uri.AbsolutePath == OpenApi)),
-        new("grafana-datasources.json", (o, uri) => FakePlatformHandler.Is(uri, o.GrafanaUrl) && uri.AbsolutePath == "/api/datasources"),
+            new HttpRecording(
+                $"openapi-{s.Name}.json",
+                (o, uri) => FakePlatformHandler.Is(uri, s.Url!(o)) && uri.AbsolutePath == OpenApi)),
+        new(
+            "grafana-datasources.json",
+            (o, uri) => FakePlatformHandler.Is(uri, o.GrafanaUrl) && uri.AbsolutePath == "/api/datasources"),
         new(
             "grafana-prometheus-golden-signals.json",
-            (o, uri) => FakePlatformHandler.Is(uri, o.GrafanaUrl) && uri.AbsolutePath.EndsWith("/api/v1/query", StringComparison.Ordinal),
+            (o, uri) => FakePlatformHandler.Is(uri, o.GrafanaUrl) && uri.AbsolutePath.EndsWith(
+                "/api/v1/query",
+                StringComparison.Ordinal),
             FakeGrafana.GoldenSignalOf),
-        new("mailpit-messages.json", (o, uri) => FakePlatformHandler.Is(uri, o.MailSinkUrl) && uri.AbsolutePath == "/api/v1/messages"),
+        new(
+            "mailpit-messages.json",
+            (o, uri) => FakePlatformHandler.Is(uri, o.MailSinkUrl) && uri.AbsolutePath == "/api/v1/messages"),
         new(
             "mailpit-message.json",
             (o, uri) => FakePlatformHandler.Is(uri, o.MailSinkUrl) && FakeMailSink.MessageIdOf(uri.AbsolutePath) is not null,
@@ -52,9 +63,28 @@ public static class FixtureRecordings
     public static readonly ProcessRecording[] Process =
     [
         new("compose-ps.jsonl", ["ps", "-a", "--format", "json"]),
-        new("rabbitmq-exchanges.json", ["exec", "-T", "rabbitmq", "rabbitmqctl", "list_exchanges", "name", "type", "--formatter", "json"]),
-        new("rabbitmq-bindings.json", ["exec", "-T", "rabbitmq", "rabbitmqctl", "list_bindings", "source_name", "source_kind", "destination_name", "destination_kind", "routing_key", "--formatter", "json"]),
-        new("rabbitmq-permissions.json", ["exec", "-T", "rabbitmq", "rabbitmqctl", "list_permissions", "--formatter", "json"]),
+        new(
+            "rabbitmq-exchanges.json",
+            ["exec", "-T", "rabbitmq", "rabbitmqctl", "list_exchanges", "name", "type", "--formatter", "json"]),
+        new(
+            "rabbitmq-bindings.json",
+            [
+                "exec",
+                "-T",
+                "rabbitmq",
+                "rabbitmqctl",
+                "list_bindings",
+                "source_name",
+                "source_kind",
+                "destination_name",
+                "destination_kind",
+                "routing_key",
+                "--formatter",
+                "json"
+            ]),
+        new(
+            "rabbitmq-permissions.json",
+            ["exec", "-T", "rabbitmq", "rabbitmqctl", "list_permissions", "--formatter", "json"]),
     ];
 
     private const string CopiedRunbook =
@@ -106,6 +136,8 @@ public static class FixtureRecordings
             && args[1] == "-f"
             && args[2] == paths.ComposeFile;
 
-        return compose ? Process.FirstOrDefault(r => args.Skip(3).SequenceEqual(r.ComposeArguments, StringComparer.Ordinal)) : null;
+        return compose ? Process.FirstOrDefault(r => args.Skip(3).SequenceEqual(
+            r.ComposeArguments,
+            StringComparer.Ordinal)) : null;
     }
 }

@@ -26,7 +26,11 @@ public sealed class OperatorTranscript(TimeProvider time)
     /// </summary>
     public void Process(Job job)
     {
-        Kept entry = Keep(TranscriptKind.Process, ShellLine.Command(job.Spec), FixtureScrubber.Scrub(job.Spec.WorkingDirectory), null);
+        Kept entry = Keep(
+            TranscriptKind.Process,
+            ShellLine.Command(job.Spec),
+            FixtureScrubber.Scrub(job.Spec.WorkingDirectory),
+            null);
 
         lock (gate)
         {
@@ -84,13 +88,17 @@ public sealed class OperatorTranscript(TimeProvider time)
 
         if (view.Dropped > 0)
         {
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"# {view.Dropped} earlier entries were dropped past the last {Capacity}."));
+            lines.Add(string.Create(
+                CultureInfo.InvariantCulture,
+                $"# {view.Dropped} earlier entries were dropped past the last {Capacity}."));
         }
 
         foreach (TranscriptEntry entry in view.Entries.Where(e => e.Sequence > after))
         {
             lines.Add("");
-            lines.Add(string.Create(CultureInfo.InvariantCulture, $"# {entry.Sequence} · {entry.At:u} · {Outcome(entry)}"));
+            lines.Add(string.Create(
+                CultureInfo.InvariantCulture,
+                $"# {entry.Sequence} · {entry.At:u} · {Outcome(entry)}"));
             lines.Add(entry.WorkingDirectory is { } directory
                 ? $"(cd {ShellLine.Quote(directory)} && {entry.Command})"
                 : entry.Command);
@@ -116,7 +124,17 @@ public sealed class OperatorTranscript(TimeProvider time)
             k.Job = null;
         }
 
-        return new(k.Sequence, k.At, k.Kind, k.Command, k.WorkingDirectory, k.Identity, k.ExitCode, k.Status, k.Settled, k.Assistant);
+        return new(
+            k.Sequence,
+            k.At,
+            k.Kind,
+            k.Command,
+            k.WorkingDirectory,
+            k.Identity,
+            k.ExitCode,
+            k.Status,
+            k.Settled,
+            k.Assistant);
     }
 
     private void Settle(Kept entry)
@@ -127,7 +145,12 @@ public sealed class OperatorTranscript(TimeProvider time)
         }
     }
 
-    private Kept Keep(TranscriptKind kind, string command, string? workingDirectory, string? identity, bool assistant = false)
+    private Kept Keep(
+        TranscriptKind kind,
+        string command,
+        string? workingDirectory,
+        string? identity,
+        bool assistant = false)
     {
         lock (gate)
         {
@@ -145,7 +168,14 @@ public sealed class OperatorTranscript(TimeProvider time)
     }
 
     /// <summary>The fixed half is set once; the settled half is written and read under the gate only.</summary>
-    private sealed class Kept(long sequence, DateTimeOffset at, TranscriptKind kind, string command, string? workingDirectory, string? identity, bool assistant)
+    private sealed class Kept(
+        long sequence,
+        DateTimeOffset at,
+        TranscriptKind kind,
+        string command,
+        string? workingDirectory,
+        string? identity,
+        bool assistant)
     {
         public long Sequence { get; } = sequence;
 

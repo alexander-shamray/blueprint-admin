@@ -18,7 +18,9 @@ public static class ParkedQueues
     public static readonly ParkedKind[] All = [Error, Skipped];
 
     /// <summary>Which kind of parked queue this is, or null for a queue that is not one.</summary>
-    public static ParkedKind? KindOf(string queue) => All.FirstOrDefault(k => queue.EndsWith(k.Suffix, StringComparison.Ordinal));
+    public static ParkedKind? KindOf(string queue) => All.FirstOrDefault(k => queue.EndsWith(
+        k.Suffix,
+        StringComparison.Ordinal));
 
     /// <summary>The endpoint a queue belongs to: a parked queue's name without its suffix, any other queue's name as it is.</summary>
     public static string EndpointOf(string queue) => KindOf(queue) is { } kind ? queue[..^kind.Suffix.Length] : queue;

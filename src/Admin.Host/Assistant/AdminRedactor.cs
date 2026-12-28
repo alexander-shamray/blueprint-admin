@@ -53,7 +53,11 @@ public sealed partial class AdminRedactor(AdminOptions options, DeadLetterServic
     {
         // A published default is the user's own name: redacting it would take demo, browser and privacy out of every
         // question and read, and protect nothing, since the backend's repository is public.
-        List<string> secrets = [.. RealmUsers.Of(options).Where(u => !RealmUsers.HasPublishedPassword(u)).Select(u => u.Password), options.SqlPassword];
+        List<string> secrets =
+        [
+            .. RealmUsers.Of(options).Where(u => !RealmUsers.HasPublishedPassword(u)).Select(u => u.Password),
+            options.SqlPassword
+        ];
 
         if (BffReplayConnections.BrokerPassword(options) is { } password)
         {

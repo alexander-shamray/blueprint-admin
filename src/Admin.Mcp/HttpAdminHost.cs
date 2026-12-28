@@ -24,7 +24,9 @@ public sealed class HttpAdminHost(HttpClient http) : IAdminHost
 
     public async Task<JsonArray> ListToolsAsync(CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(() => http.GetAsync("api/assistant/tools", cancellationToken), cancellationToken);
+        using HttpResponseMessage response = await SendAsync(
+            () => http.GetAsync("api/assistant/tools", cancellationToken),
+            cancellationToken);
 
         return response.StatusCode == HttpStatusCode.NotFound
             ? throw new HostUnavailableException(AssistantOff)
@@ -33,7 +35,13 @@ public sealed class HttpAdminHost(HttpClient http) : IAdminHost
 
     public async Task<ToolResult?> CallToolAsync(string name, JsonObject arguments, CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(() => http.PostAsJsonAsync($"api/assistant/tools/{Uri.EscapeDataString(name)}", arguments, Web, cancellationToken), cancellationToken);
+        using HttpResponseMessage response = await SendAsync(
+            () => http.PostAsJsonAsync(
+                $"api/assistant/tools/{Uri.EscapeDataString(name)}",
+                arguments,
+                Web,
+                cancellationToken),
+            cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
@@ -52,7 +60,9 @@ public sealed class HttpAdminHost(HttpClient http) : IAdminHost
 
     public async Task<string> ReadCatalogueAsync(CancellationToken cancellationToken)
     {
-        using HttpResponseMessage response = await SendAsync(() => http.GetAsync(CataloguePath, cancellationToken), cancellationToken);
+        using HttpResponseMessage response = await SendAsync(
+            () => http.GetAsync(CataloguePath, cancellationToken),
+            cancellationToken);
         string text = await response.Content.ReadAsStringAsync(cancellationToken);
 
         // A host with an older build answers any other path with its index page, so a status is not enough.
@@ -73,7 +83,9 @@ public sealed class HttpAdminHost(HttpClient http) : IAdminHost
         }
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> SendAsync(
+        Func<Task<HttpResponseMessage>> send,
+        CancellationToken cancellationToken)
     {
         try
         {
@@ -111,7 +123,9 @@ public sealed class HttpAdminHost(HttpClient http) : IAdminHost
         }
     }
 
-    private static async Task<JsonObject?> ProblemAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    private static async Task<JsonObject?> ProblemAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
     {
         try
         {

@@ -99,8 +99,10 @@ public static partial class ShellLine
         if (name.Equals("Cookie", StringComparison.OrdinalIgnoreCase))
         {
             // A cookie with no name is a bare value, and keeps nothing.
-            return string.Join("; ", value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .Select(pair => pair.Contains('=') ? $"{pair.Split('=', 2)[0]}={FixtureScrubber.Scrubbed}" : FixtureScrubber.Scrubbed));
+            return string.Join(
+                "; ",
+                value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                    .Select(pair => pair.Contains('=') ? $"{pair.Split('=', 2)[0]}={FixtureScrubber.Scrubbed}" : FixtureScrubber.Scrubbed));
         }
 
         // X-Api-Key and its kind carry an opaque credential the scrubber's patterns cannot see in a "Name: value" word.

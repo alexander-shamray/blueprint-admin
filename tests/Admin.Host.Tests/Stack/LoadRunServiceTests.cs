@@ -15,7 +15,10 @@ namespace Admin.Host.Tests.Stack;
 
 public sealed class LoadRunServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
 
     private readonly FakeTimeProvider time = new();
     private readonly JobRegistry registry;
@@ -73,7 +76,13 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
         List<string> texts = Texts(run);
         int header = texts.IndexOf($"== product (job {product.Id})");
         header.ShouldBeGreaterThanOrEqualTo(0);
-        texts[(header + 1)..(header + 5)].ShouldBe(["--- product ---", "5eed0000-0000-0000-0000-000000000001", "--- currency ---", "EUR"]);
+        texts[(header + 1)..(header + 5)].ShouldBe(
+            [
+                "--- product ---",
+                "5eed0000-0000-0000-0000-000000000001",
+                "--- currency ---",
+                "EUR"
+            ]);
     }
 
     [Theory]
@@ -105,7 +114,11 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_missing_k6_ends_the_run_at_its_first_block_with_the_reads_own_line()
     {
-        runner.On("powershell", Arguments(LoadRunService.K6Read), 0, "k6: not installed (winget install k6 --source winget)");
+        runner.On(
+            "powershell",
+            Arguments(LoadRunService.K6Read),
+            0,
+            "k6: not installed (winget install k6 --source winget)");
 
         Job run = Service().Start();
         int exitCode = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -119,7 +132,11 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
     public async Task A_prometheus_that_does_not_answer_ends_the_run_before_the_client_is_touched()
     {
         runner.On("powershell", Arguments(LoadRunService.K6Read), 0, LoadRunRecordings.K6)
-            .On("powershell", Arguments(LoadRunService.PrometheusReady), 0, "prometheus ready: no (Unable to connect to the remote server)");
+            .On(
+                "powershell",
+                Arguments(LoadRunService.PrometheusReady),
+                0,
+                "prometheus ready: no (Unable to connect to the remote server)");
 
         Job run = Service().Start();
         int exitCode = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -149,7 +166,10 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
     public async Task A_second_run_while_one_goes_returns_the_one_going_and_starts_nothing()
     {
         ScriptUntilRun();
-        runner.OnLongRunning("powershell", Arguments(LoadRunService.Run), "running (0m01.0s), 00/20 VUs, 1 complete and 0 interrupted iterations");
+        runner.OnLongRunning(
+            "powershell",
+            Arguments(LoadRunService.Run),
+            "running (0m01.0s), 00/20 VUs, 1 complete and 0 interrupted iterations");
         LoadRunService service = Service();
 
         Job first = service.Start();
@@ -164,7 +184,10 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
     public async Task Stop_ends_the_block_going_and_says_teardown_did_not_run()
     {
         ScriptUntilRun();
-        runner.OnLongRunning("powershell", Arguments(LoadRunService.Run), "running (0m01.0s), 00/20 VUs, 1 complete and 0 interrupted iterations");
+        runner.OnLongRunning(
+            "powershell",
+            Arguments(LoadRunService.Run),
+            "running (0m01.0s), 00/20 VUs, 1 complete and 0 interrupted iterations");
         LoadRunService service = Service();
 
         Job run = service.Start();
@@ -172,7 +195,9 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
             && k6.Spec.Arguments[^1] == LoadRunService.Run);
         Job k6Job = runner.LastStarted!;
 
-        Job? stopped = await service.StopAsync().WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Job? stopped = await service.StopAsync().WaitAsync(
+            TimeSpan.FromSeconds(10),
+            TestContext.Current.CancellationToken);
 
         stopped.ShouldBeSameAs(run);
         k6Job.Status.State.ShouldBe(JobState.Exited);
@@ -188,10 +213,25 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
             .On("powershell", Arguments(LoadRunService.PrometheusReady), 0, Recorded(LoadRunRecordings.Prometheus))
             .On("powershell", Arguments(LoadRunService.SloClient), 0, Recorded(LoadRunRecordings.SloClient))
             .On("powershell", Arguments(LoadRunService.TokenCheck), 0, Recorded(LoadRunRecordings.TokenCheck))
-            .On("powershell", string.Join(' ', LoadRunService.Spec(LoadRunService.Product, Paths, password).Arguments), 0, Recorded(LoadRunRecordings.Product))
-            .On("powershell", string.Join(' ', LoadRunService.Spec(LoadRunService.Restock, Paths, password).Arguments), 0, Recorded(LoadRunRecordings.Restock))
-            .OnLongRunning("powershell", string.Join(' ', LoadRunService.Spec(LoadRunService.Run, Paths, password).Arguments), "running (0m01.0s), 00/20 VUs, 1 complete and 0 interrupted iterations");
-        LoadRunService service = new(runner, registry, Paths, Options.Create(new AdminOptions { SqlPassword = password }));
+            .On(
+                "powershell",
+                string.Join(' ', LoadRunService.Spec(LoadRunService.Product, Paths, password).Arguments),
+                0,
+                Recorded(LoadRunRecordings.Product))
+            .On(
+                "powershell",
+                string.Join(' ', LoadRunService.Spec(LoadRunService.Restock, Paths, password).Arguments),
+                0,
+                Recorded(LoadRunRecordings.Restock))
+            .OnLongRunning(
+                "powershell",
+                string.Join(' ', LoadRunService.Spec(LoadRunService.Run, Paths, password).Arguments),
+                "running (0m01.0s), 00/20 VUs, 1 complete and 0 interrupted iterations");
+        LoadRunService service = new(
+            runner,
+            registry,
+            Paths,
+            Options.Create(new AdminOptions { SqlPassword = password }));
 
         Job run = service.Start();
         await WaitUntilAsync(() => runner.Started.Count == LoadRunService.Steps.Count
@@ -207,7 +247,10 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
         runner.On("powershell", Arguments(LoadRunService.K6Read), 0, Recorded(LoadRunRecordings.K6))
             .On("powershell", Arguments(LoadRunService.PrometheusReady), 0, Recorded(LoadRunRecordings.Prometheus))
             .On("powershell", Arguments(LoadRunService.SloClient), 0, Recorded(LoadRunRecordings.SloClient))
-            .OnLongRunning("powershell", Arguments(LoadRunService.TokenCheck), "permission: inventory:admin,orders:write");
+            .OnLongRunning(
+                "powershell",
+                Arguments(LoadRunService.TokenCheck),
+                "permission: inventory:admin,orders:write");
         LoadRunService service = Service();
 
         Job run = service.Start();
@@ -308,7 +351,10 @@ public sealed class LoadRunEndpointTests(AdminHostFactory factory) : IClassFixtu
     [Fact]
     public async Task A_load_run_against_the_fakes_is_one_listed_job_the_stack_view_names_and_it_passes()
     {
-        HttpResponseMessage response = await client.PostAsync("/api/stack/load-run", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsync(
+            "/api/stack/load-run",
+            null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         JsonElement job = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -319,14 +365,19 @@ public sealed class LoadRunEndpointTests(AdminHostFactory factory) : IClassFixtu
         view.GetProperty("summary").GetProperty("exitCode").GetInt32().ShouldBe(0);
         view.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()).ShouldContain("k6 exit: 0");
 
-        JsonElement stack = await client.GetFromJsonAsync<JsonElement>("/api/stack", TestContext.Current.CancellationToken);
+        JsonElement stack = await client.GetFromJsonAsync<JsonElement>(
+            "/api/stack",
+            TestContext.Current.CancellationToken);
         stack.GetProperty("loadRun").GetProperty("id").GetString().ShouldBe(id);
     }
 
     [Fact]
     public async Task Stop_with_no_run_going_is_a_conflict()
     {
-        HttpResponseMessage response = await client.PostAsync("/api/stack/load-run/stop", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsync(
+            "/api/stack/load-run/stop",
+            null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
@@ -344,7 +395,10 @@ public sealed class LoadRunStripTests(AdminHostFactory factory) : IClassFixture<
     {
         JsonElement idle = await GatewayAsync();
 
-        HttpResponseMessage response = await client.PostAsync("/api/stack/load-run", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsync(
+            "/api/stack/load-run",
+            null,
+            TestContext.Current.CancellationToken);
         JsonElement job = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         await WaitForExitAsync(client, job.GetProperty("id").GetString()!);
         JsonElement loaded = await GatewayAsync();
@@ -355,7 +409,9 @@ public sealed class LoadRunStripTests(AdminHostFactory factory) : IClassFixture<
 
     private async Task<JsonElement> GatewayAsync()
     {
-        JsonElement health = await client.GetFromJsonAsync<JsonElement>("/api/telemetry/health", TestContext.Current.CancellationToken);
+        JsonElement health = await client.GetFromJsonAsync<JsonElement>(
+            "/api/telemetry/health",
+            TestContext.Current.CancellationToken);
 
         return health.GetProperty("services").EnumerateArray().Single(s => s.GetProperty("service").GetString() == "Gateway.Api");
     }
@@ -366,7 +422,9 @@ public sealed class LoadRunStripTests(AdminHostFactory factory) : IClassFixture<
 
         while (true)
         {
-            JsonElement view = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{id}", TestContext.Current.CancellationToken);
+            JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+                $"/api/jobs/{id}",
+                TestContext.Current.CancellationToken);
 
             if (view.GetProperty("summary").GetProperty("state").GetString() == "Exited")
             {

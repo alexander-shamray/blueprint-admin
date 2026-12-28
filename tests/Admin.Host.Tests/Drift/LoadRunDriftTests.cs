@@ -30,7 +30,9 @@ public sealed partial class LoadRunDriftTests
 
         at.ShouldAllBe(i => i >= 0);
         at.ShouldBe(at.Order());
-        document.IndexOf(LoadRunService.K6Read, StringComparison.Ordinal).ShouldBeLessThan(document.IndexOf(Section, StringComparison.Ordinal));
+        document.IndexOf(LoadRunService.K6Read, StringComparison.Ordinal).ShouldBeLessThan(document.IndexOf(
+            Section,
+            StringComparison.Ordinal));
     }
 
     [Fact]

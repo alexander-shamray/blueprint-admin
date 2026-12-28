@@ -39,7 +39,9 @@ internal static class FakeMailSink
 
     /// <summary>The id in <c>/api/v1/message/{id}</c>, or null for any other path. The recorder keys the message fixture by it.</summary>
     public static string? MessageIdOf(string path) =>
-        path.StartsWith(Message, StringComparison.Ordinal) && path[Message.Length..] is { Length: > 0 } id && !id.Contains('/', StringComparison.Ordinal)
+        path.StartsWith(Message, StringComparison.Ordinal) && path[Message.Length..] is { Length: > 0 } id && !id.Contains(
+            '/',
+            StringComparison.Ordinal)
             ? id
             : null;
 
@@ -51,7 +53,9 @@ internal static class FakeMailSink
     {
         using JsonDocument recording = JsonDocument.Parse(Fixture(fixture));
 
-        return recording.RootElement.TryGetProperty(id, out JsonElement answer) ? FakeHttp.Json(HttpStatusCode.OK, answer.GetRawText())
+        return recording.RootElement.TryGetProperty(id, out JsonElement answer) ? FakeHttp.Json(
+            HttpStatusCode.OK,
+            answer.GetRawText())
             : orders.Mail().FirstOrDefault(m => m.Id == id) is { } mail ? FakeHttp.Json(HttpStatusCode.OK, sent(mail))
             : Text(HttpStatusCode.NotFound, "404 page not found");
     }

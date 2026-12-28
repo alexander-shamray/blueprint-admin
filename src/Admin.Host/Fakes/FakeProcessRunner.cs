@@ -53,7 +53,11 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
     }
 
     /// <summary>A script that exits, whose lines depend on the arguments that follow <paramref name="argumentPrefix"/>.</summary>
-    public FakeProcessRunner On(string fileName, string argumentPrefix, int exitCode, Func<IReadOnlyList<string>, IEnumerable<string>> lines)
+    public FakeProcessRunner On(
+        string fileName,
+        string argumentPrefix,
+        int exitCode,
+        Func<IReadOnlyList<string>, IEnumerable<string>> lines)
     {
         Add(new FakeScript(fileName, argumentPrefix, exitCode, OutputStream.Stdout, lines));
 
@@ -61,7 +65,11 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
     }
 
     /// <summary>A non-zero exit whose output is stderr, not stdout, for testing how a failure's error message is chosen.</summary>
-    public FakeProcessRunner OnFailing(string fileName, string argumentPrefix, int exitCode, params string[] stderrLines)
+    public FakeProcessRunner OnFailing(
+        string fileName,
+        string argumentPrefix,
+        int exitCode,
+        params string[] stderrLines)
     {
         Add(new FakeScript(fileName, argumentPrefix, exitCode, OutputStream.Stderr, _ => stderrLines));
 
@@ -72,7 +80,10 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
         OnLongRunning(fileName, argumentPrefix, _ => lines);
 
     /// <summary>A long-running script whose lines depend on the arguments that follow <paramref name="argumentPrefix"/>.</summary>
-    public FakeProcessRunner OnLongRunning(string fileName, string argumentPrefix, Func<IReadOnlyList<string>, IEnumerable<string>> lines)
+    public FakeProcessRunner OnLongRunning(
+        string fileName,
+        string argumentPrefix,
+        Func<IReadOnlyList<string>, IEnumerable<string>> lines)
     {
         Add(new FakeScript(fileName, argumentPrefix, null, OutputStream.Stdout, lines));
 
@@ -83,7 +94,13 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
     /// A script that prints its lines <paramref name="pace"/> apart and then exits, as a run that takes a while does; a Stop
     /// ends it between lines. The lines are read one at a time, so a script's own effects land as each line is printed.
     /// </summary>
-    public FakeProcessRunner OnPaced(string fileName, string argumentPrefix, int exitCode, TimeSpan pace, TimeProvider time, Func<IReadOnlyList<string>, IEnumerable<string>> lines)
+    public FakeProcessRunner OnPaced(
+        string fileName,
+        string argumentPrefix,
+        int exitCode,
+        TimeSpan pace,
+        TimeProvider time,
+        Func<IReadOnlyList<string>, IEnumerable<string>> lines)
     {
         Add(new FakeScript(fileName, argumentPrefix, exitCode, OutputStream.Stdout, lines) { Pace = pace, Time = time });
 
@@ -94,9 +111,19 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
     /// A paced script whose lines and exit code depend on the whole spec, its environment included: a run the caller shapes with
     /// variables, which the arguments alone do not say.
     /// </summary>
-    public FakeProcessRunner OnPacedBySpec(string fileName, string argumentPrefix, TimeSpan pace, TimeProvider time, Func<ProcessSpec, (IEnumerable<string> Lines, int ExitCode)> run)
+    public FakeProcessRunner OnPacedBySpec(
+        string fileName,
+        string argumentPrefix,
+        TimeSpan pace,
+        TimeProvider time,
+        Func<ProcessSpec, (IEnumerable<string> Lines, int ExitCode)> run)
     {
-        Add(new FakeScript(fileName, argumentPrefix, null, OutputStream.Stdout, _ => []) { Pace = pace, Time = time, BySpec = run });
+        Add(new FakeScript(fileName, argumentPrefix, null, OutputStream.Stdout, _ => [])
+        {
+            Pace = pace,
+            Time = time,
+            BySpec = run
+        });
 
         return this;
     }
@@ -111,7 +138,9 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
         {
             started.Add(spec);
             lastStarted = job;
-            script = scripts.FirstOrDefault(s => s.FileName == spec.FileName && arguments.StartsWith(s.ArgumentPrefix, StringComparison.Ordinal));
+            script = scripts.FirstOrDefault(s => s.FileName == spec.FileName && arguments.StartsWith(
+                s.ArgumentPrefix,
+                StringComparison.Ordinal));
         }
 
         if (script is null)
@@ -210,7 +239,12 @@ public sealed class FakeProcessRunner(JobRegistry registry) : IProcessRunner, IA
         }
     }
 
-    private sealed record FakeScript(string FileName, string ArgumentPrefix, int? ExitCode, OutputStream Stream, Func<IReadOnlyList<string>, IEnumerable<string>> Lines)
+    private sealed record FakeScript(
+        string FileName,
+        string ArgumentPrefix,
+        int? ExitCode,
+        OutputStream Stream,
+        Func<IReadOnlyList<string>, IEnumerable<string>> Lines)
     {
         /// <summary>How far apart a paced script prints its lines; null for one that prints them all at once.</summary>
         public TimeSpan? Pace { get; init; }

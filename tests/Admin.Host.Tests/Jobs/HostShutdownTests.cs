@@ -13,7 +13,10 @@ public sealed class HostShutdownTests
     {
         AdminHostFactory factory = new();
         Job job = factory.Services.GetRequiredService<ProcessRunner>()
-            .Start(new ProcessSpec("node", ["-e", "setInterval(() => console.log('tick'), 50)"], Environment.CurrentDirectory));
+            .Start(new ProcessSpec(
+                "node",
+                ["-e", "setInterval(() => console.log('tick'), 50)"],
+                Environment.CurrentDirectory));
         await ProcessRunnerTests.WaitForLineAsync(job, "tick");
         job.Status.State.ShouldBe(JobState.Running);
 

@@ -16,7 +16,14 @@ public sealed class FakeErasuresTests
 
     private const string Routes = "/api/v1/privacy/erasure-requests";
 
-    private readonly FakeOrders orders = new(new FakeTimeProvider(new DateTimeOffset(2026, 10, 15, 12, 0, 0, TimeSpan.Zero)));
+    private readonly FakeOrders orders = new(new FakeTimeProvider(new DateTimeOffset(
+        2026,
+        10,
+        15,
+        12,
+        0,
+        0,
+        TimeSpan.Zero)));
 
     private static string Holder => TokenServiceTests.Jwt("""{"permission":["privacy:erase"],"preferred_username":"privacy"}""");
 
@@ -103,7 +110,10 @@ public sealed class FakeErasuresTests
         Names(stuck.GetProperty("missing")).ShouldBe(["notifications", "bff", "receipts"]);
         stuck.GetProperty("reissues").GetInt32().ShouldBe(0);
 
-        using HttpResponseMessage reissued = Call("POST", $"{Routes}/{id}/reissue", $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
+        using HttpResponseMessage reissued = Call(
+            "POST",
+            $"{Routes}/{id}/reissue",
+            $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
         reissued.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         JsonElement closed = await ReadAsync(id);
@@ -118,11 +128,17 @@ public sealed class FakeErasuresTests
         await ReadAsync(id);
         await ReadAsync(id);
 
-        using HttpResponseMessage closed = Call("POST", $"{Routes}/{id}/reissue", $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
+        using HttpResponseMessage closed = Call(
+            "POST",
+            $"{Routes}/{id}/reissue",
+            $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
         closed.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await closed.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("erasure_request.closed");
 
-        using HttpResponseMessage unknown = Call("POST", $"{Routes}/{Guid.NewGuid()}/reissue", $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
+        using HttpResponseMessage unknown = Call(
+            "POST",
+            $"{Routes}/{Guid.NewGuid()}/reissue",
+            $$"""{"commandId":"{{Guid.NewGuid()}}"}""");
         unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await unknown.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("erasure_request.not_found");
         Call("GET", $"{Routes}/{Guid.NewGuid()}").StatusCode.ShouldBe(HttpStatusCode.NotFound);

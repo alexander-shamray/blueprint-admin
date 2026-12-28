@@ -19,13 +19,26 @@ public sealed class FakeObjectStoreTests
 
     private const string Store = "http://store.test";
 
-    private readonly FakeOrders orders = new(new FakeTimeProvider(new DateTimeOffset(2026, 10, 5, 12, 0, 0, TimeSpan.Zero)));
+    private readonly FakeOrders orders = new(new FakeTimeProvider(new DateTimeOffset(
+        2026,
+        10,
+        5,
+        12,
+        0,
+        0,
+        TimeSpan.Zero)));
 
     private static string Token => TokenServiceTests.Jwt("""{"permission":["catalog:write"],"preferred_username":"demo"}""");
 
     private HttpResponseMessage Post(string path, string body)
     {
-        using HttpRequestMessage request = new(HttpMethod.Post, Gateway + path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        using HttpRequestMessage request = new(HttpMethod.Post, Gateway + path)
+        {
+            Content = new StringContent(
+                body,
+                Encoding.UTF8,
+                "application/json")
+        };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
 
         return FakeGateway.Send(request, orders);
@@ -33,7 +46,9 @@ public sealed class FakeObjectStoreTests
 
     private async Task<string> IssueAsync()
     {
-        using HttpResponseMessage issued = Post("/bff/v1/product-images", """{"contentType":"image/png","sizeBytes":12}""");
+        using HttpResponseMessage issued = Post(
+            "/bff/v1/product-images",
+            """{"contentType":"image/png","sizeBytes":12}""");
         issued.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         return JsonDocument.Parse(await issued.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).RootElement.GetProperty("key").GetString()!;
@@ -42,7 +57,10 @@ public sealed class FakeObjectStoreTests
     private async Task<HttpStatusCode> PutAsync(string key, byte[] bytes, string query = "?X-Amz-Signature=fake")
     {
         using HttpRequestMessage put = new(HttpMethod.Put, $"{Store}/product-images/{key}{query}") { Content = new ByteArrayContent(bytes) };
-        using HttpResponseMessage response = await FakeObjectStore.SendAsync(put, orders, TestContext.Current.CancellationToken);
+        using HttpResponseMessage response = await FakeObjectStore.SendAsync(
+            put,
+            orders,
+            TestContext.Current.CancellationToken);
 
         return response.StatusCode;
     }
@@ -55,7 +73,9 @@ public sealed class FakeObjectStoreTests
         (await PutAsync(key, "this is not a picture"u8.ToArray())).ShouldBe(HttpStatusCode.OK);
         orders.Stored(key).ShouldBe(false);
 
-        using HttpResponseMessage published = Post("/api/v1/catalog/products", $$"""{"name":"x","imageKey":"{{key}}","amount":1,"currency":"EUR"}""");
+        using HttpResponseMessage published = Post(
+            "/api/v1/catalog/products",
+            $$"""{"name":"x","imageKey":"{{key}}","amount":1,"currency":"EUR"}""");
 
         published.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
         (await published.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).ShouldContain("product.image_not_an_image");

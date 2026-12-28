@@ -30,7 +30,10 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static ToolContext Context(JsonObject? hostOptions = null) => new(AssistantRuntime.Operator, "conversation", hostOptions ?? []);
+    private static ToolContext Context(JsonObject? hostOptions = null) => new(
+        AssistantRuntime.Operator,
+        "conversation",
+        hostOptions ?? []);
 
     private static async Task<PlatformReadTools> Prepared(WebApplicationFactory<Program> host)
     {
@@ -43,15 +46,26 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     [Fact]
     public void The_defaults_are_catalog_inventory_ordering_payments_and_the_bff_and_privacy_is_the_operators_choice()
     {
-        new AssistantOptions().PlatformReadServices().ShouldBe(["catalog", "inventory", "ordering", "payments", "bff"], ignoreOrder: true);
-        new AssistantOptions { PlatformReads = ["Privacy", " catalog "] }.PlatformReadServices().ShouldBe(["privacy", "catalog"], ignoreOrder: true);
+        new AssistantOptions().PlatformReadServices().ShouldBe(
+            ["catalog", "inventory", "ordering", "payments", "bff"],
+            ignoreOrder: true);
+        new AssistantOptions { PlatformReads = ["Privacy", " catalog "] }.PlatformReadServices().ShouldBe(
+            ["privacy", "catalog"],
+            ignoreOrder: true);
         new AssistantOptions { PlatformReads = [] }.PlatformReadServices().ShouldBeEmpty();
     }
 
     [Fact]
     public void A_service_the_catalogue_does_not_hold_stops_startup_naming_the_key()
     {
-        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => new AssistantOptions { PlatformReads = ["catalog", "ghost"] }.PlatformReadServices());
+        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => new AssistantOptions
+        {
+            PlatformReads =
+            [
+                "catalog",
+                "ghost"
+            ]
+        }.PlatformReadServices());
 
         error.Message.ShouldContain("Admin:Assistant:PlatformReads");
         error.Message.ShouldContain("'ghost'");
@@ -116,7 +130,9 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     public async Task Privacy_is_offered_only_when_the_operator_names_it()
     {
         using WebApplicationFactory<Program> without = factory.WithWebHostBuilder(_ => { });
-        using WebApplicationFactory<Program> with = factory.WithWebHostBuilder(b => b.UseSetting("Admin:Assistant:PlatformReads:0", "privacy"));
+        using WebApplicationFactory<Program> with = factory.WithWebHostBuilder(b => b.UseSetting(
+            "Admin:Assistant:PlatformReads:0",
+            "privacy"));
 
         (await Prepared(without)).Tools.ShouldNotContain(t => t.Name.Contains("erasure", StringComparison.Ordinal));
         (await Prepared(with)).Tools.ShouldContain(t => t.Name.Contains("erasure", StringComparison.Ordinal));
@@ -129,7 +145,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(_ => { });
         PlatformReadTools tools = await Prepared(host);
 
-        ToolOutcome outcome = await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = StockedProduct }, Context(), Ct);
+        ToolOutcome outcome = await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = StockedProduct },
+            Context(),
+            Ct);
 
         outcome.Ok.ShouldBeTrue(outcome.Content);
         JsonNode read = JsonNode.Parse(outcome.Content)!;
@@ -139,7 +159,9 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         read["correlationId"]!.GetValue<string>().ShouldNotBeNullOrEmpty();
         read["truncated"]!.GetValue<bool>().ShouldBeFalse();
         // Never headers: the answer carries the status, the body, the correlation id and who it was sent as.
-        read.AsObject().Select(p => p.Key).Order().ShouldBe(["body", "bodyError", "correlationId", "identity", "status", "truncated"], ignoreOrder: true);
+        read.AsObject().Select(p => p.Key).Order().ShouldBe(
+            ["body", "bodyError", "correlationId", "identity", "status", "truncated"],
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -151,7 +173,9 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
 
         await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = StockedProduct }, Context(), Ct);
 
-        TranscriptEntry entry = transcript.Read().Entries.Single(e => e.Command.Contains($"/api/v1/inventory/stock/{StockedProduct}", StringComparison.Ordinal));
+        TranscriptEntry entry = transcript.Read().Entries.Single(e => e.Command.Contains(
+            $"/api/v1/inventory/stock/{StockedProduct}",
+            StringComparison.Ordinal));
         entry.Assistant.ShouldBeTrue();
         entry.Kind.ShouldBe(TranscriptKind.Request);
         entry.Identity.ShouldBe("demo");
@@ -166,9 +190,17 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(_ => { });
         PlatformReadTools tools = await Prepared(host);
 
-        JsonNode missing = JsonNode.Parse((await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = "0199a1b2-0000-7000-8000-0000000000ff" }, Context(), Ct)).Content)!;
+        JsonNode missing = JsonNode.Parse((await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = "0199a1b2-0000-7000-8000-0000000000ff" },
+            Context(),
+            Ct)).Content)!;
         // The user the conversation pins holds no inventory permission: the gateway's 403 is the answer, not a guess.
-        ToolOutcome refused = await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = StockedProduct }, Context(new JsonObject { ["identity"] = "privacy" }), Ct);
+        ToolOutcome refused = await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = StockedProduct },
+            Context(new JsonObject { ["identity"] = "privacy" }),
+            Ct);
 
         missing["status"]!.GetValue<int>().ShouldBe(404);
         refused.Ok.ShouldBeTrue(refused.Content);
@@ -183,7 +215,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         PlatformReadTools tools = await Prepared(host);
         OperatorTranscript transcript = host.Services.GetRequiredService<OperatorTranscript>();
 
-        ToolOutcome outcome = await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = StockedProduct }, Context(new JsonObject { ["identity"] = "mallory" }), Ct);
+        ToolOutcome outcome = await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = StockedProduct },
+            Context(new JsonObject { ["identity"] = "mallory" }),
+            Ct);
 
         outcome.Ok.ShouldBeFalse();
         outcome.Content.ShouldContain("mallory");
@@ -201,7 +237,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         PlatformReadTools tools = await Prepared(host);
         OperatorTranscript transcript = host.Services.GetRequiredService<OperatorTranscript>();
 
-        ToolOutcome outcome = await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = StockedProduct }, Context(), Ct);
+        ToolOutcome outcome = await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = StockedProduct },
+            Context(),
+            Ct);
 
         outcome.Ok.ShouldBeFalse();
         outcome.Content.ShouldContain("inventory:admin");
@@ -255,7 +295,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(_ => { });
         PlatformReadTools tools = await Prepared(host);
 
-        ToolOutcome outcome = await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = "../payments/x?y=1" }, Context(), Ct);
+        ToolOutcome outcome = await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = "../payments/x?y=1" },
+            Context(),
+            Ct);
 
         outcome.Ok.ShouldBeTrue(outcome.Content);
         host.Services.GetRequiredService<OperatorTranscript>().Read().Entries.Single().Command
@@ -276,12 +320,31 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         authenticated["identity"]!.GetValue<string>().ShouldBe("demo");
     }
 
-    private static ApiOperation Get(string source, string name, string policy = "anonymous", bool available = true, string method = "GET") =>
-        new($"{source}:{name}", source, name, method, $"http://localhost:5000/api/v1/{source}/{name}", [], [], null, false, policy, available);
+    private static ApiOperation Get(
+        string source,
+        string name,
+        string policy = "anonymous",
+        bool available = true,
+        string method = "GET") =>
+        new(
+            $"{source}:{name}",
+            source,
+            name,
+            method,
+            $"http://localhost:5000/api/v1/{source}/{name}",
+            [],
+            [],
+            null,
+            false,
+            policy,
+            available);
 
     private static string[] Listed(ApiOperation[] operations, string[] services, string[]? reserved = null) =>
     [
-        .. PlatformReadTools.Snapshot.Of(new ApiCatalogView([], operations), new HashSet<string>(services), new HashSet<string>(reserved ?? []))
+        .. PlatformReadTools.Snapshot.Of(
+            new ApiCatalogView([], operations),
+            new HashSet<string>(services),
+            new HashSet<string>(reserved ?? []))
             .Tools.Select(t => t.Name),
     ];
 
@@ -298,7 +361,12 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
             Get("payments", "GetPayment"),
         ];
 
-        Listed(operations, ["catalog", "inventory", "payments"]).ShouldBe(["catalog_get_item", "get_payment", "inventory_get_item"]);
+        Listed(operations, ["catalog", "inventory", "payments"]).ShouldBe(
+            [
+                "catalog_get_item",
+                "get_payment",
+                "inventory_get_item"
+            ]);
     }
 
     [Fact]
@@ -321,7 +389,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     [InlineData(1, 1_000, 20_000, false)]
     [InlineData(1, 1_000, 31_001, true)]
     [InlineData(0, -1, 100, false)]
-    public void A_catalogue_lacking_a_chosen_service_is_asked_for_again_no_oftener_than_every_thirty_seconds_and_the_first_time_at_once(int missing, long last, long now, bool reload)
+    public void A_catalogue_lacking_a_chosen_service_is_asked_for_again_no_oftener_than_every_thirty_seconds_and_the_first_time_at_once(
+        int missing,
+        long last,
+        long now,
+        bool reload)
     {
         PlatformReadTools.ShouldReload(missing, last, now).ShouldBe(reload);
     }
@@ -335,7 +407,11 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(_ => { });
         PlatformReadTools tools = await Prepared(host);
 
-        ToolOutcome outcome = await tools.InvokeAsync("get_stock", new JsonObject { ["productId"] = StockedProduct }, Context(JsonNode.Parse(hostOptions)!.AsObject()), Ct);
+        ToolOutcome outcome = await tools.InvokeAsync(
+            "get_stock",
+            new JsonObject { ["productId"] = StockedProduct },
+            Context(JsonNode.Parse(hostOptions)!.AsObject()),
+            Ct);
 
         outcome.Ok.ShouldBeFalse();
         host.Services.GetRequiredService<OperatorTranscript>().Read().Entries.ShouldBeEmpty();
@@ -395,7 +471,10 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
         PlatformReadTools tools = await Prepared(host);
         ApiOperation noRoute = Get("catalog", "GetNowhere", policy: GatewayRoutes.NoRoute);
 
-        (IdentityRequest? identity, string? refusal) = await tools.IdentityAsync(noRoute, Context(new JsonObject { ["identity"] = "demo" }), Ct);
+        (IdentityRequest? identity, string? refusal) = await tools.IdentityAsync(
+            noRoute,
+            Context(new JsonObject { ["identity"] = "demo" }),
+            Ct);
 
         identity.ShouldBeNull();
         refusal.ShouldNotBeNull().ShouldContain("no route");
@@ -446,7 +525,9 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
             "",
             new AssistantLimits(),
             TimeProvider.System);
-        AssistantSession session = core.Open(AssistantRuntime.Operator, new OpenConversation(new ClientInfo("test", "1"), "en-US", [], [], null))!;
+        AssistantSession session = core.Open(
+            AssistantRuntime.Operator,
+            new OpenConversation(new ClientInfo("test", "1"), "en-US", [], [], null))!;
         session.TryStart(new StartTurn("read it", null, null, null)).ShouldBeTrue();
 
         for (int i = 0; i < 400 && session.Running; i++)
@@ -466,9 +547,14 @@ public sealed class PlatformReadToolsTests(AdminHostFactory factory) : IClassFix
     {
         public string Id => "calls-once";
 
-        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(true, "test", null));
+        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(
+            true,
+            "test",
+            null));
 
-        public async IAsyncEnumerable<ProviderEvent> TurnAsync(TurnRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async IAsyncEnumerable<ProviderEvent> TurnAsync(
+            TurnRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await Task.Yield();
 

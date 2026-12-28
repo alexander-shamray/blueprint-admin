@@ -52,13 +52,22 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
         title = name,
         description = "A test tool.",
         inputSchema = new { type = "object" },
-        annotations = new { readOnlyHint = readOnly, destructiveHint = !readOnly, idempotentHint = true, openWorldHint = false },
+        annotations = new
+        {
+            readOnlyHint = readOnly,
+            destructiveHint = !readOnly,
+            idempotentHint = true,
+            openWorldHint = false
+        },
         side = "client",
     };
 
     private async Task<string> Opened(params object[] clientTools)
     {
-        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/assistant/conversations", Open(clientTools), Ct);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/assistant/conversations",
+            Open(clientTools),
+            Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         return (await response.Content.ReadFromJsonAsync<ConversationOpened>(Web, Ct))!.Id;
@@ -82,14 +91,20 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
         stream.Content.Headers.ContentType!.MediaType.ShouldBe("text/event-stream");
         IAsyncEnumerator<SseItem<string>> reader = SseParser.Create(await stream.Content.ReadAsStreamAsync(Ct)).EnumerateAsync(Ct).GetAsyncEnumerator(Ct);
 
-        (await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/turns", new { text = "where are the logs?" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        (await client.PostAsJsonAsync(
+            $"/api/assistant/conversations/{id}/turns",
+            new { text = "where are the logs?" },
+            Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
 
         SseItem<string> call = await Until(reader, "client_tool_call");
         JsonNode data = JsonNode.Parse(call.Data)!;
         data["name"]!.GetValue<string>().ShouldBe("open_screen");
         data["input"]!["path"]!.GetValue<string>().ShouldBe("logs");
 
-        (await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/tool-results", new { callId = data["callId"]!.GetValue<string>(), ok = true, content = "opened /logs" }, Ct))
+        (await client.PostAsJsonAsync(
+            $"/api/assistant/conversations/{id}/tool-results",
+            new { callId = data["callId"]!.GetValue<string>(), ok = true, content = "opened /logs" },
+            Ct))
             .StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         SseItem<string> ended = await Until(reader, "turn_ended");
@@ -97,7 +112,9 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
 
         JsonNode view = JsonNode.Parse(await client.GetStringAsync($"/api/assistant/conversations/{id}", Ct))!;
         view["running"]!.GetValue<bool>().ShouldBeFalse();
-        view["lastEventId"]!.GetValue<long>().ShouldBe(long.Parse(ended.EventId!, System.Globalization.CultureInfo.InvariantCulture));
+        view["lastEventId"]!.GetValue<long>().ShouldBe(long.Parse(
+            ended.EventId!,
+            System.Globalization.CultureInfo.InvariantCulture));
         string[] kinds = [.. view["items"]!.AsArray().Select(i => i!["kind"]!.GetValue<string>())];
         kinds.ShouldBe(["operator", "reply", "tool", "reply", "end"]);
         view["items"]![3]!["text"]!.GetValue<string>().ShouldBe("Logs is open.");
@@ -127,7 +144,9 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
         await Ended(id);
 
         // The view's JSON writes Cyrillic as \uXXXX escapes.
-        string view = System.Text.RegularExpressions.Regex.Unescape(await client.GetStringAsync($"/api/assistant/conversations/{id}", Ct));
+        string view = System.Text.RegularExpressions.Regex.Unescape(await client.GetStringAsync(
+            $"/api/assistant/conversations/{id}",
+            Ct));
         view.ShouldContain(answer);
         // The read is in the operator's transcript, marked as the assistant's.
         JsonNode transcript = JsonNode.Parse(await client.GetStringAsync("/api/transcript", Ct))!;
@@ -144,7 +163,10 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
 
         // The fake asks the client to open Logs and waits for the answer, so the turn is still running.
         (await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/turns", new { text = "open the logs" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        using HttpResponseMessage second = await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/turns", new { text = "and the stack" }, Ct);
+        using HttpResponseMessage second = await client.PostAsJsonAsync(
+            $"/api/assistant/conversations/{id}/turns",
+            new { text = "and the stack" },
+            Ct);
 
         second.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await client.PostAsync($"/api/assistant/conversations/{id}/cancel", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -175,7 +197,10 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
         (await client.GetAsync($"/api/assistant/conversations/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.GetAsync($"/api/assistant/conversations/{id}/events", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/turns", new { text = "hi" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/tool-results", new { callId = "c", ok = true, content = "" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync(
+            $"/api/assistant/conversations/{id}/tool-results",
+            new { callId = "c", ok = true, content = "" },
+            Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.PostAsync($"/api/assistant/conversations/{id}/cancel", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.DeleteAsync($"/api/assistant/conversations/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/confirmations", new { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -193,8 +218,14 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_client_tool_that_names_an_action_or_writes_is_refused_when_the_conversation_opens()
     {
-        using HttpResponseMessage action = await client.PostAsJsonAsync("/api/assistant/conversations", Open(Tool("stack_up")), Ct);
-        using HttpResponseMessage writes = await client.PostAsJsonAsync("/api/assistant/conversations", Open(Tool("note_page", readOnly: false)), Ct);
+        using HttpResponseMessage action = await client.PostAsJsonAsync(
+            "/api/assistant/conversations",
+            Open(Tool("stack_up")),
+            Ct);
+        using HttpResponseMessage writes = await client.PostAsJsonAsync(
+            "/api/assistant/conversations",
+            Open(Tool("note_page", readOnly: false)),
+            Ct);
 
         action.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await action.Content.ReadAsStringAsync(Ct)).ShouldContain("stack_up");
@@ -205,9 +236,19 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
     public async Task A_body_missing_its_parts_is_a_400()
     {
         using HttpResponseMessage noLocale = await client.PostAsJsonAsync(
-            "/api/assistant/conversations", new { client = new { name = "t", version = "1" }, catalogue = Array.Empty<object>(), clientTools = Array.Empty<object>() }, Ct);
+            "/api/assistant/conversations",
+            new
+            {
+                client = new { name = "t", version = "1" },
+                catalogue = Array.Empty<object>(),
+                clientTools = Array.Empty<object>()
+            },
+            Ct);
         string id = await Opened();
-        using HttpResponseMessage emptyText = await client.PostAsJsonAsync($"/api/assistant/conversations/{id}/turns", new { text = " " }, Ct);
+        using HttpResponseMessage emptyText = await client.PostAsJsonAsync(
+            $"/api/assistant/conversations/{id}/turns",
+            new { text = " " },
+            Ct);
 
         noLocale.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         emptyText.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -231,7 +272,10 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
             .UseSetting("Admin:Users:0:Password", "realm-pa55-planted")
             .UseSetting("Admin:BffBrokerConnection", "amqp://bff-svc:broker-pa55-planted@127.0.0.1:5672"));
         HttpClient plantedClient = planted.CreateClient();
-        using HttpResponseMessage opened = await plantedClient.PostAsJsonAsync("/api/assistant/conversations", Open(), Ct);
+        using HttpResponseMessage opened = await plantedClient.PostAsJsonAsync(
+            "/api/assistant/conversations",
+            Open(),
+            Ct);
         string id = (await opened.Content.ReadFromJsonAsync<ConversationOpened>(Web, Ct))!.Id;
 
         await plantedClient.PostAsJsonAsync(
@@ -270,7 +314,9 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Off_on_FakePlatform_too_the_status_says_off_every_other_route_is_a_404_and_no_provider_exists()
     {
-        using WebApplicationFactory<Program> off = factory.WithWebHostBuilder(b => b.UseSetting("Admin:Assistant:Provider", "off"));
+        using WebApplicationFactory<Program> off = factory.WithWebHostBuilder(b => b.UseSetting(
+            "Admin:Assistant:Provider",
+            "off"));
         HttpClient offClient = off.CreateClient();
 
         (await offClient.GetFromJsonAsync<AssistantStatus>("/api/assistant", Web, Ct)).ShouldBe(AssistantStatus.Off);
@@ -401,7 +447,10 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
     [Theory]
     [InlineData("", "low", "Admin:Assistant:Model")]
     [InlineData("claude-opus-5-5", "extreme", "Admin:Assistant:Effort")]
-    public void The_anthropic_provider_refuses_a_model_or_an_effort_it_cannot_use_at_startup_naming_the_key(string model, string effort, string key)
+    public void The_anthropic_provider_refuses_a_model_or_an_effort_it_cannot_use_at_startup_naming_the_key(
+        string model,
+        string effort,
+        string key)
     {
         AssistantOptions options = new() { Model = model, Effort = effort };
 
@@ -430,7 +479,15 @@ public sealed class AssistantEndpointsTests : IClassFixture<AdminHostFactory>
         AdminOptions options = new() { Assistant = { Provider = "anthropic" } };
 
         Should.Throw<InvalidOperationException>(() =>
-            new AssistantRuntime(options, configuration, () => new FakeAssistantProvider(), () => new FakeAssistantProvider(), () => new Unredacted(), () => [], TimeProvider.System, NullLogger<AssistantRuntime>.Instance))
+            new AssistantRuntime(
+                options,
+                configuration,
+                () => new FakeAssistantProvider(),
+                () => new FakeAssistantProvider(),
+                () => new Unredacted(),
+                () => [],
+                TimeProvider.System,
+                NullLogger<AssistantRuntime>.Instance))
             .Message.ShouldContain("Admin:Assistant:ApiKey");
     }
 

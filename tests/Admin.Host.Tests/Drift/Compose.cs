@@ -85,9 +85,13 @@ internal static partial class Compose
                     continue;
                 }
 
-                if (current is not null && ports.Count == 0 && line.TrimStart().StartsWith("ports:", StringComparison.Ordinal))
+                if (current is not null && ports.Count == 0 && line.TrimStart().StartsWith(
+                    "ports:",
+                    StringComparison.Ordinal))
                 {
-                    ports.AddRange(HostPort().Matches(line).Select(m => int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)));
+                    ports.AddRange(HostPort().Matches(line).Select(m => int.Parse(
+                        m.Groups[1].Value,
+                        System.Globalization.CultureInfo.InvariantCulture)));
                 }
             }
 

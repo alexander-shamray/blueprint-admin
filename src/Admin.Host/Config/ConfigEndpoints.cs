@@ -6,22 +6,35 @@ public static class ConfigEndpoints
 {
     public static IEndpointRouteBuilder MapConfig(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/config", (IOptions<AdminOptions> options, RepoPaths paths) =>
-        {
-            AdminOptions o = options.Value;
+        app.MapGet(
+            "/api/config",
+            (IOptions<AdminOptions> options, RepoPaths paths) =>
+            {
+                AdminOptions o = options.Value;
 
-            return TypedResults.Ok(new ConfigView(
-                paths.BackendDir,
-                paths.FrontendDir,
-                paths.ComposeFile,
-                o.FakePlatform,
-                new UrlsView(
-                    o.GatewayUrl, o.CatalogUrl, o.OrderingUrl, o.BffUrl, o.InventoryUrl, o.PaymentsUrl, o.PaymentSimulatorUrl,
-                    o.CarrierSimulatorUrl, o.KeycloakUrl, o.GrafanaUrl, o.ClientUrl)));
-        });
+                return TypedResults.Ok(new ConfigView(
+                    paths.BackendDir,
+                    paths.FrontendDir,
+                    paths.ComposeFile,
+                    o.FakePlatform,
+                    new UrlsView(
+                        o.GatewayUrl,
+                        o.CatalogUrl,
+                        o.OrderingUrl,
+                        o.BffUrl,
+                        o.InventoryUrl,
+                        o.PaymentsUrl,
+                        o.PaymentSimulatorUrl,
+                        o.CarrierSimulatorUrl,
+                        o.KeycloakUrl,
+                        o.GrafanaUrl,
+                        o.ClientUrl)));
+            });
 
-        app.MapGet("/api/manifest", (StackServices stack, IOptions<AdminOptions> options) =>
-            TypedResults.Ok(ManifestView.Of(stack, options.Value)));
+        app.MapGet(
+            "/api/manifest",
+            (StackServices stack, IOptions<AdminOptions> options) =>
+                TypedResults.Ok(ManifestView.Of(stack, options.Value)));
 
         return app;
     }
@@ -58,7 +71,11 @@ public sealed record ManifestView(
                 load.Scenarios.Count),
             load.Errors,
             [.. stack.Processes.Select(p => new ManifestProcessView(
-                p.Name, p.Service, stack.ProcessUrl(p, options), p.Key, p.Owner))],
+                p.Name,
+                p.Service,
+                stack.ProcessUrl(p, options),
+                p.Key,
+                p.Owner))],
             load.Name,
             load.Owner,
             load.Scenarios);
@@ -74,7 +91,12 @@ public sealed record ManifestCounts(int Services, int Queues, int Routes, int Sp
 /// </summary>
 public sealed record ManifestProcessView(string Name, string Service, string Url, string Key, string Owner);
 
-public sealed record ConfigView(string BackendDir, string FrontendDir, string ComposeFile, bool FakePlatform, UrlsView Urls);
+public sealed record ConfigView(
+    string BackendDir,
+    string FrontendDir,
+    string ComposeFile,
+    bool FakePlatform,
+    UrlsView Urls);
 
 public sealed record UrlsView(
     string Gateway,

@@ -56,7 +56,9 @@ public sealed class FakeGrafanaReviewTests
     [Fact]
     public async Task Any_other_query_still_answers_the_recording()
     {
-        JsonElement answer = await Query(new FakeOrders(time), """{service_name=~".+"} | CorrelationId = "demo-trace-0001" """);
+        JsonElement answer = await Query(
+            new FakeOrders(time),
+            """{service_name=~".+"} | CorrelationId = "demo-trace-0001" """);
 
         answer.GetProperty("data").GetProperty("result").GetArrayLength().ShouldBeGreaterThan(0);
     }

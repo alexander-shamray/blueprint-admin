@@ -11,7 +11,10 @@ namespace Admin.Host.Tests.Stack;
 
 public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Prefix = $"compose -f {Paths.ComposeFile} ";
     private static readonly string Override = ComposeService.ShortTimeoutsFile(Paths.ComposeFile);
 
@@ -19,7 +22,10 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     private const string Exited = """{"Service":"inventory-api","State":"exited","Health":"","ExitCode":0,"Publishers":[]}""";
     private const string OrderingRunning = """{"Service":"ordering-api","State":"running","Health":"healthy","ExitCode":0,"Publishers":[]}""";
 
-    private readonly string journal = Path.Combine(Path.GetTempPath(), "blueprint-admin-tests", $"lease-{Guid.NewGuid():N}.json");
+    private readonly string journal = Path.Combine(
+        Path.GetTempPath(),
+        "blueprint-admin-tests",
+        $"lease-{Guid.NewGuid():N}.json");
     private readonly FakeTimeProvider time = new();
     private readonly ComposeGate gate = new();
     private readonly JobRegistry registry;
@@ -33,9 +39,21 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         registry = new JobRegistry(time);
         fake = new FakeProcessRunner(registry)
             .On("docker", Prefix + "stop inventory-api", 0, " Container commerce-inventory-api-1  Stopped")
-            .On("docker", Prefix + "up -d --no-deps --wait inventory-api", 0, " Container commerce-inventory-api-1  Healthy")
-            .On("docker", $"compose -f {Paths.ComposeFile} -f {Override} up -d --no-deps --wait ordering-api", 0, " Container commerce-ordering-api-1  Healthy")
-            .On("docker", Prefix + "up -d --no-deps --wait ordering-api", 0, " Container commerce-ordering-api-1  Healthy")
+            .On(
+                "docker",
+                Prefix + "up -d --no-deps --wait inventory-api",
+                0,
+                " Container commerce-inventory-api-1  Healthy")
+            .On(
+                "docker",
+                $"compose -f {Paths.ComposeFile} -f {Override} up -d --no-deps --wait ordering-api",
+                0,
+                " Container commerce-ordering-api-1  Healthy")
+            .On(
+                "docker",
+                Prefix + "up -d --no-deps --wait ordering-api",
+                0,
+                " Container commerce-ordering-api-1  Healthy")
             .On("docker", Prefix + "ps -a --format json", 0, Running, OrderingRunning);
         runner = new TestRunner(fake, registry) { OnStart = spec => journalAtStart.Add(File.Exists(journal)) };
         ComposeService compose = new(runner, Paths, time);
@@ -56,11 +74,18 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private Task<AcquireResult> Acquire(string change = ScenarioControl.StopInventory, int seconds = 120, CancellationToken? token = null) =>
+    private Task<AcquireResult> Acquire(
+        string change = ScenarioControl.StopInventory,
+        int seconds = 120,
+        CancellationToken? token = null) =>
         leases.AcquireAsync([change], TimeSpan.FromSeconds(seconds), "a run", token ?? Token);
 
     private Task<AcquireResult> AcquireBoth(int seconds = 120) =>
-        leases.AcquireAsync([ScenarioControl.ShortWaits, ScenarioControl.StopInventory], TimeSpan.FromSeconds(seconds), "a run", Token);
+        leases.AcquireAsync(
+            [ScenarioControl.ShortWaits, ScenarioControl.StopInventory],
+            TimeSpan.FromSeconds(seconds),
+            "a run",
+            Token);
 
     [Fact]
     public async Task A_lease_stops_the_service_after_the_journal_is_on_disk_and_holds_the_gate()
@@ -112,7 +137,9 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         held.Lease.Title.ShouldBe("The saga's waits shortened + Inventory stopped");
         (await leases.RestoreAsync()).Outcome.ShouldBe(RestoreOutcome.Restored);
 
-        string[] lines = [.. runner.Started.Where(s => !s.Arguments.Contains("ps")).Select(s => string.Join(' ', s.Arguments))];
+        string[] lines = [.. runner.Started.Where(s => !s.Arguments.Contains("ps")).Select(s => string.Join(
+            ' ',
+            s.Arguments))];
         lines.ShouldBe(
         [
             $"compose -f {Paths.ComposeFile} -f {Override} up -d --no-deps --wait ordering-api",
@@ -132,7 +159,9 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
 
         result.Outcome.ShouldBe(AcquireOutcome.Failed);
         result.Detail!.ShouldContain("The changes were undone.");
-        string[] lines = [.. runner.Started.Where(s => !s.Arguments.Contains("ps")).Select(s => string.Join(' ', s.Arguments))];
+        string[] lines = [.. runner.Started.Where(s => !s.Arguments.Contains("ps")).Select(s => string.Join(
+            ' ',
+            s.Arguments))];
         lines.ShouldContain(Prefix + "up -d --no-deps --wait inventory-api");
         lines[^1].ShouldBe(Prefix + "up -d --no-deps --wait ordering-api");
         leases.Current.ShouldBeNull();
@@ -387,7 +416,11 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
 
         await leases.ReconcileAsync();
 
-        Commands().ShouldBe([Prefix + "up -d --no-deps --wait inventory-api", Prefix + "up -d --no-deps --wait ordering-api"]);
+        Commands().ShouldBe(
+            [
+                Prefix + "up -d --no-deps --wait inventory-api",
+                Prefix + "up -d --no-deps --wait ordering-api"
+            ]);
         File.Exists(journal).ShouldBeFalse();
         leases.Current.ShouldBeNull();
     }
@@ -417,12 +450,14 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
         File.Exists(journal).ShouldBeFalse();
         leases.Current.ShouldBeNull();
         bool started = false;
-        gate.Claim("up", () =>
-        {
-            started = true;
+        gate.Claim(
+            "up",
+            () =>
+            {
+                started = true;
 
-            return registry.Create(new ProcessSpec("docker", [], "/"));
-        });
+                return registry.Create(new ProcessSpec("docker", [], "/"));
+            });
         started.ShouldBeTrue();
     }
 
@@ -463,7 +498,11 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     public async Task No_change_and_the_same_change_twice_are_refused_before_anything_runs()
     {
         (await leases.AcquireAsync([], TimeSpan.FromSeconds(60), null, Token)).Outcome.ShouldBe(AcquireOutcome.UnknownChange);
-        (await leases.AcquireAsync([ScenarioControl.StopInventory, ScenarioControl.StopInventory], TimeSpan.FromSeconds(60), null, Token))
+        (await leases.AcquireAsync(
+            [ScenarioControl.StopInventory, ScenarioControl.StopInventory],
+            TimeSpan.FromSeconds(60),
+            null,
+            Token))
             .Outcome.ShouldBe(AcquireOutcome.UnknownChange);
 
         runner.Started.ShouldBeEmpty();
@@ -473,7 +512,10 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     [InlineData("nothing-else", 60, AcquireOutcome.UnknownChange)]
     [InlineData(ScenarioControl.StopInventory, 0, AcquireOutcome.BadHold)]
     [InlineData(ScenarioControl.StopInventory, 601, AcquireOutcome.BadHold)]
-    public async Task A_change_off_the_table_and_a_hold_off_its_bounds_are_refused_before_anything_runs(string change, int seconds, AcquireOutcome expected)
+    public async Task A_change_off_the_table_and_a_hold_off_its_bounds_are_refused_before_anything_runs(
+        string change,
+        int seconds,
+        AcquireOutcome expected)
     {
         AcquireResult result = await Acquire(change, seconds);
 
@@ -688,7 +730,11 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
 
         await leases.ReconcileAsync();
 
-        runner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldBe([Prefix + "up -d --no-deps --wait inventory-api", Prefix + "ps -a --format json"]);
+        runner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldBe(
+            [
+                Prefix + "up -d --no-deps --wait inventory-api",
+                Prefix + "ps -a --format json"
+            ]);
         File.Exists(journal).ShouldBeFalse();
         leases.Current.ShouldBeNull();
         gate.Claim("up", () => registry.Create(new ProcessSpec("docker", [], "/"))).Kind.ShouldBe("up");
@@ -806,7 +852,9 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_journal_that_cannot_be_deleted_keeps_the_lease_and_the_gate_and_arms_a_retry()
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows refuses to delete a read-only file for every account.");
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "Only Windows refuses to delete a read-only file for every account.");
         Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
         await File.WriteAllTextAsync(
             journal,
@@ -849,7 +897,10 @@ public sealed class ScenarioLeaseServiceTests : IAsyncDisposable
     public async Task A_journal_naming_a_change_this_host_does_not_know_is_left_for_a_person()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
-        await File.WriteAllTextAsync(journal, """{"id":"abc","change":"stop-everything","since":"2026-10-16T00:00:00Z","expiresAt":"2026-10-16T00:05:00Z"}""", Token);
+        await File.WriteAllTextAsync(
+            journal,
+            """{"id":"abc","change":"stop-everything","since":"2026-10-16T00:00:00Z","expiresAt":"2026-10-16T00:05:00Z"}""",
+            Token);
 
         await leases.ReconcileAsync();
 

@@ -28,7 +28,9 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task The_list_is_the_recorded_sink_newest_first_each_message_joined_to_its_correlation_id()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/mail/messages", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/mail/messages",
+            TestContext.Current.CancellationToken);
 
         view.GetProperty("reachable").GetBoolean().ShouldBeTrue();
         view.GetProperty("total").GetInt32().ShouldBe(4);
@@ -45,7 +47,9 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task An_opened_message_carries_its_body_and_its_correlation_id()
     {
-        JsonElement read = await client.GetFromJsonAsync<JsonElement>($"/api/mail/messages/{Delivered}", TestContext.Current.CancellationToken);
+        JsonElement read = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/mail/messages/{Delivered}",
+            TestContext.Current.CancellationToken);
 
         read.GetProperty("reachable").GetBoolean().ShouldBeTrue();
         JsonElement message = read.GetProperty("message");
@@ -57,7 +61,9 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_message_the_sink_does_not_hold_is_its_404_and_no_message()
     {
-        JsonElement read = await client.GetFromJsonAsync<JsonElement>("/api/mail/messages/NotARecordedId", TestContext.Current.CancellationToken);
+        JsonElement read = await client.GetFromJsonAsync<JsonElement>(
+            "/api/mail/messages/NotARecordedId",
+            TestContext.Current.CancellationToken);
 
         read.GetProperty("reachable").GetBoolean().ShouldBeTrue();
         read.GetProperty("error").GetString().ShouldBe("The mail sink answered 404 for message NotARecordedId.");
@@ -71,7 +77,9 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
     [InlineData("abc%0A")]
     public async Task An_id_that_could_reach_another_path_is_refused_before_the_sink_is_asked(string id)
     {
-        HttpResponseMessage response = await client.GetAsync($"/api/mail/messages/{id}", TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.GetAsync(
+            $"/api/mail/messages/{id}",
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -87,7 +95,12 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
 
         sink.Requests.ShouldAllBe(r => r.Request.Method == HttpMethod.Get && r.Body == null);
         sink.Requests.Select(r => r.Request.RequestUri!.PathAndQuery).ShouldBe(
-            ["/api/v1/messages?limit=50", "/api/v1/message/abc123/headers", "/api/v1/message/abc123", "/api/v1/message/abc123/headers"],
+            [
+                "/api/v1/messages?limit=50",
+                "/api/v1/message/abc123/headers",
+                "/api/v1/message/abc123",
+                "/api/v1/message/abc123/headers"
+            ],
             ignoreOrder: true);
         sink.Requests.ShouldAllBe(r => r.Request.RequestUri!.GetLeftPart(UriPartial.Authority) == "http://localhost:8025");
     }
@@ -168,7 +181,9 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
         FakeMailSink.Send(clear, new FakeOrders(TimeProvider.System)).StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
     }
 
-    private static MailSinkClient Client(ScriptedHandler handler) => new(new HttpClient(handler), Options.Create(new AdminOptions()));
+    private static MailSinkClient Client(ScriptedHandler handler) => new(
+        new HttpClient(handler),
+        Options.Create(new AdminOptions()));
 
     /// <summary>A sink holding one message, abc123, whose correlation id is <see cref="RecordedOrder"/>.</summary>
     private static HttpResponseMessage Answer(HttpRequestMessage request) =>
@@ -180,5 +195,11 @@ public sealed class MailSinkTests : IClassFixture<AdminHostFactory>
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         };
 
-    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent(
+            body,
+            Encoding.UTF8,
+            "application/json")
+    };
 }

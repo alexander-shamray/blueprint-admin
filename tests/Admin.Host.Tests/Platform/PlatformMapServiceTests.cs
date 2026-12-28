@@ -12,7 +12,10 @@ namespace Admin.Host.Tests.Platform;
 
 public sealed class PlatformMapServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Exec = $"compose -f {Paths.ComposeFile} exec -T rabbitmq rabbitmqctl ";
     private readonly FakeTimeProvider time = new();
     private readonly FakeProcessRunner runner;
@@ -29,19 +32,27 @@ public sealed class PlatformMapServiceTests : IAsyncDisposable
         IOptions<AdminOptions> options = Options.Create(new AdminOptions());
 
         return new PlatformMapService(
-            new BrokerService(new ComposeService(runner, Paths, time), options), options, StackServices.Platform);
+            new BrokerService(new ComposeService(runner, Paths, time), options),
+            options,
+            StackServices.Platform);
     }
 
     [Fact]
     public async Task A_queue_on_the_broker_in_no_table_and_a_table_queue_the_broker_lacks_are_both_disagreements()
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"ordering-catalog-events","messages":4}""",
             """,{"name":"ordering-catalog-events_error","messages":1}""",
             """,{"name":"mystery-queue","messages":9}""",
             "]");
-        runner.On("docker", Exec + "list_bindings", 0,
+        runner.On(
+            "docker",
+            Exec + "list_bindings",
+            0,
             "[",
             """{"source_name":"","source_kind":"exchange","destination_name":"ordering-catalog-events","destination_kind":"queue","routing_key":"ordering-catalog-events"}""",
             """,{"source_name":"Common.Contracts.Catalog.V1:PriceChanged","source_kind":"exchange","destination_name":"ordering-catalog-events","destination_kind":"queue","routing_key":""}""",
@@ -61,13 +72,25 @@ public sealed class PlatformMapServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_table_queue_the_broker_lacks_stays_on_the_map_beside_the_parked_twin_the_broker_lists()
     {
-        runner.On("docker", Exec + "list_queues", 0, "[", """{"name":"ordering-catalog-events_error","messages":1}""", "]");
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
+            "[",
+            """{"name":"ordering-catalog-events_error","messages":1}""",
+            "]");
         runner.On("docker", Exec + "list_bindings", 0, "[", "]");
 
         PlatformMapView view = await Map().ReadAsync(TestContext.Current.CancellationToken);
 
-        MapQueue[] queues = [.. view.Services.Single(s => s.Name == "ordering").Queues.Where(q => q.Name.StartsWith("ordering-catalog-events", StringComparison.Ordinal))];
-        queues.Select(q => (q.Name, q.Messages)).ShouldBe([("ordering-catalog-events", (long?)null), ("ordering-catalog-events_error", 1L)]);
+        MapQueue[] queues = [.. view.Services.Single(s => s.Name == "ordering").Queues.Where(q => q.Name.StartsWith(
+            "ordering-catalog-events",
+            StringComparison.Ordinal))];
+        queues.Select(q => (q.Name, q.Messages)).ShouldBe(
+            [
+                ("ordering-catalog-events", (long?)null),
+                ("ordering-catalog-events_error", 1L)
+            ]);
     }
 
     [Fact]

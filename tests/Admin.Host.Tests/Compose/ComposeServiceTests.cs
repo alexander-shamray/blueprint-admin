@@ -14,7 +14,10 @@ namespace Admin.Host.Tests.Compose;
 
 public sealed class ComposeServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private readonly FakeTimeProvider time = new();
     private readonly JobRegistry registry;
     private readonly FakeProcessRunner runner;
@@ -118,7 +121,18 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         Service.FollowLogs(["gateway", "web-bff"]);
 
-        runner.Started.Single().Arguments.ShouldBe(["compose", "-f", Paths.ComposeFile, "logs", "-f", "--tail", "200", "gateway", "web-bff"]);
+        runner.Started.Single().Arguments.ShouldBe(
+            [
+                "compose",
+                "-f",
+                Paths.ComposeFile,
+                "logs",
+                "-f",
+                "--tail",
+                "200",
+                "gateway",
+                "web-bff"
+            ]);
     }
 
     [Fact]
@@ -126,13 +140,26 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         Service.Exec("rabbitmq", "rabbitmqctl", "list_queues");
 
-        runner.Started.Single().Arguments.ShouldBe(["compose", "-f", Paths.ComposeFile, "exec", "-T", "rabbitmq", "rabbitmqctl", "list_queues"]);
+        runner.Started.Single().Arguments.ShouldBe(
+            [
+                "compose",
+                "-f",
+                Paths.ComposeFile,
+                "exec",
+                "-T",
+                "rabbitmq",
+                "rabbitmqctl",
+                "list_queues"
+            ]);
     }
 
     [Fact]
     public async Task Ps_parses_the_services_when_docker_answers()
     {
-        runner.On("docker", $"compose -f {Paths.ComposeFile} ps -a --format json", 0,
+        runner.On(
+            "docker",
+            $"compose -f {Paths.ComposeFile} ps -a --format json",
+            0,
             """{"Name":"commerce-gateway-1","Service":"gateway","State":"running","Health":"healthy","ExitCode":0,"Publishers":[]}""");
 
         ComposeStatus status = await Service.PsAsync(TestContext.Current.CancellationToken);
@@ -206,7 +233,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         // A warning line on stdout ahead of the JSON rows, or truncated output,
         // is not valid JSON; the parser throws and PsAsync must not propagate it.
-        runner.On("docker", $"compose -f {Paths.ComposeFile} ps -a --format json", 0,
+        runner.On(
+            "docker",
+            $"compose -f {Paths.ComposeFile} ps -a --format json",
+            0,
             """{"Name":"commerce-gateway-1","Service":"gateway","State":"running","Health":"healthy","ExitCode":0,"Publishers":[]}""",
             "WARN[0000] something");
 
@@ -221,11 +251,24 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         runner.On("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq rabbitmqctl list_queues", 0, "[", "]");
 
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBeNull();
         output.Stdout.ShouldBe(["[", "]"]);
-        runner.Started.Single().Arguments.ShouldBe(["compose", "-f", Paths.ComposeFile, "exec", "-T", "rabbitmq", "rabbitmqctl", "list_queues"]);
+        runner.Started.Single().Arguments.ShouldBe(
+            [
+                "compose",
+                "-f",
+                Paths.ComposeFile,
+                "exec",
+                "-T",
+                "rabbitmq",
+                "rabbitmqctl",
+                "list_queues"
+            ]);
     }
 
     [Fact]
@@ -233,7 +276,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         runner.On("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq", 1);
 
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBe("docker compose exec rabbitmq exited with 1");
         output.Stdout.ShouldBeEmpty();
@@ -243,7 +289,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     public async Task ExecAsync_fails_with_the_stderr_line_when_the_command_cannot_start()
     {
         // No script: the fake exits 127 with a stderr line, the shape of a service that is not running.
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldNotBeNull().ShouldStartWith("fake: no script for docker compose");
     }
@@ -253,7 +302,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         runner.OnLongRunning("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq");
 
-        Task<CommandOutput> execTask = Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        Task<CommandOutput> execTask = Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         time.Advance(TimeSpan.FromSeconds(30));
         CommandOutput output = await execTask.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -282,7 +334,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     [Fact]
     public async Task ExecAsync_fails_with_the_first_stderr_line_that_starts_with_Error_when_one_is_present()
     {
-        runner.OnFailing("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq", 64,
+        runner.OnFailing(
+            "docker",
+            $"compose -f {Paths.ComposeFile} exec -T rabbitmq",
+            64,
             "Error: this command requires the 'rabbit' app to be running on the target node. Start it with 'rabbitmqctl start_app'.",
             "Arguments given:",
             "\tlist_queues name messages --formatter json",
@@ -292,7 +347,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
             "rabbitmqctl [--node <node>] [--longnames] [--quiet] list_queues [--vhost <vhost>] ... [--timeout <timeout>]",
             "Error: a later error line is not the cause the first one names");
 
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues", "name", "messages", "--formatter", "json"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues", "name", "messages", "--formatter", "json"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBe("Error: this command requires the 'rabbit' app to be running on the target node. Start it with 'rabbitmqctl start_app'.");
     }
@@ -300,9 +358,19 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     [Fact]
     public async Task ExecAsync_fails_with_the_last_non_blank_stderr_line_when_none_starts_with_Error()
     {
-        runner.OnFailing("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq", 1, "a banner", "some detail", "something failed", "");
+        runner.OnFailing(
+            "docker",
+            $"compose -f {Paths.ComposeFile} exec -T rabbitmq",
+            1,
+            "a banner",
+            "some detail",
+            "something failed",
+            "");
 
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBe("something failed");
     }
@@ -312,7 +380,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
     {
         runner.OnFailing("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq", 1, "", "  ");
 
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBe("docker compose exec rabbitmq exited with 1");
     }
@@ -325,7 +396,10 @@ public sealed class ComposeServiceTests : IAsyncDisposable
         string[] lines = [.. Enumerable.Range(0, 2001).Select(i => i.ToString(System.Globalization.CultureInfo.InvariantCulture))];
         runner.On("docker", $"compose -f {Paths.ComposeFile} exec -T rabbitmq", 0, lines);
 
-        CommandOutput output = await Service.ExecAsync("rabbitmq", ["rabbitmqctl", "list_queues"], TestContext.Current.CancellationToken);
+        CommandOutput output = await Service.ExecAsync(
+            "rabbitmq",
+            ["rabbitmqctl", "list_queues"],
+            TestContext.Current.CancellationToken);
 
         output.Error.ShouldBe("docker compose exec rabbitmq printed more than 2000 lines; only the last 2000 were kept");
         output.Stdout.ShouldBeEmpty();

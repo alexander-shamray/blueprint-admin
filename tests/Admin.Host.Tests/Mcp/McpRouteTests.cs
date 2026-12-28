@@ -77,7 +77,10 @@ public sealed class McpRouteTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_call_of_an_unknown_tool_is_a_404_problem_the_process_reads_as_unknown_and_not_as_an_assistant_that_is_off()
     {
-        using HttpResponseMessage missing = await client.PostAsJsonAsync("/api/assistant/tools/open_screen", new { }, Ct);
+        using HttpResponseMessage missing = await client.PostAsJsonAsync(
+            "/api/assistant/tools/open_screen",
+            new { },
+            Ct);
 
         missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         JsonNode.Parse(await missing.Content.ReadAsStringAsync(Ct))!["title"]!.GetValue<string>().ShouldBe(AssistantEndpoints.NoSuchTool);
@@ -87,7 +90,10 @@ public sealed class McpRouteTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_call_with_an_empty_arguments_object_runs_a_tool_that_needs_none()
     {
-        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/assistant/tools/stack_status", new { }, Ct);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/assistant/tools/stack_status",
+            new { },
+            Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
         JsonNode.Parse(await response.Content.ReadAsStringAsync(Ct))!["ok"]!.GetValue<bool>().ShouldBeTrue();
@@ -96,7 +102,9 @@ public sealed class McpRouteTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task With_the_assistant_off_the_tool_routes_are_the_catch_alls_404_and_the_server_says_so()
     {
-        using WebApplicationFactory<Program> off = factory.WithWebHostBuilder(b => b.UseSetting("Admin:Assistant:Provider", "off"));
+        using WebApplicationFactory<Program> off = factory.WithWebHostBuilder(b => b.UseSetting(
+            "Admin:Assistant:Provider",
+            "off"));
         HttpClient offClient = off.CreateClient();
 
         (await offClient.GetAsync("/api/assistant/tools", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);

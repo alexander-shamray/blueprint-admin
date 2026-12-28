@@ -40,7 +40,10 @@ public sealed class GatewayRoutesTests
     [InlineData("POST", "/bff/v1/checkout/quote", "authenticated")]
     [InlineData("GET", "/api/v1/unknown", GatewayRoutes.NoRoute)]
     [InlineData("GET", "/api/v1/catalogue", GatewayRoutes.NoRoute)]
-    public void Each_method_and_path_gets_the_policy_of_the_route_that_matches(string method, string path, string policy)
+    public void Each_method_and_path_gets_the_policy_of_the_route_that_matches(
+        string method,
+        string path,
+        string policy)
     {
         GatewayRoutes.PolicyFor(method, path, GatewayRoutes.Routes).ShouldBe(policy);
     }

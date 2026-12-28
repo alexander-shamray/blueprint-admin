@@ -13,7 +13,13 @@ public enum CancelOutcome
 }
 
 /// <summary>One message <see cref="FakeOrders.Mail"/> holds: the sink's id, the <c>Message-ID</c> it was sent under, and the correlation id it carries.</summary>
-internal sealed record FakeMail(string Id, string MessageId, string Template, string Subject, DateTimeOffset Created, string CorrelationId);
+internal sealed record FakeMail(
+    string Id,
+    string MessageId,
+    string Template,
+    string Subject,
+    DateTimeOffset Created,
+    string CorrelationId);
 
 /// <summary>
 /// The orders FakePlatform has placed, each advancing as the saga and Shipping would advance it, so the Scenario's
@@ -348,7 +354,9 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
 
         // run-locally.md: a total ending .09 is the payment simulator answering after the adapter's own budget, which Payments
         // retries for longer than the saga waits, so the order is declined by the saga's payment wait.
-        return minorUnits == PaymentWaitMinorUnits ? ("declined", stack.ShortWaits ? ShortPaymentWait : NormalPaymentWait) : (null, Step);
+        return minorUnits == PaymentWaitMinorUnits ? (
+            "declined",
+            stack.ShortWaits ? ShortPaymentWait : NormalPaymentWait) : (null, Step);
     }
 
     /// <summary>
@@ -441,7 +449,11 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         foreach ((string orderId, Placed order) in orders)
         {
             Guid shipment = new(SHA256.HashData(Encoding.UTF8.GetBytes(orderId)).AsSpan(0, 16));
-            string body = JsonSerializer.Serialize(new { shipmentId = shipment, address = new { line1 = "1 Test Street", city = "Almaty", postalCode = code, country = "KZ" } });
+            string body = JsonSerializer.Serialize(new
+            {
+                shipmentId = shipment,
+                address = new { line1 = "1 Test Street", city = "Almaty", postalCode = code, country = "KZ" }
+            });
             DateTimeOffset booked = order.At + (2 * Step);
 
             int shown = 0;
@@ -465,7 +477,13 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             {
                 for (int i = 0; code == "SIM-STRANGE" && i < MaxCarrierEntries; i++)
                 {
-                    Add(order.At + (3 * Step) + (2 * Step * i), "GET", $"/v1/shipments/crr_SIM-STRANGE-{orderId}/events", null, 200, "SIM-STRANGE: a status nobody agreed");
+                    Add(
+                        order.At + (3 * Step) + (2 * Step * i),
+                        "GET",
+                        $"/v1/shipments/crr_SIM-STRANGE-{orderId}/events",
+                        null,
+                        200,
+                        "SIM-STRANGE: a status nobody agreed");
                 }
 
                 continue;
@@ -474,24 +492,48 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             switch (code)
             {
                 case "SIM-REFUSED":
-                    Add(booked, "POST", "/v1/shipments", body, 422, "SIM-REFUSED is an address the carrier will not serve");
+                    Add(
+                        booked,
+                        "POST",
+                        "/v1/shipments",
+                        body,
+                        422,
+                        "SIM-REFUSED is an address the carrier will not serve");
                     break;
                 case "SIM-DOWN":
                     for (int i = 0; i < MaxCarrierEntries; i++)
                     {
-                        Add(booked + (Step * i), "POST", "/v1/shipments", body, 503, "SIM-DOWN is a carrier that is down");
+                        Add(
+                            booked + (Step * i),
+                            "POST",
+                            "/v1/shipments",
+                            body,
+                            503,
+                            "SIM-DOWN is a carrier that is down");
                     }
 
                     break;
                 case "SIM-SLOW":
                     for (int i = 0; i < MaxCarrierEntries; i++)
                     {
-                        Add(booked + (2 * Step * i), "POST", "/v1/shipments", body, 201, "SIM-SLOW delays past the adapter's total, then answers as booked");
+                        Add(
+                            booked + (2 * Step * i),
+                            "POST",
+                            "/v1/shipments",
+                            body,
+                            201,
+                            "SIM-SLOW delays past the adapter's total, then answers as booked");
                     }
 
                     break;
                 default:
-                    Add(booked, "POST", "/v1/shipments", body, 201, "SIM-STRANGE books, and its feed is a stranger's input");
+                    Add(
+                        booked,
+                        "POST",
+                        "/v1/shipments",
+                        body,
+                        201,
+                        "SIM-STRANGE books, and its feed is a stranger's input");
                     break;
             }
         }
@@ -522,11 +564,20 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             orders = [.. placed.OrderByDescending(o => o.Value.At)];
         }
 
-        return JsonSerializer.Serialize(new { items = orders.Select(o => View(o.Key, o.Value, detail: false)), nextCursor = (string?)null });
+        return JsonSerializer.Serialize(new
+        {
+            items = orders.Select(o => View(o.Key, o.Value, detail: false)),
+            nextCursor = (string?)null
+        });
     }
 
     /// <summary>When each step of the order has happened by now, and the status those steps make: one clock for the BFF's read and the saga's.</summary>
-    private (DateTimeOffset? Confirmed, DateTimeOffset? Dispatched, DateTimeOffset? Delivered, DateTimeOffset? Cancelled, string Status) Moments(Placed order)
+    private (
+        DateTimeOffset? Confirmed,
+        DateTimeOffset? Dispatched,
+        DateTimeOffset? Delivered,
+        DateTimeOffset? Cancelled,
+        string Status) Moments(Placed order)
     {
         DateTimeOffset p = order.At;
         DateTimeOffset now = time.GetUtcNow();
@@ -537,8 +588,14 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
                 ? c + Step
                 : null;
         DateTimeOffset? confirmed = scripted ? null : Reached(p + Step, now, cancelled);
-        DateTimeOffset? dispatched = scripted || order.Carrier is not null ? null : Reached(p + (2 * Step), now, cancelled);
-        DateTimeOffset? delivered = scripted || order.InTransit || order.Carrier is not null ? null : Reached(p + (3 * Step), now, cancelled);
+        DateTimeOffset? dispatched = scripted || order.Carrier is not null ? null : Reached(
+            p + (2 * Step),
+            now,
+            cancelled);
+        DateTimeOffset? delivered = scripted || order.InTransit || order.Carrier is not null ? null : Reached(
+            p + (3 * Step),
+            now,
+            cancelled);
 
         string status = delivered is not null ? "delivered"
             : cancelled is not null ? order.Ended ?? "cancelled"
@@ -582,14 +639,25 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             _ => null,
         };
 
-        return state is null ? null : JsonSerializer.Serialize(new { orderId, currentState = state, startedAt = order.At, cancelReason = (string?)null });
+        return state is null ? null : JsonSerializer.Serialize(new
+        {
+            orderId,
+            currentState = state,
+            startedAt = order.At,
+            cancelReason = (string?)null
+        });
     }
 
     /// <summary><c>OrderDetail</c> when <paramref name="detail"/>, else the <c>OrderSummary</c> the list carries.</summary>
     private object View(string orderId, Placed order, bool detail)
     {
         DateTimeOffset p = order.At;
-        (DateTimeOffset? confirmed, DateTimeOffset? dispatched, DateTimeOffset? delivered, DateTimeOffset? cancelled, string status) = Moments(order);
+        (
+            DateTimeOffset? confirmed,
+            DateTimeOffset? dispatched,
+            DateTimeOffset? delivered,
+            DateTimeOffset? cancelled,
+            string status) = Moments(order);
 
         DateTimeOffset asOf = new[] { p, confirmed, dispatched, delivered, cancelled }.Max()!.Value;
         var money = new { amount = order.Amount, currency = "EUR" };
@@ -636,8 +704,18 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             },
             asOf,
             // The saga authorises before it confirms; the fake reports both at once.
-            payment = confirmed is null ? null : new { authorisedAt = confirmed, amount = money, refundedAmount = (object?)null },
-            shipment = dispatched is null ? null : new { trackingNumber = (string?)null, dispatchedAt = dispatched, deliveredAt = delivered },
+            payment = confirmed is null ? null : new
+            {
+                authorisedAt = confirmed,
+                amount = money,
+                refundedAmount = (object?)null
+            },
+            shipment = dispatched is null ? null : new
+            {
+                trackingNumber = (string?)null,
+                dispatchedAt = dispatched,
+                deliveredAt = delivered
+            },
         };
     }
 
@@ -748,14 +826,21 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
 
         lock (gate)
         {
-            orders = [.. placed.Where(o => o.Value.CorrelationId?.StartsWith(MailCorrelationPrefix, StringComparison.Ordinal) == true)];
+            orders = [.. placed.Where(o => o.Value.CorrelationId?.StartsWith(
+                MailCorrelationPrefix,
+                StringComparison.Ordinal) == true)];
         }
 
         List<FakeMail> mail = [];
 
         foreach ((string orderId, Placed order) in orders)
         {
-            (DateTimeOffset? confirmed, DateTimeOffset? dispatched, DateTimeOffset? delivered, DateTimeOffset? cancelled, string status) = Moments(order);
+            (
+                DateTimeOffset? confirmed,
+                DateTimeOffset? dispatched,
+                DateTimeOffset? delivered,
+                DateTimeOffset? cancelled,
+                string status) = Moments(order);
             string correlation = orderId;
 
             mail.Add(Message(orderId, "order-placed", order.At, correlation));
@@ -822,7 +907,13 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
     private static DateTimeOffset? Reached(DateTimeOffset at, DateTimeOffset now, DateTimeOffset? cancelled) =>
         at <= now && (cancelled is null || at < cancelled) ? at : null;
 
-    private sealed record Placed(DateTimeOffset At, DateTimeOffset? CancelAskedAt, string? Ended, string ProductId, string ProductName, decimal Amount)
+    private sealed record Placed(
+        DateTimeOffset At,
+        DateTimeOffset? CancelAskedAt,
+        string? Ended,
+        string ProductId,
+        string ProductName,
+        decimal Amount)
     {
         /// <summary>What a refund names the order's one line by; a <c>with</c> copy keeps it.</summary>
         public Guid LineId { get; init; } = Guid.NewGuid();

@@ -78,7 +78,9 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// One datasource's uid: the cached one when it has resolved, so a missing sibling costs this
     /// read nothing, otherwise a fresh resolve and the reason it did not answer.
     /// </summary>
-    public async Task<(string? Uid, string? Error)> UidAsync(Func<DatasourceUids, string?> pick, CancellationToken cancellationToken)
+    public async Task<(string? Uid, string? Error)> UidAsync(
+        Func<DatasourceUids, string?> pick,
+        CancellationToken cancellationToken)
     {
         if (pick(Cached(null)) is { } cached)
         {
@@ -94,7 +96,12 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// A Loki range query through the datasource proxy. <paramref name="from"/>/<paramref name="to"/>
     /// are converted to nanoseconds (measured 2026-09-16, plan M7): <c>from.ToUnixTimeMilliseconds() * 1_000_000L</c>.
     /// </summary>
-    public async Task<LokiResult> QueryAsync(string logQl, DateTimeOffset from, DateTimeOffset to, int limit, CancellationToken cancellationToken)
+    public async Task<LokiResult> QueryAsync(
+        string logQl,
+        DateTimeOffset from,
+        DateTimeOffset to,
+        int limit,
+        CancellationToken cancellationToken)
     {
         long start = from.ToUnixTimeMilliseconds() * 1_000_000L;
         long end = to.ToUnixTimeMilliseconds() * 1_000_000L;

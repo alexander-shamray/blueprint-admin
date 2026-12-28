@@ -53,17 +53,19 @@ public static partial class FixtureScrubber
 
     /// <summary>An Authorization header's value, or every element of the array WireMock.Net writes it as.</summary>
     private static string AuthorizationValues(Match match) =>
-        match.Groups["k"].Value + match.Groups["o"].Value + AuthorizationElement().Replace(match.Groups["v"].Value, element =>
-        {
-            if (element.Groups["c"].Value == Scrubbed)
+        match.Groups["k"].Value + match.Groups["o"].Value + AuthorizationElement().Replace(
+            match.Groups["v"].Value,
+            element =>
             {
-                return element.Value;
-            }
+                if (element.Groups["c"].Value == Scrubbed)
+                {
+                    return element.Value;
+                }
 
-            Group run = element.Groups["r"];
+                Group run = element.Groups["r"];
 
-            return run.Success ? $"{run.Value}\"{Scrubbed}{run.Value}\"" : $"\"{Scrubbed}\"";
-        });
+                return run.Success ? $"{run.Value}\"{Scrubbed}{run.Value}\"" : $"\"{Scrubbed}\"";
+            });
 
     /// <summary>A JWT's header is base64url JSON, so it always opens <c>eyJ</c>; the signature may be empty.</summary>
     [GeneratedRegex(@"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")]

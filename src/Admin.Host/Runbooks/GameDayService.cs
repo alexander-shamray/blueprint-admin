@@ -139,5 +139,11 @@ public sealed partial class GameDayService(
 
     private sealed record Row(string? Runbook, string[]? Alerts, bool Script, string? Reason, PhaseRow[]? Phases);
 
-    private sealed record PhaseRow(string Alert, string Impact, string Confirmation, bool Sustained, int FiresWithinSeconds, int ClearsWithinSeconds);
+    private sealed record PhaseRow(
+        string Alert,
+        string Impact,
+        string Confirmation,
+        bool Sustained,
+        int FiresWithinSeconds,
+        int ClearsWithinSeconds);
 }

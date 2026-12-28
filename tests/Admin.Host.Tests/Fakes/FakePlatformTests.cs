@@ -40,7 +40,9 @@ public sealed class FakePlatformTests : IClassFixture<AdminHostFactory>
     [Fact]
     public void The_queue_recording_lists_every_platform_queue()
     {
-        string[] recorded = [.. JsonDocument.Parse(string.Join('\n', FakePlatformScripts.FixtureLines("rabbitmq-queues.json")))
+        string[] recorded = [.. JsonDocument.Parse(string.Join(
+            '\n',
+            FakePlatformScripts.FixtureLines("rabbitmq-queues.json")))
             .RootElement.EnumerateArray().Select(q => q.GetProperty("name").GetString()!)];
 
         PlatformQueues.Table.Select(q => q.Name).Where(q => !recorded.Contains(q)).ShouldBeEmpty();
@@ -49,7 +51,9 @@ public sealed class FakePlatformTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Every_surface_is_reachable_in_fake_mode()
     {
-        JsonElement stack = await client.GetFromJsonAsync<JsonElement>("/api/stack", TestContext.Current.CancellationToken);
+        JsonElement stack = await client.GetFromJsonAsync<JsonElement>(
+            "/api/stack",
+            TestContext.Current.CancellationToken);
 
         stack.GetProperty("reachability").EnumerateArray().ShouldAllBe(r => r.GetProperty("up").GetBoolean());
         stack.GetProperty("backend").GetProperty("services").EnumerateArray().Count().ShouldBe(FakePlatformScripts.ComposePsLines().Count);
@@ -58,10 +62,15 @@ public sealed class FakePlatformTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Up_produces_output_and_exits_zero()
     {
-        HttpResponseMessage started = await client.PostAsync("/api/stack/backend/up", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage started = await client.PostAsync(
+            "/api/stack/backend/up",
+            null,
+            TestContext.Current.CancellationToken);
         string id = (await started.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("id").GetString()!;
 
-        JsonElement job = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{id}", TestContext.Current.CancellationToken);
+        JsonElement job = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/jobs/{id}",
+            TestContext.Current.CancellationToken);
 
         job.GetProperty("summary").GetProperty("exitCode").GetInt32().ShouldBe(0);
 
@@ -88,16 +97,23 @@ public sealed class FakePlatformTests : IClassFixture<AdminHostFactory>
 
         // gateway 3 + ordering-api 3.
         lines.Count.ShouldBe(6);
-        lines.ShouldAllBe(t => t.StartsWith("gateway ", StringComparison.Ordinal) || t.StartsWith("ordering-api ", StringComparison.Ordinal));
+        lines.ShouldAllBe(t => t.StartsWith("gateway ", StringComparison.Ordinal) || t.StartsWith(
+            "ordering-api ",
+            StringComparison.Ordinal));
     }
 
     [Fact]
     public async Task Logs_follow_carries_a_correlation_id_line()
     {
-        HttpResponseMessage started = await client.PostAsJsonAsync("/api/logs/follow", new { services = Array.Empty<string>() }, TestContext.Current.CancellationToken);
+        HttpResponseMessage started = await client.PostAsJsonAsync(
+            "/api/logs/follow",
+            new { services = Array.Empty<string>() },
+            TestContext.Current.CancellationToken);
         string id = (await started.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("id").GetString()!;
 
-        JsonElement job = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{id}", TestContext.Current.CancellationToken);
+        JsonElement job = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/jobs/{id}",
+            TestContext.Current.CancellationToken);
 
         job.GetProperty("summary").GetProperty("state").GetString().ShouldBe("Running");
         job.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()!).ShouldContain(t => t.Contains("CorrelationId=fake-corr-0001"));
@@ -109,7 +125,9 @@ public sealed class FakePlatformTests : IClassFixture<AdminHostFactory>
         await client.GetFromJsonAsync<JsonElement>("/api/stack", TestContext.Current.CancellationToken);
         await client.GetFromJsonAsync<JsonElement>("/api/broker/queues", TestContext.Current.CancellationToken);
 
-        JsonElement jobs = await client.GetFromJsonAsync<JsonElement>("/api/jobs", TestContext.Current.CancellationToken);
+        JsonElement jobs = await client.GetFromJsonAsync<JsonElement>(
+            "/api/jobs",
+            TestContext.Current.CancellationToken);
 
         jobs.EnumerateArray().Select(j => j.GetProperty("commandLine").GetString()!)
             .ShouldAllBe(c => !c.Contains(" ps ") && !c.Contains(" exec "));
@@ -117,9 +135,14 @@ public sealed class FakePlatformTests : IClassFixture<AdminHostFactory>
 
     private async Task<IReadOnlyList<string>> FollowAsync(string[] services)
     {
-        HttpResponseMessage started = await client.PostAsJsonAsync("/api/logs/follow", new { services }, TestContext.Current.CancellationToken);
+        HttpResponseMessage started = await client.PostAsJsonAsync(
+            "/api/logs/follow",
+            new { services },
+            TestContext.Current.CancellationToken);
         string id = (await started.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("id").GetString()!;
-        JsonElement job = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{id}", TestContext.Current.CancellationToken);
+        JsonElement job = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/jobs/{id}",
+            TestContext.Current.CancellationToken);
 
         return [.. job.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()!)];
     }

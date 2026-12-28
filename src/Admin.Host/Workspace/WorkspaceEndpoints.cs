@@ -15,60 +15,68 @@ public static class WorkspaceEndpoints
 
     public static IEndpointRouteBuilder MapWorkspace(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/workspace", (HttpContext http, WorkspaceStore store) => Guarded(() =>
-        {
-            WorkspaceSnapshot snapshot = store.Read();
-
-            if (snapshot.Newer is not null)
+        app.MapGet(
+            "/api/workspace",
+            (HttpContext http, WorkspaceStore store) => Guarded(() =>
             {
-                return WrittenByNewer(snapshot.Newer);
-            }
+                WorkspaceSnapshot snapshot = store.Read();
 
-            // Escaped, since a header carries ASCII only and the operator's path need not be.
-            if (snapshot.KeptAside is not null)
+                if (snapshot.Newer is not null)
+                {
+                    return WrittenByNewer(snapshot.Newer);
+                }
+
+                // Escaped, since a header carries ASCII only and the operator's path need not be.
+                if (snapshot.KeptAside is not null)
+                {
+                    http.Response.Headers[KeptAsideHeader] = Uri.EscapeDataString(snapshot.KeptAside);
+                }
+
+                return Document(http, StatusCodes.Status200OK, snapshot);
+            }));
+
+        app.MapPut(
+            "/api/workspace",
+            async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>
             {
-                http.Response.Headers[KeptAsideHeader] = Uri.EscapeDataString(snapshot.KeptAside);
-            }
+                string ifMatch = http.Request.Headers.IfMatch.ToString();
 
-            return Document(http, StatusCodes.Status200OK, snapshot);
-        }));
+                if (ifMatch.Length == 0)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status428PreconditionRequired,
+                        title: "If-Match required",
+                        detail: "Send the etag of the workspace this one is based on as If-Match; GET /api/workspace has it.");
+                }
 
-        app.MapPut("/api/workspace", async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>
-        {
-            string ifMatch = http.Request.Headers.IfMatch.ToString();
+                (JsonNode? body, IResult? refusal) = await ReadBody(http.Request, cancellationToken);
 
-            if (ifMatch.Length == 0)
+                return refusal ?? Guarded(() => Answer(http, store.Save(body, ifMatch)));
+            });
+
+        app.MapGet(
+            "/api/workspace/export",
+            (WorkspaceStore store) => Guarded(() =>
             {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status428PreconditionRequired,
-                    title: "If-Match required",
-                    detail: "Send the etag of the workspace this one is based on as If-Match; GET /api/workspace has it.");
-            }
+                WorkspaceSnapshot snapshot = store.Read();
 
-            (JsonNode? body, IResult? refusal) = await ReadBody(http.Request, cancellationToken);
+                // A newer console's file is still the saved one, so the default is not offered as its download.
+                return snapshot.Newer is not null
+                    ? WrittenByNewer(snapshot.Newer)
+                    : Results.File(
+                        System.Text.Encoding.UTF8.GetBytes(snapshot.Json),
+                        "application/json",
+                        "blueprint-admin-workspace.json");
+            }));
 
-            return refusal ?? Guarded(() => Answer(http, store.Save(body, ifMatch)));
-        });
+        app.MapPost(
+            "/api/workspace/import",
+            async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>
+            {
+                (JsonNode? body, IResult? refusal) = await ReadBody(http.Request, cancellationToken);
 
-        app.MapGet("/api/workspace/export", (WorkspaceStore store) => Guarded(() =>
-        {
-            WorkspaceSnapshot snapshot = store.Read();
-
-            // A newer console's file is still the saved one, so the default is not offered as its download.
-            return snapshot.Newer is not null
-                ? WrittenByNewer(snapshot.Newer)
-                : Results.File(
-                    System.Text.Encoding.UTF8.GetBytes(snapshot.Json),
-                    "application/json",
-                    "blueprint-admin-workspace.json");
-        }));
-
-        app.MapPost("/api/workspace/import", async (HttpContext http, WorkspaceStore store, CancellationToken cancellationToken) =>
-        {
-            (JsonNode? body, IResult? refusal) = await ReadBody(http.Request, cancellationToken);
-
-            return refusal ?? Guarded(() => Answer(http, store.Replace(body)));
-        });
+                return refusal ?? Guarded(() => Answer(http, store.Replace(body)));
+            });
 
         return app;
     }
@@ -113,7 +121,9 @@ public static class WorkspaceEndpoints
         }
     }
 
-    private static async Task<(JsonNode? Body, IResult? Refusal)> ReadBody(HttpRequest request, CancellationToken cancellationToken)
+    private static async Task<(JsonNode? Body, IResult? Refusal)> ReadBody(
+        HttpRequest request,
+        CancellationToken cancellationToken)
     {
         if (request.ContentLength > WorkspaceSchema.MaxDocumentBytes)
         {
@@ -142,10 +152,12 @@ public static class WorkspaceEndpoints
         }
         catch (Exception e) when (e is JsonException or ArgumentException)
         {
-            return (null, TypedResults.Problem(
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Not a workspace",
-                detail: $"The body is not JSON: {e.Message}"));
+            return (
+                null,
+                TypedResults.Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Not a workspace",
+                    detail: $"The body is not JSON: {e.Message}"));
         }
     }
 

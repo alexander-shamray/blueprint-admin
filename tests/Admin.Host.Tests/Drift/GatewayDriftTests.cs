@@ -14,12 +14,18 @@ public sealed class GatewayDriftTests
     /// <summary>The methods a route with no <c>Methods</c> is asked about; it matches all of them.</summary>
     private static readonly string[] AnyMethod = ["GET", "POST", "PUT", "DELETE"];
 
-    private static readonly JsonDocumentOptions Jsonc = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    private static readonly JsonDocumentOptions Jsonc = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true
+    };
 
     [Fact]
     public void Every_gateway_route_has_its_policy_in_GatewayRoutes()
     {
-        using JsonDocument settings = JsonDocument.Parse(Backend.Read("src", "Gateway", "Gateway.Api", "appsettings.json"), Jsonc);
+        using JsonDocument settings = JsonDocument.Parse(
+            Backend.Read("src", "Gateway", "Gateway.Api", "appsettings.json"),
+            Jsonc);
         JsonElement routes = settings.RootElement.GetProperty("ReverseProxy").GetProperty("Routes");
         List<string> drifted = [];
 
@@ -51,7 +57,9 @@ public sealed class GatewayDriftTests
     [Fact]
     public void Every_row_of_GatewayRoutes_is_a_route_the_gateway_still_has()
     {
-        using JsonDocument settings = JsonDocument.Parse(Backend.Read("src", "Gateway", "Gateway.Api", "appsettings.json"), Jsonc);
+        using JsonDocument settings = JsonDocument.Parse(
+            Backend.Read("src", "Gateway", "Gateway.Api", "appsettings.json"),
+            Jsonc);
         List<(string? Method, string Prefix, string Policy)> gateway = [];
 
         foreach (JsonProperty route in settings.RootElement.GetProperty("ReverseProxy").GetProperty("Routes").EnumerateObject())

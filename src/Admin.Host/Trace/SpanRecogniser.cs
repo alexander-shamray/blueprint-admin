@@ -63,40 +63,50 @@ public static class SpanRecogniser
 
     public static readonly SpanRule[] Table =
     [
-        new("A failed span is an error wherever it sits in the chain, so this rule precedes the rest.",
+        new(
+            "A failed span is an error wherever it sits in the chain, so this rule precedes the rest.",
             span => span.Failed,
             TraceEventKind.Error),
-        new("An inbound HTTP request: a server span that carries a route.",
+        new(
+            "An inbound HTTP request: a server span that carries a route.",
             span => span.Kind == "SPAN_KIND_SERVER" && span.Attributes.ContainsKey("http.route"),
             TraceEventKind.HttpIn),
-        new("A handover to the broker. The semantic conventions say publish; MassTransit says send for a publish "
+        new(
+            "A handover to the broker. The semantic conventions say publish; MassTransit says send for a publish "
             + "and a command alike (MassTransitVersion), and both are the message leaving the service.",
             span => Attribute(span, "messaging.operation") is "publish" or "send",
             TraceEventKind.Publish),
-        new("A step of blueprint-backend's OrderFulfilmentSaga: MassTransit stamps a saga id on a state "
+        new(
+            "A step of blueprint-backend's OrderFulfilmentSaga: MassTransit stamps a saga id on a state "
             + "machine's process span and on no other.",
             span => Attribute(span, "messaging.operation") == "process" && span.Attributes.ContainsKey("messaging.masstransit.saga_id"),
             TraceEventKind.Saga,
             "Ordering's fulfilment saga"),
-        new("Inventory reserving an order's stock: the process span of the consumer of ReserveStock.",
+        new(
+            "Inventory reserving an order's stock: the process span of the consumer of ReserveStock.",
             span => Processes(span, ReserveStockUrn),
             TraceEventKind.Consume,
             "Inventory reserves stock"),
-        new("Payments authorising an order's payment: the process span of the consumer of AuthorisePayment.",
+        new(
+            "Payments authorising an order's payment: the process span of the consumer of AuthorisePayment.",
             span => Processes(span, AuthorisePaymentUrn),
             TraceEventKind.Consume,
             "Payments authorises the payment"),
-        new("Shipping despatching a packed order: Shipping's process span of OrderPacked.",
+        new(
+            "Shipping despatching a packed order: Shipping's process span of OrderPacked.",
             span => span.Service == ShippingService && Processes(span, OrderPackedUrn),
             TraceEventKind.Consume,
             "Shipping despatches the order"),
-        new("A broker receive or process on the consuming side.",
+        new(
+            "A broker receive or process on the consuming side.",
             span => Attribute(span, "messaging.operation") is "receive" or "process",
             TraceEventKind.Consume),
-        new("A consumer span on a broker that did not stamp messaging.operation.",
+        new(
+            "A consumer span on a broker that did not stamp messaging.operation.",
             span => span.Kind == "SPAN_KIND_CONSUMER" && span.Attributes.ContainsKey("messaging.system"),
             TraceEventKind.Consume),
-        new("A database span that names the outbox table. The backend's Commerce.Outbox spans are the later delivery's, "
+        new(
+            "A database span that names the outbox table. The backend's Commerce.Outbox spans are the later delivery's, "
             + "and none marks staging the row, so the write to that table is the only honest marker of the handover.",
             IsOutboxWrite,
             TraceEventKind.Outbox),
@@ -151,7 +161,8 @@ public static class SpanRecogniser
     /// where <paramref name="service"/> is set, of that <c>service.name</c> alone, as Shipping's despatch row is.
     /// </summary>
     public static SpanRule Consumes(string urn, string? service, string label, string why) =>
-        new(why,
+        new(
+            why,
             span => (service is null || span.Service == service) && Processes(span, urn),
             TraceEventKind.Consume,
             label);
@@ -171,7 +182,15 @@ public static class SpanRecogniser
         string[] services = ["", .. StackServices.Platform.All.Select(s => s.SpanService).OfType<string>()];
 
         return services.Any(service => Table.Any(rule => rule.Label is not null && rule.Matches(new TempoSpan(
-            "", "", null, service, "", "SPAN_KIND_CONSUMER", DateTimeOffset.UnixEpoch, TimeSpan.Zero, attributes,
+            "",
+            "",
+            null,
+            service,
+            "",
+            "SPAN_KIND_CONSUMER",
+            DateTimeOffset.UnixEpoch,
+            TimeSpan.Zero,
+            attributes,
             Failed: false))));
     }
 

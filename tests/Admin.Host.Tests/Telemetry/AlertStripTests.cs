@@ -39,7 +39,9 @@ public sealed class AlertStripTests(AdminHostFactory factory) : IClassFixture<Ad
     [Fact]
     public async Task Loaded_rules_are_read_with_their_state_severity_and_instance_count()
     {
-        GrafanaClient client = Client(_ => Json(Groups(Rule("Latency", "pending", "page", 1), Rule("OutboxGrowth", "inactive", "ticket"))));
+        GrafanaClient client = Client(_ => Json(Groups(
+            Rule("Latency", "pending", "page", 1),
+            Rule("OutboxGrowth", "inactive", "ticket"))));
 
         RulesResult result = await client.RulesAsync(Token);
 
@@ -54,7 +56,9 @@ public sealed class AlertStripTests(AdminHostFactory factory) : IClassFixture<Ad
     [Fact]
     public async Task A_recording_rule_is_not_an_alert()
     {
-        GrafanaClient client = Client(_ => Json(Groups(Rule("job:up:sum", "inactive", "none", type: "recording"), Rule("Latency", "inactive", "page"))));
+        GrafanaClient client = Client(_ => Json(Groups(
+            Rule("job:up:sum", "inactive", "none", type: "recording"),
+            Rule("Latency", "inactive", "page"))));
 
         RulesResult result = await client.RulesAsync(Token);
 

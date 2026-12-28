@@ -15,7 +15,11 @@ internal static class FakeBff
 {
     private const string BffPrefix = "/bff";
 
-    public static async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, FakeOrders orders, AdminOptions options, CancellationToken cancellationToken)
+    public static async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        FakeOrders orders,
+        AdminOptions options,
+        CancellationToken cancellationToken)
     {
         string correlationId = request.Headers.TryGetValues("X-Correlation-Id", out IEnumerable<string>? sent) && sent.FirstOrDefault() is { Length: > 0 } id
             ? id
@@ -49,7 +53,10 @@ internal static class FakeBff
     /// The gateway's answer for the same path under <c>/bff</c>, a prefix its route only strips
     /// (<see cref="Api.GatewayRoutes"/>); the request is put back as it came.
     /// </summary>
-    private static HttpResponseMessage AsGatewayTwin(HttpRequestMessage request, FakeOrders orders, AdminOptions options)
+    private static HttpResponseMessage AsGatewayTwin(
+        HttpRequestMessage request,
+        FakeOrders orders,
+        AdminOptions options)
     {
         Uri direct = request.RequestUri!;
         request.RequestUri = new UriBuilder(direct) { Path = BffPrefix + direct.AbsolutePath }.Uri;
@@ -64,7 +71,10 @@ internal static class FakeBff
         }
     }
 
-    private static async Task<HttpResponseMessage> WithCorrelationId(HttpResponseMessage response, string correlationId, CancellationToken cancellationToken)
+    private static async Task<HttpResponseMessage> WithCorrelationId(
+        HttpResponseMessage response,
+        string correlationId,
+        CancellationToken cancellationToken)
     {
         if (response.Content.Headers.ContentType?.MediaType != MediaTypeNames.Application.ProblemJson
             || JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken)) is not JsonObject problem)
@@ -73,7 +83,10 @@ internal static class FakeBff
         }
 
         problem["correlationId"] = correlationId;
-        response.Content = new StringContent(problem.ToJsonString(), Encoding.UTF8, MediaTypeNames.Application.ProblemJson);
+        response.Content = new StringContent(
+            problem.ToJsonString(),
+            Encoding.UTF8,
+            MediaTypeNames.Application.ProblemJson);
 
         return response;
     }

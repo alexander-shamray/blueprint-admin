@@ -27,8 +27,12 @@ public sealed class JobEndpointTests : IClassFixture<AdminHostFactory>
     {
         Job job = Runner.On("echo", "hello", 0, "hello").Start(new ProcessSpec("echo", ["hello"], "/"));
 
-        JsonElement list = await client.GetFromJsonAsync<JsonElement>("/api/jobs", TestContext.Current.CancellationToken);
-        JsonElement one = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{job.Id}", TestContext.Current.CancellationToken);
+        JsonElement list = await client.GetFromJsonAsync<JsonElement>(
+            "/api/jobs",
+            TestContext.Current.CancellationToken);
+        JsonElement one = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/jobs/{job.Id}",
+            TestContext.Current.CancellationToken);
 
         list.EnumerateArray().Select(j => j.GetProperty("id").GetString()).ShouldContain(job.Id);
         one.GetProperty("summary").GetProperty("commandLine").GetString().ShouldBe("echo hello");
@@ -51,7 +55,10 @@ public sealed class JobEndpointTests : IClassFixture<AdminHostFactory>
         Job job = Runner.OnLongRunning("tail", "x", "first").Start(new ProcessSpec("tail", ["x"], "/"));
 
         using HttpRequestMessage request = new(HttpMethod.Get, $"/api/jobs/{job.Id}/stream");
-        using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, TestContext.Current.CancellationToken);
+        using HttpResponseMessage response = await client.SendAsync(
+            request,
+            HttpCompletionOption.ResponseHeadersRead,
+            TestContext.Current.CancellationToken);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("text/event-stream");
 
         job.Append(OutputStream.Stdout, "second");
@@ -74,7 +81,9 @@ public sealed class JobEndpointTests : IClassFixture<AdminHostFactory>
     {
         Job job = Runner.On("echo", "three", 0, "a", "b", "c").Start(new ProcessSpec("echo", ["three"], "/"));
 
-        string body = await client.GetStringAsync($"/api/jobs/{job.Id}/stream?after=1", TestContext.Current.CancellationToken);
+        string body = await client.GetStringAsync(
+            $"/api/jobs/{job.Id}/stream?after=1",
+            TestContext.Current.CancellationToken);
 
         body.ShouldNotContain("\"text\":\"a\"");
         body.ShouldNotContain("\"text\":\"b\"");

@@ -20,7 +20,10 @@ public sealed partial class ReplayDriftTests
 
         Constant(settings, "BffKey").ShouldBe(BffReplayConnections.BffKey);
         Constant(settings, "BrokerKey").ShouldBe(BffReplayConnections.BrokerKey);
-        publisher.ShouldContain("$\"ConnectionStrings__{Name}Outbox\"", Case.Sensitive, "the tool no longer derives a publisher's key from its name");
+        publisher.ShouldContain(
+            "$\"ConnectionStrings__{Name}Outbox\"",
+            Case.Sensitive,
+            "the tool no longer derives a publisher's key from its name");
         PublisherName().Matches(publisher).Select(m => m.Groups[1].Value).ShouldBe(BffReplayConnections.Publishers);
     }
 
@@ -36,7 +39,8 @@ public sealed partial class ReplayDriftTests
             Case.Sensitive,
             "the tool no longer opens its endpoints from that list");
         string[] names = list.Groups[1].Value.Split(
-            ',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            ',',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         string[] sent = [.. names.Select(name => Constant(tool, name))];
 
         PlatformQueues.BffProjections.ShouldBe(sent, ignoreOrder: true);
@@ -73,7 +77,9 @@ public sealed partial class ReplayDriftTests
     {
         string infrastructure = Backend.Read("deploy", "compose", "infrastructure.yml");
 
-        infrastructure.ShouldContain($"MSSQL_SA_PASSWORD: \"${{SQL_PASSWORD:-{Defaults.SqlPassword}}}\"", Case.Sensitive);
+        infrastructure.ShouldContain(
+            $"MSSQL_SA_PASSWORD: \"${{SQL_PASSWORD:-{Defaults.SqlPassword}}}\"",
+            Case.Sensitive);
         infrastructure.ShouldContain("\"127.0.0.1:1433:1433\"", Case.Sensitive);
         infrastructure.ShouldContain("\"127.0.0.1:5672:5672\"", Case.Sensitive);
         BffReplayConnections.SqlServer.ShouldBe("127.0.0.1,1433");
@@ -84,7 +90,9 @@ public sealed partial class ReplayDriftTests
     {
         string bff = Backend.Read("deploy", "compose", "services", "web-bff.yml");
 
-        bff.ShouldContain($"ConnectionStrings__RabbitMq: \"{Defaults.BffBrokerConnection.Replace("127.0.0.1", "rabbitmq", StringComparison.Ordinal)}\"", Case.Sensitive);
+        bff.ShouldContain(
+            $"ConnectionStrings__RabbitMq: \"{Defaults.BffBrokerConnection.Replace("127.0.0.1", "rabbitmq", StringComparison.Ordinal)}\"",
+            Case.Sensitive);
         Compose.Services().Select(s => s.Name).ShouldContain(Admin.Host.Broker.ProjectionRebuildService.BffService);
     }
 
@@ -104,13 +112,18 @@ public sealed partial class ReplayDriftTests
     public void The_document_sets_the_connections_the_host_hands_the_tool()
     {
         string document = File.ReadAllText(Backend.RunLocally);
-        Dictionary<string, string> documented = EnvironmentLine().Matches(document).ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.Ordinal);
+        Dictionary<string, string> documented = EnvironmentLine().Matches(document).ToDictionary(
+            m => m.Groups[1].Value,
+            m => m.Groups[2].Value,
+            StringComparer.Ordinal);
 
         documented.ShouldBe(BffReplayConnections.For(Defaults).ToDictionary(), ignoreOrder: true);
     }
 
     private static string AllUnits() =>
-        string.Join('\n', Directory.EnumerateFiles(Path.Combine(Backend.Dir, "deploy", "compose", "services"), "*.yml").Select(File.ReadAllText));
+        string.Join(
+            '\n',
+            Directory.EnumerateFiles(Path.Combine(Backend.Dir, "deploy", "compose", "services"), "*.yml").Select(File.ReadAllText));
 
     private static string Constant(string source, string name) =>
         Regex.Match(source, $@"const string {name} = ""([^""]+)"";").Groups[1].Value;

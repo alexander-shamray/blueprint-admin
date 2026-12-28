@@ -26,7 +26,11 @@ public sealed class JobRegistry(TimeProvider time)
         }
 
         jobs[job.Id] = job;
-        _ = job.Completion.ContinueWith(_ => Trim(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        _ = job.Completion.ContinueWith(
+            _ => Trim(),
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
         Trim();
 
         return job;

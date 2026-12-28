@@ -74,7 +74,8 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
         load.Queues.ShouldBeEmpty();
         load.Routes.ShouldBeEmpty();
         load.Errors.ShouldContain(
-            e => e.Contains(reason, StringComparison.Ordinal), string.Join(Environment.NewLine, load.Errors));
+            e => e.Contains(reason, StringComparison.Ordinal),
+            string.Join(Environment.NewLine, load.Errors));
 
         StackServices stack = new(load);
         stack.Queues.ShouldBe(PlatformQueues.Table);
@@ -265,7 +266,10 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
     [Fact]
     public async Task The_broker_names_a_manifest_queues_consumer_and_links_no_backend_runbook_for_its_parked_twin()
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"loyalty-order-events","messages":0}""",
             """,{"name":"loyalty-order-events_error","messages":2}""",
@@ -289,7 +293,10 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
     [Fact]
     public async Task The_map_places_a_manifest_route_and_queue_and_says_where_the_broker_and_the_manifest_differ()
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"loyalty-order-events_skipped","messages":3}""",
             "]");

@@ -71,7 +71,13 @@ public sealed class FakeOrdersTests
 
         using JsonDocument saga = JsonDocument.Parse(orders.Saga(id)!);
 
-        saga.RootElement.EnumerateObject().Select(p => p.Name).ShouldBe(["orderId", "currentState", "startedAt", "cancelReason"]);
+        saga.RootElement.EnumerateObject().Select(p => p.Name).ShouldBe(
+            [
+                "orderId",
+                "currentState",
+                "startedAt",
+                "cancelReason"
+            ]);
         saga.RootElement.GetProperty("orderId").GetString().ShouldBe(id);
         saga.RootElement.GetProperty("startedAt").GetDateTimeOffset().ShouldBe(placed);
         saga.RootElement.GetProperty("cancelReason").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -237,7 +243,10 @@ public sealed class FakeOrdersTests
     [InlineData(19.99, 0, "AwaitingStock", false)]
     [InlineData(10.01, 10, "AwaitingPayment", true)]
     public void A_cancel_before_a_scripted_end_ends_the_order_cancelled_and_not_as_scripted(
-        double amount, int onHand, string waiting, bool reserved)
+        double amount,
+        int onHand,
+        string waiting,
+        bool reserved)
     {
         FakeOrders orders = new(time);
         string product = orders.Publish((decimal)amount);
@@ -532,7 +541,10 @@ public sealed class FakeOrdersTests
     [InlineData("SIM-DOWN", 503, 7)]
     [InlineData("SIM-SLOW", 201, 4)]
     [InlineData("SIM-STRANGE", 201, 1)]
-    public void An_order_to_a_carrier_code_leaves_the_bookings_the_simulator_logs_for_it(string code, int status, int bookings)
+    public void An_order_to_a_carrier_code_leaves_the_bookings_the_simulator_logs_for_it(
+        string code,
+        int status,
+        int bookings)
     {
         FakeOrders orders = new(time);
         DateTimeOffset placed = time.GetUtcNow();

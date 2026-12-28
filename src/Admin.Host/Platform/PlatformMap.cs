@@ -18,19 +18,32 @@ public sealed record MapBinding(string Source, string RoutingKey);
 /// A queue a service consumes. <see cref="Messages"/> is the depth the broker reports, null when the broker does not
 /// list the queue; <see cref="Parked"/> is <c>error</c> or <c>skipped</c> for a parked twin of the service's queue.
 /// </summary>
-public sealed record MapQueue(string Name, string Consumer, long? Messages, string? Parked, IReadOnlyList<MapBinding> Bindings);
+public sealed record MapQueue(
+    string Name,
+    string Consumer,
+    long? Messages,
+    string? Parked,
+    IReadOnlyList<MapBinding> Bindings);
 
 /// <summary>
 /// A service of <see cref="StackServices.All"/> with the routes that reach it and the queues it consumes.
 /// </summary>
-public sealed record MapService(string Name, string? Url, IReadOnlyList<MapRoute> Routes, IReadOnlyList<MapQueue> Queues);
+public sealed record MapService(
+    string Name,
+    string? Url,
+    IReadOnlyList<MapRoute> Routes,
+    IReadOnlyList<MapQueue> Queues);
 
 /// <summary>
 /// The platform seen from the running side. <see cref="Disagreements"/> are the places where what the broker reports and
 /// what the console's tables copy from the code, or a loaded manifest adds, differ; the map shows them and resolves
 /// none (spec §5.15).
 /// </summary>
-public sealed record PlatformMapView(bool BrokerReachable, string? Error, IReadOnlyList<MapService> Services, IReadOnlyList<string> Disagreements);
+public sealed record PlatformMapView(
+    bool BrokerReachable,
+    string? Error,
+    IReadOnlyList<MapService> Services,
+    IReadOnlyList<string> Disagreements);
 
 /// <summary>
 /// Joins <see cref="StackServices.All"/>, <see cref="StackServices.Routes"/>, <see cref="StackServices.Queues"/> and
@@ -118,8 +131,10 @@ public static class PlatformMapEndpoints
 {
     public static IEndpointRouteBuilder MapPlatformMap(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/platform/map", async (PlatformMapService map, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await map.ReadAsync(cancellationToken)));
+        app.MapGet(
+            "/api/platform/map",
+            async (PlatformMapService map, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await map.ReadAsync(cancellationToken)));
 
         return app;
     }

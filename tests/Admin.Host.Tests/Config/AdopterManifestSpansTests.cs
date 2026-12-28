@@ -43,7 +43,8 @@ public sealed class AdopterManifestSpansTests
         load.State.ShouldBe(ManifestState.Refused);
         load.Spans.ShouldBeEmpty();
         load.Errors.ShouldContain(
-            e => e.Contains(reason, StringComparison.Ordinal), string.Join(Environment.NewLine, load.Errors));
+            e => e.Contains(reason, StringComparison.Ordinal),
+            string.Join(Environment.NewLine, load.Errors));
         new StackServices(load).Spans.ShouldBe(SpanRecogniser.Table);
     }
 

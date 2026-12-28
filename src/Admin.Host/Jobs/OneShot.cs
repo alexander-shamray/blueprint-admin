@@ -13,7 +13,11 @@ public static class OneShot
     /// the first from Windows PowerShell, which puts the cause first; else the exit code.
     /// </summary>
     public static async Task<CommandOutput> CompleteAsync(
-        IProcessRunner runner, Job job, string name, TimeProvider time, CancellationToken cancellationToken)
+        IProcessRunner runner,
+        Job job,
+        string name,
+        TimeProvider time,
+        CancellationToken cancellationToken)
     {
         int exitCode;
 

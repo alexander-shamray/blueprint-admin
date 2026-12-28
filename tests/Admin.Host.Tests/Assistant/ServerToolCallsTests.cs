@@ -18,9 +18,19 @@ public sealed class ServerToolCallsTests : IDisposable
 
     public void Dispose() => cores.ForEach(core => core.Dispose());
 
-    private ServerToolCalls Calls(AssistantLimits? limits = null, IRedactor? redactor = null, params IToolSource[] sources)
+    private ServerToolCalls Calls(
+        AssistantLimits? limits = null,
+        IRedactor? redactor = null,
+        params IToolSource[] sources)
     {
-        AssistantCore core = new(new FakeAssistantProvider(), sources, ToolPolicy.ReadOnly, redactor ?? new PlantedRedactor(), "Host rules.", limits ?? new AssistantLimits(), TimeProvider.System);
+        AssistantCore core = new(
+            new FakeAssistantProvider(),
+            sources,
+            ToolPolicy.ReadOnly,
+            redactor ?? new PlantedRedactor(),
+            "Host rules.",
+            limits ?? new AssistantLimits(),
+            TimeProvider.System);
         cores.Add(core);
 
         return new ServerToolCalls(core, sources, ToolPolicy.ReadOnly);
@@ -54,7 +64,9 @@ public sealed class ServerToolCallsTests : IDisposable
     [Fact]
     public async Task A_result_is_cut_to_the_limit_the_conversations_have()
     {
-        ServerToolCalls calls = Calls(new AssistantLimits { MaxToolResultChars = 10 }, sources: Tools("big", new string('x', 50)));
+        ServerToolCalls calls = Calls(
+            new AssistantLimits { MaxToolResultChars = 10 },
+            sources: Tools("big", new string('x', 50)));
 
         ToolOutcome? outcome = await calls.CallAsync(Operator, "big", [], Ct);
 
@@ -64,7 +76,9 @@ public sealed class ServerToolCallsTests : IDisposable
     [Fact]
     public async Task A_failing_tool_is_an_error_result_and_never_an_exception()
     {
-        ServerToolCalls calls = Calls(sources: new ScriptedTools(("broken", (_, _, _) => throw new InvalidOperationException("down"))));
+        ServerToolCalls calls = Calls(sources: new ScriptedTools((
+            "broken",
+            (_, _, _) => throw new InvalidOperationException("down"))));
 
         ToolOutcome? outcome = await calls.CallAsync(Operator, "broken", [], Ct);
 
@@ -76,12 +90,14 @@ public sealed class ServerToolCallsTests : IDisposable
     {
         ServerToolCalls calls = Calls(
             new AssistantLimits { ServerToolTimeout = TimeSpan.FromMilliseconds(50) },
-            sources: new ScriptedTools(("slow", async (_, _, token) =>
-            {
-                await Task.Delay(Timeout.Infinite, token);
+            sources: new ScriptedTools((
+                "slow",
+                async (_, _, token) =>
+                {
+                    await Task.Delay(Timeout.Infinite, token);
 
-                return new ToolOutcome(true, "never");
-            }
+                    return new ToolOutcome(true, "never");
+                }
         )));
 
         ToolOutcome? outcome = await calls.CallAsync(Operator, "slow", [], Ct);
@@ -97,7 +113,9 @@ public sealed class ServerToolCallsTests : IDisposable
     }
 
     // A host source of read-only tools whose answers the test decides.
-    private sealed class ScriptedTools(params (string Name, Func<JsonObject, ToolContext, CancellationToken, Task<ToolOutcome>> Run)[] tools) : IToolSource
+    private sealed class ScriptedTools(params (
+        string Name,
+        Func<JsonObject, ToolContext, CancellationToken, Task<ToolOutcome>> Run)[] tools) : IToolSource
     {
         public IReadOnlyList<ToolDescriptor> Tools { get; } = [.. tools.Select(t => new ToolDescriptor(
             t.Name,
@@ -109,7 +127,11 @@ public sealed class ServerToolCallsTests : IDisposable
 
         public List<(string Name, JsonObject Input, ToolContext Context)> Calls { get; } = [];
 
-        public async ValueTask<ToolOutcome> InvokeAsync(string name, JsonObject input, ToolContext context, CancellationToken cancellationToken)
+        public async ValueTask<ToolOutcome> InvokeAsync(
+            string name,
+            JsonObject input,
+            ToolContext context,
+            CancellationToken cancellationToken)
         {
             lock (Calls)
             {
@@ -124,6 +146,8 @@ public sealed class ServerToolCallsTests : IDisposable
     private sealed class PlantedRedactor(params string[] secrets) : IRedactor
     {
         public string Redact(string text, Caller caller) =>
-            secrets.Aggregate(text, (redacted, secret) => redacted.Replace(secret, "<redacted>", StringComparison.Ordinal));
+            secrets.Aggregate(
+                text,
+                (redacted, secret) => redacted.Replace(secret, "<redacted>", StringComparison.Ordinal));
     }
 }

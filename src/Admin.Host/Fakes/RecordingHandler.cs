@@ -10,7 +10,9 @@ namespace Admin.Host.Fakes;
 /// </summary>
 public sealed class RecordingHandler(FixtureRecorder recorder, IOptions<AdminOptions> options) : DelegatingHandler
 {
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
 

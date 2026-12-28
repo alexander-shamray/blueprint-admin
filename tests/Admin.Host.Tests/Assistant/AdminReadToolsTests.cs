@@ -26,7 +26,16 @@ namespace Admin.Host.Tests.Assistant;
 /// </summary>
 public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : IClassFixture<AdminHostFactory>
 {
-    public static TheoryData<string> Names() => ["stack_status", "firing_alerts", "queue_depths", "recent_logs", "trace_summary", "list_api_operations", "list_runbooks"];
+    public static TheoryData<string> Names() =>
+    [
+        "stack_status",
+        "firing_alerts",
+        "queue_depths",
+        "recent_logs",
+        "trace_summary",
+        "list_api_operations",
+        "list_runbooks"
+    ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -86,13 +95,23 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
         Job follow = await FollowAsync(host);
         string word = follow.Tail(1)[0].Text.Split(' ', StringSplitOptions.RemoveEmptyEntries)[^1];
 
-        JsonNode two = JsonNode.Parse((await Tools(host).InvokeAsync("recent_logs", new JsonObject { ["lines"] = 2 }, Context, Ct)).Content)!;
-        JsonNode filtered = JsonNode.Parse((await Tools(host).InvokeAsync("recent_logs", new JsonObject { ["filter"] = word.ToUpperInvariant() }, Context, Ct)).Content)!;
+        JsonNode two = JsonNode.Parse((await Tools(host).InvokeAsync(
+            "recent_logs",
+            new JsonObject { ["lines"] = 2 },
+            Context,
+            Ct)).Content)!;
+        JsonNode filtered = JsonNode.Parse((await Tools(host).InvokeAsync(
+            "recent_logs",
+            new JsonObject { ["filter"] = word.ToUpperInvariant() },
+            Context,
+            Ct)).Content)!;
 
         two["follow"]!["id"]!.GetValue<string>().ShouldBe(follow.Id);
         two["lines"]!.AsArray().Count.ShouldBe(2);
         filtered["lines"]!.AsArray().ShouldNotBeEmpty();
-        filtered["lines"]!.AsArray().ShouldAllBe(l => l!["text"]!.GetValue<string>().Contains(word, StringComparison.OrdinalIgnoreCase));
+        filtered["lines"]!.AsArray().ShouldAllBe(l => l!["text"]!.GetValue<string>().Contains(
+            word,
+            StringComparison.OrdinalIgnoreCase));
         host.Services.GetRequiredService<LogFollower>().Current.ShouldBeSameAs(follow);
     }
 
@@ -158,7 +177,9 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
             "",
             new AssistantLimits(),
             TimeProvider.System);
-        AssistantSession session = core.Open(AssistantRuntime.Operator, new OpenConversation(new ClientInfo("test", "1"), "en-US", [], [], null))!;
+        AssistantSession session = core.Open(
+            AssistantRuntime.Operator,
+            new OpenConversation(new ClientInfo("test", "1"), "en-US", [], [], null))!;
         session.TryStart(new StartTurn("read it", null, null, null)).ShouldBeTrue();
         await Ended(session);
 
@@ -174,7 +195,9 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
         // A log line or a trace event that prints a password reaches the provider inside a tool's JSON result, where a
         // quote and a backslash are escaped, so the exact value is not what the text holds.
         const string Secret = """it's "a" pa55\&é""";
-        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting("Admin:SqlPassword", Secret));
+        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting(
+            "Admin:SqlPassword",
+            Secret));
         IRedactor redactor = host.Services.GetRequiredService<AssistantRuntime>().Core!.Redactor;
         // Not "Password=": the scrubber's own form rule would take that, and this is about the exact value.
         string result = JsonSerializer.Serialize(new { text = $"connected with {Secret} as sa" }, AdminReadTools.Json);
@@ -227,7 +250,9 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
     public void A_secret_with_a_quote_is_redacted_as_a_load_run_steps_command_line_writes_it_too()
     {
         // LoadRunService doubles a quote when it writes the sa password into a PowerShell single-quoted string.
-        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting("Admin:SqlPassword", "it's-a-pa55"));
+        using WebApplicationFactory<Program> host = factory.WithWebHostBuilder(b => b.UseSetting(
+            "Admin:SqlPassword",
+            "it's-a-pa55"));
         IRedactor redactor = host.Services.GetRequiredService<AssistantRuntime>().Core!.Redactor;
 
         string redacted = redactor.Redact("$p = 'it''s-a-pa55'; also it's-a-pa55", AssistantRuntime.Operator);
@@ -251,7 +276,10 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
     // POST /api/logs/follow, as the Logs screen starts one, then the fake's first lines.
     private static async Task<Job> FollowAsync(WebApplicationFactory<Program> host)
     {
-        using HttpResponseMessage started = await host.CreateClient().PostAsJsonAsync("/api/logs/follow", new { services = Array.Empty<string>() }, Ct);
+        using HttpResponseMessage started = await host.CreateClient().PostAsJsonAsync(
+            "/api/logs/follow",
+            new { services = Array.Empty<string>() },
+            Ct);
         started.EnsureSuccessStatusCode();
         Job job = host.Services.GetRequiredService<LogFollower>().Current!;
 
@@ -306,9 +334,14 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
     {
         public string Id => "calls-once";
 
-        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(true, "test", null));
+        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(
+            true,
+            "test",
+            null));
 
-        public async IAsyncEnumerable<ProviderEvent> TurnAsync(TurnRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+        public async IAsyncEnumerable<ProviderEvent> TurnAsync(
+            TurnRequest request,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             await Task.Yield();
 

@@ -15,17 +15,29 @@ public sealed class McpServerTests
         ["title"] = name,
         ["description"] = "A test tool.",
         ["inputSchema"] = new JsonObject { ["type"] = "object" },
-        ["annotations"] = new JsonObject { ["readOnlyHint"] = true, ["destructiveHint"] = false, ["idempotentHint"] = true, ["openWorldHint"] = false },
+        ["annotations"] = new JsonObject
+        {
+            ["readOnlyHint"] = true,
+            ["destructiveHint"] = false,
+            ["idempotentHint"] = true,
+            ["openWorldHint"] = false
+        },
         ["side"] = "server",
     };
 
-    private static async Task<JsonNode?> Ask(ScriptedHost host, string request) => await new McpServer(host).HandleAsync(request, Ct);
+    private static async Task<JsonNode?> Ask(ScriptedHost host, string request) => await new McpServer(host).HandleAsync(
+        request,
+        Ct);
 
     [Fact]
     public async Task Initialize_answers_with_the_clients_protocol_when_it_is_known_and_the_latest_when_not()
     {
-        JsonNode? known = await Ask(new ScriptedHost(), """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}""");
-        JsonNode? unknown = await Ask(new ScriptedHost(), """{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}""");
+        JsonNode? known = await Ask(
+            new ScriptedHost(),
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}""");
+        JsonNode? unknown = await Ask(
+            new ScriptedHost(),
+            """{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}""");
 
         known!["result"]!["protocolVersion"]!.GetValue<string>().ShouldBe("2024-11-05");
         unknown!["result"]!["protocolVersion"]!.GetValue<string>().ShouldBe(McpServer.LatestProtocol);
@@ -58,9 +70,13 @@ public sealed class McpServerTests
     {
         ScriptedHost host = new() { Result = new ToolResult(true, "all up") };
 
-        JsonNode? ok = await Ask(host, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stack_status","arguments":{"x":1}}}""");
+        JsonNode? ok = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stack_status","arguments":{"x":1}}}""");
         host.Result = new ToolResult(false, "no such product");
-        JsonNode? failed = await Ask(host, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_stock"}}""");
+        JsonNode? failed = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_stock"}}""");
 
         ok!["result"]!["content"]![0]!["text"]!.GetValue<string>().ShouldBe("all up");
         ok["result"]!["isError"]!.GetValue<bool>().ShouldBeFalse();
@@ -74,9 +90,13 @@ public sealed class McpServerTests
     {
         ScriptedHost host = new() { Result = null };
 
-        JsonNode? unknown = await Ask(host, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"open_screen"}}""");
+        JsonNode? unknown = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"open_screen"}}""");
         JsonNode? noName = await Ask(host, """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{}}""");
-        JsonNode? badArguments = await Ask(host, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"a","arguments":[1]}}""");
+        JsonNode? badArguments = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"a","arguments":[1]}}""");
 
         unknown!["error"]!["code"]!.GetValue<int>().ShouldBe(-32602);
         noName!["error"]!["code"]!.GetValue<int>().ShouldBe(-32602);
@@ -88,7 +108,9 @@ public sealed class McpServerTests
     {
         ScriptedHost host = new() { Unavailable = "start the host" };
 
-        JsonNode? call = await Ask(host, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stack_status"}}""");
+        JsonNode? call = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stack_status"}}""");
         JsonNode? list = await Ask(host, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
 
         call!["result"]!["isError"]!.GetValue<bool>().ShouldBeTrue();
@@ -101,7 +123,9 @@ public sealed class McpServerTests
     {
         ScriptedHost host = new() { Throws = new InvalidOperationException("boom") };
 
-        JsonNode? call = await Ask(host, """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stack_status"}}""");
+        JsonNode? call = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"stack_status"}}""");
         JsonNode? list = await Ask(host, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
 
         call!["result"]!["isError"]!.GetValue<bool>().ShouldBeTrue();
@@ -115,8 +139,12 @@ public sealed class McpServerTests
         ScriptedHost host = new() { Catalogue = """[{"id":"stack"}]""" };
 
         JsonNode? list = await Ask(host, """{"jsonrpc":"2.0","id":1,"method":"resources/list"}""");
-        JsonNode? read = await Ask(host, $$$"""{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"{{{McpServer.CatalogueUri}}}"}}""");
-        JsonNode? other = await Ask(host, """{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"file:///etc/passwd"}}""");
+        JsonNode? read = await Ask(
+            host,
+            $$$"""{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"{{{McpServer.CatalogueUri}}}"}}""");
+        JsonNode? other = await Ask(
+            host,
+            """{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"file:///etc/passwd"}}""");
 
         list!["result"]!["resources"]![0]!["uri"]!.GetValue<string>().ShouldBe(McpServer.CatalogueUri);
         read!["result"]!["contents"]![0]!["text"]!.GetValue<string>().ShouldBe("""[{"id":"stack"}]""");
@@ -129,7 +157,9 @@ public sealed class McpServerTests
     [InlineData("7", -32600)]
     [InlineData("""{"jsonrpc":"2.0","id":null,"method":"ping"}""", -32600)]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":"prompts/list"}""", -32601)]
-    public async Task A_message_that_is_not_a_request_this_server_has_is_refused_with_the_JSON_RPC_code(string request, int code)
+    public async Task A_message_that_is_not_a_request_this_server_has_is_refused_with_the_JSON_RPC_code(
+        string request,
+        int code)
     {
         JsonNode? reply = await Ask(new ScriptedHost(), request);
 
@@ -149,7 +179,10 @@ public sealed class McpServerTests
         "prompts/list is not a method this server has.",
         1)]
     public async Task An_id_or_params_of_the_wrong_kind_is_refused_as_that_fault_and_a_bad_id_is_never_echoed(
-        string request, int code, string message, int? id)
+        string request,
+        int code,
+        string message,
+        int? id)
     {
         JsonNode? reply = await Ask(new ScriptedHost(), request);
 

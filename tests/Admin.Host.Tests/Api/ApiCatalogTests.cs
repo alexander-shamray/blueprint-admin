@@ -40,7 +40,11 @@ public sealed class ApiCatalogTests : IDisposable
         IOptions<AdminOptions> wrapped = Options.Create(options ?? new AdminOptions());
         HttpClient http = new(handler);
 
-        return new ApiCatalog(http, new TokenService(http, wrapped, TimeProvider.System), wrapped, new OpenApiBaselines(dataDir, TimeProvider.System));
+        return new ApiCatalog(
+            http,
+            new TokenService(http, wrapped, TimeProvider.System),
+            wrapped,
+            new OpenApiBaselines(dataDir, TimeProvider.System));
     }
 
     private static HttpResponseMessage Every(string url) => url switch
@@ -78,19 +82,55 @@ public sealed class ApiCatalogTests : IDisposable
         view.Sources.ShouldAllBe(s => s.Changes!.BaselineTaken);
         view.Operations.Select(o => o.Id).ShouldBe(
         [
-            "catalog:PublishProduct", "catalog:GetProducts", "catalog:ChangePrice", "catalog:WithdrawProduct",
-            "catalog:GetOwnProducts", "catalog:GetProduct", "ordering:PlaceOrder", "ordering:CancelOrder",
-            "ordering:GetOrderSagaState", "ordering:ClaimOrder", "ordering:MarkOrderPacked",
-            "inventory:SetOnHand", "inventory:GetStock", "inventory:GetReservation", "inventory:ReleaseReservation",
-            "inventory:ReinstateReservation", "payments:ReceivePaymentNotification", "payments:GetPayment",
-            "payments:RefundPayment", "payments:GetPaymentAction",
-            "privacy:RaiseErasureRequest", "privacy:ReissueErasureRequest", "privacy:GetErasureRequest",
-            "exchange:GetExchangeStatus", "exchange:GetRefusals", "exchange:RequestFullExchange",
-            "exchange:GetRefusedDocuments", "exchange:ResendDocument", "exchange:CloseDocument",
-            "bff:Quote", "bff:ListOrders", "bff:GetOrder", "bff:IssueProductImageUpload", "bff:GetSavedAddress", "bff:PutSavedAddress",
-            "edge:GetProductImage", "health:gateway", "health:catalog", "health:ordering", "health:bff", "health:inventory",
-            "health:payments", "health:privacy", "health:receipts", "health:exchange",
-            "simulator:Requests", "carrier:Requests", "carrier:FindBookings", "carrier:FindFeedPolls",
+            "catalog:PublishProduct",
+            "catalog:GetProducts",
+            "catalog:ChangePrice",
+            "catalog:WithdrawProduct",
+            "catalog:GetOwnProducts",
+            "catalog:GetProduct",
+            "ordering:PlaceOrder",
+            "ordering:CancelOrder",
+            "ordering:GetOrderSagaState",
+            "ordering:ClaimOrder",
+            "ordering:MarkOrderPacked",
+            "inventory:SetOnHand",
+            "inventory:GetStock",
+            "inventory:GetReservation",
+            "inventory:ReleaseReservation",
+            "inventory:ReinstateReservation",
+            "payments:ReceivePaymentNotification",
+            "payments:GetPayment",
+            "payments:RefundPayment",
+            "payments:GetPaymentAction",
+            "privacy:RaiseErasureRequest",
+            "privacy:ReissueErasureRequest",
+            "privacy:GetErasureRequest",
+            "exchange:GetExchangeStatus",
+            "exchange:GetRefusals",
+            "exchange:RequestFullExchange",
+            "exchange:GetRefusedDocuments",
+            "exchange:ResendDocument",
+            "exchange:CloseDocument",
+            "bff:Quote",
+            "bff:ListOrders",
+            "bff:GetOrder",
+            "bff:IssueProductImageUpload",
+            "bff:GetSavedAddress",
+            "bff:PutSavedAddress",
+            "edge:GetProductImage",
+            "health:gateway",
+            "health:catalog",
+            "health:ordering",
+            "health:bff",
+            "health:inventory",
+            "health:payments",
+            "health:privacy",
+            "health:receipts",
+            "health:exchange",
+            "simulator:Requests",
+            "carrier:Requests",
+            "carrier:FindBookings",
+            "carrier:FindFeedPolls",
         ]);
         handler.Requests.Where(r => r.Request.RequestUri!.AbsolutePath == "/openapi/v1.json")
             .ShouldAllBe(r => r.Request.Headers.Authorization!.Scheme == "Bearer");
@@ -100,9 +140,14 @@ public sealed class ApiCatalogTests : IDisposable
     [Fact]
     public async Task A_document_that_moved_since_its_baseline_reports_what_moved_until_it_is_accepted()
     {
-        string catalogV2 = FixtureText("openapi-catalog.json").Replace("\"commandId\": {", "\"description\": { \"type\": \"string\" }, \"commandId\": {", StringComparison.Ordinal);
+        string catalogV2 = FixtureText("openapi-catalog.json").Replace(
+            "\"commandId\": {",
+            "\"description\": { \"type\": \"string\" }, \"commandId\": {",
+            StringComparison.Ordinal);
         bool moved = false;
-        ScriptedHandler handler = Platform(url => moved && url.Contains("5102", StringComparison.Ordinal) ? Json(HttpStatusCode.OK, catalogV2) : Every(url));
+        ScriptedHandler handler = Platform(url => moved && url.Contains("5102", StringComparison.Ordinal) ? Json(
+            HttpStatusCode.OK,
+            catalogV2) : Every(url));
         ApiCatalog catalog = Catalog(handler);
 
         await catalog.GetAsync(Token);
@@ -185,7 +230,9 @@ public sealed class ApiCatalogTests : IDisposable
         {
             if (request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal))
             {
-                return Json(HttpStatusCode.OK, $$"""{"access_token":"{{TokenServiceTests.Jwt("{}")}}","expires_in":300}""");
+                return Json(
+                    HttpStatusCode.OK,
+                    $$"""{"access_token":"{{TokenServiceTests.Jwt("{}")}}","expires_in":300}""");
             }
 
             await answer.Task;
@@ -216,8 +263,12 @@ public sealed class ApiCatalogTests : IDisposable
         view.Operations.ShouldNotContain(o => o.Source == "ordering");
         view.Operations.Where(o => o.Source == "catalog").Select(o => (o.Name, o.Available)).ShouldBe(
         [
-            ("PublishProduct", true), ("GetProducts", true), ("ChangePrice", true), ("WithdrawProduct", true),
-            ("GetOwnProducts", true), ("GetProduct", true),
+            ("PublishProduct", true),
+            ("GetProducts", true),
+            ("ChangePrice", true),
+            ("WithdrawProduct", true),
+            ("GetOwnProducts", true),
+            ("GetProduct", true),
         ]);
     }
 
@@ -234,8 +285,11 @@ public sealed class ApiCatalogTests : IDisposable
 
         view.Operations.Where(o => o.Source == "ordering").Select(o => (o.Name, o.Available)).ShouldBe(
         [
-            ("PlaceOrder", false), ("CancelOrder", false), ("GetOrderSagaState", false),
-            ("ClaimOrder", false), ("MarkOrderPacked", false),
+            ("PlaceOrder", false),
+            ("CancelOrder", false),
+            ("GetOrderSagaState", false),
+            ("ClaimOrder", false),
+            ("MarkOrderPacked", false),
         ]);
         view.Sources.Single(s => s.Name == "ordering").Error.ShouldBe("http://localhost:5101/openapi/v1.json answered 503.");
 
@@ -244,15 +298,20 @@ public sealed class ApiCatalogTests : IDisposable
         recovered.Operations.Where(o => o.Source == "ordering").Select(o => (o.Name, o.Available))
             .ShouldBe(
             [
-                ("PlaceOrder", true), ("CancelOrder", true), ("GetOrderSagaState", true),
-                ("ClaimOrder", true), ("MarkOrderPacked", true),
+                ("PlaceOrder", true),
+                ("CancelOrder", true),
+                ("GetOrderSagaState", true),
+                ("ClaimOrder", true),
+                ("MarkOrderPacked", true),
             ]);
     }
 
     [Fact]
     public async Task A_refused_token_makes_every_source_unavailable_with_keycloaks_status()
     {
-        ScriptedHandler handler = new(request => request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal)
+        ScriptedHandler handler = new(request => request.RequestUri!.AbsolutePath.EndsWith(
+            "/token",
+            StringComparison.Ordinal)
             ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
             : Every(request.RequestUri.ToString()));
 
@@ -267,7 +326,9 @@ public sealed class ApiCatalogTests : IDisposable
     [Fact]
     public async Task A_document_that_is_not_json_is_an_unavailable_source()
     {
-        ScriptedHandler handler = Platform(url => url.Contains(":5102", StringComparison.Ordinal) ? Json(HttpStatusCode.OK, "<html>") : Every(url));
+        ScriptedHandler handler = Platform(url => url.Contains(":5102", StringComparison.Ordinal) ? Json(
+            HttpStatusCode.OK,
+            "<html>") : Every(url));
 
         ApiCatalogView view = await Catalog(handler).GetAsync(Token);
 
@@ -277,7 +338,9 @@ public sealed class ApiCatalogTests : IDisposable
     [Fact]
     public async Task A_document_whose_shape_is_malformed_is_an_unavailable_source_and_the_other_still_loads()
     {
-        ScriptedHandler handler = Platform(url => url.Contains(":5102", StringComparison.Ordinal) ? Json(HttpStatusCode.OK, """{"paths":{"/products":"oops"}}""") : Every(url));
+        ScriptedHandler handler = Platform(url => url.Contains(":5102", StringComparison.Ordinal) ? Json(
+            HttpStatusCode.OK,
+            """{"paths":{"/products":"oops"}}""") : Every(url));
 
         ApiCatalogView view = await Catalog(handler).GetAsync(Token);
 
@@ -291,7 +354,14 @@ public sealed class ApiCatalogTests : IDisposable
     public async Task The_catalog_identity_is_the_first_configured_user_when_there_is_no_demo()
     {
         ScriptedHandler handler = Platform(Every);
-        AdminOptions options = new() { Users = [new RealmUser { Username = "ops", Password = "pw" }, new RealmUser { Username = "other", Password = "pw2" }] };
+        AdminOptions options = new()
+        {
+            Users =
+            [
+                new RealmUser { Username = "ops", Password = "pw" },
+                new RealmUser { Username = "other", Password = "pw2" }
+            ]
+        };
 
         await Catalog(handler, options).GetAsync(Token);
 

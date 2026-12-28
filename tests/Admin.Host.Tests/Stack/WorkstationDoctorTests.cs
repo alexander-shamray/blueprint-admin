@@ -21,11 +21,13 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     private static CommandOutput Said(params string[] lines) => CommandOutput.Answered(lines);
 
     /// <summary>The stack of <see cref="Model"/> running: the gateway and RabbitMQ publish every port it declares.</summary>
-    private static readonly ComposeStatus Running = new(true, null,
-    [
-        new ServiceStatus("gateway", "running", "healthy", 0, [5000]),
-        new ServiceStatus("rabbitmq", "running", "healthy", 0, [5672, 15672]),
-    ]);
+    private static readonly ComposeStatus Running = new(
+        true,
+        null,
+        [
+            new ServiceStatus("gateway", "running", "healthy", 0, [5000]),
+            new ServiceStatus("rabbitmq", "running", "healthy", 0, [5672, 15672]),
+        ]);
 
     private static readonly ComposeStatus Down = new(true, null, [new ServiceStatus("gateway", "exited", null, 0, [])]);
 
@@ -44,7 +46,10 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     [Fact]
     public void A_published_port_held_by_another_program_is_a_problem_that_names_it()
     {
-        DoctorCheck check = Ports(Listener(5000, 36668, "com.docker.backend"), Listener(5672, 7376, "erl"), Listener(15672, 7376, "erl"));
+        DoctorCheck check = Ports(
+            Listener(5000, 36668, "com.docker.backend"),
+            Listener(5672, 7376, "erl"),
+            Listener(15672, 7376, "erl"));
 
         check.State.ShouldBe(DoctorState.Problem);
         check.Detail.ShouldBe("Held by another program, so Up cannot publish them: 5672, 15672 by erl (pid 7376).");
@@ -62,7 +67,10 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     [Fact]
     public void Every_published_port_held_by_docker_is_the_stack_running()
     {
-        DoctorCheck check = Ports(Listener(5000, 36668, "com.docker.backend"), Listener(5672, 36668, "com.docker.backend"), Listener(15672, 36668, "com.docker.backend"));
+        DoctorCheck check = Ports(
+            Listener(5000, 36668, "com.docker.backend"),
+            Listener(5672, 36668, "com.docker.backend"),
+            Listener(15672, 36668, "com.docker.backend"));
 
         check.State.ShouldBe(DoctorState.Ok);
         check.Detail.ShouldBe("All 3 published ports are held by this stack's running containers.");
@@ -121,7 +129,9 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     [Theory]
     [InlineData("http://localhost:5173", DoctorState.Ok)]
     [InlineData("http://localhost:4200", DoctorState.Problem)]
-    public void The_cors_row_asks_whether_the_gateway_admits_the_consoles_client_origin(string clientUrl, DoctorState expected)
+    public void The_cors_row_asks_whether_the_gateway_admits_the_consoles_client_origin(
+        string clientUrl,
+        DoctorState expected)
     {
         using JsonDocument model = JsonDocument.Parse(Model);
 
@@ -210,9 +220,18 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
 
     [Theory]
     [InlineData("## main...origin/main", DoctorState.Ok, "On main, level with origin/main as last fetched.")]
-    [InlineData("## main...origin/main [ahead 1]", DoctorState.Ok, "On main, level with origin/main as last fetched (ahead 1).")]
-    [InlineData("## main...origin/main [behind 3]", DoctorState.Problem, "main is 3 behind its upstream as last fetched.")]
-    [InlineData("## main...origin/main [ahead 1, behind 2]", DoctorState.Problem, "main is 2 behind its upstream as last fetched.")]
+    [InlineData(
+        "## main...origin/main [ahead 1]",
+        DoctorState.Ok,
+        "On main, level with origin/main as last fetched (ahead 1).")]
+    [InlineData(
+        "## main...origin/main [behind 3]",
+        DoctorState.Problem,
+        "main is 3 behind its upstream as last fetched.")]
+    [InlineData(
+        "## main...origin/main [ahead 1, behind 2]",
+        DoctorState.Problem,
+        "main is 2 behind its upstream as last fetched.")]
     [InlineData("## feat/x...origin/feat/x", DoctorState.Problem, "On feat/x, not main.")]
     [InlineData("## HEAD (no branch)", DoctorState.Problem, "On HEAD, not main.")]
     [InlineData("## main", DoctorState.Ok, "On main, with no upstream as last fetched.")]
@@ -304,7 +323,11 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     {
         using JsonDocument model = JsonDocument.Parse(Model);
 
-        DoctorCheck check = WorkstationDoctor.Ports(model, Said(Model), Said($"[{Listener(5000, 36668, "com.docker.backend")}]"), Down);
+        DoctorCheck check = WorkstationDoctor.Ports(
+            model,
+            Said(Model),
+            Said($"[{Listener(5000, 36668, "com.docker.backend")}]"),
+            Down);
 
         check.State.ShouldBe(DoctorState.Problem);
         check.Detail.ShouldBe("Held by Docker for a container outside this stack, so Up cannot publish them: 5000.");
@@ -318,7 +341,11 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
         using JsonDocument model = JsonDocument.Parse(Model);
         ComposeStatus stack = new(true, null, [new ServiceStatus("gateway", state, null, null, [5000])]);
 
-        DoctorCheck check = WorkstationDoctor.Ports(model, Said(Model), Said($"[{Listener(5000, 36668, "com.docker.backend")}]"), stack);
+        DoctorCheck check = WorkstationDoctor.Ports(
+            model,
+            Said(Model),
+            Said($"[{Listener(5000, 36668, "com.docker.backend")}]"),
+            stack);
 
         check.State.ShouldBe(DoctorState.Ok);
     }
@@ -348,7 +375,11 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
         using JsonDocument model = JsonDocument.Parse(Model);
         ComposeStatus unlisted = new(false, "docker compose ps did not answer within 30 s", []);
 
-        DoctorCheck check = WorkstationDoctor.Ports(model, Said(Model), Said($"[{Listener(5000, 36668, "com.docker.backend")}]"), unlisted);
+        DoctorCheck check = WorkstationDoctor.Ports(
+            model,
+            Said(Model),
+            Said($"[{Listener(5000, 36668, "com.docker.backend")}]"),
+            unlisted);
 
         check.State.ShouldBe(DoctorState.Unknown);
         check.Detail.ShouldContain("could not be listed");
@@ -411,15 +442,36 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     {
         HttpClient client = factory.CreateClient();
 
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/stack/doctor", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/stack/doctor",
+            TestContext.Current.CancellationToken);
 
         Dictionary<string, (string State, string Detail)> rows = view.GetProperty("checks").EnumerateArray()
-            .ToDictionary(c => c.GetProperty("name").GetString()!, c => (c.GetProperty("state").GetString()!, c.GetProperty("detail").GetString()!));
-        rows.Keys.ShouldBe(["Docker", "Ports", "Gateway CORS", "Node", "Python", "k6", "Backend clone", "Frontend clone", "Frontend install", "Images", "Object store"]);
+            .ToDictionary(
+                c => c.GetProperty("name").GetString()!,
+                c => (c.GetProperty("state").GetString()!, c.GetProperty("detail").GetString()!));
+        rows.Keys.ShouldBe(
+            [
+                "Docker",
+                "Ports",
+                "Gateway CORS",
+                "Node",
+                "Python",
+                "k6",
+                "Backend clone",
+                "Frontend clone",
+                "Frontend install",
+                "Images",
+                "Object store"
+            ]);
         rows["Frontend install"].ShouldBe(("Ok", "node_modules matches package-lock.json."));
-        rows["k6"].ShouldBe(("Ok", "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64), which the load run runs."));
+        rows["k6"].ShouldBe((
+            "Ok",
+            "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64), which the load run runs."));
         rows["Docker"].ShouldBe(("Ok", "Docker 29.7.2 is answering."));
-        rows["Ports"].ShouldBe(("Problem", "Held by another program, so Up cannot publish them: 5672, 15672 by erl (pid 7376)."));
+        rows["Ports"].ShouldBe((
+            "Problem",
+            "Held by another program, so Up cannot publish them: 5672, 15672 by erl (pid 7376)."));
         rows["Gateway CORS"].State.ShouldBe("Ok");
         rows["Node"].ShouldBe(("Ok", "Node 22.23.2, as the frontend clone's .nvmrc pins."));
         rows["Python"].ShouldBe(("Ok", "Python 3.12.7, which the dead-letter workbench runs under."));
@@ -428,13 +480,20 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
         rows["Object store"].State.ShouldBe("Ok");
     }
 
-    private static ComposeStatus Store(string storeState = "running", string? storeHealth = "healthy", string initState = "exited", int initExit = 0, string? edgeHealth = "healthy") =>
-        new(true, null,
-        [
-            new ServiceStatus("object-store", storeState, storeHealth, 0, [8333]),
-            new ServiceStatus("object-store-init", initState, null, initExit, []),
-            new ServiceStatus("image-edge", "running", edgeHealth, 0, [9000]),
-        ]);
+    private static ComposeStatus Store(
+        string storeState = "running",
+        string? storeHealth = "healthy",
+        string initState = "exited",
+        int initExit = 0,
+        string? edgeHealth = "healthy") =>
+        new(
+            true,
+            null,
+            [
+                new ServiceStatus("object-store", storeState, storeHealth, 0, [8333]),
+                new ServiceStatus("object-store-init", initState, null, initExit, []),
+                new ServiceStatus("image-edge", "running", edgeHealth, 0, [9000]),
+            ]);
 
     [Fact]
     public void A_healthy_store_and_edge_with_a_one_shot_that_exited_clean_is_fine()

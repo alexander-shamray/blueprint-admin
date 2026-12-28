@@ -74,7 +74,10 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_dry_run_is_a_job_that_says_what_would_move()
     {
-        JsonElement job = await MoveAsync("replay", new { messageIds = new[] { DeadLetterRecordings.FaultedId }, execute = false }, HttpStatusCode.Accepted);
+        JsonElement job = await MoveAsync(
+            "replay",
+            new { messageIds = new[] { DeadLetterRecordings.FaultedId }, execute = false },
+            HttpStatusCode.Accepted);
 
         string[] lines = await LinesAsync(job.GetProperty("id").GetString()!);
         lines.ShouldContain(l => l.StartsWith("would-replay", StringComparison.Ordinal));
@@ -84,7 +87,10 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task The_real_run_is_refused_without_the_typed_confirmation()
     {
-        JsonElement problem = await MoveAsync("discard", new { messageIds = new[] { DeadLetterRecordings.FaultedId }, execute = true }, HttpStatusCode.BadRequest);
+        JsonElement problem = await MoveAsync(
+            "discard",
+            new { messageIds = new[] { DeadLetterRecordings.FaultedId }, execute = true },
+            HttpStatusCode.BadRequest);
 
         problem.GetProperty("detail").GetString()!.ShouldContain("confirm: \"--execute\"");
     }
@@ -93,7 +99,9 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     public async Task The_real_run_with_the_confirmation_moves_the_message()
     {
         JsonElement job = await MoveAsync(
-            "discard", new { messageIds = new[] { DeadLetterRecordings.FaultedId }, execute = true, confirm = "--execute" }, HttpStatusCode.Accepted);
+            "discard",
+            new { messageIds = new[] { DeadLetterRecordings.FaultedId }, execute = true, confirm = "--execute" },
+            HttpStatusCode.Accepted);
 
         string[] lines = await LinesAsync(job.GetProperty("id").GetString()!);
         lines.ShouldContain(l => l.StartsWith("discarded", StringComparison.Ordinal));
@@ -109,14 +117,19 @@ public sealed class DeadLetterEndpointTests : IClassFixture<AdminHostFactory>
     public async Task A_move_with_no_message_a_flag_for_an_id_or_another_verb_is_refused(string verb, string body)
     {
         HttpResponseMessage response = await client.PostAsync(
-            $"/api/broker/dead-letters/{Queue}/{verb}", new StringContent(body, System.Text.Encoding.UTF8, "application/json"), Token);
+            $"/api/broker/dead-letters/{Queue}/{verb}",
+            new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     private async Task<JsonElement> MoveAsync(string verb, object body, HttpStatusCode expected)
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/broker/dead-letters/{Queue}/{verb}", body, Token);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            $"/api/broker/dead-letters/{Queue}/{verb}",
+            body,
+            Token);
         response.StatusCode.ShouldBe(expected);
 
         return await response.Content.ReadFromJsonAsync<JsonElement>(Token);

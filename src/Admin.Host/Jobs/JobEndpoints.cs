@@ -11,12 +11,16 @@ public static class JobEndpoints
 {
     public static IEndpointRouteBuilder MapJobs(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/jobs", (JobRegistry registry) => TypedResults.Ok(registry.All().Select(JobSummary.Of).ToList()));
+        app.MapGet(
+            "/api/jobs",
+            (JobRegistry registry) => TypedResults.Ok(registry.All().Select(JobSummary.Of).ToList()));
 
-        app.MapGet("/api/jobs/{id}", Results<Ok<JobView>, ProblemHttpResult> (string id, JobRegistry registry) =>
-            registry.Find(id) is Job job
-                ? TypedResults.Ok(new JobView(JobSummary.Of(job), [.. job.Tail(200).Select(ComposeJsonLine.Plain)]))
-                : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such job", detail: id));
+        app.MapGet(
+            "/api/jobs/{id}",
+            Results<Ok<JobView>, ProblemHttpResult> (string id, JobRegistry registry) =>
+                registry.Find(id) is Job job
+                    ? TypedResults.Ok(new JobView(JobSummary.Of(job), [.. job.Tail(200).Select(ComposeJsonLine.Plain)]))
+                    : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such job", detail: id));
 
         app.MapGet(
             PhoneAccess.JobStreamRoute,

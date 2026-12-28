@@ -13,10 +13,16 @@ namespace Admin.Host.Tests.Api;
 public sealed class ProductImageUploaderTests
 {
     private static readonly ProductImageUploadRequest Request =
-        new("http://127.0.0.1:8333/product-images/uploads/a/b.png?X-Amz-Signature=x", new Dictionary<string, string> { ["Content-Type"] = "image/png" });
+        new(
+            "http://127.0.0.1:8333/product-images/uploads/a/b.png?X-Amz-Signature=x",
+            new Dictionary<string, string> { ["Content-Type"] = "image/png" });
 
     private static ProductImageUploader Uploader(Func<HttpResponseMessage> respond, FakeTimeProvider time) =>
-        new(new HttpClient(new ScriptedHandler(_ => respond())), Options.Create(new AdminOptions()), time, new OperatorTranscript(TimeProvider.System));
+        new(
+            new HttpClient(new ScriptedHandler(_ => respond())),
+            Options.Create(new AdminOptions()),
+            time,
+            new OperatorTranscript(TimeProvider.System));
 
     [Theory]
     [InlineData("io")]
@@ -25,7 +31,9 @@ public sealed class ProductImageUploaderTests
     {
         Exception error = failure == "io" ? new IOException("The response ended prematurely.") : new HttpRequestException("Error while copying content to a stream.");
 
-        ProxyResponded responded = (await Uploader(() => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new BreakingContent(error, null) }, new FakeTimeProvider())
+        ProxyResponded responded = (await Uploader(
+            () => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new BreakingContent(error, null) },
+            new FakeTimeProvider())
             .SendAsync(Request, TestContext.Current.CancellationToken)).ShouldBeOfType<ProxyResponded>();
 
         responded.Status.ShouldBe(403);
@@ -37,7 +45,9 @@ public sealed class ProductImageUploaderTests
     {
         FakeTimeProvider time = new();
 
-        ProxyResponded responded = (await Uploader(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new BreakingContent(null, time) }, time)
+        ProxyResponded responded = (await Uploader(
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new BreakingContent(null, time) },
+            time)
             .SendAsync(Request, TestContext.Current.CancellationToken)).ShouldBeOfType<ProxyResponded>();
 
         responded.Status.ShouldBe(200);
@@ -47,7 +57,9 @@ public sealed class ProductImageUploaderTests
     [Fact]
     public async Task A_complete_body_has_no_body_error()
     {
-        ProxyResponded responded = (await Uploader(() => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("done") }, new FakeTimeProvider())
+        ProxyResponded responded = (await Uploader(
+            () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("done") },
+            new FakeTimeProvider())
             .SendAsync(Request, TestContext.Current.CancellationToken)).ShouldBeOfType<ProxyResponded>();
 
         responded.BodyError.ShouldBeNull();
@@ -88,7 +100,10 @@ public sealed class ProductImageUploaderTests
     /// <summary>Content whose read fails with <paramref name="failure"/>, or, with none, advances the clock past the deadline and waits.</summary>
     private sealed class BreakingContent(Exception? failure, FakeTimeProvider? time) : HttpContent
     {
-        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        protected override async Task SerializeToStreamAsync(
+            Stream stream,
+            TransportContext? context,
+            CancellationToken cancellationToken)
         {
             if (failure is not null)
             {
@@ -99,7 +114,10 @@ public sealed class ProductImageUploaderTests
             await Task.Delay(Timeout.Infinite, cancellationToken);
         }
 
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => SerializeToStreamAsync(stream, context, CancellationToken.None);
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => SerializeToStreamAsync(
+            stream,
+            context,
+            CancellationToken.None);
 
         // The uploader reads a stream, as off the wire, so the read is given the deadline's token.
         protected override async Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)

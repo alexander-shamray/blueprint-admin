@@ -56,7 +56,8 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
         load.State.ShouldBe(ManifestState.Refused);
         load.ComposeFiles.ShouldBeEmpty();
         load.Errors.ShouldContain(
-            e => e.Contains(reason, StringComparison.Ordinal), string.Join(Environment.NewLine, load.Errors));
+            e => e.Contains(reason, StringComparison.Ordinal),
+            string.Join(Environment.NewLine, load.Errors));
     }
 
     [Fact]
@@ -182,9 +183,18 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
 
         runner.Started.Single().Arguments.ShouldBe(
         [
-            "compose", "-f", Paths.ComposeFile, "-f", loyalty,
-            "-f", ComposeService.ShortTimeoutsFile(Paths.ComposeFile),
-            "up", "-d", "--no-deps", "--wait", "ordering-api",
+            "compose",
+            "-f",
+            Paths.ComposeFile,
+            "-f",
+            loyalty,
+            "-f",
+            ComposeService.ShortTimeoutsFile(Paths.ComposeFile),
+            "up",
+            "-d",
+            "--no-deps",
+            "--wait",
+            "ordering-api",
         ]);
     }
 
@@ -236,7 +246,11 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
             .On("docker", $"compose -f {Paths.ComposeFile} -f {loyalty} config --format json", exit, merged);
 
         return await ComposeModelCheck.CheckAsync(
-            Read("compose/loyalty.yml"), runner, Paths, time, TestContext.Current.CancellationToken);
+            Read("compose/loyalty.yml"),
+            runner,
+            Paths,
+            time,
+            TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -374,7 +388,11 @@ public sealed class AdopterManifestComposeFilesTests : IAsyncDisposable
             .On("docker", $"compose -f {Paths.ComposeFile} -f {loyalty} config --format json", 0, platform);
 
         ManifestLoad load = await ComposeModelCheck.CheckAsync(
-            Read("compose/loyalty.yml"), runner, Paths, time, TestContext.Current.CancellationToken);
+            Read("compose/loyalty.yml"),
+            runner,
+            Paths,
+            time,
+            TestContext.Current.CancellationToken);
 
         load.State.ShouldBe(ManifestState.Loaded, string.Join(Environment.NewLine, load.Errors));
 

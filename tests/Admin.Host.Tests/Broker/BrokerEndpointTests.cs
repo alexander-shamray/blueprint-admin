@@ -18,7 +18,9 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Queues_lists_the_fake_brokers_queues_with_the_error_queue_marked_and_the_projection_drained()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/queues", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/queues",
+            TestContext.Current.CancellationToken);
 
         view.GetProperty("reachable").GetBoolean().ShouldBeTrue();
         JsonElement[] queues = [.. view.GetProperty("queues").EnumerateArray()];
@@ -37,7 +39,9 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Queues_names_the_endpoint_a_skipped_message_was_skipped_from_and_links_its_runbook()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/queues", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/queues",
+            TestContext.Current.CancellationToken);
 
         JsonElement skipped = view.GetProperty("queues").EnumerateArray().Single(q => q.GetProperty("name").GetString() == "bff-order-events_skipped");
         skipped.GetProperty("messages").GetInt64().ShouldBe(1);
@@ -49,7 +53,9 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Queues_gives_a_queue_that_is_not_parked_no_kind_and_no_runbook()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/queues", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/queues",
+            TestContext.Current.CancellationToken);
 
         JsonElement live = view.GetProperty("queues").EnumerateArray().Single(q => q.GetProperty("name").GetString() == PlatformQueues.Projection);
         live.GetProperty("parked").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -59,7 +65,9 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Exchanges_lists_the_fake_brokers_exchanges_with_their_types()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/exchanges", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/exchanges",
+            TestContext.Current.CancellationToken);
 
         JsonElement[] exchanges = [.. view.GetProperty("exchanges").EnumerateArray()];
         exchanges.Length.ShouldBe(101);
@@ -70,7 +78,9 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Bindings_lists_the_fake_brokers_bindings_with_the_two_run_locally_names()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/bindings", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/bindings",
+            TestContext.Current.CancellationToken);
 
         JsonElement[] bindings = [.. view.GetProperty("bindings").EnumerateArray()];
         bindings.Length.ShouldBe(198);
@@ -83,13 +93,23 @@ public sealed class BrokerEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Permissions_lists_each_service_user_the_broker_answered()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/broker/permissions", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/permissions",
+            TestContext.Current.CancellationToken);
 
         view.GetProperty("permissions").EnumerateArray().Select(p => p.GetProperty("user").GetString()).ShouldBe(
             [
-                "bff-svc", "catalog-svc", "dead-letter-operator", "exchange-svc", "inventory-svc", "notifications-svc",
+                "bff-svc",
+                "catalog-svc",
+                "dead-letter-operator",
+                "exchange-svc",
+                "inventory-svc",
+                "notifications-svc",
                 "ordering-svc",
-                "payments-svc", "privacy-svc", "receipts-svc", "shipping-svc",
+                "payments-svc",
+                "privacy-svc",
+                "receipts-svc",
+                "shipping-svc",
             ]);
     }
 }

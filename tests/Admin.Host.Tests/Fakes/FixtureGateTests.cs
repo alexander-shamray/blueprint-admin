@@ -55,7 +55,11 @@ public sealed class FixtureGateTests
     [Fact]
     public void Every_fixture_is_either_recorded_or_hand_written_with_a_reason()
     {
-        string[] recorded = [.. FixtureRecordings.Http.Select(r => r.Fixture), .. FixtureRecordings.Process.Select(r => r.Fixture)];
+        string[] recorded =
+        [
+            .. FixtureRecordings.Http.Select(r => r.Fixture),
+            .. FixtureRecordings.Process.Select(r => r.Fixture)
+        ];
         // Every depth, so a fixture tucked into a subdirectory still has to name its source.
         string[] files = [.. Directory.EnumerateFiles(FixturesDir, "*", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(FixturesDir, f).Replace('\\', '/'))];
@@ -98,7 +102,9 @@ public sealed class FixtureGateTests
             .. XDocument.Load(project).Descendants("EmbeddedResource")
                 .Select(e => (string?)e.Attribute("Include"))
                 .OfType<string>()
-                .Select(include => Relative(Path.Combine(Path.GetDirectoryName(project)!, include.Replace('\\', Path.DirectorySeparatorChar)))),
+                .Select(include => Relative(Path.Combine(
+                    Path.GetDirectoryName(project)!,
+                    include.Replace('\\', Path.DirectorySeparatorChar)))),
         ];
     }
 

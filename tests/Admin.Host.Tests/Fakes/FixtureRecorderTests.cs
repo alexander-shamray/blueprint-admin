@@ -24,7 +24,10 @@ namespace Admin.Host.Tests.Fakes;
 
 public sealed class FixtureRecorderTests : IDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly AdminOptions Options = new();
 
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("admin-record-");
@@ -34,7 +37,10 @@ public sealed class FixtureRecorderTests : IDisposable
     private string Fixtures => Directory.CreateDirectory(Path.Combine(root.FullName, "fixtures")).FullName;
 
     private FixtureRecorder Recorder() =>
-        FixtureRecorder.From(new AdminOptions { Record = true, RecordDir = Fixtures }, root.FullName, NullLogger.Instance);
+        FixtureRecorder.From(
+            new AdminOptions { Record = true, RecordDir = Fixtures },
+            root.FullName,
+            NullLogger.Instance);
 
     private string Recorded(string fixture) => File.ReadAllText(Path.Combine(Fixtures, fixture));
 
@@ -50,7 +56,10 @@ public sealed class FixtureRecorderTests : IDisposable
     public void Recording_the_fakes_is_refused_naming_both_keys()
     {
         InvalidOperationException error = Should.Throw<InvalidOperationException>(() =>
-            FixtureRecorder.From(new AdminOptions { Record = true, FakePlatform = true, RecordDir = Fixtures }, root.FullName, NullLogger.Instance));
+            FixtureRecorder.From(
+                new AdminOptions { Record = true, FakePlatform = true, RecordDir = Fixtures },
+                root.FullName,
+                NullLogger.Instance));
 
         error.Message.ShouldContain("Admin:Record");
         error.Message.ShouldContain("Admin:FakePlatform");
@@ -60,7 +69,10 @@ public sealed class FixtureRecorderTests : IDisposable
     public void A_record_directory_that_does_not_exist_is_refused_naming_the_key()
     {
         InvalidOperationException error = Should.Throw<InvalidOperationException>(() =>
-            FixtureRecorder.From(new AdminOptions { Record = true, RecordDir = "no-such-dir" }, root.FullName, NullLogger.Instance));
+            FixtureRecorder.From(
+                new AdminOptions { Record = true, RecordDir = "no-such-dir" },
+                root.FullName,
+                NullLogger.Instance));
 
         error.Message.ShouldContain("Admin:RecordDir");
     }
@@ -68,7 +80,10 @@ public sealed class FixtureRecorderTests : IDisposable
     [Fact]
     public void The_default_record_directory_is_this_checkouts_fixtures()
     {
-        FixtureRecorder recorder = FixtureRecorder.From(new AdminOptions { Record = true }, Drift.Backend.AdminRoot, NullLogger.Instance);
+        FixtureRecorder recorder = FixtureRecorder.From(
+            new AdminOptions { Record = true },
+            Drift.Backend.AdminRoot,
+            NullLogger.Instance);
 
         recorder.Directory.ShouldBe(Path.Combine(Drift.Backend.AdminRoot, "src", "Admin.Host", "Fakes", "fixtures"));
     }
@@ -120,7 +135,9 @@ public sealed class FixtureRecorderTests : IDisposable
         const string document = """{"openapi":"3.1.1"}""";
         using HttpClient client = Client(Recorder(), _ => Answer(HttpStatusCode.OK, document));
 
-        string body = await client.GetStringAsync(new Uri(Options.CatalogUrl + "/openapi/v1.json"), TestContext.Current.CancellationToken);
+        string body = await client.GetStringAsync(
+            new Uri(Options.CatalogUrl + "/openapi/v1.json"),
+            TestContext.Current.CancellationToken);
 
         body.ShouldBe(document);
         Recorded("openapi-catalog.json").ShouldBe(document + "\n");
@@ -143,7 +160,10 @@ public sealed class FixtureRecorderTests : IDisposable
     [Fact]
     public async Task With_recording_off_nothing_is_written()
     {
-        FixtureRecorder off = FixtureRecorder.From(new AdminOptions { RecordDir = Fixtures }, root.FullName, NullLogger.Instance);
+        FixtureRecorder off = FixtureRecorder.From(
+            new AdminOptions { RecordDir = Fixtures },
+            root.FullName,
+            NullLogger.Instance);
         using HttpClient client = Client(off, _ => Answer(HttpStatusCode.OK, "{}"));
 
         (await client.GetAsync(new Uri(Options.CatalogUrl + "/openapi/v1.json"), TestContext.Current.CancellationToken)).Dispose();
@@ -173,7 +193,9 @@ public sealed class FixtureRecorderTests : IDisposable
     [Fact]
     public async Task The_compose_and_broker_reads_are_recorded_from_their_standard_output()
     {
-        await using FakeProcessRunner fake = FakePlatformScripts.Script(new FakeProcessRunner(new JobRegistry(TimeProvider.System)), Paths);
+        await using FakeProcessRunner fake = FakePlatformScripts.Script(
+            new FakeProcessRunner(new JobRegistry(TimeProvider.System)),
+            Paths);
         RecordingProcessRunner runner = new(fake, Recorder(), Paths);
         ComposeService compose = new(runner, Paths, TimeProvider.System);
         BrokerService broker = new(compose, Microsoft.Extensions.Options.Options.Create(Options));
@@ -187,8 +209,12 @@ public sealed class FixtureRecorderTests : IDisposable
         await runner.Settled();
 
         Recorded("compose-ps.jsonl").ShouldBe(string.Join('\n', FakePlatformScripts.ComposePsLines()) + "\n");
-        Recorded("rabbitmq-exchanges.json").ShouldBe(string.Join('\n', FakePlatformScripts.FixtureLines("rabbitmq-exchanges.json")) + "\n");
-        Recorded("rabbitmq-bindings.json").ShouldBe(string.Join('\n', FakePlatformScripts.FixtureLines("rabbitmq-bindings.json")) + "\n");
+        Recorded("rabbitmq-exchanges.json").ShouldBe(string.Join(
+            '\n',
+            FakePlatformScripts.FixtureLines("rabbitmq-exchanges.json")) + "\n");
+        Recorded("rabbitmq-bindings.json").ShouldBe(string.Join(
+            '\n',
+            FakePlatformScripts.FixtureLines("rabbitmq-bindings.json")) + "\n");
         Exists("rabbitmq-permissions.json").ShouldBeTrue();
 
         // Hand-written, for its error queue: a recording run must leave it alone.
@@ -199,7 +225,11 @@ public sealed class FixtureRecorderTests : IDisposable
     public async Task A_read_that_fails_is_not_recorded()
     {
         await using FakeProcessRunner fake = new(new JobRegistry(TimeProvider.System));
-        fake.OnFailing("docker", $"compose -f {Paths.ComposeFile} ps -a --format json", 1, "Cannot connect to the Docker daemon");
+        fake.OnFailing(
+            "docker",
+            $"compose -f {Paths.ComposeFile} ps -a --format json",
+            1,
+            "Cannot connect to the Docker daemon");
         RecordingProcessRunner runner = new(fake, Recorder(), Paths);
 
         await new ComposeService(runner, Paths, TimeProvider.System).PsAsync(TestContext.Current.CancellationToken);
@@ -217,10 +247,14 @@ public sealed class FixtureRecorderTests : IDisposable
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         IOptions<AdminOptions> options = Microsoft.Extensions.Options.Options.Create(Options);
-        using HttpClient http = Client(Recorder(), request =>
-            request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal)
-                ? Answer(HttpStatusCode.OK, $$"""{"access_token":"{{Identity.TokenServiceTests.Jwt("{}")}}","expires_in":300}""")
-                : Answer(HttpStatusCode.OK, $$"""{"answered":"{{request.RequestUri}}"}"""));
+        using HttpClient http = Client(
+            Recorder(),
+            request =>
+                request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal)
+                    ? Answer(
+                        HttpStatusCode.OK,
+                        $$"""{"access_token":"{{Identity.TokenServiceTests.Jwt("{}")}}","expires_in":300}""")
+                    : Answer(HttpStatusCode.OK, $$"""{"answered":"{{request.RequestUri}}"}"""));
         ApiCatalog catalog = new(
             http,
             new TokenService(http, options, TimeProvider.System),

@@ -56,7 +56,9 @@ public sealed partial class QueueDriftTests
         Dictionary<string, string> read = ToolSuffix().Matches(suffixes.Groups[1].Value)
             .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value, StringComparer.Ordinal);
 
-        ParkedQueues.All.ToDictionary(k => k.Suffix, k => k.Name, StringComparer.Ordinal).ShouldBe(read, ignoreOrder: true);
+        ParkedQueues.All.ToDictionary(k => k.Suffix, k => k.Name, StringComparer.Ordinal).ShouldBe(
+            read,
+            ignoreOrder: true);
     }
 
     [Fact]
@@ -82,9 +84,14 @@ public sealed partial class QueueDriftTests
     {
         Dictionary<string, string> declared = new(StringComparer.Ordinal);
 
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(Backend.Dir, "src"), "*.cs", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(
+            Path.Combine(Backend.Dir, "src"),
+            "*.cs",
+            SearchOption.AllDirectories))
         {
-            if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) || file.Contains("Tests", StringComparison.Ordinal))
+            if (file.Contains(
+                $"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}",
+                StringComparison.Ordinal) || file.Contains("Tests", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -117,6 +124,8 @@ public sealed partial class QueueDriftTests
     [GeneratedRegex(@"^namespace ([\w.]+);", RegexOptions.Multiline)]
     private static partial Regex Namespace();
 
-    [GeneratedRegex(@"^(?:public|internal) (?:(?:static|sealed|partial) )*(?:class|record|struct) (\w+)", RegexOptions.Multiline)]
+    [GeneratedRegex(
+        @"^(?:public|internal) (?:(?:static|sealed|partial) )*(?:class|record|struct) (\w+)",
+        RegexOptions.Multiline)]
     private static partial Regex TypeName();
 }

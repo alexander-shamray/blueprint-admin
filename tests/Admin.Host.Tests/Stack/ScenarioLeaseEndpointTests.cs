@@ -18,8 +18,14 @@ public sealed class ScenarioLeaseEndpointTests
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private static Task<HttpResponseMessage> Acquire(HttpClient client, string change = "stop-inventory", int seconds = 120) =>
-        client.PostAsJsonAsync("/api/stack/lease", new { changes = new[] { change }, holdSeconds = seconds, label = "a run" }, Token);
+    private static Task<HttpResponseMessage> Acquire(
+        HttpClient client,
+        string change = "stop-inventory",
+        int seconds = 120) =>
+        client.PostAsJsonAsync(
+            "/api/stack/lease",
+            new { changes = new[] { change }, holdSeconds = seconds, label = "a run" },
+            Token);
 
     [Fact]
     public async Task The_table_of_changes_is_listed_with_no_lease_held()
@@ -30,7 +36,11 @@ public sealed class ScenarioLeaseEndpointTests
         JsonElement state = await client.GetFromJsonAsync<JsonElement>("/api/stack/lease", Token);
 
         state.GetProperty("lease").ValueKind.ShouldBe(JsonValueKind.Null);
-        state.GetProperty("changes").EnumerateArray().Select(c => c.GetProperty("id").GetString()).ShouldBe(["stop-inventory", "short-waits"]);
+        state.GetProperty("changes").EnumerateArray().Select(c => c.GetProperty("id").GetString()).ShouldBe(
+            [
+                "stop-inventory",
+                "short-waits"
+            ]);
     }
 
     [Fact]
@@ -70,11 +80,17 @@ public sealed class ScenarioLeaseEndpointTests
         HttpClient client = factory.CreateClient();
 
         HttpResponseMessage acquired = await client.PostAsJsonAsync(
-            "/api/stack/lease", new { changes = Both, holdSeconds = 120 }, Token);
+            "/api/stack/lease",
+            new { changes = Both, holdSeconds = 120 },
+            Token);
 
         acquired.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement lease = await acquired.Content.ReadFromJsonAsync<JsonElement>(Token);
-        lease.GetProperty("services").EnumerateArray().Select(s => s.GetString()).ShouldBe(["ordering-api", "inventory-api"]);
+        lease.GetProperty("services").EnumerateArray().Select(s => s.GetString()).ShouldBe(
+            [
+                "ordering-api",
+                "inventory-api"
+            ]);
 
         (await client.PostAsync("/api/stack/lease/restore", null, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await client.GetFromJsonAsync<JsonElement>("/api/stack", Token)).GetProperty("lease").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -89,14 +105,20 @@ public sealed class ScenarioLeaseEndpointTests
         await using AdminHostFactory factory = new();
         HttpClient client = factory.CreateClient();
         JsonElement acquired = await (await client.PostAsJsonAsync(
-            "/api/stack/lease", new { changes = ShortWaitsOnly, holdSeconds = 120 }, Token)).Content.ReadFromJsonAsync<JsonElement>(Token);
+            "/api/stack/lease",
+            new { changes = ShortWaitsOnly, holdSeconds = 120 },
+            Token)).Content.ReadFromJsonAsync<JsonElement>(Token);
 
         HttpResponseMessage added = await AddChange(client, "stop-inventory");
 
         added.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement lease = await added.Content.ReadFromJsonAsync<JsonElement>(Token);
         lease.GetProperty("id").GetString().ShouldBe(acquired.GetProperty("id").GetString());
-        lease.GetProperty("changes").EnumerateArray().Select(c => c.GetString()).ShouldBe(["short-waits", "stop-inventory"]);
+        lease.GetProperty("changes").EnumerateArray().Select(c => c.GetString()).ShouldBe(
+            [
+                "short-waits",
+                "stop-inventory"
+            ]);
         lease.GetProperty("expiresAt").GetString().ShouldBe(acquired.GetProperty("expiresAt").GetString());
 
         (await client.PostAsync("/api/stack/lease/restore", null, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -138,11 +160,15 @@ public sealed class ScenarioLeaseEndpointTests
         restored.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
-    private static WebApplicationFactory<Program> FailableHost(AdminHostFactory factory, out FailingProcessRunner runner)
+    private static WebApplicationFactory<Program> FailableHost(
+        AdminHostFactory factory,
+        out FailingProcessRunner runner)
     {
         FailingProcessRunner? failing = null;
         WebApplicationFactory<Program> host = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddSingleton<IProcessRunner>(sp => failing = new FailingProcessRunner(sp.GetRequiredService<FakeProcessRunner>(), sp.GetRequiredService<JobRegistry>()))));
+            services.AddSingleton<IProcessRunner>(sp => failing = new FailingProcessRunner(
+                sp.GetRequiredService<FakeProcessRunner>(),
+                sp.GetRequiredService<JobRegistry>()))));
         _ = host.Server;
         runner = failing!;
 

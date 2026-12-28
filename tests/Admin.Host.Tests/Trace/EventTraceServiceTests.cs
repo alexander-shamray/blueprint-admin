@@ -19,7 +19,10 @@ namespace Admin.Host.Tests.Trace;
 
 public sealed class EventTraceServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Exec = $"compose -f {Paths.ComposeFile} exec -T rabbitmq rabbitmqctl ";
     private static readonly DateTimeOffset Now = new(2026, 9, 16, 10, 0, 0, TimeSpan.Zero);
 
@@ -43,40 +46,54 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     // ---- fixtures ------------------------------------------------------------------------------
 
     /// <summary>One Loki stream per line, shaped as plan M5 measured query_range to answer.</summary>
-    private static string LokiStreams(params (string Service, string? Level, string? TraceId, DateTimeOffset At, string Message)[] lines)
+    private static string LokiStreams(params (
+        string Service,
+        string? Level,
+        string? TraceId,
+        DateTimeOffset At,
+        string Message)[] lines)
     {
-        string streams = string.Join(",", lines.Select(line =>
-        {
-            string trace = line.TraceId is null ? "" : $$""","trace_id":"{{line.TraceId}}" """.TrimEnd();
-            string level = line.Level is null ? "" : $$""","severity_text":"{{line.Level}}" """.TrimEnd();
+        string streams = string.Join(
+            ",",
+            lines.Select(line =>
+            {
+                string trace = line.TraceId is null ? "" : $$""","trace_id":"{{line.TraceId}}" """.TrimEnd();
+                string level = line.Level is null ? "" : $$""","severity_text":"{{line.Level}}" """.TrimEnd();
 
-            return $$$"""
+                return $$$"""
                 {"stream":{"service_name":"{{{line.Service}}}"{{{level}}}{{{trace}}}},
                  "values":[["{{{line.At.ToUnixTimeMilliseconds() * 1_000_000L}}}","{{{line.Message}}}"]]}
                 """;
-        }));
+            }));
 
         return $$$"""{"status":"success","data":{"resultType":"streams","result":[{{{streams}}}]}}""";
     }
 
     /// <summary>One Tempo batch, shaped as plan M6 measured: base64 ids, nanosecond strings, tagged-union attributes.</summary>
-    private static string TempoBatch(string traceIdHex, string service, params (string SpanIdHex, string Name, string Kind, DateTimeOffset At, string Attributes)[] spans)
+    private static string TempoBatch(
+        string traceIdHex,
+        string service,
+        params (string SpanIdHex, string Name, string Kind, DateTimeOffset At, string Attributes)[] spans)
     {
-        string body = string.Join(",", spans.Select(span =>
-        {
-            long startNs = span.At.ToUnixTimeMilliseconds() * 1_000_000L;
-            string attributes = string.Join(",", span.Attributes
-                .Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Select(pair => pair.Split('=', 2))
-                .Select(parts => $$$"""{"key":"{{{parts[0]}}}","value":{"stringValue":"{{{parts[1]}}}"}}"""));
+        string body = string.Join(
+            ",",
+            spans.Select(span =>
+            {
+                long startNs = span.At.ToUnixTimeMilliseconds() * 1_000_000L;
+                string attributes = string.Join(
+                    ",",
+                    span.Attributes
+                        .Split(';', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(pair => pair.Split('=', 2))
+                        .Select(parts => $$$"""{"key":"{{{parts[0]}}}","value":{"stringValue":"{{{parts[1]}}}"}}"""));
 
-            return $$$"""
+                return $$$"""
                 {"traceId":"{{{Base64(traceIdHex)}}}","spanId":"{{{Base64(span.SpanIdHex)}}}",
                  "name":"{{{span.Name}}}","kind":"{{{span.Kind}}}",
                  "startTimeUnixNano":"{{{startNs}}}","endTimeUnixNano":"{{{startNs + 5_000_000L}}}",
                  "attributes":[{{{attributes}}}]}
                 """;
-        }));
+            }));
 
         return $$$"""
             {"batches":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"{{{service}}}"}}]},
@@ -117,8 +134,11 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         });
 
     private EventTraceService Service(
-        ScriptedHandler handler, AdminOptions? options = null, StackServices? stack = null) =>
-        new(new GrafanaClient(new HttpClient(handler), Options.Create(options ?? new AdminOptions())),
+        ScriptedHandler handler,
+        AdminOptions? options = null,
+        StackServices? stack = null) =>
+        new(
+            new GrafanaClient(new HttpClient(handler), Options.Create(options ?? new AdminOptions())),
             new BrokerService(new ComposeService(runner, Paths, time), Options.Create(options ?? new AdminOptions())),
             Options.Create(options ?? new AdminOptions()),
             time,
@@ -159,8 +179,15 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
             LokiStreams(
                 ("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "request start"),
                 ("Catalog.Api", "Information", trace, Now.AddSeconds(-10), "request done")),
-            _ => Json(TempoBatch(trace, "Catalog.Api",
-                ("00f067aa0ba902b7", "POST /api/v1/products", "SPAN_KIND_SERVER", Now.AddSeconds(-20), "http.route=/api/v1/products"))));
+            _ => Json(TempoBatch(
+                trace,
+                "Catalog.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "POST /api/v1/products",
+                    "SPAN_KIND_SERVER",
+                    Now.AddSeconds(-20),
+                    "http.route=/api/v1/products"))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
 
@@ -181,9 +208,21 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "request start")),
-            _ => Json(TempoBatch(trace, "Catalog.Api",
-                ("00f067aa0ba902b7", "POST /api/v1/products", "SPAN_KIND_SERVER", Now.AddSeconds(-25), "http.route=/api/v1/products"),
-                ("00f067aa0ba902b8", "catalog-events send", "SPAN_KIND_PRODUCER", Now.AddSeconds(-20), "messaging.operation=publish"))));
+            _ => Json(TempoBatch(
+                trace,
+                "Catalog.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "POST /api/v1/products",
+                    "SPAN_KIND_SERVER",
+                    Now.AddSeconds(-25),
+                    "http.route=/api/v1/products"),
+                (
+                    "00f067aa0ba902b8",
+                    "catalog-events send",
+                    "SPAN_KIND_PRODUCER",
+                    Now.AddSeconds(-20),
+                    "messaging.operation=publish"))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
 
@@ -197,12 +236,26 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Ordering.Api", "Information", trace, Now.AddSeconds(-30), "order placed")),
-            _ => Json(TempoBatch(trace, "Ordering.Api",
-                ("00f067aa0ba902b7", "OrderFulfilmentSaga process", "SPAN_KIND_CONSUMER", Now.AddSeconds(-25),
+            _ => Json(TempoBatch(
+                trace,
+                "Ordering.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "OrderFulfilmentSaga process",
+                    "SPAN_KIND_CONSUMER",
+                    Now.AddSeconds(-25),
                     "messaging.operation=process;messaging.masstransit.saga_id=1b2c;messaging.masstransit.begin_state=Initial;messaging.masstransit.end_state=AwaitingStock"),
-                ("00f067aa0ba902b8", "inventory-commands send", "SPAN_KIND_PRODUCER", Now.AddSeconds(-24),
+                (
+                    "00f067aa0ba902b8",
+                    "inventory-commands send",
+                    "SPAN_KIND_PRODUCER",
+                    Now.AddSeconds(-24),
                     "messaging.system=rabbitmq;messaging.operation=send;messaging.destination.name=inventory-commands"),
-                ("00f067aa0ba902b9", "ReserveStock process", "SPAN_KIND_CONSUMER", Now.AddSeconds(-20),
+                (
+                    "00f067aa0ba902b9",
+                    "ReserveStock process",
+                    "SPAN_KIND_CONSUMER",
+                    Now.AddSeconds(-20),
                     $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn}"))));
         TheProjectionQueueIsDrained();
 
@@ -210,7 +263,9 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
 
         view.Events.Where(e => e.Source == "tempo").Select(e => (e.Kind, e.Summary)).ShouldBe(
         [
-            (TraceEventKind.Saga, "Ordering's fulfilment saga, from Initial to AwaitingStock: OrderFulfilmentSaga process (5 ms)"),
+            (
+                TraceEventKind.Saga,
+                "Ordering's fulfilment saga, from Initial to AwaitingStock: OrderFulfilmentSaga process (5 ms)"),
             (TraceEventKind.Publish, "inventory-commands send (5 ms)"),
             (TraceEventKind.Consume, "Inventory reserves stock: ReserveStock process (5 ms)"),
         ]);
@@ -222,12 +277,20 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler Handler() => Grafana(
             LokiStreams(("Loyalty.Api", "Information", trace, Now.AddSeconds(-30), "points requested")),
-            _ => Json(TempoBatch(trace, "Loyalty.Api",
-                ("00f067aa0ba902b7", "AwardPoints process", "SPAN_KIND_CONSUMER", Now.AddSeconds(-25),
+            _ => Json(TempoBatch(
+                trace,
+                "Loyalty.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "AwardPoints process",
+                    "SPAN_KIND_CONSUMER",
+                    Now.AddSeconds(-25),
                     "messaging.operation=process;"
                     + "messaging.masstransit.message_types=urn:message:Loyalty.Contracts:AwardPoints"))));
         ManifestLoad manifest = AdopterManifest.Read(
-            "C:/adopter/console-manifest.json", AdopterManifestSpansTests.Loyalty().ToJsonString(), new AdminOptions());
+            "C:/adopter/console-manifest.json",
+            AdopterManifestSpansTests.Loyalty().ToJsonString(),
+            new AdminOptions());
         runner.On("docker", Exec + "list_queues", 0, "[]");
 
         TraceView adopted = await Service(Handler(), stack: new StackServices(manifest))
@@ -244,14 +307,31 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Ordering.Api", "Information", trace, Now.AddSeconds(-30), "order placed")),
-            _ => Json(TempoBatch(trace, "Ordering.Api",
-                ("00f067aa0ba902b7", "inventory-commands send", "SPAN_KIND_PRODUCER", Now.AddSeconds(-25),
+            _ => Json(TempoBatch(
+                trace,
+                "Ordering.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "inventory-commands send",
+                    "SPAN_KIND_PRODUCER",
+                    Now.AddSeconds(-25),
                     "messaging.system=rabbitmq;messaging.operation=send;messaging.destination.name=inventory-commands"),
-                ("00f067aa0ba902b8", "ordering-fulfilment-saga receive", "SPAN_KIND_CONSUMER", Now.AddSeconds(-24),
+                (
+                    "00f067aa0ba902b8",
+                    "ordering-fulfilment-saga receive",
+                    "SPAN_KIND_CONSUMER",
+                    Now.AddSeconds(-24),
                     "messaging.system=rabbitmq;messaging.operation=receive;messaging.destination.name=ordering-fulfilment-saga"),
-                ("00f067aa0ba902b9", "Common.Contracts.Ordering.V1:OrderPlaced send", "SPAN_KIND_PRODUCER", Now.AddSeconds(-23),
+                (
+                    "00f067aa0ba902b9",
+                    "Common.Contracts.Ordering.V1:OrderPlaced send",
+                    "SPAN_KIND_PRODUCER",
+                    Now.AddSeconds(-23),
                     "messaging.system=rabbitmq;messaging.operation=send;messaging.destination.name=Common.Contracts.Ordering.V1:OrderPlaced"))));
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"ordering-catalog-events","messages":0}""",
             """,{"name":"ordering-fulfilment-saga","messages":0}""",
@@ -274,7 +354,9 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "request start")),
-            _ => Json(TempoBatch(trace, "Catalog.Api",
+            _ => Json(TempoBatch(
+                trace,
+                "Catalog.Api",
                 ("00f067aa0ba902b7", "late span", "SPAN_KIND_INTERNAL", Now.AddHours(1), ""))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
@@ -313,7 +395,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
                 ("Ordering.Api", "Information", bad, Now.AddSeconds(-20), "line whose trace is gone")),
             traceIdHex => traceIdHex == bad
                 ? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("trace not found") }
-                : Json(TempoBatch(good, "Catalog.Api", ("00f067aa0ba902b7", "good span", "SPAN_KIND_INTERNAL", Now.AddSeconds(-25), ""))));
+                : Json(TempoBatch(
+                    good,
+                    "Catalog.Api",
+                    ("00f067aa0ba902b7", "good span", "SPAN_KIND_INTERNAL", Now.AddSeconds(-25), ""))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
 
@@ -325,7 +410,9 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     [Fact]
     public async Task More_distinct_traces_than_the_cap_are_truncated_and_only_the_cap_is_fetched()
     {
-        (string, string?, string?, DateTimeOffset, string)[] lines = [.. Enumerable.Range(1, EventTraceService.MaxTraces + 3)
+        (string, string?, string?, DateTimeOffset, string)[] lines = [.. Enumerable.Range(
+            1,
+            EventTraceService.MaxTraces + 3)
             .Select(n => ("Catalog.Api", (string?)"Information", (string?)TraceHex(n), Now.AddSeconds(-n), $"line {n}"))];
 
         ScriptedHandler handler = Grafana(LokiStreams(lines));
@@ -334,7 +421,9 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
 
         view.TracesTruncated.ShouldBeTrue();
         view.TraceIds.Count.ShouldBe(EventTraceService.MaxTraces);
-        handler.Requests.Count(r => r.Request.RequestUri!.AbsolutePath.Contains("/api/traces/", StringComparison.Ordinal))
+        handler.Requests.Count(r => r.Request.RequestUri!.AbsolutePath.Contains(
+            "/api/traces/",
+            StringComparison.Ordinal))
             .ShouldBe(EventTraceService.MaxTraces);
 
         // Newest first: the smallest offset from Now is trace 1.
@@ -360,7 +449,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "request start")),
-            _ => Json(TempoBatch(trace, "Catalog.Api", ("00f067aa0ba902b7", "a span", "SPAN_KIND_INTERNAL", Now.AddSeconds(-25), ""))));
+            _ => Json(TempoBatch(
+                trace,
+                "Catalog.Api",
+                ("00f067aa0ba902b7", "a span", "SPAN_KIND_INTERNAL", Now.AddSeconds(-25), ""))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
 
@@ -429,7 +521,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_drained_queue_whose_error_queue_holds_messages_is_not_reported_as_simply_drained()
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"ordering-catalog-events","messages":0}""",
             """,{"name":"ordering-catalog-events_error","messages":1}""",
@@ -444,7 +539,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_drained_queue_whose_skipped_queue_holds_messages_is_not_reported_as_simply_drained()
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"ordering-catalog-events","messages":0}""",
             """,{"name":"ordering-catalog-events_skipped","messages":2}""",
@@ -459,7 +557,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_queue_with_both_parked_twins_names_each()
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"ordering-catalog-events","messages":0}""",
             """,{"name":"ordering-catalog-events_error","messages":1}""",
@@ -482,7 +583,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     [InlineData("_skipped", "_error")]
     public async Task An_empty_parked_twin_is_left_out_of_the_summary(string holding, string empty)
     {
-        runner.On("docker", Exec + "list_queues", 0,
+        runner.On(
+            "docker",
+            Exec + "list_queues",
+            0,
             "[",
             """{"name":"ordering-catalog-events","messages":0}""",
             $$$""",{"name":"ordering-catalog-events{{{holding}}}","messages":2}""",
@@ -518,7 +622,10 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "a line")),
-            _ => Json(TempoBatch(trace, "Catalog.Api", ("00f067aa0ba902b7", "a span", "SPAN_KIND_INTERNAL", Now.AddSeconds(-25), ""))));
+            _ => Json(TempoBatch(
+                trace,
+                "Catalog.Api",
+                ("00f067aa0ba902b7", "a span", "SPAN_KIND_INTERNAL", Now.AddSeconds(-25), ""))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
 
@@ -527,7 +634,9 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     [Fact]
     public async Task More_log_lines_than_the_cap_are_said_out_loud_rather_than_quietly_dropped()
     {
-        (string, string?, string?, DateTimeOffset, string)[] lines = [.. Enumerable.Range(1, EventTraceService.MaxLines + 1)
+        (string, string?, string?, DateTimeOffset, string)[] lines = [.. Enumerable.Range(
+            1,
+            EventTraceService.MaxLines + 1)
             .Select(n => ("Catalog.Api", (string?)"Information", (string?)null, Now.AddSeconds(-n), $"line {n}"))];
 
         ScriptedHandler handler = Grafana(LokiStreams(lines));
@@ -560,8 +669,14 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "a line")),
-            _ => Json(TempoBatch(trace, "Catalog.Api",
-                ("00f067aa0ba902b7", "INSERT catalog", "SPAN_KIND_CLIENT", Now.AddSeconds(-25),
+            _ => Json(TempoBatch(
+                trace,
+                "Catalog.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "INSERT catalog",
+                    "SPAN_KIND_CLIENT",
+                    Now.AddSeconds(-25),
                     "db.system=mssql;db.statement=INSERT INTO dbo.OutboxMessages"))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
@@ -577,8 +692,15 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         string trace = TraceHex(1);
         ScriptedHandler handler = Grafana(
             LokiStreams(("Catalog.Api", "Information", trace, Now.AddSeconds(-30), "GET /api/v1/products")),
-            _ => Json(TempoBatch(trace, "Gateway.Api",
-                ("00f067aa0ba902b7", "GET /api/v1/products", "SPAN_KIND_SERVER", Now.AddSeconds(-25), "http.route=/api/v1/products"))));
+            _ => Json(TempoBatch(
+                trace,
+                "Gateway.Api",
+                (
+                    "00f067aa0ba902b7",
+                    "GET /api/v1/products",
+                    "SPAN_KIND_SERVER",
+                    Now.AddSeconds(-25),
+                    "http.route=/api/v1/products"))));
 
         TraceView view = await Service(handler).BuildAsync("abc-123", TimeSpan.FromMinutes(15), Token);
 
@@ -602,7 +724,9 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
         view.Reachable.ShouldBeTrue();
         view.Warning.ShouldNotBeNull();
         view.Warning.ShouldContain("2 of 2 traces could not be read from Tempo");
-        handler.Requests.Count(r => r.Request.RequestUri!.AbsolutePath.Contains("/api/traces/", StringComparison.Ordinal)).ShouldBe(0);
+        handler.Requests.Count(r => r.Request.RequestUri!.AbsolutePath.Contains(
+            "/api/traces/",
+            StringComparison.Ordinal)).ShouldBe(0);
 
         // One list for the Loki uid and one for the Tempo lookup that finds none; a per-trace re-resolve adds one per trace.
         handler.Requests.Count(r => r.Request.RequestUri!.AbsolutePath == "/api/datasources").ShouldBe(2);
@@ -634,8 +758,15 @@ public sealed class EventTraceServiceTests : IAsyncDisposable
     {
         // Loki answers stream by stream, so the oldest stream can arrive first. Taking the head of the
         // flattened list would keep those and drop the newest lines entirely.
-        (string, string?, string?, DateTimeOffset, string)[] oldest = [.. Enumerable.Range(1, EventTraceService.MaxLines)
-            .Select(n => ("Catalog.Api", (string?)"Information", (string?)null, Now.AddHours(-1).AddSeconds(-n), $"old {n}"))];
+        (string, string?, string?, DateTimeOffset, string)[] oldest = [.. Enumerable.Range(
+            1,
+            EventTraceService.MaxLines)
+            .Select(n => (
+                "Catalog.Api",
+                (string?)"Information",
+                (string?)null,
+                Now.AddHours(-1).AddSeconds(-n),
+                $"old {n}"))];
         (string, string?, string?, DateTimeOffset, string)[] newest =
             [("Gateway.Api", "Information", null, Now.AddSeconds(-5), "the newest line")];
 

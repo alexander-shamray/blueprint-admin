@@ -8,7 +8,8 @@ namespace Admin.Host.Security;
 public static class FramingProtection
 {
     public static IApplicationBuilder UseFramingProtection(
-        this IApplicationBuilder app, ContentSecurityPolicy policy) =>
+        this IApplicationBuilder app,
+        ContentSecurityPolicy policy) =>
         app.Use((context, next) =>
         {
             context.Response.OnStarting(() =>

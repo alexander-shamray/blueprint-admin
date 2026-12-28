@@ -30,7 +30,9 @@ public sealed class RequestProxy(
     private static readonly string[] Methods = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
     // Set by HttpClient from the URL and the body, never by the caller.
-    private static readonly HashSet<string> Dropped = new(["Host", "Content-Length", "Transfer-Encoding", "Connection"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> Dropped = new(
+        ["Host", "Content-Length", "Transfer-Encoding", "Connection"],
+        StringComparer.OrdinalIgnoreCase);
 
     private readonly StackServices stack = services ?? StackServices.Platform;
 
@@ -90,7 +92,9 @@ public sealed class RequestProxy(
             return $"Header '{duplicate.Key}' is given more than once ({string.Join(", ", duplicate)}); header names ignore case.";
         }
 
-        foreach (KeyValuePair<string, string> contentType in headers.Where(h => h.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)))
+        foreach (KeyValuePair<string, string> contentType in headers.Where(h => h.Key.Equals(
+            "Content-Type",
+            StringComparison.OrdinalIgnoreCase)))
         {
             if (!MediaTypeHeaderValue.TryParse(contentType.Value, out MediaTypeHeaderValue? mediaType))
             {
@@ -98,7 +102,9 @@ public sealed class RequestProxy(
             }
 
             // The body is sent as UTF-8 bytes; another declared charset would make the upstream misread them.
-            if (mediaType.CharSet is { } charset && !charset.Trim('"').Equals("utf-8", StringComparison.OrdinalIgnoreCase))
+            if (mediaType.CharSet is { } charset && !charset.Trim('"').Equals(
+                "utf-8",
+                StringComparison.OrdinalIgnoreCase))
             {
                 return $"Content-Type '{contentType.Value}' names charset {charset}; the body is sent as UTF-8.";
             }
@@ -123,7 +129,10 @@ public sealed class RequestProxy(
     /// The assistant asked for this read (AI assistant design §6.5): the transcript marks it, and the API screen's
     /// route never sets it, because the request body has no field for it.
     /// </param>
-    public async Task<ProxyResult> SendAsync(ProxyRequest request, CancellationToken cancellationToken, bool byAssistant = false)
+    public async Task<ProxyResult> SendAsync(
+        ProxyRequest request,
+        CancellationToken cancellationToken,
+        bool byAssistant = false)
     {
         string correlationId = request.CorrelationId is { Length: > 0 } given ? given : Guid.NewGuid().ToString("N");
         TokenOutcome? token = await tokens.ForAsync(request.Identity, cancellationToken);
@@ -136,10 +145,17 @@ public sealed class RequestProxy(
             case TokenRejected rejected:
                 return new ProxyTokenRejected(rejected.Status, rejected.Body, correlationId);
             case UnknownUser unknown:
-                return new ProxyTokenRejected(400, $"'{unknown.Username}' is not a configured realm user.", correlationId);
+                return new ProxyTokenRejected(
+                    400,
+                    $"'{unknown.Username}' is not a configured realm user.",
+                    correlationId);
             case KeycloakUnreachable unreachable:
                 // Sent: false — the send never happened, so nothing downstream carries this id.
-                return new ProxyUnreached($"Keycloak did not answer: {unreachable.Error}", Elapsed(started), correlationId, false);
+                return new ProxyUnreached(
+                    $"Keycloak did not answer: {unreachable.Error}",
+                    Elapsed(started),
+                    correlationId,
+                    false);
             default:
                 using (HttpRequestMessage message = Build(request, token as TokenIssued, correlationId))
                 {
@@ -147,7 +163,9 @@ public sealed class RequestProxy(
                     // was sent. Settled whatever became of it, a caller who went away mid-send included, with the
                     // status as soon as the headers carried one, since a body cut off later does not unsay it.
                     Action<int?> answered = transcript.Request(
-                        ShellLine.Curl(message, request.Body), request.Identity?.Username is { Length: > 0 } user ? user : null, byAssistant);
+                        ShellLine.Curl(message, request.Body),
+                        request.Identity?.Username is { Length: > 0 } user ? user : null,
+                        byAssistant);
                     int? status = null;
 
                     try
@@ -212,10 +230,16 @@ public sealed class RequestProxy(
 
     /// <param name="answered">Told the status the moment the headers arrive, before the body is read.</param>
     private async Task<ProxyResult> SendAsync(
-        HttpRequestMessage message, long started, string correlationId, Action<int> answered, CancellationToken cancellationToken)
+        HttpRequestMessage message,
+        long started,
+        string correlationId,
+        Action<int> answered,
+        CancellationToken cancellationToken)
     {
         using CancellationTokenSource deadline = new(SendTimeout, time);
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            deadline.Token);
         HttpResponseMessage response;
 
         // Until the headers arrive the upstream has not answered: the proxy's own shape (spec §9).
@@ -229,7 +253,11 @@ public sealed class RequestProxy(
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ProxyUnreached($"No answer within {SendTimeout.TotalSeconds:0} s.", Elapsed(started), correlationId, true);
+            return new ProxyUnreached(
+                $"No answer within {SendTimeout.TotalSeconds:0} s.",
+                Elapsed(started),
+                correlationId,
+                true);
         }
 
         using (response)
@@ -237,7 +265,10 @@ public sealed class RequestProxy(
             answered((int)response.StatusCode);
 
             // From here the upstream has answered; a body that breaks off is still its answer.
-            (string body, bool truncated, string? bodyError) = await ReadBodyAsync(response.Content, timeout.Token, cancellationToken);
+            (string body, bool truncated, string? bodyError) = await ReadBodyAsync(
+                response.Content,
+                timeout.Token,
+                cancellationToken);
             Dictionary<string, string[]> headers = new(StringComparer.OrdinalIgnoreCase);
 
             foreach ((string name, IEnumerable<string> values) in response.Headers.Concat(response.Content.Headers))
@@ -245,13 +276,22 @@ public sealed class RequestProxy(
                 headers[name] = [.. values];
             }
 
-            return new ProxyResponded((int)response.StatusCode, headers, body, truncated, bodyError, Elapsed(started), correlationId);
+            return new ProxyResponded(
+                (int)response.StatusCode,
+                headers,
+                body,
+                truncated,
+                bodyError,
+                Elapsed(started),
+                correlationId);
         }
     }
 
     /// <summary>The body up to <see cref="MaxBodyBytes"/>, whether it was longer, and why it stopped early if it did.</summary>
     internal static async Task<(string Body, bool Truncated, string? Error)> ReadBodyAsync(
-        HttpContent content, CancellationToken timeout, CancellationToken cancellationToken)
+        HttpContent content,
+        CancellationToken timeout,
+        CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[MaxBodyBytes + 1];
         int read = 0;

@@ -24,29 +24,47 @@ public sealed class ServerToolCalls(AssistantCore core, IReadOnlyList<IToolSourc
     /// tool's.
     /// </summary>
     /// <exception cref="ToolRefusedException">A host source offers a tool the policy refuses.</exception>
-    public async ValueTask<ToolOutcome?> CallAsync(Caller caller, string name, JsonObject input, CancellationToken cancellationToken)
+    public async ValueTask<ToolOutcome?> CallAsync(
+        Caller caller,
+        string name,
+        JsonObject input,
+        CancellationToken cancellationToken)
     {
         if (!ToolRegistry.Build(sources, [], policy).TryServer(name, out IToolSource? source) || source is null)
         {
             return null;
         }
 
-        ToolOutcome outcome = await RunAsync(source, name, input, new ToolContext(caller, OutsideConversation, []), cancellationToken);
+        ToolOutcome outcome = await RunAsync(
+            source,
+            name,
+            input,
+            new ToolContext(caller, OutsideConversation, []),
+            cancellationToken);
         string content = core.Redactor.Redact(outcome.Content, caller);
         int max = core.Limits.MaxToolResultChars;
 
         // Redacted for the caller (§10), then cut to the bound a conversation's result is cut to.
         return outcome with
         {
-            Content = content.Length <= max ? content : string.Concat(content.AsSpan(0, max), $"\n[cut to {max} characters]"),
+            Content = content.Length <= max ? content : string.Concat(
+                content.AsSpan(0, max),
+                $"\n[cut to {max} characters]"),
         };
     }
 
     // One call under AssistantLimits.ServerToolTimeout; a failure is an error result, never an exception.
-    private async Task<ToolOutcome> RunAsync(IToolSource source, string name, JsonObject input, ToolContext context, CancellationToken cancellationToken)
+    private async Task<ToolOutcome> RunAsync(
+        IToolSource source,
+        string name,
+        JsonObject input,
+        ToolContext context,
+        CancellationToken cancellationToken)
     {
         using CancellationTokenSource timeout = new(core.Limits.ServerToolTimeout, core.Time);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            timeout.Token);
 
         try
         {
@@ -54,7 +72,9 @@ public sealed class ServerToolCalls(AssistantCore core, IReadOnlyList<IToolSourc
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new ToolOutcome(false, $"{name} did not answer within {core.Limits.ServerToolTimeout.TotalSeconds:0} s.");
+            return new ToolOutcome(
+                false,
+                $"{name} did not answer within {core.Limits.ServerToolTimeout.TotalSeconds:0} s.");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

@@ -31,7 +31,11 @@ public sealed class RunbookRecordingsTests
     {
         string[] lines = [.. RunbookRecordings.Run(["contact-refused", "--cause"], new FakeStack())];
 
-        lines.ShouldBe(["contact-refused: causing ContactReadRefused; it fires within 300s once caused", "game day: cause OK in 0m05s"]);
+        lines.ShouldBe(
+            [
+                "contact-refused: causing ContactReadRefused; it fires within 300s once caused",
+                "game day: cause OK in 0m05s"
+            ]);
     }
 
     [Fact]
@@ -51,7 +55,9 @@ public sealed class RunbookRecordingsTests
     [Fact]
     public void A_cause_of_the_second_phase_names_that_phase()
     {
-        string[] lines = [.. RunbookRecordings.Run(["error-rate", "--cause", "--phase", "ErrorRateService"], new FakeStack())];
+        string[] lines = [.. RunbookRecordings.Run(
+            ["error-rate", "--cause", "--phase", "ErrorRateService"],
+            new FakeStack())];
 
         lines[0].ShouldBe("error-rate: causing ErrorRateService; it fires within 510s once caused");
     }

@@ -12,7 +12,9 @@ public sealed class RepoPathsTests : IDisposable
     private string MakeClones()
     {
         Directory.CreateDirectory(Path.Combine(root, "blueprint-backend", "deploy", "compose"));
-        File.WriteAllText(Path.Combine(root, "blueprint-backend", "deploy", "compose", "docker-compose.yml"), "name: commerce\n");
+        File.WriteAllText(
+            Path.Combine(root, "blueprint-backend", "deploy", "compose", "docker-compose.yml"),
+            "name: commerce\n");
         Directory.CreateDirectory(Path.Combine(root, "blueprint-frontend"));
         File.WriteAllText(Path.Combine(root, "blueprint-frontend", "package.json"), "{}");
 
@@ -37,7 +39,9 @@ public sealed class RepoPathsTests : IDisposable
         string baseDir = MakeClones();
         Directory.Delete(Path.Combine(root, "blueprint-backend"), recursive: true);
 
-        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => RepoPaths.From(new AdminOptions(), baseDir));
+        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => RepoPaths.From(
+            new AdminOptions(),
+            baseDir));
 
         error.Message.ShouldContain("Admin:BackendDir");
     }
@@ -48,7 +52,9 @@ public sealed class RepoPathsTests : IDisposable
         string baseDir = MakeClones();
         File.Delete(Path.Combine(root, "blueprint-backend", "deploy", "compose", "docker-compose.yml"));
 
-        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => RepoPaths.From(new AdminOptions(), baseDir));
+        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => RepoPaths.From(
+            new AdminOptions(),
+            baseDir));
 
         error.Message.ShouldContain("Admin:ComposeFile");
     }
@@ -59,7 +65,9 @@ public sealed class RepoPathsTests : IDisposable
         string baseDir = MakeClones();
         File.Delete(Path.Combine(root, "blueprint-frontend", "package.json"));
 
-        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => RepoPaths.From(new AdminOptions(), baseDir));
+        InvalidOperationException error = Should.Throw<InvalidOperationException>(() => RepoPaths.From(
+            new AdminOptions(),
+            baseDir));
 
         error.Message.ShouldContain("Admin:FrontendDir");
     }

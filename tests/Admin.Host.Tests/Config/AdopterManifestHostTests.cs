@@ -43,7 +43,8 @@ public sealed class AdopterManifestHostTests(AdminHostFactory factory) : IClassF
     public async Task A_loaded_manifests_service_is_probed_catalogued_proxied_and_offered_to_the_assistant()
     {
         using WebApplicationFactory<Program> host = Host(
-            AdopterManifestTests.Loyalty().ToJsonString(), ("Admin:Assistant:PlatformReads:0", "loyalty"));
+            AdopterManifestTests.Loyalty().ToJsonString(),
+            ("Admin:Assistant:PlatformReads:0", "loyalty"));
 
         host.Services.GetRequiredService<StackServices>().Manifest.State.ShouldBe(ManifestState.Loaded);
 

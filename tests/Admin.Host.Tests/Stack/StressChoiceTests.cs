@@ -32,7 +32,11 @@ public sealed class StressChoiceTests
     [InlineData("high")]
     public void A_level_the_default_cap_leaves_steps_of_sets_the_level_and_the_rule_and_no_cap(string level)
     {
-        new StressChoice(level, "errors").Environment.ShouldBe(new Dictionary<string, string> { ["STRESS_PROFILE"] = level, ["STRESS_STOP"] = "errors" });
+        new StressChoice(level, "errors").Environment.ShouldBe(new Dictionary<string, string>
+        {
+            ["STRESS_PROFILE"] = level,
+            ["STRESS_STOP"] = "errors"
+        });
     }
 
     [Fact]
@@ -49,7 +53,12 @@ public sealed class StressChoiceTests
     [InlineData("high", "knee", 108, "knee", 2)]
     [InlineData("xhigh", "knee", 0, "generator", 1)]
     [InlineData("xhigh", "errors", 0, "generator", 1)]
-    public void The_fake_replays_each_level_and_both_stop_rules_with_the_ending_it_prints(string level, string stop, int exitCode, string reason, int endStep)
+    public void The_fake_replays_each_level_and_both_stop_rules_with_the_ending_it_prints(
+        string level,
+        string stop,
+        int exitCode,
+        string reason,
+        int endStep)
     {
         StressRunRecordings.Plan plan = StressRunRecordings.PlanFor(new StressChoice(level, stop).Environment);
 

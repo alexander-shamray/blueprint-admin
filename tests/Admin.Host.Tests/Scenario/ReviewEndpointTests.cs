@@ -46,7 +46,9 @@ public sealed class ReviewEndpointTests(AdminHostFactory factory) : IClassFixtur
     [Fact]
     public async Task A_window_the_trace_screen_refuses_is_a_400()
     {
-        using HttpResponseMessage response = await client.GetAsync($"/api/review/{Guid.NewGuid()}?window=forever", Token);
+        using HttpResponseMessage response = await client.GetAsync(
+            $"/api/review/{Guid.NewGuid()}?window=forever",
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(Token)).ShouldContain("Invalid window");

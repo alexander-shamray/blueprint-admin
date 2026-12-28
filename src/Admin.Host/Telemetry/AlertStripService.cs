@@ -5,7 +5,11 @@ namespace Admin.Host.Telemetry;
 /// meaningful where <paramref name="Reachable"/>; <paramref name="Waiting"/> is always the backend's list of rules
 /// that cannot fire, because it does not depend on any Grafana answering.
 /// </summary>
-public sealed record AlertStripView(bool Reachable, string? Error, IReadOnlyList<AlertRule> Loaded, IReadOnlyList<WaitingAlert> Waiting);
+public sealed record AlertStripView(
+    bool Reachable,
+    string? Error,
+    IReadOnlyList<AlertRule> Loaded,
+    IReadOnlyList<WaitingAlert> Waiting);
 
 /// <summary>
 /// Reads the loaded rules once and sets the waiting ones beside them. The two lists never mix: a waiting rule is

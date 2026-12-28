@@ -54,7 +54,9 @@ public static class GatewayRoutes
     /// readers pass <c>StackServices.Routes</c>, these rows then a loaded manifest's (adopter manifest design §6).
     /// </summary>
     public static string PolicyFor(
-        string method, string gatewayPath, IEnumerable<(string? Method, string Prefix, string Policy)> routes)
+        string method,
+        string gatewayPath,
+        IEnumerable<(string? Method, string Prefix, string Policy)> routes)
     {
         foreach ((string? routeMethod, string prefix, string policy) in routes)
         {

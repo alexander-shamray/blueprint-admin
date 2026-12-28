@@ -66,18 +66,26 @@ public sealed class FakeErasures(TimeProvider time)
 
             string status = request.ClosedAt is not null ? "Closed" : request.Subject == OverdueSubject ? "Overdue" : "Open";
 
-            return JsonSerializer.Serialize(new
-            {
-                requestId = id,
-                status,
-                raisedAt = request.RaisedAt,
-                dueAt = request.DueAt,
-                closedAt = request.ClosedAt,
-                reissues = request.Reissues,
-                responders = holders,
-                missing = holders.Skip(answered).ToArray(),
-                answers = holders.Take(answered).Select(h => new { responder = h, count = 1, counted = true, receivedAt = request.RaisedAt.AddSeconds(1) }).ToArray(),
-            }, JsonSerializerOptions.Web);
+            return JsonSerializer.Serialize(
+                new
+                {
+                    requestId = id,
+                    status,
+                    raisedAt = request.RaisedAt,
+                    dueAt = request.DueAt,
+                    closedAt = request.ClosedAt,
+                    reissues = request.Reissues,
+                    responders = holders,
+                    missing = holders.Skip(answered).ToArray(),
+                    answers = holders.Take(answered).Select(h => new
+                    {
+                        responder = h,
+                        count = 1,
+                        counted = true,
+                        receivedAt = request.RaisedAt.AddSeconds(1)
+                    }).ToArray(),
+                },
+                JsonSerializerOptions.Web);
         }
     }
 

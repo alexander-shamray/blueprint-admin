@@ -28,7 +28,9 @@ public sealed partial class RefundDriftTests
         Message().Matches(validator).Select(m => m.Groups[1].Value)
             .ShouldBe(
             [
-                FakeRefunds.CurrencyMessage, FakeRefunds.AmountMessage, FakeRefunds.LinesMessage,
+                FakeRefunds.CurrencyMessage,
+                FakeRefunds.AmountMessage,
+                FakeRefunds.LinesMessage,
                 FakeRefunds.ReasonMessage,
             ]);
     }

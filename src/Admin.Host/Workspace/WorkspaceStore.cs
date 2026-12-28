@@ -215,7 +215,9 @@ public sealed partial class WorkspaceStore(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{File} could not be used ({Why}); it was moved to {Aside} and the default workspace is served")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{File} could not be used ({Why}); it was moved to {Aside} and the default workspace is served")]
     private static partial void LogKeptAside(ILogger logger, string file, string why, string aside);
 
     private static WorkspaceSnapshot Snapshot(string json) =>

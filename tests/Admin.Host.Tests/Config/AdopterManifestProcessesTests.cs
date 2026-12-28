@@ -64,7 +64,8 @@ public sealed class AdopterManifestProcessesTests
         load.State.ShouldBe(ManifestState.Refused);
         load.Processes.ShouldBeEmpty();
         load.Errors.ShouldContain(
-            e => e.Contains(reason, StringComparison.Ordinal), string.Join(Environment.NewLine, load.Errors));
+            e => e.Contains(reason, StringComparison.Ordinal),
+            string.Join(Environment.NewLine, load.Errors));
         new StackServices(load).Processes.ShouldBeEmpty();
     }
 
@@ -221,7 +222,8 @@ public sealed class AdopterManifestProcessesTests
         Row(manifest)["service"] = "ordering";
 
         ShouldRefuse(
-            manifest, "Process 'points-award' names the service 'ordering', which is no service of this manifest");
+            manifest,
+            "Process 'points-award' names the service 'ordering', which is no service of this manifest");
     }
 
     [Fact]
@@ -240,7 +242,8 @@ public sealed class AdopterManifestProcessesTests
         Row(manifest)["read"] = "/api/v1/orders/{id}/award";
 
         ShouldRefuse(
-            manifest, "Process 'points-award' read '/api/v1/orders/{id}/award' is not under 'loyalty' gatewayPrefix");
+            manifest,
+            "Process 'points-award' read '/api/v1/orders/{id}/award' is not under 'loyalty' gatewayPrefix");
     }
 
     [Fact]
@@ -254,7 +257,8 @@ public sealed class AdopterManifestProcessesTests
         Row(manifest)["read"] = "/api/v1/payments/loyalty/{id}";
 
         ShouldRefuse(
-            manifest, "Process 'points-award' read '/api/v1/payments/loyalty/{id}' is a GET a platform route takes");
+            manifest,
+            "Process 'points-award' read '/api/v1/payments/loyalty/{id}' is a GET a platform route takes");
     }
 
     [Fact]
@@ -263,14 +267,18 @@ public sealed class AdopterManifestProcessesTests
         StackServices stack = new(Read(Loyalty()));
         AdminOptions options = new();
         using HttpClient client = new(new FakePlatformHandler(
-            options, new FakeOrders(new FakeTimeProvider(DateTimeOffset.UnixEpoch)), stack));
+            options,
+            new FakeOrders(new FakeTimeProvider(DateTimeOffset.UnixEpoch)),
+            stack));
 
         foreach (ManifestProcess process in stack.Processes)
         {
             using HttpRequestMessage request = new(
-                HttpMethod.Get, stack.ProcessUrl(process, options).Replace(ManifestProcess.IdSegment, OrderId));
+                HttpMethod.Get,
+                stack.ProcessUrl(process, options).Replace(ManifestProcess.IdSegment, OrderId));
             request.Headers.Authorization = new AuthenticationHeaderValue(
-                "Bearer", TokenServiceTests.Jwt("""{"permission":["orders:write"]}"""));
+                "Bearer",
+                TokenServiceTests.Jwt("""{"permission":["orders:write"]}"""));
 
             using HttpResponseMessage response = await client.SendAsync(request, Ct);
 

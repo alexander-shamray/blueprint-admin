@@ -97,72 +97,104 @@ public static partial class FakePlatformScripts
         IReadOnlyList<string> manifestRows = ManifestPsLines(services?.Manifest.Services ?? []);
 
         return runner
-            .On("docker", prefix + "ps -a --format json", 0, _ =>
+            .On(
+                "docker",
+                prefix + "ps -a --format json",
+                0,
+                _ =>
                 [.. ComposePsLines(stack.StressOverride), .. manifestRows])
             // The up without the override recreates the services it changes with every default (run-locally.md, "Stress run (k6)").
-            .On("docker", prefix + "--progress json up -d --wait", 0, _ =>
-            {
-                stack.StressOverride = false;
+            .On(
+                "docker",
+                prefix + "--progress json up -d --wait",
+                0,
+                _ =>
+                {
+                    stack.StressOverride = false;
 
-                return UpLines;
-            })
+                    return UpLines;
+                })
             // Either down removes the container a load run's samples live in, so it ends the strip's load too, and every
             // container the stress override made.
-            .On("docker", prefix + "down -v", 0, _ =>
-            {
-                stack.Unload();
-                stack.StressOverride = false;
+            .On(
+                "docker",
+                prefix + "down -v",
+                0,
+                _ =>
+                {
+                    stack.Unload();
+                    stack.StressOverride = false;
 
-                return
-                [
-                    " Container commerce-gateway-1  Removed",
-                    " Container commerce-catalog-api-1  Removed",
-                    " Container commerce-sql-1  Removed",
-                    " Volume commerce_sql-data  Removed",
-                    " Volume commerce_rabbit-data  Removed",
-                    " Network commerce_default  Removed",
-                ];
-            })
-            .On("docker", prefix + "down", 0, _ =>
-            {
-                stack.Unload();
-                stack.StressOverride = false;
+                    return
+                    [
+                        " Container commerce-gateway-1  Removed",
+                        " Container commerce-catalog-api-1  Removed",
+                        " Container commerce-sql-1  Removed",
+                        " Volume commerce_sql-data  Removed",
+                        " Volume commerce_rabbit-data  Removed",
+                        " Network commerce_default  Removed",
+                    ];
+                })
+            .On(
+                "docker",
+                prefix + "down",
+                0,
+                _ =>
+                {
+                    stack.Unload();
+                    stack.StressOverride = false;
 
-                return
-                [
-                    " Container commerce-gateway-1  Removed",
-                    " Container commerce-catalog-api-1  Removed",
-                    " Container commerce-sql-1  Removed",
-                    " Network commerce_default  Removed",
-                ];
-            })
+                    return
+                    [
+                        " Container commerce-gateway-1  Removed",
+                        " Container commerce-catalog-api-1  Removed",
+                        " Container commerce-sql-1  Removed",
+                        " Network commerce_default  Removed",
+                    ];
+                })
             // A Scenario's lease (spec §5.3): the two changes and the one restore each. The restore's verification reads the
             // recorded ps, which keeps both services running. What each command did is remembered in FakeStack, so an order
             // placed after it ends as it would on a stack.
-            .On("docker", prefix + "stop inventory-api", 0, _ =>
-            {
-                stack.InventoryStopped = true;
+            .On(
+                "docker",
+                prefix + "stop inventory-api",
+                0,
+                _ =>
+                {
+                    stack.InventoryStopped = true;
 
-                return [" Container commerce-inventory-api-1  Stopped"];
-            })
-            .On("docker", prefix + "up -d --no-deps --wait inventory-api", 0, _ =>
-            {
-                stack.InventoryStopped = false;
+                    return [" Container commerce-inventory-api-1  Stopped"];
+                })
+            .On(
+                "docker",
+                prefix + "up -d --no-deps --wait inventory-api",
+                0,
+                _ =>
+                {
+                    stack.InventoryStopped = false;
 
-                return [" Container commerce-inventory-api-1  Healthy"];
-            })
-            .On("docker", shortWaits + "up -d --no-deps --wait ordering-api", 0, _ =>
-            {
-                stack.ShortWaits = true;
+                    return [" Container commerce-inventory-api-1  Healthy"];
+                })
+            .On(
+                "docker",
+                shortWaits + "up -d --no-deps --wait ordering-api",
+                0,
+                _ =>
+                {
+                    stack.ShortWaits = true;
 
-                return [" Container commerce-ordering-api-1  Healthy"];
-            })
-            .On("docker", prefix + "up -d --no-deps --wait ordering-api", 0, _ =>
-            {
-                stack.ShortWaits = false;
+                    return [" Container commerce-ordering-api-1  Healthy"];
+                })
+            .On(
+                "docker",
+                prefix + "up -d --no-deps --wait ordering-api",
+                0,
+                _ =>
+                {
+                    stack.ShortWaits = false;
 
-                return [" Container commerce-ordering-api-1  Healthy"];
-            })
+                    return [" Container commerce-ordering-api-1  Healthy"];
+                })
             .On("docker", prefix + "stop web-bff", 0, Lines(ReplayRecordings.StopBff))
             .On("docker", prefix + "start web-bff", 0, Lines(ReplayRecordings.StartBff))
             .On("dotnet", "run --project tools/bff-replay -- --reset", 0, Lines(ReplayRecordings.Rebuild))
@@ -172,22 +204,49 @@ public static partial class FakePlatformScripts
                 prefix + "exec -T rabbitmq rabbitmqctl list_queues name messages --formatter json",
                 0,
                 [.. QueueLines(services?.Manifest.Queues ?? [])])
-            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_exchanges name type --formatter json", 0, [.. FixtureLines("rabbitmq-exchanges.json")])
-            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_bindings source_name source_kind destination_name destination_kind routing_key --formatter json", 0, [.. FixtureLines("rabbitmq-bindings.json")])
-            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl list_permissions --formatter json", 0, [.. FixtureLines("rabbitmq-permissions.json")])
+            .On(
+                "docker",
+                prefix + "exec -T rabbitmq rabbitmqctl list_exchanges name type --formatter json",
+                0,
+                [.. FixtureLines("rabbitmq-exchanges.json")])
+            .On(
+                "docker",
+                prefix + "exec -T rabbitmq rabbitmqctl list_bindings source_name source_kind destination_name destination_kind routing_key --formatter json",
+                0,
+                [.. FixtureLines("rabbitmq-bindings.json")])
+            .On(
+                "docker",
+                prefix + "exec -T rabbitmq rabbitmqctl list_permissions --formatter json",
+                0,
+                [.. FixtureLines("rabbitmq-permissions.json")])
             .On(
                 "docker",
                 prefix + "exec -T rabbitmq rabbitmqctl change_password dead-letter-operator",
                 0,
                 "Changing password for user \"dead-letter-operator\" ...")
-            .On("docker", prefix + "exec -T rabbitmq rabbitmqctl clear_password dead-letter-operator", 0, "Clearing password for user \"dead-letter-operator\" ...")
+            .On(
+                "docker",
+                prefix + "exec -T rabbitmq rabbitmqctl clear_password dead-letter-operator",
+                0,
+                "Clearing password for user \"dead-letter-operator\" ...")
             .On("py", DeadLetterRecordings.Prefix + "inspect ", 0, DeadLetterRecordings.Inspect)
-            .On("py", DeadLetterRecordings.Prefix + "replay ", 0, rest => DeadLetterRecordings.Move(["replay", .. rest]))
-            .On("py", DeadLetterRecordings.Prefix + "discard ", 0, rest => DeadLetterRecordings.Move(["discard", .. rest]))
+            .On(
+                "py",
+                DeadLetterRecordings.Prefix + "replay ",
+                0,
+                rest => DeadLetterRecordings.Move(["replay", .. rest]))
+            .On(
+                "py",
+                DeadLetterRecordings.Prefix + "discard ",
+                0,
+                rest => DeadLetterRecordings.Move(["discard", .. rest]))
             // The game day (run-locally.md, "Game day"): the listing first, since the cause and restore prefix would also match it.
             .On("py", RunbookRecordings.Prefix + "--list --json", 0, Lines(RunbookRecordings.Catalogue))
             .On("py", RunbookRecordings.Prefix, 0, rest => RunbookRecordings.Run(rest, stack))
-            .OnLongRunning("docker", prefix + "logs -f --tail 200", services => FollowLogLines.Where(l => services.Count == 0 || services.Contains(ServiceOf(l))))
+            .OnLongRunning(
+                "docker",
+                prefix + "logs -f --tail 200",
+                services => FollowLogLines.Where(l => services.Count == 0 || services.Contains(ServiceOf(l))))
             .On("docker", prefix + "config --format json", 0, Lines(WorkstationRecordings.ComposeConfig))
             .On("docker", prefix + "images --format json", 0, Lines(WorkstationRecordings.ComposeImages))
             .On("docker", "info --format {{.ServerVersion}}", 0, "29.7.2")
@@ -197,7 +256,11 @@ public static partial class FakePlatformScripts
             .On("py", "-3.12 --version", 0, "Python 3.12.7")
             .On("git", $"-C {paths.BackendDir} status -sb", 0, "## main...origin/main")
             .On("git", $"-C {paths.FrontendDir} status -sb", 0, "## main...origin/main")
-            .On("git", $"-C {paths.BackendDir} reflog -1 --date=iso-strict --format=%gd", 0, "HEAD@{2026-10-04T06:36:23+05:00}")
+            .On(
+                "git",
+                $"-C {paths.BackendDir} reflog -1 --date=iso-strict --format=%gd",
+                0,
+                "HEAD@{2026-10-04T06:36:23+05:00}")
             // The load run (run-locally.md, "Load run (k6)"): each block as a live run of it printed, the k6 read also being the
             // doctor's. Six blocks open on the same lines, so each is matched whole. The run's block puts the strip under load.
             .On("powershell", PowerShell(LoadRunService.K6Read), 0, Recorded(LoadRunRecordings.K6))
@@ -206,21 +269,34 @@ public static partial class FakePlatformScripts
             .On("powershell", PowerShell(LoadRunService.TokenCheck), 0, Recorded(LoadRunRecordings.TokenCheck))
             .On("powershell", PowerShell(LoadRunService.Product), 0, Recorded(LoadRunRecordings.Product))
             .On("powershell", PowerShell(LoadRunService.Restock), 0, Recorded(LoadRunRecordings.Restock))
-            .On("powershell", PowerShell(LoadRunService.Run), 0, _ =>
-            {
-                stack.Load();
+            .On(
+                "powershell",
+                PowerShell(LoadRunService.Run),
+                0,
+                _ =>
+                {
+                    stack.Load();
 
-                return Recorded(LoadRunRecordings.Run);
-            })
+                    return Recorded(LoadRunRecordings.Run);
+                })
             // The stress run (run-locally.md, "Stress run (k6)"): its up puts the three services it changes on the override, and
             // its run block prints k6's staircase a line at a time, so the Stack screen reads each step as it is reached.
-            .On("powershell", PowerShell(StressRunService.Up), 0, _ =>
-            {
-                stack.StressOverride = true;
+            .On(
+                "powershell",
+                PowerShell(StressRunService.Up),
+                0,
+                _ =>
+                {
+                    stack.StressOverride = true;
 
-                return Recorded(StressRunRecordings.Up);
-            })
-            .OnPacedBySpec("powershell", PowerShell(StressRunService.Run), StressRunRecordings.Pace, time ?? TimeProvider.System, spec => StressRunRecordings.Run(stack, spec.Environment))
+                    return Recorded(StressRunRecordings.Up);
+                })
+            .OnPacedBySpec(
+                "powershell",
+                PowerShell(StressRunService.Run),
+                StressRunRecordings.Pace,
+                time ?? TimeProvider.System,
+                spec => StressRunRecordings.Run(stack, spec.Environment))
             .On("powershell", "-NoProfile -Command & ", 0, DeviceRecordings.AdbDevices)
             .On("powershell", "-NoProfile -Command curl.exe ", 0, DeviceRecordings.Preflight)
             .On("powershell", $"-NoProfile -Command {DeviceReads.StopOnError}\n$t = ", 0, DeviceRecordings.Realm)
@@ -262,12 +338,17 @@ public static partial class FakePlatformScripts
     /// </summary>
     public static IReadOnlyList<string> ComposePsLines(bool stressOverride) =>
         stressOverride
-            ? [.. ComposePsLines().Select(l => OverrideServices.Any(s => l.Contains($"\"Service\":\"{s}\"", StringComparison.Ordinal))
+            ? [.. ComposePsLines().Select(l => OverrideServices.Any(s => l.Contains(
+                $"\"Service\":\"{s}\"",
+                StringComparison.Ordinal))
                 ? ConfigFile().Replace(l, m => $"{m.Value},{m.Groups["dir"].Value}{StressRunService.OverrideFile}", 1)
                 : l)
                 .SelectMany(l => l.Contains($"\"Service\":\"{UnpublishedOnOverride}\"", StringComparison.Ordinal)
                     ? Enumerable.Range(1, ReplicasOnOverride).Select(n => Publishers().Replace(l, Unpublished, 1)
-                        .Replace($"commerce-{UnpublishedOnOverride}-1", $"commerce-{UnpublishedOnOverride}-{n}", StringComparison.Ordinal)
+                        .Replace(
+                            $"commerce-{UnpublishedOnOverride}-1",
+                            $"commerce-{UnpublishedOnOverride}-{n}",
+                            StringComparison.Ordinal)
                         .Replace("container-number=1", $"container-number={n}", StringComparison.Ordinal))
                     : [l])]
             : ComposePsLines();
@@ -278,7 +359,13 @@ public static partial class FakePlatformScripts
     /// the ones the host reads as changed under FakePlatform, which has no clone to read the file from. A subset, so a service
     /// the backend adds to the override fails no test and leaves the fake as it was.
     /// </summary>
-    public static readonly IReadOnlyList<string> OverrideServices = ["gateway", "shipping-worker", "notifications-worker", UnpublishedOnOverride];
+    public static readonly IReadOnlyList<string> OverrideServices =
+    [
+        "gateway",
+        "shipping-worker",
+        "notifications-worker",
+        UnpublishedOnOverride
+    ];
 
     /// <summary>
     /// Owner: blueprint-backend <c>deploy/compose/docker-compose.stress.yml</c>, the service whose <c>ports</c> it resets and

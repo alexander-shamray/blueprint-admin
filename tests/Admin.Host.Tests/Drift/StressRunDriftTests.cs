@@ -27,7 +27,9 @@ public sealed partial class StressRunDriftTests
         string[] run = [.. StressRunService.Steps.Skip(1).Where(s => s.Name != StressRunService.SettleStep).Select(s => s.Block)];
 
         run.ShouldBe(blocks[..run.Length]);
-        Document().IndexOf(LoadRunService.K6Read, StringComparison.Ordinal).ShouldBeLessThan(Document().IndexOf(Section, StringComparison.Ordinal));
+        Document().IndexOf(LoadRunService.K6Read, StringComparison.Ordinal).ShouldBeLessThan(Document().IndexOf(
+            Section,
+            StringComparison.Ordinal));
     }
 
     [Fact]
@@ -48,7 +50,9 @@ public sealed partial class StressRunDriftTests
         int progress = arguments.AsSpan().IndexOf(ComposeService.Progress.AsSpan());
         progress.ShouldBeGreaterThan(0);
         blocks.Length.ShouldBe(4);
-        string.Join(' ', [up.FileName, .. arguments[..progress], .. arguments[(progress + ComposeService.Progress.Length)..]]).ShouldBe(blocks[^1]);
+        string.Join(
+            ' ',
+            [up.FileName, .. arguments[..progress], .. arguments[(progress + ComposeService.Progress.Length)..]]).ShouldBe(blocks[^1]);
     }
 
     [Fact]
@@ -111,7 +115,13 @@ public sealed partial class StressRunDriftTests
     {
         string[] scripts = [.. ScriptPath().Matches(StressRunService.Run).Select(m => m.Value).Distinct()];
 
-        scripts.ShouldBe(["deploy/observability/stress/sample.mjs", "deploy/observability/stress/stress.js", "deploy/observability/stress/summarise.mjs"], ignoreOrder: true);
+        scripts.ShouldBe(
+            [
+                "deploy/observability/stress/sample.mjs",
+                "deploy/observability/stress/stress.js",
+                "deploy/observability/stress/summarise.mjs"
+            ],
+            ignoreOrder: true);
         scripts.ShouldAllBe(s => File.Exists(Path.Combine(Backend.Dir, s)));
         StressRunService.Up.ShouldContain($"deploy/compose/{StressRunService.OverrideFile}");
         File.Exists(Path.Combine(Backend.Dir, "deploy", "compose", StressRunService.OverrideFile)).ShouldBeTrue();
@@ -120,8 +130,15 @@ public sealed partial class StressRunDriftTests
     [Fact]
     public void The_services_read_from_the_override_are_services_of_the_stack_and_the_fakes_are_among_them()
     {
-        IReadOnlyList<string> services = StressRunService.ReadOverride(Path.Combine(Backend.Dir, "deploy", "compose", StressRunService.OverrideFile));
-        string stack = string.Concat(Directory.GetFiles(Path.Combine(Backend.Dir, "deploy", "compose"), "*.yml", SearchOption.AllDirectories)
+        IReadOnlyList<string> services = StressRunService.ReadOverride(Path.Combine(
+            Backend.Dir,
+            "deploy",
+            "compose",
+            StressRunService.OverrideFile));
+        string stack = string.Concat(Directory.GetFiles(
+            Path.Combine(Backend.Dir, "deploy", "compose"),
+            "*.yml",
+            SearchOption.AllDirectories)
             .Where(f => Path.GetFileName(f) != StressRunService.OverrideFile)
             .Select(f => File.ReadAllText(f).ReplaceLineEndings("\n")));
 
@@ -138,13 +155,17 @@ public sealed partial class StressRunDriftTests
         string infrastructure = File.ReadAllText(Path.Combine(Backend.Dir, "deploy", "compose", "infrastructure.yml")).ReplaceLineEndings("\n");
         Match[] heads = [.. OverlayService().Matches(infrastructure).Cast<Match>()];
         int at = Array.FindIndex(heads, h => h.Groups[1].Value == StressRunService.ObservabilityService);
-        at.ShouldBeGreaterThanOrEqualTo(0, $"infrastructure.yml names no {StressRunService.ObservabilityService} service");
+        at.ShouldBeGreaterThanOrEqualTo(
+            0,
+            $"infrastructure.yml names no {StressRunService.ObservabilityService} service");
         string block = infrastructure[heads[at].Index..(at + 1 < heads.Length ? heads[at + 1].Index : infrastructure.Length)];
         string[] mounts = [.. Mount().Matches(block).Select(m => m.Groups[1].Value)];
 
         block.ShouldContain("image: grafana/otel-lgtm:");
         mounts.ShouldNotBeEmpty();
-        mounts.ShouldAllBe(m => m.StartsWith("./", StringComparison.Ordinal) || m.StartsWith("../", StringComparison.Ordinal));
+        mounts.ShouldAllBe(m => m.StartsWith("./", StringComparison.Ordinal) || m.StartsWith(
+            "../",
+            StringComparison.Ordinal));
     }
 
     [Fact]
@@ -154,7 +175,9 @@ public sealed partial class StressRunDriftTests
         string body = overlay[overlay.IndexOf("\nservices:\n", StringComparison.Ordinal)..];
         Match[] heads = [.. OverlayService().Matches(body).Cast<Match>()];
         (string Name, string Block)[] reset = [.. heads
-            .Select((head, i) => (Name: head.Groups[1].Value, Block: body[head.Index..(i + 1 < heads.Length ? heads[i + 1].Index : body.Length)]))
+            .Select((head, i) => (
+                Name: head.Groups[1].Value,
+                Block: body[head.Index..(i + 1 < heads.Length ? heads[i + 1].Index : body.Length)]))
             .Where(s => s.Block.Contains("ports: !reset []", StringComparison.Ordinal))];
 
         reset.Select(s => s.Name).ShouldBe([FakePlatformScripts.UnpublishedOnOverride]);

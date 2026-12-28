@@ -43,10 +43,19 @@ public static class PlatformServices
     [
         new("gateway", "gateway", o => o.GatewayUrl, false, null, "Gateway"),
         new("catalog", "catalog-api", o => o.CatalogUrl, true, "/api/v1/catalog/", "Catalog"),
-        new("ordering", "ordering-api", o => o.OrderingUrl, true, "/api/v1/orders/", "Ordering",
+        new(
+            "ordering",
+            "ordering-api",
+            o => o.OrderingUrl,
+            true,
+            "/api/v1/orders/",
+            "Ordering",
             OtherGatewayPrefixes:
             [
-                "/api/v1/packing/", "/api/v1/cart/", "/api/v1/visitor-cart/", "/api/v1/visitor-cart",
+                "/api/v1/packing/",
+                "/api/v1/cart/",
+                "/api/v1/visitor-cart/",
+                "/api/v1/visitor-cart",
                 "/api/v1/shared-cart",
             ]),
         new("bff", "web-bff", o => o.BffUrl, false, "/bff/v1/", "Web.Bff"),

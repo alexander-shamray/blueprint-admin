@@ -16,7 +16,11 @@ public sealed record ProductImageUploadRequest(string UploadUrl, IReadOnlyDictio
 /// The answer is the store's, untouched, in the proxy's shape (spec §5.7), and the request is kept in the transcript as the
 /// curl that would send it (spec §5.11).
 /// </summary>
-public sealed class ProductImageUploader(HttpClient http, IOptions<AdminOptions> options, TimeProvider time, OperatorTranscript transcript)
+public sealed class ProductImageUploader(
+    HttpClient http,
+    IOptions<AdminOptions> options,
+    TimeProvider time,
+    OperatorTranscript transcript)
 {
     // The proxy's, since its body read says this deadline in its message.
     private static readonly TimeSpan SendTimeout = RequestProxy.SendTimeout;
@@ -56,17 +60,24 @@ public sealed class ProductImageUploader(HttpClient http, IOptions<AdminOptions>
         message.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(ContentTypeOf(request) ?? SampleImage.ContentType);
 
         // The bytes are a file in the document's line, so the transcript says which, as curl does.
-        Action<int?> answered = transcript.Request($"{ShellLine.Curl(message, null)} --data-binary @{SampleImage.FileName}", null);
+        Action<int?> answered = transcript.Request(
+            $"{ShellLine.Curl(message, null)} --data-binary @{SampleImage.FileName}",
+            null);
         int? status = null;
 
         try
         {
             using CancellationTokenSource deadline = new(SendTimeout, time);
-            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                deadline.Token);
 
             try
             {
-                using HttpResponseMessage response = await http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+                using HttpResponseMessage response = await http.SendAsync(
+                    message,
+                    HttpCompletionOption.ResponseHeadersRead,
+                    timeout.Token);
                 status = (int)response.StatusCode;
                 Dictionary<string, string[]> headers = new(StringComparer.OrdinalIgnoreCase);
 
@@ -80,15 +91,29 @@ public sealed class ProductImageUploader(HttpClient http, IOptions<AdminOptions>
                     await RequestProxy.ReadBodyAsync(response.Content, timeout.Token, cancellationToken);
 
                 return new ProxyResponded(
-                    status.Value, headers, body, truncated, bodyError, Elapsed(started), correlationId);
+                    status.Value,
+                    headers,
+                    body,
+                    truncated,
+                    bodyError,
+                    Elapsed(started),
+                    correlationId);
             }
             catch (HttpRequestException e)
             {
-                return new ProxyUnreached(e.InnerException is { } inner ? $"{e.Message} {inner.Message}" : e.Message, Elapsed(started), correlationId, true);
+                return new ProxyUnreached(
+                    e.InnerException is { } inner ? $"{e.Message} {inner.Message}" : e.Message,
+                    Elapsed(started),
+                    correlationId,
+                    true);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                return new ProxyUnreached($"No answer within {SendTimeout.TotalSeconds:0} s.", Elapsed(started), correlationId, true);
+                return new ProxyUnreached(
+                    $"No answer within {SendTimeout.TotalSeconds:0} s.",
+                    Elapsed(started),
+                    correlationId,
+                    true);
             }
         }
         finally

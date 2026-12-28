@@ -47,8 +47,23 @@ internal static class FakeRefunds
     {
         [0] =
         [
-            "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF",
-            "XOF", "XPF",
+            "BIF",
+            "CLP",
+            "DJF",
+            "GNF",
+            "ISK",
+            "JPY",
+            "KMF",
+            "KRW",
+            "PYG",
+            "RWF",
+            "UGX",
+            "UYI",
+            "VND",
+            "VUV",
+            "XAF",
+            "XOF",
+            "XPF",
         ],
         [3] = ["BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND"],
         [4] = ["CLF", "UYW"],
@@ -71,13 +86,15 @@ internal static class FakeRefunds
 
         return errors.Count == 0
             ? FakeGateway.Rule(NothingCapturedCode, NothingCapturedDetail)
-            : FakeHttp.RecordedProblem(HttpStatusCode.BadRequest, JsonSerializer.Serialize(new
-            {
-                type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                title = "One or more validation errors occurred.",
-                status = 400,
-                errors,
-            }));
+            : FakeHttp.RecordedProblem(
+                HttpStatusCode.BadRequest,
+                JsonSerializer.Serialize(new
+                {
+                    type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                    title = "One or more validation errors occurred.",
+                    status = 400,
+                    errors,
+                }));
     }
 
     /// <summary>Read as the endpoint binds it, so a member's case is ignored and an amount may be a string.</summary>

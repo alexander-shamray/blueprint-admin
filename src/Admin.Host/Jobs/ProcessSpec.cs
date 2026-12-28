@@ -59,5 +59,6 @@ public sealed record ProcessSpec(string FileName, IReadOnlyList<string> Argument
     /// </summary>
     public string Shown(string word) =>
         Secrets.Where(s => s.Length > 0).OrderByDescending(s => s.Length).Aggregate(
-            word, (shown, secret) => shown.Replace(secret, Fakes.FixtureScrubber.Scrubbed, StringComparison.Ordinal));
+            word,
+            (shown, secret) => shown.Replace(secret, Fakes.FixtureScrubber.Scrubbed, StringComparison.Ordinal));
 }

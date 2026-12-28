@@ -37,26 +37,75 @@ public sealed class SpanRecogniserTests
     public static TheoryData<string, string, string, TraceEventKind> Rules => new()
     {
         { "GET /api/v1/products", "SPAN_KIND_SERVER", "http.route=/api/v1/products", TraceEventKind.HttpIn },
-        { "catalog-events send", "SPAN_KIND_PRODUCER", "messaging.system=rabbitmq;messaging.operation=publish", TraceEventKind.Publish },
-        { "inventory-commands send", "SPAN_KIND_PRODUCER", "messaging.system=rabbitmq;messaging.operation=send", TraceEventKind.Publish },
-        { "OrderFulfilmentSaga process", "SPAN_KIND_CONSUMER", "messaging.operation=process;messaging.masstransit.saga_id=1b2c", TraceEventKind.Saga },
-        { "ReserveStock process", "SPAN_KIND_CONSUMER", $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn}", TraceEventKind.Consume },
-        { "ordering-catalog-events receive", "SPAN_KIND_CONSUMER", "messaging.operation=receive", TraceEventKind.Consume },
+        {
+            "catalog-events send",
+            "SPAN_KIND_PRODUCER",
+            "messaging.system=rabbitmq;messaging.operation=publish",
+            TraceEventKind.Publish
+        },
+        {
+            "inventory-commands send",
+            "SPAN_KIND_PRODUCER",
+            "messaging.system=rabbitmq;messaging.operation=send",
+            TraceEventKind.Publish
+        },
+        {
+            "OrderFulfilmentSaga process",
+            "SPAN_KIND_CONSUMER",
+            "messaging.operation=process;messaging.masstransit.saga_id=1b2c",
+            TraceEventKind.Saga
+        },
+        {
+            "ReserveStock process",
+            "SPAN_KIND_CONSUMER",
+            $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn}",
+            TraceEventKind.Consume
+        },
+        {
+            "ordering-catalog-events receive",
+            "SPAN_KIND_CONSUMER",
+            "messaging.operation=receive",
+            TraceEventKind.Consume
+        },
         { "ProductCreated process", "SPAN_KIND_CONSUMER", "messaging.operation=process", TraceEventKind.Consume },
         { "ordering-catalog-events", "SPAN_KIND_CONSUMER", "messaging.system=rabbitmq", TraceEventKind.Consume },
-        { "INSERT catalog", "SPAN_KIND_CLIENT", "db.system=mssql;db.statement=INSERT INTO dbo.OutboxMessages", TraceEventKind.Outbox },
+        {
+            "INSERT catalog",
+            "SPAN_KIND_CLIENT",
+            "db.system=mssql;db.statement=INSERT INTO dbo.OutboxMessages",
+            TraceEventKind.Outbox
+        },
         { "catalog.dbo.OutboxMessages", "SPAN_KIND_CLIENT", "db.system=mssql", TraceEventKind.Outbox },
-        { "INSERT catalog", "SPAN_KIND_CLIENT", "db.system.name=mssql;db.collection.name=OutboxMessages", TraceEventKind.Outbox },
-        { "SELECT catalog", "SPAN_KIND_CLIENT", "db.system=mssql;db.statement=SELECT * FROM dbo.Products", TraceEventKind.Span },
+        {
+            "INSERT catalog",
+            "SPAN_KIND_CLIENT",
+            "db.system.name=mssql;db.collection.name=OutboxMessages",
+            TraceEventKind.Outbox
+        },
+        {
+            "SELECT catalog",
+            "SPAN_KIND_CLIENT",
+            "db.system=mssql;db.statement=SELECT * FROM dbo.Products",
+            TraceEventKind.Span
+        },
         // A span that said which table it touched is taken at its word, whatever it happens to be called.
-        { "catalog.dbo.OutboxMessages", "SPAN_KIND_CLIENT", "db.system=mssql;db.statement=SELECT * FROM dbo.Products", TraceEventKind.Span },
+        {
+            "catalog.dbo.OutboxMessages",
+            "SPAN_KIND_CLIENT",
+            "db.system=mssql;db.statement=SELECT * FROM dbo.Products",
+            TraceEventKind.Span
+        },
         { "GET /health", "SPAN_KIND_SERVER", "http.request.method=GET", TraceEventKind.Span },
         { "something nobody has instrumented yet", "SPAN_KIND_INTERNAL", "", TraceEventKind.Span },
     };
 
     [Theory]
     [MemberData(nameof(Rules))]
-    public void A_span_is_recognised_by_its_attributes_not_its_name(string name, string kind, string attributes, TraceEventKind expected) =>
+    public void A_span_is_recognised_by_its_attributes_not_its_name(
+        string name,
+        string kind,
+        string attributes,
+        TraceEventKind expected) =>
         Kind(Span(name, kind, attributes)).ShouldBe(expected);
 
     [Fact]
@@ -71,7 +120,10 @@ public sealed class SpanRecogniserTests
     [Fact]
     public void The_first_matching_rule_wins_so_a_publish_is_never_read_as_a_bare_consumer_span()
     {
-        TempoSpan publish = Span("catalog-events send", "SPAN_KIND_CONSUMER", "messaging.system=rabbitmq;messaging.operation=publish");
+        TempoSpan publish = Span(
+            "catalog-events send",
+            "SPAN_KIND_CONSUMER",
+            "messaging.system=rabbitmq;messaging.operation=publish");
 
         Kind(publish).ShouldBe(TraceEventKind.Publish);
     }
@@ -94,7 +146,10 @@ public sealed class SpanRecogniserTests
     [InlineData("urn:message:Common.Contracts.Inventory.V1:ReleaseStock", "Step process (5 ms)")]
     public void Each_command_row_names_its_step_by_the_contract_it_processes(string urn, string expected)
     {
-        TempoSpan span = Span("Step process", "SPAN_KIND_CONSUMER", $"messaging.operation=process;messaging.masstransit.message_types={urn}");
+        TempoSpan span = Span(
+            "Step process",
+            "SPAN_KIND_CONSUMER",
+            $"messaging.operation=process;messaging.masstransit.message_types={urn}");
 
         Describe(span).ShouldBe(expected);
     }
@@ -106,9 +161,15 @@ public sealed class SpanRecogniserTests
     [Fact]
     public void A_failed_consume_is_shown_as_an_error_and_is_still_the_consuming_side()
     {
-        TempoSpan failed = Span("ReserveStock process", "SPAN_KIND_CONSUMER",
-            $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn}", failed: true);
-        TempoSpan send = Span("inventory-commands send", "SPAN_KIND_PRODUCER", "messaging.system=rabbitmq;messaging.operation=send");
+        TempoSpan failed = Span(
+            "ReserveStock process",
+            "SPAN_KIND_CONSUMER",
+            $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn}",
+            failed: true);
+        TempoSpan send = Span(
+            "inventory-commands send",
+            "SPAN_KIND_PRODUCER",
+            "messaging.system=rabbitmq;messaging.operation=send");
 
         Kind(failed).ShouldBe(TraceEventKind.Error);
         SpanRecogniser.IsConsumeSide(failed).ShouldBeTrue();
@@ -118,7 +179,10 @@ public sealed class SpanRecogniserTests
     [Fact]
     public void A_saga_step_without_its_states_is_still_named_and_says_no_transition_it_did_not_read()
     {
-        TempoSpan span = Span("OrderFulfilmentSaga process", "SPAN_KIND_CONSUMER", "messaging.operation=process;messaging.masstransit.saga_id=1b2c");
+        TempoSpan span = Span(
+            "OrderFulfilmentSaga process",
+            "SPAN_KIND_CONSUMER",
+            "messaging.operation=process;messaging.masstransit.saga_id=1b2c");
 
         Describe(span).ShouldBe("Ordering's fulfilment saga: OrderFulfilmentSaga process (5 ms)");
     }
@@ -126,7 +190,9 @@ public sealed class SpanRecogniserTests
     [Fact]
     public void Shippings_consume_of_an_order_packed_is_the_despatch_and_another_services_is_a_plain_consume()
     {
-        TempoSpan packed = Span("OrderPacked process", "SPAN_KIND_CONSUMER",
+        TempoSpan packed = Span(
+            "OrderPacked process",
+            "SPAN_KIND_CONSUMER",
             $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.OrderPackedUrn}");
         TempoSpan Packed(string service) => packed with { Service = service };
 
@@ -149,7 +215,9 @@ public sealed class SpanRecogniserTests
         const string Urn = "urn:message:Loyalty.Contracts:AwardPoints";
         SpanRule any = SpanRecogniser.Consumes(Urn, null, "Loyalty awards the points", "The consumer of AwardPoints.");
         SpanRule own = SpanRecogniser.Consumes(Urn, "Loyalty.Worker", "Loyalty awards the points", "Its consumer.");
-        TempoSpan award = Span("AwardPoints process", "SPAN_KIND_CONSUMER",
+        TempoSpan award = Span(
+            "AwardPoints process",
+            "SPAN_KIND_CONSUMER",
             $"messaging.operation=process;messaging.masstransit.message_types={SpanRecogniser.ReserveStockUrn},{Urn}");
 
         SpanRecogniser.Describe(award, [any]).ShouldBe("Loyalty awards the points: AwardPoints process (5 ms)");
