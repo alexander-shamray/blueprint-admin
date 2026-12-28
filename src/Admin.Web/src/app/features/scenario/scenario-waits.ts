@@ -10,7 +10,7 @@ import {
   QueuesView,
   ReviewFlagView,
 } from '../../core/host/host-types';
-import { DRAIN_POLL_MS, DRAIN_WATCH_MS } from '../api/api-client';
+import { DRAIN_POLL_MS, DRAIN_WATCH_MS, watchesOn } from '../api/api-client';
 import { buildUrl } from '../api/request-builder';
 import { withCarrierCode, withFeedOrder } from './scenario-bodies';
 import { ScenarioCalls, describe } from './scenario-calls';
@@ -91,15 +91,18 @@ export class ScenarioWaits {
     this.calls.patch('drain', { state: 'running', detail: $localize`Polling the broker.` });
 
     let last: QueuesView | undefined;
+    let reads = 0;
     try {
       last = await lastValueFrom(
         timer(0, DRAIN_POLL_MS).pipe(
           exhaustMap(() => this.calls.host.brokerQueues()),
           tap((view) => {
             this.queuesBefore ??= view;
-            this.projection.set(view.reachable ? view.projection : null);
+            // A first drained read the watch does not believe is not shown either.
+            const early = watchesOn(view, reads++) && view.projection.drained;
+            this.projection.set(view.reachable && !early ? view.projection : null);
           }),
-          takeWhile((view) => view.reachable && view.projection.found && !view.projection.drained, true),
+          takeWhile(watchesOn, true),
           takeUntil(timer(DRAIN_WATCH_MS)),
           takeUntil(this.calls.stopped),
         ),
@@ -147,7 +150,7 @@ export class ScenarioWaits {
       return false;
     }
 
-    // Necessary, not sufficient: the backend's OutboxDispatcher sends the event later, so an empty queue can precede it.
+    // Necessary, not sufficient: `watchesOn` waits out the outbox's usual delay, not a longer one.
     // Nothing the platform exposes says one product is projected, so a place-order that still finds no price answers as
     // the platform does. A product-specific signal is a blueprint-backend change.
     this.calls.patch('drain', {
