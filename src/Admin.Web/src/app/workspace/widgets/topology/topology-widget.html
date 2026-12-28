@@ -1,6 +1,9 @@
 <section class="actions">
   <button class="refresh" [disabled]="feed.map.refreshing()" (click)="feed.map.refresh()" i18n>Refresh</button>
   <button class="relayout" (click)="relayout()" i18n>Re-layout</button>
+  <button class="zoom-in" (click)="zoomIn()" i18n>Zoom in</button>
+  <button class="zoom-out" (click)="zoomOut()" i18n>Zoom out</button>
+  <button class="fit" (click)="fit()" i18n="zooms the diagram so all of it is in view">Fit</button>
   @if (autoRefresh()) {
     <span class="auto" i18n>Refreshes every 5 s</span>
   }

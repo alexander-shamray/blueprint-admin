@@ -22,6 +22,9 @@ import { WidgetSessionStore } from '../../widget-session-store';
 import { GRAPH_FACTORY, GraphView } from './graph-loader';
 import { Position, TopologyNode, positionsOf, topologyOf } from './topology-graph';
 
+/** What one press of Zoom in multiplies the drawing's zoom by. */
+const ZOOM_STEP = 1.25;
+
 /**
  * The platform as it is now (widget-workspace spec §8.1): the gateway, the services, their queues and the exchanges the
  * queues are bound from, drawn with Cytoscape and the dagre layout, coloured by what the stack and the broker say, and
@@ -203,6 +206,18 @@ export class TopologyWidget {
         positions: { ...this.positions(), [id]: at },
       });
     }
+  }
+
+  zoomIn(): void {
+    this.view?.zoom(ZOOM_STEP);
+  }
+
+  zoomOut(): void {
+    this.view?.zoom(1 / ZOOM_STEP);
+  }
+
+  fit(): void {
+    this.view?.fit();
   }
 
   /** Forgets where the operator put things and lays everything out again. */
