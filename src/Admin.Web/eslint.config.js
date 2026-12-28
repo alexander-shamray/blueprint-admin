@@ -12,6 +12,8 @@ const TRANSLATED_TEMPLATES = [
   'src/app/shared/output-pane/output-pane.ts/*.html',
   'src/app/features/**/*.html',
   'src/app/features/**/*.ts/*.html',
+  'src/app/phone/*.html',
+  'src/app/phone/*.ts/*.html',
   'src/app/workspace/*.ts/*.html',
   'src/app/assistant/*.ts/*.html',
   'src/app/workspace/workspace-grid.html',
