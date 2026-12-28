@@ -12,7 +12,8 @@ public static class OneShot
     /// reported rather than awaited, so a stuck daemon costs a screen one slow answer, not a hang.
     /// On a non-zero exit the message is the first stderr line starting with "Error" (rabbitmqctl's
     /// usage banner otherwise pushes the real cause off the last line), else the last non-blank
-    /// stderr line, else the exit code.
+    /// stderr line, else the exit code. Windows PowerShell puts the cause first and a position and an
+    /// error id after it, so its message is the first non-blank stderr line.
     /// </summary>
     public static async Task<CommandOutput> CompleteAsync(
         IProcessRunner runner, Job job, string name, TimeProvider time, CancellationToken cancellationToken)
@@ -44,9 +45,13 @@ public static class OneShot
 
         if (exitCode != 0)
         {
-            IEnumerable<OutputLine> stderr = lines.Where(l => l.Stream == OutputStream.Stderr);
-            string? message = stderr.FirstOrDefault(l => l.Text.Trim().StartsWith("Error", StringComparison.OrdinalIgnoreCase))?.Text
-                ?? stderr.LastOrDefault(l => !string.IsNullOrWhiteSpace(l.Text))?.Text;
+            OutputLine[] said =
+                [.. lines.Where(l => l.Stream == OutputStream.Stderr && !string.IsNullOrWhiteSpace(l.Text))];
+            OutputLine? cause = job.Spec.IsPowerShell
+                ? said.FirstOrDefault()
+                : said.FirstOrDefault(l => l.Text.Trim().StartsWith("Error", StringComparison.OrdinalIgnoreCase))
+                    ?? said.LastOrDefault();
+            string? message = cause?.Text;
 
             return CommandOutput.Failed(message ?? $"{name} exited with {exitCode}");
         }
