@@ -29,6 +29,16 @@ describe('WidgetSessionStore', () => {
     expect(session('w1')()).toBe('');
   });
 
+  it('counts how often an instance was forgotten, so what still shows it can start again', () => {
+    const store = TestBed.inject(WidgetSessionStore);
+    expect(store.generation('w1')).toBe(0);
+
+    store.forget(['w1', 'w2']);
+    store.forget(['w1']);
+
+    expect([store.generation('w1'), store.generation('w2'), store.generation('w3')]).toEqual([2, 1, 0]);
+  });
+
   it('gives a component outside the grid a state of its own that ends with it', () => {
     session(null).set('orders');
 

@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { Gridster, GridsterConfig, GridsterItem, GridsterItemConfig } from 'angular-gridster2';
 import { WIDGET_CONTEXT, WidgetContext } from './widget-context';
+import { WidgetSessionStore } from './widget-session-store';
 import { fieldText, fieldValue } from './widget-config';
 import { WidgetField, WidgetPreset, WidgetType, widgetType } from './widgets';
 import { GRID_COLUMNS, MAX_ROWS, PAGE_ROWS, WidgetInstance } from './workspace-types';
@@ -57,22 +58,26 @@ export class WorkspaceGrid {
 
   /**
    * Each widget's injector, which tells it its instance and page (WIDGET_CONTEXT). Kept per instance, because a new
-   * injector makes `*ngComponentOutlet` create the widget again, and a drag recomputes every item.
+   * injector makes `*ngComponentOutlet` create the widget again, and a drag recomputes every item. An instance whose
+   * session state was dropped, as by Reset page, gets a new one for just that: its widget starts afresh.
    */
-  private readonly injectors = new Map<string, Injector>();
+  private readonly injectors = new Map<string, { generation: number; injector: Injector }>();
+  private readonly sessions = inject(WidgetSessionStore);
 
   injectorOf(item: GridItem): Injector {
     const context: WidgetContext = { instanceId: item.widget.id, pageId: this.pageId() };
     const key = `${context.pageId}\n${context.instanceId}`;
-    let injector = this.injectors.get(key);
-    if (!injector) {
-      injector = Injector.create({
+    const generation = this.sessions.generation(context.instanceId);
+    let held = this.injectors.get(key);
+    if (held?.generation !== generation) {
+      const injector = Injector.create({
         providers: [{ provide: WIDGET_CONTEXT, useValue: context }],
         parent: this.injector,
       });
-      this.injectors.set(key, injector);
+      held = { generation, injector };
+      this.injectors.set(key, held);
     }
-    return injector;
+    return held.injector;
   }
 
   readonly layoutChange = output<WidgetInstance[]>();

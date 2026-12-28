@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Gridster, GridsterItem } from 'angular-gridster2';
 import { firstRender } from '../first-render-testing';
 import { WIDGET_CONTEXT } from './widget-context';
+import { WidgetSessionStore } from './widget-session-store';
 import { JOB_OUTPUT, NOTE, widgetType } from './widgets';
 import { WorkspaceGrid } from './workspace-grid';
 import { GRID_COLUMNS, MAX_ROWS, WidgetInstance } from './workspace-types';
@@ -104,6 +105,32 @@ describe('WorkspaceGrid', async () => {
     fixture.detectChanges();
     expect(grid.injectorOf(grid.items()[0])).toBe(injector);
     expect(grid.injectorOf(grid.items()[1]).get(WIDGET_CONTEXT).instanceId).toBe('w2');
+  });
+
+  it('creates a widget again when its session state is dropped, as Reset page does, and leaves the others', async () => {
+    const note = (id: string, x: number): WidgetInstance => ({
+      id,
+      type: 'note',
+      x,
+      y: 0,
+      cols: 8,
+      rows: 4,
+      config: { markdown: id },
+    });
+    const fixture = render([note('n1', 0), note('n2', 8)], false);
+    const bodies = (): Element[] => [...fixture.nativeElement.querySelectorAll('app-note-widget')];
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(bodies()).toHaveLength(2);
+    });
+    const [first, second] = bodies();
+
+    TestBed.inject(WidgetSessionStore).forget(['n1']);
+    fixture.detectChanges();
+
+    expect(bodies()).toHaveLength(2);
+    expect(bodies()[0]).not.toBe(first);
+    expect(bodies()[1]).toBe(second);
   });
 
   it('shows the remove control only while editing, and reports which widget', () => {

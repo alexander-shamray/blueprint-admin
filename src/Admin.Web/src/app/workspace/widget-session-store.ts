@@ -1,4 +1,4 @@
-import { Injectable, WritableSignal, inject, signal } from '@angular/core';
+import { Injectable, WritableSignal, inject, signal, untracked } from '@angular/core';
 import { injectWidgetContext } from './widget-context';
 
 /**
@@ -10,6 +10,15 @@ import { injectWidgetContext } from './widget-context';
 @Injectable({ providedIn: 'root' })
 export class WidgetSessionStore {
   private readonly instances = new Map<string, Map<string, WritableSignal<unknown>>>();
+  private readonly forgotten = signal<ReadonlyMap<string, number>>(new Map());
+
+  /**
+   * How many times the instance was forgotten. A widget still showing holds the state that was dropped, so the grid
+   * creates it again when this moves.
+   */
+  generation(instanceId: string): number {
+    return this.forgotten().get(instanceId) ?? 0;
+  }
 
   /** The instance's state under `key`: the signal it held when it was last destroyed, or a new one holding `initial`. */
   state<T>(instanceId: string, key: string, initial: T): WritableSignal<T> {
@@ -31,7 +40,12 @@ export class WidgetSessionStore {
    * widgets' state while its undo is offered; a later add never reuses an id, so nothing reads that state again.
    */
   forget(instanceIds: Iterable<string>): void {
-    for (const id of instanceIds) this.instances.delete(id);
+    const next = new Map(untracked(this.forgotten));
+    for (const id of instanceIds) {
+      this.instances.delete(id);
+      next.set(id, (next.get(id) ?? 0) + 1);
+    }
+    this.forgotten.set(next);
   }
 }
 
