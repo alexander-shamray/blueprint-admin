@@ -61,7 +61,9 @@ caught where it is made and not at the next sync.
   passed at the sync's head, and `alone`, the globs of the suites it runs each
   by itself; a job with no glob and any other key are refused; or a
   `battery_floor` that is not a whole percent, below which `awake.py` lets a
-  night's machine sleep on battery. Its
+  night's machine sleep on battery, or a `batch_part` that is not a whole
+  number of 1 or more, the most items of the `Low findings batch` one pull
+  request takes. Its
   `settings` are refused by the renderer, as apply's are;
 - a manifest, config, base or renderer that cannot be read, a renderer that
   refuses the config, a manifest path that is not a canonical relative POSIX
@@ -122,7 +124,7 @@ replacement.
 ## How to run it
 
 ```bash
-py -3.12 .github/harness-drift/drift_gate.py [--root <dir>] [--payload <dir>]
+py -3.14 .github/harness-drift/drift_gate.py [--root <dir>] [--payload <dir>]
 ```
 
 It prints one line per problem and exits 1, or prints `harness-drift: clean`
@@ -179,10 +181,10 @@ itself: `.harness/` has been editable since 2026-12-06
 From a harness checkout:
 
 ```bash
-commit="$(py -3.12 -I -c 'import json, sys; print(json.load(sys.stdin)["harness_commit"])' < <target>/.harness/manifest.json | tr -d '\r')"
+commit="$(py -3.14 -I -c 'import json, sys; print(json.load(sys.stdin)["harness_commit"])' < <target>/.harness/manifest.json | tr -d '\r')"
 git worktree add --detach ../harness-at "$commit"
 cd ../harness-at
-py -3.12 -m harness_sync apply --payload payload --target <target> --commit "$commit"
+py -3.14 -m harness_sync apply --payload payload --target <target> --commit "$commit"
 ```
 
 Run the tool from that worktree, not from a newer checkout, so the renderer
@@ -206,7 +208,7 @@ steps:
 
 A rule that tightens is in force from the pull request after the sync that
 carries it, so check that every target passes it before step 1, with
-`py -3.12 -m harness_sync check --target <dir> --payload <payload>` from a
+`py -3.14 -m harness_sync check --target <dir> --payload <payload>` from a
 harness checkout that holds the new gate.
 
 The command line flags follow the same rule, because the base gate judges
