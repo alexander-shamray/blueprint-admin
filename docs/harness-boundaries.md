@@ -20,7 +20,7 @@ its first line.
 | The guard launcher | run-guard.sh starting the three guards and the rescue hook on any host's Python 3.12 or newer, exit 2 on every failure, `onFailure` refusing where a guard gave no verdict, one interpreter for an event's guards, the mark that skips the probe, run-guard.py's proof, pick-python.sh holding the same rule for every other launcher, and the residuals. |
 | Destructive classes | One table of what the harness refuses, the layer that refuses each, and the test that holds the table to the deny list and the hooks. |
 | The rescue hook | rescue-snapshot.py saving what a destructive git command would lose as a refs/rescue ref, failing closed on the snapshot alone, its retention, git-rescue.sh, and what still refuses. |
-| Git argv guard hook | How guard-git-argv.py resolves the executed argv, its successive bypasses, git -c and stated residuals. |
+| Git argv guard hook | How guard-git-argv.py resolves the executed argv, its successive bypasses, git -c and stated residuals, and the wait over a subagent's files it refuses. |
 | The ext transport and pinned grants | Why ext:: cannot be written as a rule, hook coverage, and fetch and pull grant pinning. |
 | Grant inventory and push helpers | Frontmatter grants, the numbered inventory, /ship's closed entries, sweep helpers, the lease-bound force-push helpers, the description helper, the branch-drop and sync-head helpers, the sync-PR reader and the review brief's check. |
 | Pull request reads and the locality verdict | Fixed-field PR helpers, the gh allow-list gate, #150, and pr-locality.sh's contract. |
@@ -688,7 +688,10 @@ into and could not close it: the harness discards the output of a hook it
 times out, so a hint that stalled looked exactly like a hint that did not
 apply. The wrapper runs the hook under `HINT_BOUND_SECONDS`, 10 s and below
 the settings timeout, and on a stall, or any non-zero exit, prints one
-`additionalContext` line naming the hook that did not run. It never leaves
+`additionalContext` line naming the hook that did not run. The harness counts
+its limit from before the shell starts, so the wrapper takes the shell's own
+age, `SECONDS`, off the bound: a start of six seconds leaves the hook seven,
+and the line is still printed inside the 15 (#1674). It never leaves
 with 2, since exit 2 under these events blocks the prompt or the call,
 and it writes the hook's output to a file and not a pipe, so a launcher's
 orphaned child cannot hold it past the bound. Both wrappers find their own
@@ -737,9 +740,10 @@ each run is waited on in the background, so the bound's TERM reaches the
 interpreter at once and ends the shell rather than waiting on it. Two
 residuals are
 accepted, because neither can be reported from inside the hook: the start of
-the shell Claude Code reads the command with, which stalled past the settings
-timeout on 2026-12-23 (#1294), and a machine without Git Bash, where the
-paragraph on a hook's one shell says why the hint is dropped. A `shell` field
+the shell Claude Code reads the command with, where it alone stalls past the
+settings timeout, as on 2026-12-23 (#1294), and a machine without Git Bash,
+where the paragraph on a hook's one shell says why the hint is dropped. A
+`shell` field
 with an invocation that needs no `bash` would close the second, and is not
 taken: it would run a hint hook the wrapper cannot bound.
 `test_hint_bound.py` runs the wrapper against a launcher that never answers,
@@ -795,6 +799,18 @@ every suite. Each part is owed:
 - A launcher still runs as a script of its own, `sh …/run-guard.sh <guard>`,
   which is how a session started before a sync goes on calling it.
 
+**Lookups nobody answers make such a wave.** With 150 of them pending in
+Windows' DNS client service on 2026-12-27 (#1674), one reading of the adapter
+list took 27.3 s and one bash 3.4 s to start, where 0.02 s and 0.05 s are
+usual. A thousand lookups answered at once, with "no such name", moved
+neither. In a wave of the network's own that day the list took 2 to 6 s and a
+bash 8 to 16 s, and two minutes later each stage of a simple `Bash` call took
+2.5 to 7 s: the guard, the hint, the command's own shell and the hook after
+it. Each bash a call starts pays the wait, and calls of one message queue, so
+a simple one takes minutes. Only a bash pays it: `sleep`, which times a hint's
+bound, never loads `iphlpapi.dll`, which reads the list, and started in under
+0.1 s throughout.
+
 **The one shell left is Claude Code's, and no form drops it in a file every
 host shares.** The exec form, `args` beside `command`, spawns a program with
 no shell, but `command` is then one program's name, and none is Python on
@@ -838,7 +854,8 @@ changes a call: it adds `additionalContext` to a result already failed.
 
 **`Stop` runs `.claude/hooks/result-owed.sh`, a plain `sh` script too.** It
 keeps a dispatched executor from ending its turn while its result is not
-written and nothing would wake it (`docs/commands/dispatch.md`, *A turn ended
+written, or names a landed part in a form the dispatcher cannot read, and
+nothing would wake it (`docs/commands/dispatch.md`, *A turn ended
 with no result*). A session outside an executor leaves on its first test, since
 only `run` sets `HARNESS_RESULT` and `HARNESS_EXECUTOR_SESSION`; a `claude` the
 executor started inherits both and leaves on its session id. It guards no
@@ -1537,11 +1554,14 @@ config when it chooses, and `test_render.py` holds the list off the base.
   run; `git checkout` of a path, with `--` or without, and with `-f`,
   `--force`, `--ours` or `--theirs`; `git switch` with `-f`, `--force` or
   `--discard-changes`; `git restore` of the working tree; `git rm -f` but a
-  dry run or `--cached`; `git stash drop` and `git stash clear`;
+  dry run or `--cached`; `git mv -f` but a dry run; `git merge --abort`,
+  which is `git reset --merge` while a merge is in progress;
+  `git stash drop` and `git stash clear`;
   `git worktree remove`; `git branch` with `-d`, `-D`, `--delete`, `-m`,
   `-M`, `--move`, `-f` or `--force`, and a copy forced by `-C` or by
   `--copy` or `-c` beside `--force` or `-f`, which saves the target it
-  overwrites; and a `git push` forced by `-f`, `--force`,
+  overwrites, and with `-r` or `--remotes` beside a delete the
+  remote-tracking tip it names; and a `git push` forced by `-f`, `--force`,
   `--force-with-lease` or a `+` refspec, or deleting by `-d`, `--delete` or
   a `:branch` refspec. The argv is read by `git_argv_guard.py`'s own
   functions, so `-C`, `--git-dir`, `--work-tree`, `cd` chains, `env -C` and
@@ -1559,6 +1579,17 @@ config when it chooses, and `test_render.py` holds the list off the base.
   left out, since git refuses to delete it, unless the line names `switch`,
   `checkout` or `worktree` and so may leave it first. A stash entry it cannot
   read saves every entry the same way.
+- **A stash made or uncovered on the line** (#1570). The hook reads the list
+  once, before the line runs. So where a line both stashes, by `git stash`,
+  `push` or `save`, and drops or clears, the working tree is saved first, as
+  `stash-push`, with its ignored files where the stash takes them by `-a`.
+  Where a drop stands beside another command that changes the list, a second
+  drop, a push, a `pop`, a `store` or a `git stash branch`, or in a line with
+  a loop, `xargs` or a function, its index may mean another entry by then, so
+  every entry is saved, as for a clear. So is it where a line pops an entry
+  and then discards a working tree, and there what the line stashed is saved
+  too, since it may be popped in another worktree. A line that only stashes or
+  pops saves nothing.
 - **A worktree the line does not spell.** Where the path `git worktree
   remove` is given is unread, as from a loop's variable or `xargs`, or is no
   linked worktree's, as with a glob or the last components git also takes,
@@ -2015,7 +2046,9 @@ the word, an unbalanced opener stops it, and a word never begins at `(`,
 since `echo <(git push …)` is a process substitution that runs. An unquoted
 newline becomes `;` before tokenising, because `shlex` reads it as whitespace
 and every line of a script would join the run before it, so a push after an
-`echo` would be exempt as data.
+`echo` would be exempt as data. One after `|`, `|&`, `&&`, `||`, `(` or a `{`
+where a command stands becomes a space instead (`carry_lines`), past the blank
+lines, comments and heredoc bodies between, since bash reads the command on.
 
 **Readings of an expansion are bounded by what is written.** The special
 parameters `$@`, `$*` and `$!` are empty in the shell the commands run in, so
@@ -2053,6 +2086,22 @@ middle; `DATA_ONLY_COMMANDS` is an allow-list because the converse fails open on
 the first wrapper nobody listed. A token made wholly of punctuation ends a run
 whatever it is glued into, so in `git log -1; (echo ok);git push …` the push
 stays out of the `echo` run.
+
+**A wait over a subagent's files is refused by the same hook.** `agent_wait`
+refuses a command that names a subagent's `tasks/<id>.output` or a path under a
+session's `subagents` directory and also waits: a `sleep` a shell or a script
+runs, a shell's `while` or `until`, a followed `tail` or a `Get-Content -Wait`
+(`docs/harness/token-rules.md`, *Waits*). Nothing is lost by such a command but
+time, which is why this is no row under *Destructive classes*. It reads the
+text rather than the argv, because the wait usually stands in a script a
+heredoc writes. A plain read is admitted, and so are a `for` over the files and
+a `while read` over their lines. Over the 64,770 Bash commands sessions ran on
+one machine in the fortnight to 2026-12-27 it refuses the ten that waited so and
+no command that did not, but for one that quoted this check's own cases. Among
+the waits it does not see are one in a script an earlier call wrote, whose text
+the command does not hold; one over `tasks/*.output`, which may be a shell's as
+well as an agent's; and one over a background shell's output, which the rule on
+waits leaves to the session.
 
 **Cost and failure direction.** Nested readings and extracted substitutions
 each recurse onto a string barely shorter than the one they came from, so a
@@ -2194,7 +2243,10 @@ resolves outside `artifacts/`: an ignored file is untracked, so the branch
 under review never writes its own pull request, and every target already
 ignores `artifacts/`. It also runs the closure gate over the body and opens
 nothing the gate refuses, so a `Closes` row and closing lines that name
-different issues are found before anybody can read them. Nor does it open one
+different issues are found before anybody can read them. The target's locality
+gate, where it has one, judges the body next, through `pr_locality_check.py`:
+the gate, the map and the policy come from `origin/main`, a refusal is exit 4,
+and a gate that could not judge is exit 3. Nor does it open one
 whose title or body names a private target, which `private-names.sh` judges as
 it does for the issue helpers below: exit 4, or 3 where nothing could be judged.
 
@@ -2504,8 +2556,9 @@ other argument. It starts nothing, asks GitHub nothing and writes nothing.
 and nothing else. A prefix grant on `git worktree add` also buys `-B`, which
 resets an existing branch, a form the rescue hook does not read, so the helper
 spells the fetch of `<branch>` into `origin/<branch>`, by an explicit refspec,
-and `git worktree add --track -b <branch> <path> origin/<branch>` itself. The
-branch must match `SYNC_HEAD` in full,
+`git branch --track <branch> origin/<branch>` and `git worktree add <path>
+<branch>` itself, and where that add fails deletes the branch it made, at the
+oid it made it at, and its upstream. The branch must match `SYNC_HEAD` in full,
 `main` included, and a harness test holds the helper's pattern to `pr.py`'s;
 the path and root checks are `git-worktree-fork.sh`'s; a branch that exists
 locally, or that origin lacks, is refused. A name that matches is not a proved
@@ -2516,7 +2569,7 @@ neither the MCP approval nor the code index that `git-worktree-fork.sh` does,
 and that is left so: a sync run reads a diff and runs suites, which need no
 index, and a session an owner opens there sees `codebase-index` pending until
 they approve it. Seeding would add a read of the main checkout's `.mcp.json`
-and settings to a grant that is meant to do two git commands and nothing else.
+and settings to a grant that is meant to open one worktree and nothing else.
 
 **No command grants `unittest discover`, because a prefix grant cannot pin
 `-s`.** `Bash(py -3.12 -m unittest discover:*)` admitted any `-s <dir> -p
@@ -3902,10 +3955,11 @@ model* files.
 **The line reader is one scan that tracks quotes**, because each of its
 four jobs turns on whether a character sits inside one: a backslash-newline
 inside single quotes is kept, a `#` starts a comment only where it begins a
-word, a `<<` opens a heredoc only outside quotes, and a `$(…)` is never
-lifted out of its word inside single quotes. `shlex` knows none of
-this, so an indented continuation would reach it as a newline token, read
-as a separator, and an apostrophe in a comment as an unbalanced quote.
+word, and in a `${…}` only inside a substitution it holds (#1651), a `<<`
+opens a heredoc only outside quotes, and a `$(…)` is never lifted out of
+its word inside single quotes. `shlex` knows none of this, so an indented
+continuation would reach it as a newline token, read as a separator, and an
+apostrophe in a comment as an unbalanced quote.
 
 **A `$(…)` in double quotes is a context of its own**, as bash parses it:
 a quote in it closes none around it, so in
@@ -3913,9 +3967,10 @@ a quote in it closes none around it, so in
 holds, and a `sed -i` before or after that commit is still judged (#1470).
 Where a `$(…)` ends, a heredoc's body or a `case` pattern's bare `)`
 inside it passed over, is asked of `git_argv_guard.py` (*Git argv guard
-hook*), which is loaded for a line holding a `$(` alone. What is lifted
-leaves a placeholder that says whether it was quoted: a bare one may expand
-to nothing and leave the next word the command, so `$(true) sed -i …` is
+hook*), which is loaded for a line holding a `$(`, or a `${` beside a `#`,
+whose comments it places, and for no other. What is lifted leaves a
+placeholder that says whether it was quoted: a bare one may expand to
+nothing and leave the next word the command, so `$(true) sed -i …` is
 judged as `sed`, while a quoted one is a word even when empty and so is the
 command itself, but behind `env`, where it may be an assignment. In a line
 handed to a shell the quotes of that line decide. Not lifted are an
