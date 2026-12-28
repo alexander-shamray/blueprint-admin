@@ -4,8 +4,8 @@ namespace Admin.Host.Fakes;
 
 /// <summary>
 /// The game day (run-locally.md, "Game day") in FakePlatform mode: <see cref="Catalogue"/> is entries of
-/// <c>game_day.py --list --json</c> at the drift pin, with three of the backend's <c>docs/runbooks/</c> texts. A cause
-/// puts its alert in <see cref="FakeStack.CausedAlerts"/>, which the fake Grafana answers firing; a restore clears it.
+/// <c>game_day.py --list --json</c> at the drift pin, with three runbook texts, samples not kept at it. A cause puts
+/// its alert in <see cref="FakeStack.CausedAlerts"/>, which the fake Grafana answers firing; a restore clears it.
 /// </summary>
 public static class RunbookRecordings
 {
@@ -16,6 +16,7 @@ public static class RunbookRecordings
 [
   {
     "runbook": "contact-refused",
+    "file": "contact-refused.md",
     "alerts": [
       "ContactReadRefused"
     ],
@@ -33,6 +34,7 @@ public static class RunbookRecordings
   },
   {
     "runbook": "error-rate",
+    "file": "error-rate.md",
     "alerts": [
       "ErrorRateGateway",
       "ErrorRateService"
@@ -44,21 +46,22 @@ public static class RunbookRecordings
         "impact": "outage",
         "confirmation": "confirm",
         "sustained": true,
-        "fires_within_seconds": 480,
-        "clears_within_seconds": 480
+        "fires_within_seconds": 510,
+        "clears_within_seconds": 1080
       },
       {
         "alert": "ErrorRateService",
         "impact": "outage",
         "confirmation": "confirm",
         "sustained": true,
-        "fires_within_seconds": 480,
-        "clears_within_seconds": 480
+        "fires_within_seconds": 510,
+        "clears_within_seconds": 1080
       }
     ]
   },
   {
     "runbook": "order-review",
+    "file": "order-review.md",
     "alerts": [
       "OrdersAwaitingReview"
     ],
@@ -67,6 +70,7 @@ public static class RunbookRecordings
   },
   {
     "runbook": "outbox-growth",
+    "file": "outbox-growth.md",
     "alerts": [
       "OutboxGrowth"
     ],
@@ -84,6 +88,7 @@ public static class RunbookRecordings
   },
   {
     "runbook": "payment-collection-overdue",
+    "file": "payment-collection-overdue.md",
     "alerts": [
       "PaymentCollectionOverdue"
     ],
@@ -101,6 +106,7 @@ public static class RunbookRecordings
   },
   {
     "runbook": "stuck-saga",
+    "file": "stuck-saga.md",
     "alerts": [
       "StuckProcess"
     ],

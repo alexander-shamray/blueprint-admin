@@ -53,7 +53,7 @@ public sealed class RunbookRecordingsTests
     {
         string[] lines = [.. RunbookRecordings.Run(["error-rate", "--cause", "--phase", "ErrorRateService"], new FakeStack())];
 
-        lines[0].ShouldBe("error-rate: causing ErrorRateService; it fires within 480s once caused");
+        lines[0].ShouldBe("error-rate: causing ErrorRateService; it fires within 510s once caused");
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public sealed class RunbookRecordingsTests
 
         settles.ShouldBe(
         [
-            "ErrorRateGateway is firing after the restore; its window clears it within 480s",
-            "ErrorRateService is inactive after the restore; its window clears it within 480s",
+            "ErrorRateGateway is firing after the restore; its window clears it within 1080s",
+            "ErrorRateService is inactive after the restore; its window clears it within 1080s",
             "game day: restore OK in 0m04s",
         ]);
         plain.ShouldBe(["OutboxGrowth is inactive after the restore", "game day: restore OK in 0m04s"]);
