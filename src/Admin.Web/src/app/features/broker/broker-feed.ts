@@ -42,13 +42,8 @@ class ToolPlan<T> {
 }
 
 /**
- * The Broker widgets' data (widget-workspace spec §4.2, §4.3): the four broker reads, each its own `PolledFeed`, so
- * each polls only while a widget that switched its own auto-refresh on is showing. Auto-refresh is off by default and
- * saved with the widget; a widget with it off reads once when it appears and again when its Refresh is pressed, and
- * shows whatever another widget's poll last found.
- *
- * A failed read is each feed's own `error`, set only by its own failure and cleared only by its own success, so one
- * read's success never hides another's failure; the last good listing stays meanwhile.
+ * The Broker widgets' data (widget-workspace spec §4.2, §4.3): four broker reads, each polled only while a widget with
+ * its auto-refresh on is showing. Each is its own `PolledFeed`, so one read's success never hides another's failure.
  */
 @Injectable({ providedIn: 'root' })
 export class BrokerFeed {
