@@ -1,4 +1,7 @@
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Admin.Host.Fakes;
 using Microsoft.Extensions.Primitives;
 
 namespace Admin.Host.Security;
@@ -153,14 +156,36 @@ public sealed class PhoneAccess
             context.Response.Body = body;
         }
 
-        byte[] answer = Encoding.UTF8.GetBytes(redact(Encoding.UTF8.GetString(held.GetBuffer(), 0, (int)held.Length)));
-
-        if (answer.Length > 0)
+        if (held.Length > 0)
         {
+            string json = Encoding.UTF8.GetString(held.GetBuffer(), 0, (int)held.Length);
+            byte[] answer = Encoding.UTF8.GetBytes(RedactJson(json, redact));
             context.Response.ContentLength = answer.Length;
             await body.WriteAsync(answer, context.RequestAborted);
         }
     }
+
+    /// <summary>
+    /// The document with each string in it redacted, and what a credential's key holds dropped whole. Never the
+    /// document's own text: a rule that reads on past an unclosed quote would take the JSON after it.
+    /// </summary>
+    public static string RedactJson(string json, Func<string, string> redact)
+    {
+        return Redacted(JsonNode.Parse(json))?.ToJsonString() ?? "null";
+
+        JsonNode? Redacted(JsonNode? node) => node switch
+        {
+            JsonObject o => new JsonObject(o.Select(p => KeyValuePair.Create(
+                p.Key, p.Value is not null && NamesCredential(p.Key) ? FixtureScrubber.Scrubbed : Redacted(p.Value)))),
+            JsonArray a => new JsonArray([.. a.Select(Redacted)]),
+            JsonValue v when v.GetValueKind() == JsonValueKind.String => redact(v.GetValue<string>()),
+            _ => node?.DeepClone(),
+        };
+    }
+
+    // A telemetry attribute's key is dotted, and the scrubber's rules read a key with no dot in it.
+    private static bool NamesCredential(string key) =>
+        FixtureScrubber.Findings($"\"{key[(key.LastIndexOf('.') + 1)..]}\":\"x\"").Count > 0;
 
     private bool IsNamed(HostString host) => Host is not null && Same(host.Host, Host);
 

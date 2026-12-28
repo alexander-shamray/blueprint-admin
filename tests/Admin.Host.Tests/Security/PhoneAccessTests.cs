@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Admin.Host.Compose;
 using Admin.Host.Jobs;
 using Admin.Host.Security;
@@ -283,6 +284,8 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
         job.Append(OutputStream.Stdout, "Server=x;Password=hunter2hunter2;Encrypt=true");
         job.Append(OutputStream.Stdout, """{"user":"demo","password":"hunter2hunter2"}""");
         job.Append(OutputStream.Stdout, """{"body":"{\"access_token\":\"hunter2hunter2\"}"}""");
+        job.Append(OutputStream.Stdout, "PASSWORD='hunter2hunter2");
+        job.Append(OutputStream.Stdout, "the last line");
         job.MarkExited(0);
 
         foreach (string path in new[] { $"/api/jobs/{job.Id}", $"/api/jobs/{job.Id}/stream" })
@@ -294,6 +297,14 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
             read.ShouldNotContain("hunter2hunter2");
             read.ShouldContain("Encrypt=true");
             read.ShouldContain("demo");
+            read.ShouldContain("the last line");
+
+            foreach (string json in path.EndsWith("stream", StringComparison.Ordinal)
+                ? read.Split('\n').Where(l => l.StartsWith("data: ", StringComparison.Ordinal)).Select(l => l[6..])
+                : [read])
+            {
+                Should.NotThrow(() => JsonDocument.Parse(json).Dispose());
+            }
             own.ShouldContain("hunter2hunter2");
         }
 
