@@ -69,7 +69,8 @@ public sealed class StackEndpointTests : IClassFixture<AdminHostFactory>
     [Theory]
     [InlineData("extreme", "knee")]
     [InlineData("low", "never")]
-    public async Task A_stress_run_asked_for_a_level_or_rule_the_backend_does_not_name_is_refused_before_anything_starts(
+    public async Task
+        A_stress_run_asked_for_a_level_or_rule_the_backend_does_not_name_is_refused_before_anything_starts(
         string level,
         string stop)
     {

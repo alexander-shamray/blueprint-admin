@@ -25,7 +25,8 @@ public static class TraceEndpoints
                     return TypedResults.Problem(
                         statusCode: StatusCodes.Status400BadRequest,
                         title: "Invalid correlation id",
-                        detail: $"A correlation id is 1-{CorrelationId.MaxLength} characters of letters, digits, '-' or '_'.");
+                        detail: $"A correlation id is 1-{CorrelationId.MaxLength} characters of letters, digits, "
+                            + "'-' or '_'.");
                 }
 
                 if (!TraceWindow.TryParse(window, out TimeSpan parsed, out string? error))

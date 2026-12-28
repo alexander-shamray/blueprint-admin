@@ -495,7 +495,8 @@ public sealed partial class StressRunService(
             {
                 run.Append(
                     OutputStream.Stderr,
-                    $"the summary {summary} could not be read under the clone's artifacts/stress, so it is not carried here.");
+                    $"the summary {summary} could not be read under the clone's artifacts/stress, "
+                    + "so it is not carried here.");
             }
         }
 
@@ -513,7 +514,8 @@ public sealed partial class StressRunService(
         string verdict = Verdicts.TryGetValue(exitCode, out string? said) ? said : "k6's own code, which run-locally.md does not read";
         run.Append(
             exitCode == 0 ? OutputStream.Stdout : OutputStream.Stderr,
-            $"k6 exited {exitCode}: {verdict}. {kneeLine ?? "No knee was named."}{(endedLine is null ? "" : $" {endedLine}")}{(giveUpLine is null ? "" : $" {giveUpLine}")}");
+            $"k6 exited {exitCode}: {verdict}. {kneeLine ?? "No knee was named."}"
+            + $"{(endedLine is null ? "" : $" {endedLine}")}{(giveUpLine is null ? "" : $" {giveUpLine}")}");
         run.MarkExited(exitCode);
     }
 

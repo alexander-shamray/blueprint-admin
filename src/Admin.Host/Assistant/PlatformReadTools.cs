@@ -183,7 +183,8 @@ public sealed class PlatformReadTools(
                 ? (new IdentityRequest(username, null), null)
                 : (
                     null,
-                    $"hostOptions.identity must name a configured realm user, and '{username ?? pinned.ToJsonString()}' is not one; nothing was sent.");
+                    "hostOptions.identity must name a configured realm user, "
+                    + $"and '{username ?? pinned.ToJsonString()}' is not one; nothing was sent.");
         }
 
         switch (operation.EdgePolicy)

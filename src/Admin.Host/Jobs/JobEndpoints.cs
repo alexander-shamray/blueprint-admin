@@ -20,7 +20,10 @@ public static class JobEndpoints
             Results<Ok<JobView>, ProblemHttpResult> (string id, JobRegistry registry) =>
                 registry.Find(id) is Job job
                     ? TypedResults.Ok(new JobView(JobSummary.Of(job), [.. job.Tail(200).Select(ComposeJsonLine.Plain)]))
-                    : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such job", detail: id));
+                    : TypedResults.Problem(
+                        statusCode: StatusCodes.Status404NotFound,
+                        title: "No such job",
+                        detail: id));
 
         app.MapGet(
             PhoneAccess.JobStreamRoute,

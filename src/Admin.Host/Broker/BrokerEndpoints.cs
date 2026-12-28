@@ -39,12 +39,14 @@ public static class BrokerEndpoints
 
         app.MapPost(
             "/api/broker/projection/rebuild",
-            Results<Accepted<JobSummary>, ProblemHttpResult> (RebuildRequest request, ProjectionRebuildService rebuild) =>
+            Results<Accepted<JobSummary>, ProblemHttpResult>
+                (RebuildRequest request, ProjectionRebuildService rebuild) =>
                 request.Confirm != ProjectionRebuildService.RebuildConfirm
                     ? TypedResults.Problem(
                         statusCode: StatusCodes.Status400BadRequest,
                         title: "Confirmation required",
-                        detail: $"A rebuild deletes the BFF's order projection first. Send confirm: \"{ProjectionRebuildService.RebuildConfirm}\".")
+                        detail: "A rebuild deletes the BFF's order projection first. "
+                            + $"Send confirm: \"{ProjectionRebuildService.RebuildConfirm}\".")
                     : rebuild.Start(RebuildMode.Rebuild).Answer(ProjectionRebuildService.Kind(RebuildMode.Rebuild)));
 
         app.MapGet("/api/broker/dead-letters", (DeadLetterService deadLetters) => TypedResults.Ok(deadLetters.Plan()));
@@ -64,7 +66,9 @@ public static class BrokerEndpoints
                     return NotParked(queue);
                 }
 
-                return await deadLetters.InspectAsync(queue, cancellationToken) is { } inspection ? TypedResults.Ok(inspection) : Busy();
+                return await deadLetters.InspectAsync(queue, cancellationToken) is { } inspection
+                    ? TypedResults.Ok(inspection)
+                    : Busy();
             });
 
         // A dry run moves nothing; the real run takes each message off the queue, so it takes the typed confirmation
@@ -82,7 +86,9 @@ public static class BrokerEndpoints
                     return NotParked(queue);
                 }
 
-                if (!Enum.TryParse(verb, ignoreCase: true, out DeadLetterVerb parsed) || !Enum.IsDefined(parsed) || verb != DeadLetterService.Verb(parsed))
+                if (!Enum.TryParse(verb, ignoreCase: true, out DeadLetterVerb parsed)
+                    || !Enum.IsDefined(parsed)
+                    || verb != DeadLetterService.Verb(parsed))
                 {
                     return Refused("Unknown verb", $"'{verb}' is neither replay nor discard.");
                 }
@@ -97,7 +103,8 @@ public static class BrokerEndpoints
                 {
                     return Refused(
                         "Confirmation required",
-                        $"The real {verb} takes each message off {queue}. Send confirm: \"{DeadLetterService.ExecuteConfirm}\".");
+                        $"The real {verb} takes each message off {queue}. "
+                        + $"Send confirm: \"{DeadLetterService.ExecuteConfirm}\".");
                 }
 
                 return deadLetters.Start(parsed, queue, ids, request.Execute) is { } job

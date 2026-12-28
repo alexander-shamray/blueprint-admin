@@ -259,10 +259,8 @@ internal static partial class FakeGateway
             ("GET", _, true) when reservation.Groups["action"].Value == "" && orders.ReservedProduct(reservation.Groups["id"].Value) is { } product =>
                 FakeHttp.Json(
                     HttpStatusCode.OK,
-                    Reservation.Replace(PlacedOrderId, reservation.Groups["id"].Value, StringComparison.Ordinal).Replace(
-                        StockedProductId,
-                        product,
-                        StringComparison.Ordinal)),
+                    Reservation.Replace(PlacedOrderId, reservation.Groups["id"].Value, StringComparison.Ordinal)
+                        .Replace(StockedProductId, product, StringComparison.Ordinal)),
             // A release or reinstate is answered for a reservation the fake holds, and changes nothing.
             ("POST", _, true) when reservation.Groups["action"].Value != ""
                 && Holds(orders, reservation.Groups["id"].Value) =>
@@ -299,7 +297,9 @@ internal static partial class FakeGateway
                     ? FakeHttp.Json(HttpStatusCode.OK, $"\"{erasures.Raise(subjectId)}\"")
                     : FakeHttp.RecordedProblem(
                         HttpStatusCode.BadRequest,
-                        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"SubjectId":["'Subject Id' must not be empty."]}}"""),
+                        """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more """
+                        + """validation errors occurred.","status":400,"errors":{"SubjectId":["'Subject Id' must """
+                        + """not be empty."]}}"""),
             ("GET", true, false) => erasures.Read(id) is { } view
                 ? FakeHttp.Json(HttpStatusCode.OK, view)
                 : FakeHttp.RecordedProblem(HttpStatusCode.NotFound, ErasureNotFound),
@@ -409,7 +409,8 @@ internal static partial class FakeGateway
         {
             return FakeHttp.RecordedProblem(
                 HttpStatusCode.BadRequest,
-                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
+                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation """
+                + """errors occurred.","status":400}""");
         }
 
         string key = $"uploads/{Seller(request)}/{Guid.CreateVersion7():D}.{extension}";
@@ -418,7 +419,9 @@ internal static partial class FakeGateway
             HttpStatusCode.OK,
             JsonSerializer.Serialize(new
             {
-                uploadUrl = $"{objectStoreUrl.TrimEnd('/')}/{FakeObjectStore.Bucket}/{key}?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=300&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=fake",
+                uploadUrl = $"{objectStoreUrl.TrimEnd('/')}/{FakeObjectStore.Bucket}/{key}"
+                    + "?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Expires=300"
+                    + "&X-Amz-SignedHeaders=content-length%3Bcontent-type%3Bhost&X-Amz-Signature=fake",
                 headers = new Dictionary<string, string>
                 {
                     ["Content-Type"] = contentType,
@@ -446,7 +449,8 @@ internal static partial class FakeGateway
         {
             return FakeHttp.RecordedProblem(
                 HttpStatusCode.BadRequest,
-                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400}""");
+                """{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation """
+                + """errors occurred.","status":400}""");
         }
 
         string saved = JsonSerializer.Serialize(new
@@ -592,12 +596,10 @@ internal static partial class FakeGateway
     // The route policy comes first on the platform, whatever the destination goes on to serve (GatewayRoutes owns the
     // table), so a path the fake does not model still answers 401 with no token. Null admits the call.
     private static HttpResponseMessage? EdgePolicy(string policy, string[]? permissions) =>
-        permissions is null && policy != "anonymous" && policy != GatewayRoutes.NoRoute ? FakeHttp.Problem(
-            HttpStatusCode.Unauthorized,
-            "Unauthorized")
-        : permissions is not null && policy.Contains(':', StringComparison.Ordinal) && !permissions.Contains(policy) ? FakeHttp.Problem(
-            HttpStatusCode.Forbidden,
-            "Forbidden")
+        permissions is null && policy != "anonymous" && policy != GatewayRoutes.NoRoute
+            ? FakeHttp.Problem(HttpStatusCode.Unauthorized, "Unauthorized")
+        : permissions is not null && policy.Contains(':', StringComparison.Ordinal) && !permissions.Contains(policy)
+            ? FakeHttp.Problem(HttpStatusCode.Forbidden, "Forbidden")
         : null;
 
     private static HttpResponseMessage Authorize(

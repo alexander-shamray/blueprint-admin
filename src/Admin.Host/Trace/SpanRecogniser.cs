@@ -106,8 +106,9 @@ public static class SpanRecogniser
             span => span.Kind == "SPAN_KIND_CONSUMER" && span.Attributes.ContainsKey("messaging.system"),
             TraceEventKind.Consume),
         new(
-            "A database span that names the outbox table. The backend's Commerce.Outbox spans are the later delivery's, "
-            + "and none marks staging the row, so the write to that table is the only honest marker of the handover.",
+            "A database span that names the outbox table. The backend's Commerce.Outbox spans are the later "
+            + "delivery's, and none marks staging the row, so the write to that table is the only honest "
+            + "marker of the handover.",
             IsOutboxWrite,
             TraceEventKind.Outbox),
     ];

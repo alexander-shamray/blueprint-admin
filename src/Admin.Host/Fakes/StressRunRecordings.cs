@@ -78,10 +78,8 @@ internal static partial class StressRunRecordings
     {
         string level = environment is not null && environment.TryGetValue("STRESS_PROFILE", out string? asked) && Levels.ContainsKey(asked) ? asked : "low";
         string stop = environment is not null && environment.TryGetValue("STRESS_STOP", out string? rule) && rule == "errors" ? "errors" : "knee";
-        int cap = environment is not null && environment.TryGetValue("STRESS_MAX_USERS", out string? max) && int.TryParse(
-            max,
-            CultureInfo.InvariantCulture,
-            out int parsed) ? parsed : DefaultCap;
+        int cap = environment is not null && environment.TryGetValue("STRESS_MAX_USERS", out string? max)
+            && int.TryParse(max, CultureInfo.InvariantCulture, out int parsed) ? parsed : DefaultCap;
         (int[] steps, int broke) = Levels[level];
 
         return level == "xhigh"

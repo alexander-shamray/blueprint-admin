@@ -114,12 +114,14 @@ public sealed class DeviceReads(IProcessRunner runner, RepoPaths paths, TimeProv
             null => new(
                 name,
                 DoctorState.Problem,
-                $"The gateway answered the preflight with no Access-Control-Allow-Origin, so it does not admit {AppOrigin}. Its CORS list is the backend's to change."),
+                "The gateway answered the preflight with no Access-Control-Allow-Origin, "
+                + $"so it does not admit {AppOrigin}. Its CORS list is the backend's to change."),
             AppOrigin => new(name, DoctorState.Ok, $"The gateway admits {AppOrigin}."),
             _ => new(
                 name,
                 DoctorState.Problem,
-                $"The gateway answered Access-Control-Allow-Origin: {allowed}, not {AppOrigin}. Its CORS list is the backend's to change."),
+                $"The gateway answered Access-Control-Allow-Origin: {allowed}, not {AppOrigin}. "
+                + "Its CORS list is the backend's to change."),
         };
     }
 
@@ -142,7 +144,8 @@ public sealed class DeviceReads(IProcessRunner runner, RepoPaths paths, TimeProv
             return new(
                 name,
                 DoctorState.Problem,
-                $"Keycloak answered with no {WebOriginsMarker} line, so the redirects cannot be told from the web origins. run-locally.md step 4 prints it; the document and RealmLines have drifted.");
+                $"Keycloak answered with no {WebOriginsMarker} line, so the redirects cannot be told from the web "
+                + "origins. run-locally.md step 4 prints it; the document and RealmLines have drifted.");
         }
 
         string[] redirects = marker < 0 ? [] : lines[..marker];
@@ -152,12 +155,14 @@ public sealed class DeviceReads(IProcessRunner runner, RepoPaths paths, TimeProv
             [] => new(
                 name,
                 DoctorState.Problem,
-                "The running realm's mobile-app client has no redirect (or the client is absent). The realm is imported only into an empty database; it is the backend's to change."),
+                "The running realm's mobile-app client has no redirect (or the client is absent). "
+                + "The realm is imported only into an empty database; it is the backend's to change."),
             [NativeRedirectUri] => new(name, DoctorState.Ok, $"mobile-app redirects to exactly {NativeRedirectUri}."),
             _ => new(
                 name,
                 DoctorState.Problem,
-                $"mobile-app redirects to {string.Join(", ", redirects)}, not exactly {NativeRedirectUri}, which the client sends. The realm is the backend's to change."),
+                $"mobile-app redirects to {string.Join(", ", redirects)}, not exactly {NativeRedirectUri}, "
+                + "which the client sends. The realm is the backend's to change."),
         };
     }
 

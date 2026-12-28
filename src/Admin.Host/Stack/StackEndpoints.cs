@@ -84,9 +84,10 @@ public static partial class StackEndpoints
             {
                 StressRunRequest? request = null;
 
-                // A chunked body has no length, so the type decides: a request that names one and is not JSON has a body to refuse.
-                // One that names none has a body if its length says so or, with no length, if a byte can be read.
-                // A body with no type, a misnamed key or a bare null names nothing, so is refused, not run at the defaults.
+                // A chunked body has no length, so the type decides: a request that names one and is not JSON has a
+                // body to refuse. One that names none has a body if its length says so or, with no length, if a byte
+                // can be read. A body with no type, a misnamed key or a bare null names nothing, so is refused, not run
+                // at the defaults.
                 bool hasBody = http.ContentType is not null
                     ? http.ContentLength != 0
                     : await HasBodyAsync(http, cancellationToken);
@@ -181,7 +182,8 @@ public static partial class StackEndpoints
                         title: "A run is already going",
                         detail: result.Busy!.Kind == ComposeGate.LeaseKind
                             ? $"A Scenario already holds a lease (job {result.Busy.Job.Id}). Restore it first."
-                            : $"A {result.Busy.Kind} (job {result.Busy.Job.Id}) is still running, so no lease was taken. Wait for it to end."),
+                            : $"A {result.Busy.Kind} (job {result.Busy.Job.Id}) is still running, "
+                                + "so no lease was taken. Wait for it to end."),
                     AcquireOutcome.Unrestored => TypedResults.Problem(
                         statusCode: StatusCodes.Status409Conflict,
                         title: "A previous lease is not restored yet",
@@ -276,7 +278,8 @@ public static partial class StackEndpoints
                     ? TypedResults.Problem(
                         statusCode: StatusCodes.Status400BadRequest,
                         title: "Confirmation required",
-                        detail: "Reset wipes volumes, which destroys databases and broker state. Send confirm: \"down -v\".")
+                        detail: "Reset wipes volumes, which destroys databases and broker state. "
+                            + "Send confirm: \"down -v\".")
                     : reset.Start().Answer(ResetService.Kind));
 
         // A name goes into `docker compose logs -f --tail 200 <names>`, so one that starts with '-' would be an option.
@@ -290,7 +293,8 @@ public static partial class StackEndpoints
                     ? TypedResults.Problem(
                         statusCode: StatusCodes.Status400BadRequest,
                         title: "Not a service name",
-                        detail: $"'{refused}' is not a Compose service name (letters, digits, '.', '_' and '-', not starting with '-').")
+                        detail: $"'{refused}' is not a Compose service name "
+                            + "(letters, digits, '.', '_' and '-', not starting with '-').")
                     : TypedResults.Accepted(
                         (string?)null,
                         JobSummary.Of(await follower.StartAsync(request.Services ?? [], cancellationToken))));

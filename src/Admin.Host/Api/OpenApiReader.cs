@@ -35,9 +35,8 @@ public static class OpenApiReader
             return operations;
         }
 
-        JsonElement schemas = document.TryGetProperty("components", out JsonElement components) && components.TryGetProperty(
-            "schemas",
-            out JsonElement s) ? s : default;
+        JsonElement schemas = document.TryGetProperty("components", out JsonElement components)
+            && components.TryGetProperty("schemas", out JsonElement s) ? s : default;
 
         // RunLocallyExamples holds the platform's bodies; a manifest service's operation of the same id is another.
         bool platform = StackServices.Platform.All.Any(p => p.Name == source);

@@ -13,7 +13,8 @@ public sealed class FrontendInstallTests : IDisposable
         "{\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"app\"},"
         + string.Join(
             ",",
-            packages.Select(p => $"\"{p.Key}\":{{\"version\":\"{p.Version}\"{(p.Extra is null ? "" : "," + p.Extra)}}}"))
+            packages.Select(p =>
+                $"\"{p.Key}\":{{\"version\":\"{p.Version}\"{(p.Extra is null ? "" : "," + p.Extra)}}}"))
         + "}}";
 
     private void Write(string locked, string? installed)

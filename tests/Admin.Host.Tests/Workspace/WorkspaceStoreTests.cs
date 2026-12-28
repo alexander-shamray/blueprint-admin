@@ -204,7 +204,10 @@ public sealed partial class WorkspaceStoreTests : IDisposable
     {
         JsonObject doc = Valid(
             type: "from-the-future",
-            config: new JsonObject { ["nested"] = new JsonObject { ["n"] = 1.50, ["list"] = new JsonArray(1, "two") } });
+            config: new JsonObject
+            {
+                ["nested"] = new JsonObject { ["n"] = 1.50, ["list"] = new JsonArray(1, "two") }
+            });
         doc["theme"] = "solar";
         doc["pages"]![0]!["pinned"] = true;
         doc["pages"]![0]!["widgets"]![0]!["z"] = 9;

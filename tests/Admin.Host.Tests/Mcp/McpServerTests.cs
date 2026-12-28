@@ -25,9 +25,8 @@ public sealed class McpServerTests
         ["side"] = "server",
     };
 
-    private static async Task<JsonNode?> Ask(ScriptedHost host, string request) => await new McpServer(host).HandleAsync(
-        request,
-        Ct);
+    private static async Task<JsonNode?> Ask(ScriptedHost host, string request) =>
+        await new McpServer(host).HandleAsync(request, Ct);
 
     [Fact]
     public async Task Initialize_answers_with_the_clients_protocol_when_it_is_known_and_the_latest_when_not()
@@ -141,7 +140,8 @@ public sealed class McpServerTests
         JsonNode? list = await Ask(host, """{"jsonrpc":"2.0","id":1,"method":"resources/list"}""");
         JsonNode? read = await Ask(
             host,
-            $$$"""{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"{{{McpServer.CatalogueUri}}}"}}""");
+            """{"jsonrpc":"2.0","id":2,"method":"resources/read","params":"""
+            + $$$"""{"uri":"{{{McpServer.CatalogueUri}}}"}}""");
         JsonNode? other = await Ask(
             host,
             """{"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":"file:///etc/passwd"}}""");

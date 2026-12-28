@@ -206,7 +206,8 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
             LogStopTimedOut(job.Spec.CommandLine, stopWait);
             job.Append(
                 OutputStream.Stderr,
-                $"Stopped waiting after {stopWait.TotalSeconds:0} s; a process may still be running and holding the output.");
+                $"Stopped waiting after {stopWait.TotalSeconds:0} s; "
+                + "a process may still be running and holding the output.");
             job.MarkExited(-1);
         }
     }

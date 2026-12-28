@@ -77,7 +77,8 @@ internal static class FakeGrafana
                 long nanoseconds = flag.At.ToUnixTimeMilliseconds() * 1_000_000L;
                 string line = $"Order {orderId} flagged for review: {flag.Reason}.";
 
-                return $$$"""{"stream":{"service_name":"Ordering.Api","severity_text":"Information"},"values":[["{{{nanoseconds}}}","{{{line}}}"]]}""";
+                return """{"stream":{"service_name":"Ordering.Api","severity_text":"Information"}"""
+                    + $$$""","values":[["{{{nanoseconds}}}","{{{line}}}"]]}""";
             }));
 
         return $$$"""{"status":"success","data":{"resultType":"streams","result":[{{{streams}}}]}}""";

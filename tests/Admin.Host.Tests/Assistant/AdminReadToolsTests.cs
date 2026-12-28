@@ -334,10 +334,8 @@ public sealed partial class AdminReadToolsTests(AdminHostFactory factory) : ICla
     {
         public string Id => "calls-once";
 
-        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(
-            true,
-            "test",
-            null));
+        public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) =>
+            ValueTask.FromResult(new ProviderStatus(true, "test", null));
 
         public async IAsyncEnumerable<ProviderEvent> TurnAsync(
             TurnRequest request,

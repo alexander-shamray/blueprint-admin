@@ -46,7 +46,8 @@ public static class WorkspaceEndpoints
                     return TypedResults.Problem(
                         statusCode: StatusCodes.Status428PreconditionRequired,
                         title: "If-Match required",
-                        detail: "Send the etag of the workspace this one is based on as If-Match; GET /api/workspace has it.");
+                        detail: "Send the etag of the workspace this one is based on as If-Match; "
+                            + "GET /api/workspace has it.");
                 }
 
                 (JsonNode? body, IResult? refusal) = await ReadBody(http.Request, cancellationToken);
