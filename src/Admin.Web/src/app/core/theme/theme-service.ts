@@ -9,10 +9,9 @@ export const THEME_CHOICES: readonly ThemeChoice[] = ['system', 'light', 'dark']
 export const THEME_STORAGE_KEY = 'admin.theme';
 
 /**
- * The operator's light/dark choice. `system` removes the attribute, so `color-scheme` follows the OS; the
- * other two set `data-theme` on <html>, which styles.css turns into `color-scheme`, and the Material tokens
- * (theme.scss) follow it. Storage can be missing or throw (private window, blocked site data), so the service
- * works without it and the choice then lasts the page's life.
+ * The operator's light/dark choice. `system` removes `data-theme` from <html>, so `color-scheme` follows the OS;
+ * the other two set it, styles.css turns it into `color-scheme`, and the Material tokens (theme.scss) follow.
+ * Storage can be missing or throw (private window, blocked data); the choice then lasts the page's life.
  */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
