@@ -1551,17 +1551,19 @@ above are the host's.
 
 That page can be installed as an app: `index.html` links a web app manifest and
 its icons, which the content policy already admits as the console's own files.
-There is no service worker. Chrome and Safari install without one, and one
-would keep answers or a shell that outlive the host: an old state of the stack
-shown as the present one is worse than none, so an app opened with no
-connection shows the browser's error page.
+There is no service worker. Chrome and Safari install without one, and one that
+kept answers would show an old state of the stack as the present one, which is
+worse than none. So an app opened with no connection shows the browser's error
+page or, from the browser's own cache of the page's files, the notice below
+with nothing read.
 
 A page already open when the connection goes says so, with the time of the last
 answer (`PhoneConnection`). A read that meets no host counts, one that the
 proxy answers for a stopped host, and a jobs read left unanswered for
 `JOBS_ANSWER_MS`, since a workstation asleep refuses nothing. The reads still
-waiting are ended then, so every poll asks again by itself. A refusal by the
-host is an answer.
+waiting are ended then, so every poll asks again by itself, and the trace on
+screen is asked for again once there is an answer. A refusal by the host is an
+answer.
 
 Whoever holds an unlocked phone of the tailnet reads all of that, for the
 console still has no login; that is why it is a view and holds no control.
