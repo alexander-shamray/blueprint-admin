@@ -76,11 +76,17 @@ public sealed class DeviceReads(IProcessRunner runner, RepoPaths paths, TimeProv
 
         if (unusable.Length > 0)
         {
-            return new(name, DoctorState.Problem, $"{string.Join(", ", unusable)}; a device run needs a line ending device.");
+            return new(
+                name,
+                DoctorState.Problem,
+                $"{string.Join(", ", unusable)}; a device run needs a line ending device.");
         }
 
         return devices.Length == 0
-            ? new(name, DoctorState.Problem, "No emulator is attached. Start the AVD from Android Studio's Device Manager; the console does not.")
+            ? new(
+                name,
+                DoctorState.Problem,
+                "No emulator is attached. Start the AVD from Android Studio's Device Manager; the console does not.")
             : new(name, DoctorState.Ok, $"{string.Join(", ", devices.Select(d => d[0]))} attached.");
     }
 
@@ -105,9 +111,15 @@ public sealed class DeviceReads(IProcessRunner runner, RepoPaths paths, TimeProv
 
         return allowed switch
         {
-            null => new(name, DoctorState.Problem, $"The gateway answered the preflight with no Access-Control-Allow-Origin, so it does not admit {AppOrigin}. Its CORS list is the backend's to change."),
+            null => new(
+                name,
+                DoctorState.Problem,
+                $"The gateway answered the preflight with no Access-Control-Allow-Origin, so it does not admit {AppOrigin}. Its CORS list is the backend's to change."),
             AppOrigin => new(name, DoctorState.Ok, $"The gateway admits {AppOrigin}."),
-            _ => new(name, DoctorState.Problem, $"The gateway answered Access-Control-Allow-Origin: {allowed}, not {AppOrigin}. Its CORS list is the backend's to change."),
+            _ => new(
+                name,
+                DoctorState.Problem,
+                $"The gateway answered Access-Control-Allow-Origin: {allowed}, not {AppOrigin}. Its CORS list is the backend's to change."),
         };
     }
 
@@ -127,16 +139,25 @@ public sealed class DeviceReads(IProcessRunner runner, RepoPaths paths, TimeProv
 
         if (marker < 0 && lines.Length > 0)
         {
-            return new(name, DoctorState.Problem, $"Keycloak answered with no {WebOriginsMarker} line, so the redirects cannot be told from the web origins. run-locally.md step 4 prints it; the document and RealmLines have drifted.");
+            return new(
+                name,
+                DoctorState.Problem,
+                $"Keycloak answered with no {WebOriginsMarker} line, so the redirects cannot be told from the web origins. run-locally.md step 4 prints it; the document and RealmLines have drifted.");
         }
 
         string[] redirects = marker < 0 ? [] : lines[..marker];
 
         return redirects switch
         {
-            [] => new(name, DoctorState.Problem, "The running realm's mobile-app client has no redirect (or the client is absent). The realm is imported only into an empty database; it is the backend's to change."),
+            [] => new(
+                name,
+                DoctorState.Problem,
+                "The running realm's mobile-app client has no redirect (or the client is absent). The realm is imported only into an empty database; it is the backend's to change."),
             [NativeRedirectUri] => new(name, DoctorState.Ok, $"mobile-app redirects to exactly {NativeRedirectUri}."),
-            _ => new(name, DoctorState.Problem, $"mobile-app redirects to {string.Join(", ", redirects)}, not exactly {NativeRedirectUri}, which the client sends. The realm is the backend's to change."),
+            _ => new(
+                name,
+                DoctorState.Problem,
+                $"mobile-app redirects to {string.Join(", ", redirects)}, not exactly {NativeRedirectUri}, which the client sends. The realm is the backend's to change."),
         };
     }
 

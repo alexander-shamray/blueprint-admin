@@ -32,8 +32,10 @@ public sealed class ReviewFlagServiceTests
     /// <summary>One Loki stream per line, shaped as the Trace screen's fixtures are: a nanosecond string and the formatted message.</summary>
     private static string Streams(params (DateTimeOffset At, string Message)[] lines)
     {
-        string streams = string.Join(",", lines.Select(line =>
-            $$$"""{"stream":{"service_name":"Ordering.Api"},"values":[["{{{line.At.ToUnixTimeMilliseconds() * 1_000_000L}}}","{{{line.Message}}}"]]}"""));
+        string streams = string.Join(
+            ",",
+            lines.Select(line =>
+                $$$"""{"stream":{"service_name":"Ordering.Api"},"values":[["{{{line.At.ToUnixTimeMilliseconds() * 1_000_000L}}}","{{{line.Message}}}"]]}"""));
 
         return $$$"""{"status":"success","data":{"resultType":"streams","result":[{{{streams}}}]}}""";
     }

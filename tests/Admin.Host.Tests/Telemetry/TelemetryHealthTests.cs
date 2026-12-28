@@ -117,7 +117,10 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
 
         // A counter that never recorded a 401 has no series: its rate is zero. Shipping.Worker is named only
         // by the command quantile, so nothing says it served HTTP at all.
-        view.Services.Select(s => (s.Service, s.DomainRefusalRate, s.UnauthorisedRate)).ShouldBe<(string, double?, double?)>(
+        view.Services.Select(s => (s.Service, s.DomainRefusalRate, s.UnauthorisedRate)).ShouldBe<(
+            string,
+            double?,
+            double?)>(
         [
             ("Catalog.Api", 0, 0),
             ("Ordering.Api", 0, 0),
@@ -168,7 +171,9 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
         ScriptedHandler handler = new(request => request.RequestUri!.AbsolutePath == "/api/datasources"
             ? FakeJson("""[{"uid":"loki","type":"loki"}]""")
             : FakeJson(Vector()));
-        TelemetryHealthService health = new(new GrafanaClient(new HttpClient(handler), Options.Create(new AdminOptions())));
+        TelemetryHealthService health = new(new GrafanaClient(
+            new HttpClient(handler),
+            Options.Create(new AdminOptions())));
 
         TelemetryHealthView first = await health.ReadAsync(Token);
         TelemetryHealthView second = await health.ReadAsync(Token);
@@ -220,7 +225,16 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
         Dictionary<string, JsonElement> services = view.GetProperty("services").EnumerateArray()
             .ToDictionary(s => s.GetProperty("service").GetString()!);
         services.Keys.ShouldBe(
-            ["Catalog.Api", "Gateway.Api", "Inventory.Api", "Notifications.Worker", "Ordering.Api", "Payments.Api", "Shipping.Worker", "Web.Bff"],
+            [
+                "Catalog.Api",
+                "Gateway.Api",
+                "Inventory.Api",
+                "Notifications.Worker",
+                "Ordering.Api",
+                "Payments.Api",
+                "Shipping.Worker",
+                "Web.Bff"
+            ],
             ignoreOrder: false);
 
         // Catalog.Api served requests and answered no 5xx: a zero share, where the ratio itself has no series.

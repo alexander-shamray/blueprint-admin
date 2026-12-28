@@ -14,7 +14,9 @@ public sealed class ExecutableResolverTests
     {
         HashSet<string> files = [Path.Combine(Node, "npm.cmd")];
 
-        ExecutableResolver.Resolve("npm", true, $"{Tools};{Node}", PathExt, files.Contains).ShouldBe(Path.Combine(Node, "npm.cmd"));
+        ExecutableResolver.Resolve("npm", true, $"{Tools};{Node}", PathExt, files.Contains).ShouldBe(Path.Combine(
+            Node,
+            "npm.cmd"));
     }
 
     [Fact]
@@ -22,7 +24,9 @@ public sealed class ExecutableResolverTests
     {
         HashSet<string> files = [Path.Combine(Tools, "npm.cmd"), Path.Combine(Node, "npm.exe")];
 
-        ExecutableResolver.Resolve("npm", true, $"{Tools};{Node}", PathExt, files.Contains).ShouldBe(Path.Combine(Tools, "npm.cmd"));
+        ExecutableResolver.Resolve("npm", true, $"{Tools};{Node}", PathExt, files.Contains).ShouldBe(Path.Combine(
+            Tools,
+            "npm.cmd"));
     }
 
     [Fact]

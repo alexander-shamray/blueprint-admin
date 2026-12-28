@@ -32,7 +32,12 @@ public sealed record DoctorView(IReadOnlyList<DoctorCheck> Checks);
 /// dead-letter workbench) will meet.
 /// </summary>
 public sealed partial class WorkstationDoctor(
-    IProcessRunner runner, ComposeService compose, RepoPaths paths, IOptions<AdminOptions> options, TimeProvider time, InstallReader install)
+    IProcessRunner runner,
+    ComposeService compose,
+    RepoPaths paths,
+    IOptions<AdminOptions> options,
+    TimeProvider time,
+    InstallReader install)
 {
     /// <summary>
     /// Owner: run-locally.md step 0. Every listener with its process name, which is what tells Docker's hold
@@ -60,16 +65,37 @@ public sealed partial class WorkstationDoctor(
         Task<CommandOutput> images = compose.ImagesAsync(cancellationToken);
         Task<CommandOutput> listeners = PowerShellAsync(ListenersLine, cancellationToken);
         Task<CommandOutput> node = RunAsync("node", ["--version"], cancellationToken);
-        Task<CommandOutput> nvmrc = PowerShellAsync($"Get-Content '{Quoted($"{paths.FrontendDir}/.nvmrc")}'", cancellationToken);
-        Task<CommandOutput> python = RunAsync(DeadLetterService.Python[0], [.. DeadLetterService.Python[1..], "--version"], cancellationToken);
+        Task<CommandOutput> nvmrc = PowerShellAsync(
+            $"Get-Content '{Quoted($"{paths.FrontendDir}/.nvmrc")}'",
+            cancellationToken);
+        Task<CommandOutput> python = RunAsync(
+            DeadLetterService.Python[0],
+            [.. DeadLetterService.Python[1..], "--version"],
+            cancellationToken);
         Task<CommandOutput> k6 = PowerShellAsync(LoadRunService.K6Read, cancellationToken);
         Task<CommandOutput> backend = RunAsync("git", ["-C", paths.BackendDir, "status", "-sb"], cancellationToken);
         Task<CommandOutput> frontend = RunAsync("git", ["-C", paths.FrontendDir, "status", "-sb"], cancellationToken);
-        Task<CommandOutput> headMoved = RunAsync("git", ["-C", paths.BackendDir, "reflog", "-1", "--date=iso-strict", "--format=%gd"], cancellationToken);
+        Task<CommandOutput> headMoved = RunAsync(
+            "git",
+            ["-C", paths.BackendDir, "reflog", "-1", "--date=iso-strict", "--format=%gd"],
+            cancellationToken);
         Task<ComposeStatus> stack = compose.PsAsync(cancellationToken);
         Task<InstallReading> modules = Task.Run(() => install(paths.FrontendDir), cancellationToken);
 
-        await Task.WhenAll(docker, config, images, listeners, node, nvmrc, python, k6, backend, frontend, headMoved, stack, modules);
+        await Task.WhenAll(
+            docker,
+            config,
+            images,
+            listeners,
+            node,
+            nvmrc,
+            python,
+            k6,
+            backend,
+            frontend,
+            headMoved,
+            stack,
+            modules);
 
         JsonDocument? model = Parse(config.Result);
 
@@ -102,12 +128,15 @@ public sealed partial class WorkstationDoctor(
     /// is refused on; a lock that could not be compared is Unknown, never a guess.
     /// </summary>
     internal static DoctorCheck FrontendInstallRow(InstallReading reading) =>
-        new("Frontend install", reading.State switch
-        {
-            InstallState.Current => DoctorState.Ok,
-            InstallState.Unverified => DoctorState.Unknown,
-            _ => DoctorState.Problem,
-        }, reading.Detail);
+        new(
+            "Frontend install",
+            reading.State switch
+            {
+                InstallState.Current => DoctorState.Ok,
+                InstallState.Unverified => DoctorState.Unknown,
+                _ => DoctorState.Problem,
+            },
+            reading.Detail);
 
     internal static DoctorCheck Docker(CommandOutput info) =>
         info.Error is { } error
@@ -119,7 +148,11 @@ public sealed partial class WorkstationDoctor(
     /// holds for a container outside this stack: Docker's own process is every container's listener, so only the
     /// stack's running containers say which of Docker's ports are this stack's.
     /// </summary>
-    internal static DoctorCheck Ports(JsonDocument? model, CommandOutput config, CommandOutput listeners, ComposeStatus stack)
+    internal static DoctorCheck Ports(
+        JsonDocument? model,
+        CommandOutput config,
+        CommandOutput listeners,
+        ComposeStatus stack)
     {
         const string name = "Ports";
 
@@ -161,9 +194,11 @@ public sealed partial class WorkstationDoctor(
 
         if (others.Length > 0)
         {
-            string owners = string.Join("; ", others
-                .GroupBy(l => (l.Process, l.Pid))
-                .Select(g => $"{string.Join(", ", g.Select(l => l.Port))} by {g.Key.Process ?? "an unnamed process"} (pid {g.Key.Pid})"));
+            string owners = string.Join(
+                "; ",
+                others
+                    .GroupBy(l => (l.Process, l.Pid))
+                    .Select(g => $"{string.Join(", ", g.Select(l => l.Port))} by {g.Key.Process ?? "an unnamed process"} (pid {g.Key.Pid})"));
 
             problems.Add($"Held by another program, so Up cannot publish them: {owners}.");
         }
@@ -180,15 +215,20 @@ public sealed partial class WorkstationDoctor(
 
         if (!stack.Reachable && dockerHeld.Length > 0)
         {
-            return new(name, DoctorState.Unknown,
+            return new(
+                name,
+                DoctorState.Unknown,
                 $"Docker holds {dockerHeld.Length} published ports, and the stack's containers could not be listed ({stack.Error}), so whether they are this stack's cannot be told.");
         }
 
         int docker = dockerHeld.Length;
 
-        return new(name, DoctorState.Ok, docker == 0 ? $"All {published.Count} published ports are free."
-            : docker == published.Count ? $"All {published.Count} published ports are held by this stack's running containers."
-            : $"{docker} of {published.Count} published ports are held by this stack's running containers, the rest are free.");
+        return new(
+            name,
+            DoctorState.Ok,
+            docker == 0 ? $"All {published.Count} published ports are free."
+                : docker == published.Count ? $"All {published.Count} published ports are held by this stack's running containers."
+                : $"{docker} of {published.Count} published ports are held by this stack's running containers, the rest are free.");
     }
 
     /// <summary>Owner: blueprint-backend <c>deploy/compose/infrastructure.yml</c>: the store, its one-shot and the edge in front of it.</summary>
@@ -218,13 +258,20 @@ public sealed partial class WorkstationDoctor(
 
         if (store is null && init is null && edge is null)
         {
-            return new(name, DoctorState.Unknown, "The stack has no object store, its one-shot or its edge yet, so there is nothing to judge.");
+            return new(
+                name,
+                DoctorState.Unknown,
+                "The stack has no object store, its one-shot or its edge yet, so there is nothing to judge.");
         }
 
         List<string> problems = [];
         List<string> pending = [];
 
-        foreach ((string service, ServiceStatus? status) in new (string, ServiceStatus?)[] { (ObjectStoreService, store), (ImageEdgeService, edge) })
+        foreach ((string service, ServiceStatus? status) in new (string, ServiceStatus?)[]
+        {
+            (ObjectStoreService, store),
+            (ImageEdgeService, edge)
+        })
         {
             if (status is null)
             {
@@ -262,7 +309,10 @@ public sealed partial class WorkstationDoctor(
 
         return problems.Count > 0 ? new(name, DoctorState.Problem, string.Join(" ", problems))
             : pending.Count > 0 ? new(name, DoctorState.Unknown, string.Join(" ", pending))
-            : new(name, DoctorState.Ok, $"{ObjectStoreService} and {ImageEdgeService} are healthy and {ObjectStoreInitService} exited 0.");
+            : new(
+                name,
+                DoctorState.Ok,
+                $"{ObjectStoreService} and {ImageEdgeService} are healthy and {ObjectStoreInitService} exited 0.");
     }
 
     /// <summary>Read and reported, never fixed from here: the CORS list is the backend's.</summary>
@@ -301,7 +351,10 @@ public sealed partial class WorkstationDoctor(
         {
             string value = enabled.ValueKind == JsonValueKind.String ? enabled.GetString()! : "unset";
 
-            return new(name, DoctorState.Problem, $"The gateway's CORS is off ({CorsSwitch} is {value}), so it admits no browser origin, the client's {client} included.");
+            return new(
+                name,
+                DoctorState.Problem,
+                $"The gateway's CORS is off ({CorsSwitch} is {value}), so it admits no browser origin, the client's {client} included.");
         }
 
         string[] origins = [.. environment.EnumerateObject()
@@ -312,7 +365,10 @@ public sealed partial class WorkstationDoctor(
 
         return origins.Contains(client, StringComparer.OrdinalIgnoreCase)
             ? new(name, DoctorState.Ok, $"The gateway admits the client's origin {client} (it lists {listed}).")
-            : new(name, DoctorState.Problem, $"The gateway does not admit the client's origin {client}; it lists {listed}.");
+            : new(
+                name,
+                DoctorState.Problem,
+                $"The gateway does not admit the client's origin {client}; it lists {listed}.");
     }
 
     internal static DoctorCheck Node(CommandOutput node, CommandOutput nvmrc)
@@ -326,7 +382,10 @@ public sealed partial class WorkstationDoctor(
 
         if (nvmrc.Error is { } missing)
         {
-            return new(name, DoctorState.Unknown, $"Node {Joined(node)}; the frontend clone's .nvmrc could not be read: {missing}");
+            return new(
+                name,
+                DoctorState.Unknown,
+                $"Node {Joined(node)}; the frontend clone's .nvmrc could not be read: {missing}");
         }
 
         string running = Joined(node).TrimStart('v');
@@ -357,7 +416,10 @@ public sealed partial class WorkstationDoctor(
 
         return PythonVersion().Match(said) is { Success: true } match
             ? new(name, DoctorState.Ok, $"Python {match.Groups[1].Value}, which the dead-letter workbench runs under.")
-            : new(name, DoctorState.Problem, $"py -3.12 answered {(said.Length > 0 ? $"\"{said}\"" : "nothing")}, not Python 3.12; {needs}.");
+            : new(
+                name,
+                DoctorState.Problem,
+                $"py -3.12 answered {(said.Length > 0 ? $"\"{said}\"" : "nothing")}, not Python 3.12; {needs}.");
     }
 
     /// <summary>
@@ -377,7 +439,10 @@ public sealed partial class WorkstationDoctor(
         string said = Joined(version);
 
         return said.Length == 0 || said.StartsWith(LoadRunService.K6Missing, StringComparison.Ordinal)
-            ? new(name, DoctorState.Problem, $"{(said.Length > 0 ? said : "The k6 read printed nothing")}; the load run needs it.")
+            ? new(
+                name,
+                DoctorState.Problem,
+                $"{(said.Length > 0 ? said : "The k6 read printed nothing")}; the load run needs it.")
             : new(name, DoctorState.Ok, $"{said}, which the load run runs.");
     }
 
@@ -416,12 +481,18 @@ public sealed partial class WorkstationDoctor(
 
         if (behind.Success)
         {
-            return new(name, DoctorState.Problem, $"main is {behind.Groups[1].Value} behind its upstream as last fetched.{dirty}");
+            return new(
+                name,
+                DoctorState.Problem,
+                $"main is {behind.Groups[1].Value} behind its upstream as last fetched.{dirty}");
         }
 
         string upstream = branch.Groups["upstream"].Success ? $"level with {branch.Groups["upstream"].Value}" : "with no upstream";
 
-        return new(name, DoctorState.Ok, $"On main, {upstream} as last fetched{(tracking.Length > 0 ? $" ({tracking})" : "")}.{dirty}");
+        return new(
+            name,
+            DoctorState.Ok,
+            $"On main, {upstream} as last fetched{(tracking.Length > 0 ? $" ({tracking})" : "")}.{dirty}");
     }
 
     /// <summary>
@@ -444,9 +515,16 @@ public sealed partial class WorkstationDoctor(
 
         if (headMoved.Error is not null
             || !moved.Success
-            || !DateTimeOffset.TryParse(moved.Groups[1].Value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset checkedOut))
+            || !DateTimeOffset.TryParse(
+                moved.Groups[1].Value,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTimeOffset checkedOut))
         {
-            return new(name, DoctorState.Unknown, $"When the backend's checkout last moved could not be read: {headMoved.Error ?? (Joined(headMoved) is { Length: > 0 } said ? said : "the reflog printed nothing")}");
+            return new(
+                name,
+                DoctorState.Unknown,
+                $"When the backend's checkout last moved could not be read: {headMoved.Error ?? (Joined(headMoved) is { Length: > 0 } said ? said : "the reflog printed nothing")}");
         }
 
         List<(string Repository, DateTimeOffset Tagged)> built = [];
@@ -468,14 +546,20 @@ public sealed partial class WorkstationDoctor(
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {
-            return new(name, DoctorState.Unknown, $"docker compose images printed something other than its JSON: {e.Message}");
+            return new(
+                name,
+                DoctorState.Unknown,
+                $"docker compose images printed something other than its JSON: {e.Message}");
         }
 
         string at = checkedOut.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture);
 
         if (built.Count == 0)
         {
-            return new(name, DoctorState.Unknown, "No container runs an image Compose built, so there is nothing to compare yet.");
+            return new(
+                name,
+                DoctorState.Unknown,
+                "No container runs an image Compose built, so there is nothing to compare yet.");
         }
 
         // Images, not containers: two replicas of a service run one image.

@@ -47,7 +47,8 @@ public static class ComposeModelCheck
         if (merged.Error is not null)
         {
             return ManifestLoad.Refused(
-                load.Path!, [$"Compose refuses the platform's file with composeFiles after it: {merged.Error}"]);
+                load.Path!,
+                [$"Compose refuses the platform's file with composeFiles after it: {merged.Error}"]);
         }
 
         IReadOnlyList<string> errors = Changed(string.Join('\n', platform.Stdout), string.Join('\n', merged.Stdout));

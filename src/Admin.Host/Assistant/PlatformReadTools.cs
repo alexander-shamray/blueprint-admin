@@ -60,7 +60,11 @@ public sealed class PlatformReadTools(
     /// <summary>The conversation's <c>hostOptions</c> key that pins one realm user for every read (§6.5).</summary>
     public const string IdentityOption = "identity";
 
-    private static readonly ToolAnnotations Reads = new(ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false);
+    private static readonly ToolAnnotations Reads = new(
+        ReadOnlyHint: true,
+        DestructiveHint: false,
+        IdempotentHint: true,
+        OpenWorldHint: false);
 
     private volatile Snapshot current = Snapshot.Empty;
 
@@ -116,7 +120,11 @@ public sealed class PlatformReadTools(
     internal static bool ShouldReload(int missing, long lastReload, long now) =>
         missing > 0 && (lastReload < 0 || now - lastReload > ReloadAfter.TotalMilliseconds);
 
-    public async ValueTask<ToolOutcome> InvokeAsync(string name, JsonObject input, ToolContext context, CancellationToken cancellationToken)
+    public async ValueTask<ToolOutcome> InvokeAsync(
+        string name,
+        JsonObject input,
+        ToolContext context,
+        CancellationToken cancellationToken)
     {
         if (!current.Operations.TryGetValue(name, out ApiOperation? operation))
         {
@@ -153,7 +161,10 @@ public sealed class PlatformReadTools(
     /// order, whose token carries the permission the route's policy asks for: an <c>authenticated</c> route takes the
     /// first, an anonymous one none, and a policy no user satisfies sends nothing.
     /// </summary>
-    internal async Task<(IdentityRequest? Identity, string? Refusal)> IdentityAsync(ApiOperation operation, ToolContext context, CancellationToken cancellationToken)
+    internal async Task<(IdentityRequest? Identity, string? Refusal)> IdentityAsync(
+        ApiOperation operation,
+        ToolContext context,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<RealmUser> users = RealmUsers.Of(options.Value);
 
@@ -170,7 +181,9 @@ public sealed class PlatformReadTools(
 
             return users.Any(u => u.Username == username)
                 ? (new IdentityRequest(username, null), null)
-                : (null, $"hostOptions.identity must name a configured realm user, and '{username ?? pinned.ToJsonString()}' is not one; nothing was sent.");
+                : (
+                    null,
+                    $"hostOptions.identity must name a configured realm user, and '{username ?? pinned.ToJsonString()}' is not one; nothing was sent.");
         }
 
         switch (operation.EdgePolicy)
@@ -207,10 +220,14 @@ public sealed class PlatformReadTools(
         }
 
         return unanswered is null
-            ? (null, $"No configured realm user holds the permission {operation.EdgePolicy} this route asks for; "
-                + "nothing was sent.")
-            : (null, $"No user could be shown to hold the permission {operation.EdgePolicy} this route asks for, "
-                + $"since {unanswered}; nothing was sent.");
+            ? (
+                null,
+                $"No configured realm user holds the permission {operation.EdgePolicy} this route asks for; "
+                 + "nothing was sent.")
+            : (
+                null,
+                $"No user could be shown to hold the permission {operation.EdgePolicy} this route asks for, "
+                 + $"since {unanswered}; nothing was sent.");
     }
 
     /// <summary>The URL the input names, or null when the input is not what the operation takes.</summary>
@@ -306,9 +323,13 @@ public sealed class PlatformReadTools(
                     keep = Math.Max(0, keep - Math.Max(256, (json.Length - MaxResultChars) / 2));
                 }
             case ProxyTokenRejected rejected:
-                return new ToolOutcome(false, $"Keycloak refused to issue a token for {identity} (HTTP {rejected.Status}); nothing was sent.");
+                return new ToolOutcome(
+                    false,
+                    $"Keycloak refused to issue a token for {identity} (HTTP {rejected.Status}); nothing was sent.");
             case ProxyUnreached unreached:
-                return new ToolOutcome(false, $"The platform did not answer: {unreached.Error} (correlation id {unreached.CorrelationId}).");
+                return new ToolOutcome(
+                    false,
+                    $"The platform did not answer: {unreached.Error} (correlation id {unreached.CorrelationId}).");
             default:
                 return new ToolOutcome(false, "The read ended in a state this console does not know.");
         }
@@ -328,10 +349,18 @@ public sealed class PlatformReadTools(
     }
 
     // The body is last: if the core ever cuts a result, it is the body that goes, not the status and the flags.
-    private sealed record Read(int Status, bool Truncated, string? BodyError, string CorrelationId, string? Identity, string Body);
+    private sealed record Read(
+        int Status,
+        bool Truncated,
+        string? BodyError,
+        string CorrelationId,
+        string? Identity,
+        string Body);
 
     /// <summary>The tools of one read of the catalogue, with the operation each name stands for.</summary>
-    internal sealed record Snapshot(IReadOnlyList<ToolDescriptor> Tools, IReadOnlyDictionary<string, ApiOperation> Operations)
+    internal sealed record Snapshot(
+        IReadOnlyList<ToolDescriptor> Tools,
+        IReadOnlyDictionary<string, ApiOperation> Operations)
     {
         public static readonly Snapshot Empty = new([], new Dictionary<string, ApiOperation>());
 
@@ -349,7 +378,9 @@ public sealed class PlatformReadTools(
                 string name = gets.Count(o => Snake(o.Name) == plain) > 1 ? Snake($"{operation.Source}_{operation.Name}") : plain;
                 ToolDescriptor tool = Describe(name, operation);
 
-                if (!reserved.Contains(name) && ToolPolicy.ReadOnly.Refusal(tool) is null && byName.TryAdd(name, operation))
+                if (!reserved.Contains(name) && ToolPolicy.ReadOnly.Refusal(tool) is null && byName.TryAdd(
+                    name,
+                    operation))
                 {
                     tools.Add(tool);
                 }
@@ -373,7 +404,12 @@ public sealed class PlatformReadTools(
                 }
             }
 
-            JsonObject schema = new() { ["type"] = "object", ["properties"] = properties, ["additionalProperties"] = false };
+            JsonObject schema = new()
+            {
+                ["type"] = "object",
+                ["properties"] = properties,
+                ["additionalProperties"] = false
+            };
 
             if (required.Count > 0)
             {

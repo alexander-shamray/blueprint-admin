@@ -17,7 +17,11 @@ public sealed class DeviceReadsTests
     [Fact]
     public void An_attached_emulator_is_ok_and_the_daemons_notice_is_not_a_device()
     {
-        DoctorCheck check = DeviceReads.Emulator(Out("* daemon started successfully", "List of devices attached", "emulator-5554\tdevice", ""));
+        DoctorCheck check = DeviceReads.Emulator(Out(
+            "* daemon started successfully",
+            "List of devices attached",
+            "emulator-5554\tdevice",
+            ""));
 
         check.State.ShouldBe(DoctorState.Ok);
         check.Detail.ShouldContain("emulator-5554");
@@ -28,7 +32,10 @@ public sealed class DeviceReadsTests
     [InlineData("unauthorized")]
     public void A_device_that_is_not_ready_is_a_problem_even_beside_a_ready_one(string state)
     {
-        DoctorCheck check = DeviceReads.Emulator(Out("List of devices attached", "emulator-5554\tdevice", $"emulator-5556\t{state}"));
+        DoctorCheck check = DeviceReads.Emulator(Out(
+            "List of devices attached",
+            "emulator-5554\tdevice",
+            $"emulator-5556\t{state}"));
 
         check.State.ShouldBe(DoctorState.Problem);
         check.Detail.ShouldContain($"emulator-5556 is {state}");
@@ -52,7 +59,9 @@ public sealed class DeviceReadsTests
     [Fact]
     public void The_gateway_echoing_the_apps_origin_is_ok()
     {
-        DoctorCheck check = DeviceReads.Origin(Out("HTTP/1.1 204 No Content", "Access-Control-Allow-Origin: https://localhost"));
+        DoctorCheck check = DeviceReads.Origin(Out(
+            "HTTP/1.1 204 No Content",
+            "Access-Control-Allow-Origin: https://localhost"));
 
         check.State.ShouldBe(DoctorState.Ok);
     }
@@ -69,7 +78,9 @@ public sealed class DeviceReadsTests
     [Fact]
     public void A_different_origin_in_the_header_is_a_problem_naming_it()
     {
-        DoctorCheck check = DeviceReads.Origin(Out("HTTP/1.1 204 No Content", "Access-Control-Allow-Origin: http://localhost:5173"));
+        DoctorCheck check = DeviceReads.Origin(Out(
+            "HTTP/1.1 204 No Content",
+            "Access-Control-Allow-Origin: http://localhost:5173"));
 
         check.State.ShouldBe(DoctorState.Problem);
         check.Detail.ShouldContain("http://localhost:5173");
@@ -116,7 +127,11 @@ public sealed class DeviceReadsTests
     [InlineData("https://localhost")]
     public void A_path_less_redirect_beside_the_right_one_is_a_redirect_whatever_it_looks_like(string extra)
     {
-        DoctorCheck check = DeviceReads.Redirect(Out("blueprint://auth/callback", extra, Marker, "https://localhost,capacitor://localhost"));
+        DoctorCheck check = DeviceReads.Redirect(Out(
+            "blueprint://auth/callback",
+            extra,
+            Marker,
+            "https://localhost,capacitor://localhost"));
 
         check.State.ShouldBe(DoctorState.Problem);
         check.Detail.ShouldContain(extra);
@@ -151,7 +166,10 @@ public sealed class DeviceReadsTests
         FakeTimeProvider time = new();
         await using FakeProcessRunner runner = new(new JobRegistry(time));
 
-        await new DeviceReads(runner, new RepoPaths("blueprint-backend", "blueprint-frontend", new AdminOptions().ComposeFile), time)
+        await new DeviceReads(
+            runner,
+            new RepoPaths("blueprint-backend", "blueprint-frontend", new AdminOptions().ComposeFile),
+            time)
             .ReadAsync(TestContext.Current.CancellationToken);
 
         string script = runner.Started.Select(s => s.Arguments[^1]).Single(a => a.Contains(DeviceReads.RealmLines[0]));

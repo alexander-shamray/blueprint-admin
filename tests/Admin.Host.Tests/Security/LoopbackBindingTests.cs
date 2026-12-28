@@ -76,11 +76,15 @@ public sealed class LoopbackBindingTests
     {
         (int adminPort, int widePort) = TwoFreePorts();
 
-        await AssertOnlyLoopbackAsync(AppContext.BaseDirectory, adminPort, widePort, environment =>
-        {
-            environment["ASPNETCORE_URLS"] = $"http://0.0.0.0:{widePort}";
-            environment["ASPNETCORE_PREFERHOSTINGURLS"] = "true";
-        });
+        await AssertOnlyLoopbackAsync(
+            AppContext.BaseDirectory,
+            adminPort,
+            widePort,
+            environment =>
+            {
+                environment["ASPNETCORE_URLS"] = $"http://0.0.0.0:{widePort}";
+                environment["ASPNETCORE_PREFERHOSTINGURLS"] = "true";
+            });
     }
 
     [Theory]
@@ -99,7 +103,11 @@ public sealed class LoopbackBindingTests
         LoopbackBind.NonLoopback([address]).ShouldBe(expected);
     }
 
-    private static async Task AssertOnlyLoopbackAsync(string workingDirectory, int adminPort, int widePort, Action<IDictionary<string, string?>> configure)
+    private static async Task AssertOnlyLoopbackAsync(
+        string workingDirectory,
+        int adminPort,
+        int widePort,
+        Action<IDictionary<string, string?>> configure)
     {
         ProcessStartInfo start = new(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
         {

@@ -45,7 +45,9 @@ public sealed class JobComposeProgressTests : IClassFixture<AdminHostFactory>
         Job job = runner.On("docker", "compose up", 0, Healthy).Start(new ProcessSpec("docker", ["compose", "up"], "/"));
         HttpClient client = factory.CreateClient();
 
-        JsonElement one = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{job.Id}", TestContext.Current.CancellationToken);
+        JsonElement one = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/jobs/{job.Id}",
+            TestContext.Current.CancellationToken);
 
         one.GetProperty("lines").EnumerateArray().Single().GetProperty("text").GetString().ShouldBe(" Container commerce-sql-1  Healthy");
     }
@@ -54,9 +56,15 @@ public sealed class JobComposeProgressTests : IClassFixture<AdminHostFactory>
     public async Task A_follower_from_the_start_gets_each_resources_last_line_that_left_the_ring()
     {
         Job job = NewJob(capacity: 4);
-        job.Append(OutputStream.Stdout, """{"id":"layer-a","parent_id":"Image x","status":"Done","text":"Pull complete"}""");
-        job.Append(OutputStream.Stdout, """{"id":"layer-b","parent_id":"Image x","status":"Working","text":"Downloading","current":1,"total":9}""");
-        job.Append(OutputStream.Stdout, """{"id":"layer-b","parent_id":"Image x","status":"Done","text":"Pull complete"}""");
+        job.Append(
+            OutputStream.Stdout,
+            """{"id":"layer-a","parent_id":"Image x","status":"Done","text":"Pull complete"}""");
+        job.Append(
+            OutputStream.Stdout,
+            """{"id":"layer-b","parent_id":"Image x","status":"Working","text":"Downloading","current":1,"total":9}""");
+        job.Append(
+            OutputStream.Stdout,
+            """{"id":"layer-b","parent_id":"Image x","status":"Done","text":"Pull complete"}""");
 
         for (int i = 0; i < 5; i++)
         {

@@ -32,10 +32,23 @@ public sealed partial class AssistantRuntime : IDisposable
         """;
 
     // A word that marks a credential, as the workspace refuses one in a widget's config (widget-workspace spec §6.4).
-    private static readonly string[] SecretWords = ["password", "secret", "token", "apikey", "api_key", "credential", "authorization"];
+    private static readonly string[] SecretWords =
+    [
+        "password",
+        "secret",
+        "token",
+        "apikey",
+        "api_key",
+        "credential",
+        "authorization"
+    ];
 
     // The options' own names that hold one of those words and are no credential.
-    private static readonly string[] Declared = [nameof(AssistantOptions.MaxOutputTokens), nameof(AssistantOptions.ConversationTokenBudget)];
+    private static readonly string[] Declared =
+    [
+        nameof(AssistantOptions.MaxOutputTokens),
+        nameof(AssistantOptions.ConversationTokenBudget)
+    ];
 
     private readonly ILogger<AssistantRuntime> logger;
 
@@ -72,8 +85,20 @@ public sealed partial class AssistantRuntime : IDisposable
 
         (Core, model) = ProviderId switch
         {
-            AssistantOptions.Fake => (new AssistantCore(fake(), tools, ToolPolicy.ReadOnly, redactor(), Instructions, limits, time, Logged), FakeAssistantProvider.Model),
-            AssistantOptions.Anthropic => (new AssistantCore(anthropic(), tools, ToolPolicy.ReadOnly, redactor(), Instructions, limits, time, Logged), options.Assistant.Model.Trim()),
+            AssistantOptions.Fake => (
+                new AssistantCore(fake(), tools, ToolPolicy.ReadOnly, redactor(), Instructions, limits, time, Logged),
+                FakeAssistantProvider.Model),
+            AssistantOptions.Anthropic => (
+                new AssistantCore(
+                    anthropic(),
+                    tools,
+                    ToolPolicy.ReadOnly,
+                    redactor(),
+                    Instructions,
+                    limits,
+                    time,
+                    Logged),
+                options.Assistant.Model.Trim()),
             _ => ((AssistantCore?)null, ""),
         };
 
@@ -128,11 +153,31 @@ public sealed partial class AssistantRuntime : IDisposable
 
     // Each turn's provider, model, usage and end reason, never its text (§10).
     private void Logged(TurnSummary turn) =>
-        TurnEnded(logger, turn.Provider, model, turn.ConversationId, turn.Reason, turn.Usage.Input, turn.Usage.Output, turn.Usage.Cached);
+        TurnEnded(
+            logger,
+            turn.Provider,
+            model,
+            turn.ConversationId,
+            turn.Reason,
+            turn.Usage.Input,
+            turn.Usage.Output,
+            turn.Usage.Cached);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A tool source could not list its tools before a conversation opened ({Exception}); the conversation uses the tools it last had")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "A tool source could not list its tools before a conversation opened ({Exception}); the conversation uses the tools it last had")]
     private static partial void PrepareFailed(ILogger logger, string exception);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Assistant turn ended: provider {Provider}, model {Model}, conversation {Conversation}, {Reason}; tokens in {Input}, out {Output}, cached {Cached}")]
-    private static partial void TurnEnded(ILogger logger, string provider, string model, string conversation, string reason, long input, long output, long cached);
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Assistant turn ended: provider {Provider}, model {Model}, conversation {Conversation}, {Reason}; tokens in {Input}, out {Output}, cached {Cached}")]
+    private static partial void TurnEnded(
+        ILogger logger,
+        string provider,
+        string model,
+        string conversation,
+        string reason,
+        long input,
+        long output,
+        long cached);
 }

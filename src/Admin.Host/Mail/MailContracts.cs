@@ -26,7 +26,12 @@ public sealed record MailSummary(
 /// which may be more than the <see cref="MailSinkClient.Limit"/> listed. <see cref="SinkUrl"/> is the sink's own UI,
 /// where clearing it is done.
 /// </summary>
-public sealed record MailListView(bool Reachable, string? Error, int Total, IReadOnlyList<MailSummary> Messages, string SinkUrl);
+public sealed record MailListView(
+    bool Reachable,
+    string? Error,
+    int Total,
+    IReadOnlyList<MailSummary> Messages,
+    string SinkUrl);
 
 /// <summary>One message opened: the rendered parts as the sink split them, either of which may be empty.</summary>
 public sealed record MailMessageView(

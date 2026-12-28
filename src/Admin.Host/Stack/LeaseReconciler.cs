@@ -8,17 +8,19 @@ public sealed partial class LeaseReconciler(ScenarioLeaseService leases, ILogger
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _ = Task.Run(async () =>
-        {
-            try
+        _ = Task.Run(
+            async () =>
             {
-                await leases.ReconcileAsync();
-            }
-            catch (Exception ex)
-            {
-                ReconcileFailed(logger, ex);
-            }
-        }, CancellationToken.None);
+                try
+                {
+                    await leases.ReconcileAsync();
+                }
+                catch (Exception ex)
+                {
+                    ReconcileFailed(logger, ex);
+                }
+            },
+            CancellationToken.None);
 
         return Task.CompletedTask;
     }

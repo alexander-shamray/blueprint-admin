@@ -22,7 +22,10 @@ namespace Admin.Host.Tests.Broker;
 
 public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Prefix = $"compose -f {Paths.ComposeFile} ";
     private static readonly string ListQueues = Prefix + "exec -T rabbitmq rabbitmqctl list_queues name messages --formatter json";
     private const string Tool = "run --project tools/bff-replay";
@@ -129,7 +132,11 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_bff_that_will_not_stop_ends_the_rebuild_before_the_tool_deletes_anything()
     {
-        runner.OnFailing("docker", Prefix + "stop web-bff", 1, "no such service").On("dotnet", Tool + " -- --reset", 0, "Reset: deleted");
+        runner.OnFailing("docker", Prefix + "stop web-bff", 1, "no such service").On(
+            "dotnet",
+            Tool + " -- --reset",
+            0,
+            "Reset: deleted");
 
         Job job = Service().Start(RebuildMode.Rebuild).Job;
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -217,7 +224,11 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_broker_that_does_not_answer_is_said_so_and_does_not_fail_a_run_that_succeeded()
     {
-        runner.On("dotnet", Tool, 0, "Sent 0 event(s) to bff-order-events.").OnFailing("docker", ListQueues, 1, "service rabbitmq is not running");
+        runner.On("dotnet", Tool, 0, "Sent 0 event(s) to bff-order-events.").OnFailing(
+            "docker",
+            ListQueues,
+            1,
+            "service rabbitmq is not running");
 
         Job job = Service().Start(RebuildMode.Repair).Job;
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -229,7 +240,13 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_queue_the_broker_does_not_declare_is_said_so()
     {
-        runner.On("dotnet", Tool, 0).On("docker", ListQueues, 0, "[", """{"name":"ordering-commands","messages":0}""", "]");
+        runner.On("dotnet", Tool, 0).On(
+            "docker",
+            ListQueues,
+            0,
+            "[",
+            """{"name":"ordering-commands","messages":0}""",
+            "]");
 
         Job job = Service().Start(RebuildMode.Repair).Job;
         await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -343,7 +360,9 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         second.Job.ShouldNotBeSameAs(first.Job);
         second.Kind.ShouldBe("rebuild");
         await second.Job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        runner.Started.Select(s => s.Arguments[^1]).ShouldContain("--reset", "the rebuild must run the tool with --reset");
+        runner.Started.Select(s => s.Arguments[^1]).ShouldContain(
+            "--reset",
+            "the rebuild must run the tool with --reset");
     }
 
     [Fact]
@@ -388,7 +407,15 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
         ComposeService compose = new(throwing, Paths, time);
         IOptions<AdminOptions> options = Options.Create(new AdminOptions());
         ProjectionRebuildService service = new(
-            compose, gate, throwing, new BrokerService(compose, options), registry, Paths, journal, options, time);
+            compose,
+            gate,
+            throwing,
+            new BrokerService(compose, options),
+            registry,
+            Paths,
+            journal,
+            options,
+            time);
 
         Job job = service.Start(RebuildMode.Repair).Job;
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -559,7 +586,9 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
 
     internal const string Drained = $"{Watched}: 0 messages (drained). Trust the projection now.";
 
-    private static int Waits(Job job) => Texts(job).Count(t => t.EndsWith("message(s) waiting", StringComparison.Ordinal));
+    private static int Waits(Job job) => Texts(job).Count(t => t.EndsWith(
+        "message(s) waiting",
+        StringComparison.Ordinal));
 
     private static List<string> Texts(Job job) => [.. job.Since(-1).Select(l => l.Text)];
 
@@ -577,7 +606,10 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
 
 public sealed class ProjectionRebuildAnswerTests
 {
-    private static readonly Job Running = new("job-9", new ProcessSpec("bff-replay", [], "/repo/backend"), TimeProvider.System);
+    private static readonly Job Running = new(
+        "job-9",
+        new ProcessSpec("bff-replay", [], "/repo/backend"),
+        TimeProvider.System);
 
     [Fact]
     public void A_run_of_the_kind_asked_for_is_accepted_whether_it_was_just_started_or_already_going()
@@ -592,7 +624,10 @@ public sealed class ProjectionRebuildAnswerTests
     [InlineData("rebuild", "repair", "A rebuild (job job-9) is still running, so this repair was not started.")]
     [InlineData("reset", "rebuild", "A reset (job job-9) is still running, so this rebuild was not started.")]
     [InlineData("rebuild", "down -v", "A rebuild (job job-9) is still running, so this down -v was not started.")]
-    public void A_run_of_the_other_kind_is_refused_with_a_conflict_naming_the_one_going(string going, string wanted, string detail)
+    public void A_run_of_the_other_kind_is_refused_with_a_conflict_naming_the_one_going(
+        string going,
+        string wanted,
+        string detail)
     {
         IResult result = new Claim(Running, going).Answer(wanted).Result;
 
@@ -609,7 +644,9 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
     [Fact]
     public async Task The_plan_lists_the_limits_before_anything_runs()
     {
-        JsonElement plan = await client.GetFromJsonAsync<JsonElement>("/api/broker/projection", TestContext.Current.CancellationToken);
+        JsonElement plan = await client.GetFromJsonAsync<JsonElement>(
+            "/api/broker/projection",
+            TestContext.Current.CancellationToken);
 
         plan.GetProperty("queues").EnumerateArray().Select(q => q.GetString()).ShouldBe(PlatformQueues.BffProjections);
         plan.GetProperty("rebuildConfirm").GetString().ShouldBe("bff-replay --reset");
@@ -619,7 +656,10 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
     [Fact]
     public async Task A_repair_needs_no_confirmation_and_replays_the_recorded_run()
     {
-        HttpResponseMessage response = await client.PostAsync("/api/broker/projection/repair", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsync(
+            "/api/broker/projection/repair",
+            null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         JsonElement job = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -635,7 +675,10 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
     [Fact]
     public async Task A_rebuild_without_the_typed_confirmation_is_refused()
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/broker/projection/rebuild", new { confirm = "yes" }, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/broker/projection/rebuild",
+            new { confirm = "yes" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -646,7 +689,10 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
     [Fact]
     public async Task A_confirmed_rebuild_stops_runs_and_starts_the_bff_in_that_order()
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/broker/projection/rebuild", new { confirm = "bff-replay --reset" }, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/broker/projection/rebuild",
+            new { confirm = "bff-replay --reset" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         JsonElement job = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -712,11 +758,15 @@ public sealed class ProjectionRebuildEndpointTests(AdminHostFactory factory) : I
 
         while (true)
         {
-            JsonElement view = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{id}", TestContext.Current.CancellationToken);
+            JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+                $"/api/jobs/{id}",
+                TestContext.Current.CancellationToken);
 
             if (view.GetProperty("summary").GetProperty("state").GetString() == "Exited")
             {
-                return string.Join('\n', view.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()));
+                return string.Join(
+                    '\n',
+                    view.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()));
             }
 
             DateTime.UtcNow.ShouldBeLessThan(until, "the job never exited");

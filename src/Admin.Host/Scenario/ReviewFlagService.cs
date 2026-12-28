@@ -9,7 +9,12 @@ namespace Admin.Host.Scenario;
 public sealed record ReviewFlag(DateTimeOffset At, string Reason, string Line);
 
 /// <summary>What Ordering has logged of an order being flagged for review, or why Loki could not say.</summary>
-public sealed record ReviewFlagView(string OrderId, string Window, bool Reachable, string? Error, IReadOnlyList<ReviewFlag> Flags);
+public sealed record ReviewFlagView(
+    string OrderId,
+    string Window,
+    bool Reachable,
+    string? Error,
+    IReadOnlyList<ReviewFlag> Flags);
 
 /// <summary>
 /// Whether Ordering flagged an order for review, read from Loki as run-locally.md says to by hand ("The same flag is also
@@ -54,7 +59,10 @@ public sealed partial class ReviewFlagService(GrafanaClient grafana, TimeProvide
         [
             .. loki.Lines
                 .Select(line => (line, match: Flagged().Match(line.Message)))
-                .Where(x => x.match.Success && string.Equals(x.match.Groups["id"].Value, id, StringComparison.OrdinalIgnoreCase))
+                .Where(x => x.match.Success && string.Equals(
+                    x.match.Groups["id"].Value,
+                    id,
+                    StringComparison.OrdinalIgnoreCase))
                 .Select(x => new ReviewFlag(x.line.At, x.match.Groups["reason"].Value, x.line.Message))
                 .OrderBy(flag => flag.At),
         ];
@@ -63,6 +71,8 @@ public sealed partial class ReviewFlagService(GrafanaClient grafana, TimeProvide
     }
 
     /// <summary>The line's own text: <c>Order {OrderId} flagged for review: {Reason}.</c> (blueprint-backend <c>FlagOrderForReviewHandler</c>).</summary>
-    [GeneratedRegex(@"Order (?<id>[0-9a-fA-F-]{36}) flagged for review: (?<reason>[a-z_]+)\.", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"Order (?<id>[0-9a-fA-F-]{36}) flagged for review: (?<reason>[a-z_]+)\.",
+        RegexOptions.CultureInvariant)]
     private static partial Regex Flagged();
 }

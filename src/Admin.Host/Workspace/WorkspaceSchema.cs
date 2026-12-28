@@ -41,7 +41,9 @@ public static class WorkspaceSchema
             return $"version must be {version}.";
         }
 
-        if (!workspace.ContainsKey("activePageId") || (workspace["activePageId"] is { } active && !TryString(active, out _)))
+        if (!workspace.ContainsKey("activePageId") || (workspace["activePageId"] is { } active && !TryString(
+            active,
+            out _)))
         {
             return "activePageId must be a string or null.";
         }

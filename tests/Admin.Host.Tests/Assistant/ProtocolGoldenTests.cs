@@ -42,13 +42,22 @@ public sealed class ProtocolGoldenTests
                 [])
         },
         { "event-text", new TextEvent("Открываю «Logs». ") },
-        { "event-tool-started", new ToolStartedEvent("call-1", "open_screen", ToolSide.Client, Logs.DeepClone().AsObject()) },
+        {
+            "event-tool-started",
+            new ToolStartedEvent("call-1", "open_screen", ToolSide.Client, Logs.DeepClone().AsObject())
+        },
         { "event-tool-finished", new ToolFinishedEvent("call-1", true) },
         { "event-tool-finished-result", new ToolFinishedEvent("call-1", true, new JsonObject { ["total"] = 12.5 }) },
         { "event-client-tool-call", new ClientToolCallEvent("call-1", "open_screen", Logs.DeepClone().AsObject()) },
-        { "event-turn-ended", new TurnEndedEvent(TurnEndReason.Refused, "cyber", new Usage(120, 8, 100), new Usage(240, 30, 100)) },
+        {
+            "event-turn-ended",
+            new TurnEndedEvent(TurnEndReason.Refused, "cyber", new Usage(120, 8, 100), new Usage(240, 30, 100))
+        },
         { "event-error", new ErrorEvent("provider-error", "The assistant's provider failed", 502, "connection reset") },
-        { "event-confirmation-required", new ConfirmationRequiredEvent("call-2", "stack_down", new JsonObject { ["wipe"] = true }, "down -v") },
+        {
+            "event-confirmation-required",
+            new ConfirmationRequiredEvent("call-2", "stack_down", new JsonObject { ["wipe"] = true }, "down -v")
+        },
     };
 
     [Theory]
@@ -71,7 +80,11 @@ public sealed class ProtocolGoldenTests
         ToolDescriptor tool = open.ClientTools.Single();
         tool.Name.ShouldBe("open_screen");
         tool.Side.ShouldBe(ToolSide.Client);
-        tool.Annotations.ShouldBe(new ToolAnnotations(ReadOnlyHint: true, DestructiveHint: false, IdempotentHint: true, OpenWorldHint: false));
+        tool.Annotations.ShouldBe(new ToolAnnotations(
+            ReadOnlyHint: true,
+            DestructiveHint: false,
+            IdempotentHint: true,
+            OpenWorldHint: false));
         tool.InputSchema["required"]!.AsArray().Single()!.GetValue<string>().ShouldBe("path");
         open.HostOptions!["identity"]!.GetValue<string>().ShouldBe("demo");
         JsonNode.DeepEquals(JsonSerializer.SerializeToNode(open, Web), Golden("open-conversation")).ShouldBeTrue();
@@ -95,7 +108,13 @@ public sealed class ProtocolGoldenTests
     [Fact]
     public void Every_golden_file_is_pinned_by_a_test()
     {
-        string[] pinned = [.. Written.Select(row => (string)((ITheoryDataRow)row).GetData()[0]!), "open-conversation", "start-turn", "client-tool-result"];
+        string[] pinned =
+        [
+            .. Written.Select(row => (string)((ITheoryDataRow)row).GetData()[0]!),
+            "open-conversation",
+            "start-turn",
+            "client-tool-result"
+        ];
 
         Directory.GetFiles(GoldenDirectory, "*.json").Select(Path.GetFileNameWithoutExtension).Order(StringComparer.Ordinal)
             .ShouldBe(pinned.Order(StringComparer.Ordinal));
@@ -111,7 +130,11 @@ public sealed class ProtocolGoldenTests
         "assistant",
         "golden");
 
-    private static T Read<T>(string golden) => JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(GoldenDirectory, $"{golden}.json")), Web)!;
+    private static T Read<T>(string golden) => JsonSerializer.Deserialize<T>(
+        File.ReadAllText(Path.Combine(GoldenDirectory, $"{golden}.json")),
+        Web)!;
 
-    private static JsonNode Golden(string golden) => JsonNode.Parse(File.ReadAllText(Path.Combine(GoldenDirectory, $"{golden}.json")))!;
+    private static JsonNode Golden(string golden) => JsonNode.Parse(File.ReadAllText(Path.Combine(
+        GoldenDirectory,
+        $"{golden}.json")))!;
 }

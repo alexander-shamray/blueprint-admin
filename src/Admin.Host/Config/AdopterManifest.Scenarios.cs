@@ -77,7 +77,10 @@ public static partial class AdopterManifest
 
     // §4.7 and §5.8: one scenario's shape, then what its steps say of one another.
     private static ManifestScenario ScenarioOf(
-        JsonElement element, string where, IReadOnlyList<ManifestProcess> processes, List<string> errors)
+        JsonElement element,
+        string where,
+        IReadOnlyList<ManifestProcess> processes,
+        List<string> errors)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
@@ -199,7 +202,10 @@ public static partial class AdopterManifest
     // §4.7: what a call and an operation wait share: the operation, who sends it, its parameters and the status it
     // must answer.
     private static void Operation(
-        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
+        Dictionary<string, JsonElement> fields,
+        string where,
+        List<string> errors,
+        List<string> froms)
     {
         if (Text(fields, "operation", where, required: true, errors) is { } operation
             && (operation.Split(':') is not [var source, var id] || !Token().IsMatch(source) || !Token().IsMatch(id)))
@@ -226,7 +232,11 @@ public static partial class AdopterManifest
 
     // §4.7: a path or query parameter by name, each a value or a value an earlier step saved.
     private static void Parameters(
-        Dictionary<string, JsonElement> fields, string key, string where, List<string> errors, List<string> froms)
+        Dictionary<string, JsonElement> fields,
+        string key,
+        string where,
+        List<string> errors,
+        List<string> froms)
     {
         if (!fields.TryGetValue(key, out JsonElement parameters))
         {
@@ -263,7 +273,10 @@ public static partial class AdopterManifest
 
     // §4.7: each set entry writes one field of the body, to a value or a value an earlier step saved.
     private static void SetOf(
-        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
+        Dictionary<string, JsonElement> fields,
+        string where,
+        List<string> errors,
+        List<string> froms)
     {
         if (!fields.TryGetValue("set", out JsonElement set))
         {
@@ -303,7 +316,10 @@ public static partial class AdopterManifest
 
     // §4.7: save maps a name to a path into the answer's body.
     private static void SaveOf(
-        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> saves)
+        Dictionary<string, JsonElement> fields,
+        string where,
+        List<string> errors,
+        List<string> saves)
     {
         if (!fields.TryGetValue("save", out JsonElement save))
         {
@@ -337,7 +353,10 @@ public static partial class AdopterManifest
 
     // §4.7: exactly one of a literal value and the name of a saved one.
     private static void ValueOrFrom(
-        Dictionary<string, JsonElement> fields, string where, List<string> errors, List<string> froms)
+        Dictionary<string, JsonElement> fields,
+        string where,
+        List<string> errors,
+        List<string> froms)
     {
         bool value = fields.ContainsKey("value");
 
@@ -368,7 +387,11 @@ public static partial class AdopterManifest
 
     // §4.7: a JSON string, number, boolean or null, never an object or an array.
     private static void Literal(
-        Dictionary<string, JsonElement> fields, string key, string where, bool required, List<string> errors)
+        Dictionary<string, JsonElement> fields,
+        string key,
+        string where,
+        bool required,
+        List<string> errors)
     {
         if (!fields.TryGetValue(key, out JsonElement value))
         {
@@ -392,7 +415,11 @@ public static partial class AdopterManifest
 
     // §4.7: a path into a JSON body, the empty one being the whole body.
     private static string? PathOf(
-        Dictionary<string, JsonElement> fields, string key, string where, bool required, List<string> errors)
+        Dictionary<string, JsonElement> fields,
+        string key,
+        string where,
+        bool required,
+        List<string> errors)
     {
         if (!fields.TryGetValue(key, out JsonElement value))
         {
@@ -431,7 +458,10 @@ public static partial class AdopterManifest
     // process, after the order is saved; every cause restored later, every restore caused earlier, and no runbook
     // caused twice.
     private static void StepsAgree(
-        List<StepRow> rows, string where, IReadOnlyList<ManifestProcess> processes, List<string> errors)
+        List<StepRow> rows,
+        string where,
+        IReadOnlyList<ManifestProcess> processes,
+        List<string> errors)
     {
         HashSet<string> ids = new(StringComparer.Ordinal);
         HashSet<string> saved = new(StringComparer.Ordinal);

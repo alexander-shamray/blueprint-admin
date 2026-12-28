@@ -21,11 +21,20 @@ public sealed class FrontendSupervisorTests : IAsyncDisposable
 
     public ValueTask DisposeAsync() => runner.DisposeAsync();
 
-    private static readonly InstallReading Current = new(InstallState.Current, "node_modules matches package-lock.json.");
-    private static readonly InstallReading Missing = new(InstallState.Missing, "/repo/frontend has no node_modules. Run npm ci there; the console does not.");
-    private static readonly InstallReading Stale = new(InstallState.Stale, "node_modules does not match package-lock.json. Run npm ci in /repo/frontend; the console does not.");
+    private static readonly InstallReading Current = new(
+        InstallState.Current,
+        "node_modules matches package-lock.json.");
+    private static readonly InstallReading Missing = new(
+        InstallState.Missing,
+        "/repo/frontend has no node_modules. Run npm ci there; the console does not.");
+    private static readonly InstallReading Stale = new(
+        InstallState.Stale,
+        "node_modules does not match package-lock.json. Run npm ci in /repo/frontend; the console does not.");
 
-    private FrontendSupervisor Supervisor(bool installed = true) => new(runner, Paths, _ => installed ? Current : Missing);
+    private FrontendSupervisor Supervisor(bool installed = true) => new(
+        runner,
+        Paths,
+        _ => installed ? Current : Missing);
 
     private FrontendSupervisor Supervisor(InstallReading reading) => new(runner, Paths, _ => reading);
 
@@ -199,7 +208,9 @@ public sealed class FrontendSupervisorTests : IAsyncDisposable
     public async Task An_install_that_cannot_be_compared_with_its_lock_does_not_block_Start()
     {
         runner.OnLongRunning("npm", "start", "> ng serve");
-        using FrontendSupervisor supervisor = Supervisor(new InstallReading(InstallState.Unverified, "package-lock.json is not there."));
+        using FrontendSupervisor supervisor = Supervisor(new InstallReading(
+            InstallState.Unverified,
+            "package-lock.json is not there."));
 
         (await supervisor.StartAsync(TestContext.Current.CancellationToken)).Outcome.ShouldBe(FrontendStartOutcome.Started);
         supervisor.Status().InstallProblem.ShouldBeNull();

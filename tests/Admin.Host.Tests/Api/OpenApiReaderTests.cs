@@ -14,7 +14,10 @@ public sealed class OpenApiReaderTests
         return JsonDocument.Parse(stream);
     }
 
-    private static IReadOnlyList<ApiOperation> Read(string source, string fixture, string gateway = "http://localhost:5000")
+    private static IReadOnlyList<ApiOperation> Read(
+        string source,
+        string fixture,
+        string gateway = "http://localhost:5000")
     {
         using JsonDocument document = Fixture(fixture);
 
@@ -31,7 +34,11 @@ public sealed class OpenApiReaderTests
             ("catalog:PublishProduct", "POST", "http://localhost:5000/api/v1/catalog/products", "authenticated"),
             ("catalog:GetProducts", "GET", "http://localhost:5000/api/v1/catalog/products", "anonymous"),
             ("catalog:ChangePrice", "PUT", "http://localhost:5000/api/v1/catalog/products/{id}/price", "authenticated"),
-            ("catalog:WithdrawProduct", "POST", "http://localhost:5000/api/v1/catalog/products/{id}/withdrawal", "authenticated"),
+            (
+                "catalog:WithdrawProduct",
+                "POST",
+                "http://localhost:5000/api/v1/catalog/products/{id}/withdrawal",
+                "authenticated"),
             ("catalog:GetOwnProducts", "GET", "http://localhost:5000/api/v1/catalog/products/mine", "authenticated"),
             ("catalog:GetProduct", "GET", "http://localhost:5000/api/v1/catalog/products/{id}", "anonymous"),
         ]);

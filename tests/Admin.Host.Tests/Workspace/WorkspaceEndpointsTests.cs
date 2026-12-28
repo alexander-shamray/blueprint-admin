@@ -48,7 +48,13 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
 
     private static HttpRequestMessage Request(HttpMethod method, string path, string body, string? ifMatch = null)
     {
-        HttpRequestMessage request = new(method, path) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        HttpRequestMessage request = new(method, path)
+        {
+            Content = new StringContent(
+                body,
+                Encoding.UTF8,
+                "application/json")
+        };
 
         if (ifMatch is not null)
         {
@@ -75,7 +81,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
         string etag = await CurrentEtag();
         JsonObject doc = Doc("saved");
 
-        using HttpResponseMessage put = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), etag), Ct);
+        using HttpResponseMessage put = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), etag),
+            Ct);
 
         put.StatusCode.ShouldBe(HttpStatusCode.OK);
         put.Headers.ETag!.ToString().ShouldNotBe(etag);
@@ -88,10 +96,14 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     public async Task A_put_with_a_stale_etag_is_412_with_the_current_document_and_etag()
     {
         string stale = await CurrentEtag();
-        using HttpResponseMessage first = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", Doc("first").ToJsonString(), stale), Ct);
+        using HttpResponseMessage first = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", Doc("first").ToJsonString(), stale),
+            Ct);
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        using HttpResponseMessage second = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", Doc("second").ToJsonString(), stale), Ct);
+        using HttpResponseMessage second = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", Doc("second").ToJsonString(), stale),
+            Ct);
 
         second.StatusCode.ShouldBe(HttpStatusCode.PreconditionFailed);
         second.Headers.ETag!.ToString().ShouldBe(first.Headers.ETag!.ToString());
@@ -102,7 +114,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_put_without_if_match_is_428()
     {
-        using HttpResponseMessage response = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", Doc("w").ToJsonString()), Ct);
+        using HttpResponseMessage response = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", Doc("w").ToJsonString()),
+            Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.PreconditionRequired);
     }
@@ -114,7 +128,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     [InlineData("")]
     public async Task A_put_that_is_not_a_workspace_is_400(string body)
     {
-        using HttpResponseMessage response = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", body, await CurrentEtag()), Ct);
+        using HttpResponseMessage response = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", body, await CurrentEtag()),
+            Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
@@ -125,7 +141,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
         JsonObject doc = Doc("wide");
         doc["pages"]![0]!["widgets"]![0]!["cols"] = 30;
 
-        using HttpResponseMessage response = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), await CurrentEtag()), Ct);
+        using HttpResponseMessage response = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), await CurrentEtag()),
+            Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(Ct)).ShouldContain("pages[0].widgets[0]");
@@ -137,7 +155,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
         string etag = await CurrentEtag();
         JsonObject doc = Doc("leaky", config: new JsonObject { ["password"] = "hunter2" });
 
-        using HttpResponseMessage response = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), etag), Ct);
+        using HttpResponseMessage response = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), etag),
+            Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(Ct)).ShouldNotContain("hunter2");
@@ -150,7 +170,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
         string etag = await CurrentEtag();
         string body = new(' ', WorkspaceSchema.MaxDocumentBytes + 1);
 
-        using HttpResponseMessage response = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", body, etag), Ct);
+        using HttpResponseMessage response = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", body, etag),
+            Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
         (await CurrentEtag()).ShouldBe(etag);
@@ -180,8 +202,13 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task An_unknown_widget_type_round_trips_untouched_through_the_endpoints()
     {
-        JsonObject doc = Doc("future", type: "from-the-future", config: new JsonObject { ["knob"] = new JsonArray(1, 2.50, "x") });
-        using HttpResponseMessage put = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), await CurrentEtag()), Ct);
+        JsonObject doc = Doc(
+            "future",
+            type: "from-the-future",
+            config: new JsonObject { ["knob"] = new JsonArray(1, 2.50, "x") });
+        using HttpResponseMessage put = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), await CurrentEtag()),
+            Ct);
         put.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         using HttpResponseMessage get = await client.GetAsync("/api/workspace", Ct);
@@ -193,7 +220,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     public async Task Export_downloads_the_saved_document()
     {
         JsonObject doc = Doc("exported");
-        using HttpResponseMessage put = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), await CurrentEtag()), Ct);
+        using HttpResponseMessage put = await client.SendAsync(
+            Request(HttpMethod.Put, "/api/workspace", doc.ToJsonString(), await CurrentEtag()),
+            Ct);
         put.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         using HttpResponseMessage export = await client.GetAsync("/api/workspace/export", Ct);
@@ -208,7 +237,9 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     {
         JsonObject doc = Doc("imported");
 
-        using HttpResponseMessage import = await client.SendAsync(Request(HttpMethod.Post, "/api/workspace/import", doc.ToJsonString()), Ct);
+        using HttpResponseMessage import = await client.SendAsync(
+            Request(HttpMethod.Post, "/api/workspace/import", doc.ToJsonString()),
+            Ct);
 
         import.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await CurrentEtag()).ShouldBe(import.Headers.ETag!.ToString());
@@ -241,8 +272,12 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
         string etag = await CurrentEtag();
         JsonObject doc = Doc("leaky", config: new JsonObject { ["apiToken"] = "x" });
 
-        using HttpResponseMessage secret = await client.SendAsync(Request(HttpMethod.Post, "/api/workspace/import", doc.ToJsonString()), Ct);
-        using HttpResponseMessage huge = await client.SendAsync(Request(HttpMethod.Post, "/api/workspace/import", new string(' ', WorkspaceSchema.MaxDocumentBytes + 1)), Ct);
+        using HttpResponseMessage secret = await client.SendAsync(
+            Request(HttpMethod.Post, "/api/workspace/import", doc.ToJsonString()),
+            Ct);
+        using HttpResponseMessage huge = await client.SendAsync(
+            Request(HttpMethod.Post, "/api/workspace/import", new string(' ', WorkspaceSchema.MaxDocumentBytes + 1)),
+            Ct);
 
         secret.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         huge.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
@@ -284,7 +319,11 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
     [InlineData("POST", "/api/workspace/import")]
     public async Task A_same_origin_write_is_accepted(string method, string path)
     {
-        using HttpRequestMessage request = Request(new HttpMethod(method), path, Doc("ok").ToJsonString(), await CurrentEtag());
+        using HttpRequestMessage request = Request(
+            new HttpMethod(method),
+            path,
+            Doc("ok").ToJsonString(),
+            await CurrentEtag());
         request.Headers.Add("Sec-Fetch-Site", "same-origin");
         request.Headers.Add("Origin", "http://localhost:5300");
 

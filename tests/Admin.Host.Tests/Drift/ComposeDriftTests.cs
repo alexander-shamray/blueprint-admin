@@ -61,7 +61,9 @@ public sealed partial class ComposeDriftTests
     public void Every_configured_url_names_the_host_port_its_compose_service_binds()
     {
         AdminOptions options = new();
-        Dictionary<string, ComposeUnitService> services = Compose.Services().ToDictionary(s => s.Name, StringComparer.Ordinal);
+        Dictionary<string, ComposeUnitService> services = Compose.Services().ToDictionary(
+            s => s.Name,
+            StringComparer.Ordinal);
 
         foreach ((string service, Func<AdminOptions, string> url) in Surfaces)
         {
@@ -138,7 +140,15 @@ public sealed partial class ComposeDriftTests
     [Fact]
     public void The_logs_widget_knows_every_compose_service_and_no_other()
     {
-        string source = File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Web", "src", "app", "features", "logs", "compose-services.ts"));
+        string source = File.ReadAllText(Path.Combine(
+            Backend.AdminRoot,
+            "src",
+            "Admin.Web",
+            "src",
+            "app",
+            "features",
+            "logs",
+            "compose-services.ts"));
         Match list = ComposeServicesLiteral().Match(source);
         list.Success.ShouldBeTrue("COMPOSE_SERVICES is no longer an array literal this test can read");
 

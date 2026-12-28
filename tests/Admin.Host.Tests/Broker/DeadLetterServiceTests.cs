@@ -12,7 +12,10 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
 {
     private const string Queue = "ordering-catalog-events_error";
 
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Exec = $"compose -f {Paths.ComposeFile} exec -T rabbitmq rabbitmqctl ";
     private static readonly string SetPassword = Exec + "change_password dead-letter-operator";
     private static readonly string ClearPassword = Exec + "clear_password dead-letter-operator";
@@ -26,7 +29,13 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     {
         JobRegistry registry = new(time);
         runner = new FakeProcessRunner(registry);
-        service = new DeadLetterService(new ComposeService(runner, Paths, time), runner, registry, Paths, recordDir, time);
+        service = new DeadLetterService(
+            new ComposeService(runner, Paths, time),
+            runner,
+            registry,
+            Paths,
+            recordDir,
+            time);
     }
 
     public async ValueTask DisposeAsync()
@@ -39,7 +48,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         }
     }
 
-    private FakeProcessRunner Password() => runner.On("docker", SetPassword, 0, "Changing password").On("docker", ClearPassword, 0, "Clearing password");
+    private FakeProcessRunner Password() => runner.On("docker", SetPassword, 0, "Changing password").On(
+        "docker",
+        ClearPassword,
+        0,
+        "Clearing password");
 
     [Fact]
     public async Task An_inspection_gives_the_operator_a_password_runs_the_tool_with_it_and_takes_it_away()
@@ -110,7 +123,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_tool_that_refuses_is_the_inspections_error_and_the_password_is_still_taken_away()
     {
-        Password().OnFailing("py", DeadLetterRecordings.Prefix + "inspect ", 2, "dead_letters: the broker refused the credential");
+        Password().OnFailing(
+            "py",
+            DeadLetterRecordings.Prefix + "inspect ",
+            2,
+            "dead_letters: the broker refused the credential");
 
         DeadLetterInspection inspection = (await service.InspectAsync(Queue, TestContext.Current.CancellationToken))!;
 
@@ -122,7 +139,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_password_that_cannot_be_set_runs_no_tool_and_is_still_cleared_in_case_it_landed()
     {
-        runner.OnFailing("docker", SetPassword, 1, "Error: user dead-letter-operator does not exist").On("docker", ClearPassword, 0, "Clearing password");
+        runner.OnFailing("docker", SetPassword, 1, "Error: user dead-letter-operator does not exist").On(
+            "docker",
+            ClearPassword,
+            0,
+            "Clearing password");
 
         DeadLetterInspection inspection = (await service.InspectAsync(Queue, TestContext.Current.CancellationToken))!;
 
@@ -149,13 +170,25 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_dry_run_names_the_messages_passes_no_execute_and_writes_no_file()
     {
-        Password().On("py", DeadLetterRecordings.Prefix + "replay ", 0, rest => DeadLetterRecordings.Move(["replay", .. rest]));
+        Password().On(
+            "py",
+            DeadLetterRecordings.Prefix + "replay ",
+            0,
+            rest => DeadLetterRecordings.Move(["replay", .. rest]));
 
         Job job = service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false)!;
         (await job.Completion).ShouldBe(0);
 
         ProcessSpec tool = runner.Started.Single(s => s.FileName == "py");
-        tool.Arguments.ShouldBe(["-3.12", DeadLetterService.Tool, "replay", Queue, "--message-id", DeadLetterRecordings.FaultedId]);
+        tool.Arguments.ShouldBe(
+            [
+                "-3.12",
+                DeadLetterService.Tool,
+                "replay",
+                Queue,
+                "--message-id",
+                DeadLetterRecordings.FaultedId
+            ]);
         string[] output = [.. job.Since(-1).Select(l => l.Text)];
         output[0].ShouldBe(
             "$ printf '%s' '<scrubbed>' | docker compose exec -T rabbitmq "
@@ -170,7 +203,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     [Fact]
     public async Task The_real_run_records_each_message_and_audits_it_under_the_record_directory()
     {
-        Password().On("py", DeadLetterRecordings.Prefix + "discard ", 0, rest => DeadLetterRecordings.Move(["discard", .. rest]));
+        Password().On(
+            "py",
+            DeadLetterRecordings.Prefix + "discard ",
+            0,
+            rest => DeadLetterRecordings.Move(["discard", .. rest]));
 
         Job job = service.Start(DeadLetterVerb.Discard, Queue, [DeadLetterRecordings.FaultedId], execute: true)!;
         (await job.Completion).ShouldBe(0);
@@ -179,8 +216,17 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         ProcessSpec tool = runner.Started.Single(s => s.FileName == "py");
         tool.Arguments.ShouldBe(
         [
-            "-3.12", DeadLetterService.Tool, "discard", Queue, "--message-id", DeadLetterRecordings.FaultedId,
-            "--execute", "--record", record, "--audit-log", Path.Combine(recordDir, "audit.jsonl"),
+            "-3.12",
+            DeadLetterService.Tool,
+            "discard",
+            Queue,
+            "--message-id",
+            DeadLetterRecordings.FaultedId,
+            "--execute",
+            "--record",
+            record,
+            "--audit-log",
+            Path.Combine(recordDir, "audit.jsonl"),
         ]);
         Directory.Exists(recordDir).ShouldBeTrue();
         job.Since(-1).ShouldContain(l => l.Text == $"Each message is written to {record} before it leaves {Queue}; keep that file.");
@@ -216,7 +262,9 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         (await job.Completion).ShouldBe(1);
 
         string[] output = [.. job.Since(-1).Select(l => l.Text)];
-        output.ShouldContain(l => l.Contains($"{kept} could not be written") && l.EndsWith("copy the line now.", StringComparison.Ordinal));
+        output.ShouldContain(l => l.Contains($"{kept} could not be written") && l.EndsWith(
+            "copy the line now.",
+            StringComparison.Ordinal));
         output.ShouldContain("replayed       later-line");
         output[^1].ShouldEndWith("clear_password dead-letter-operator");
     }
@@ -235,7 +283,11 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         await runner.StopAsync(runner.LastStarted!, TestContext.Current.CancellationToken);
         await first.Completion;
         runner.Started[^1].Arguments.ShouldContain("clear_password");
-        await WaitForAsync(() => service.Start(DeadLetterVerb.Replay, Queue, [DeadLetterRecordings.FaultedId], execute: false) is not null);
+        await WaitForAsync(() => service.Start(
+            DeadLetterVerb.Replay,
+            Queue,
+            [DeadLetterRecordings.FaultedId],
+            execute: false) is not null);
     }
 
     [Fact]
@@ -325,7 +377,9 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
     [Fact]
     public void A_refusal_document_is_the_inspections_error()
     {
-        DeadLetterInspection inspection = DeadLetterService.Parse(Queue, ["""{"schema": 1, "command": "inspect", "error": "no such queue"}"""]);
+        DeadLetterInspection inspection = DeadLetterService.Parse(
+            Queue,
+            ["""{"schema": 1, "command": "inspect", "error": "no such queue"}"""]);
 
         inspection.Error.ShouldBe("no such queue");
     }

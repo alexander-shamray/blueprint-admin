@@ -7,11 +7,21 @@ namespace Admin.Host.Api;
 /// <c>GET /v1/catalog/products/</c>, its response codes as that plus the code, and its schema fields as
 /// <c>ProductSummaryDto.name</c>. A description or an example moving is not news to an operator.
 /// </summary>
-public sealed record OpenApiShape(IReadOnlySet<string> Operations, IReadOnlySet<string> Statuses, IReadOnlySet<string> Fields)
+public sealed record OpenApiShape(
+    IReadOnlySet<string> Operations,
+    IReadOnlySet<string> Statuses,
+    IReadOnlySet<string> Fields)
 {
     private static readonly HashSet<string> Methods = new(StringComparer.OrdinalIgnoreCase)
     {
-        "get", "put", "post", "delete", "options", "head", "patch", "trace",
+        "get",
+        "put",
+        "post",
+        "delete",
+        "options",
+        "head",
+        "patch",
+        "trace",
     };
 
     public static OpenApiShape Of(JsonElement document)

@@ -43,7 +43,9 @@ public sealed class FrontendEndpointTests
         job.GetProperty("commandLine").GetString().ShouldBe("npm start");
         job.GetProperty("state").GetString().ShouldBe("Running");
 
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>($"/api/jobs/{job.GetProperty("id").GetString()}", Token);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/jobs/{job.GetProperty("id").GetString()}",
+            Token);
         view.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("text").GetString()).ShouldContain("  Local:   http://localhost:5173/");
 
         JsonElement stack = await client.GetFromJsonAsync<JsonElement>("/api/stack", Token);
@@ -109,7 +111,12 @@ public sealed class FrontendEndpointTests
         JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/stack/frontend/device-reads", Token);
 
         JsonElement[] checks = [.. view.GetProperty("checks").EnumerateArray()];
-        checks.Select(c => c.GetProperty("name").GetString()).ShouldBe(["Emulator attached", "Gateway admits the app's origin", "Realm redirect for mobile-app"]);
+        checks.Select(c => c.GetProperty("name").GetString()).ShouldBe(
+            [
+                "Emulator attached",
+                "Gateway admits the app's origin",
+                "Realm redirect for mobile-app"
+            ]);
         checks.ShouldAllBe(c => c.GetProperty("state").GetString() == "Ok");
     }
 
@@ -119,8 +126,11 @@ public sealed class FrontendEndpointTests
         await using AdminHostFactory factory = new();
         using WebApplicationFactory<Program> uninstalled = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddSingleton(sp => new FrontendSupervisor(
-                sp.GetRequiredService<IProcessRunner>(), sp.GetRequiredService<RepoPaths>(),
-                _ => new InstallReading(InstallState.Missing, "the clone has no node_modules. Run npm ci there; the console does not.")))));
+                sp.GetRequiredService<IProcessRunner>(),
+                sp.GetRequiredService<RepoPaths>(),
+                _ => new InstallReading(
+                    InstallState.Missing,
+                    "the clone has no node_modules. Run npm ci there; the console does not.")))));
         HttpClient client = uninstalled.CreateClient();
 
         HttpResponseMessage response = await client.PostAsync("/api/stack/frontend/start", null, Token);
@@ -140,7 +150,9 @@ public sealed class FrontendEndpointTests
         await using AdminHostFactory factory = new();
         using WebApplicationFactory<Program> stale = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
             services.AddSingleton(sp => new FrontendSupervisor(
-                sp.GetRequiredService<IProcessRunner>(), sp.GetRequiredService<RepoPaths>(), _ => new InstallReading(InstallState.Stale, reason)))));
+                sp.GetRequiredService<IProcessRunner>(),
+                sp.GetRequiredService<RepoPaths>(),
+                _ => new InstallReading(InstallState.Stale, reason)))));
         HttpClient client = stale.CreateClient();
 
         foreach (string route in new[] { "/api/stack/frontend/start", "/api/stack/frontend/device-build" })

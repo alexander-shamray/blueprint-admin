@@ -69,7 +69,9 @@ public sealed class FakeGatewayPolicyTests
         read.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt("""["inventory:admin"]"""));
         using HttpResponseMessage response = FakeGateway.Send(read, orders);
 
-        return (response.StatusCode, response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult());
+        return (
+            response.StatusCode,
+            response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult());
     }
 
     private string? Read(string path)
@@ -225,7 +227,8 @@ public sealed class FakeGatewayPolicyTests
     [InlineData(null, HttpStatusCode.Unauthorized)]
     [InlineData("[]", HttpStatusCode.OK)]
     public void A_request_about_yourself_wants_a_token_and_no_permission(
-        string? permissions, HttpStatusCode expected) =>
+        string? permissions,
+        HttpStatusCode expected) =>
         Send("POST", "/api/v1/privacy/erasure-requests/mine", permissions is null ? null : Jwt(permissions))
             .ShouldBe(expected);
 
@@ -359,7 +362,8 @@ public sealed class FakeGatewayPolicyTests
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"a\u0378b"}""", "Reason")]
     [InlineData($$"""{{{RefundId}},"amount":0,"currency":"eur","reason":""}""", "Currency,Reason")]
     [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[null]}""", "Lines")]
-    [InlineData($$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}},{{Line}}]}""",
+    [InlineData(
+        $$"""{{{RefundId}},"amount":12.50,"currency":"EUR","reason":"x","lines":[{{Line}},{{Line}}]}""",
         "Lines")]
     [InlineData($$"""{{{RefundId}},"amount":12.49,"currency":"EUR","reason":"x","lines":[{{Line}}]}""", "Lines")]
     public async Task A_refund_the_validator_refuses_is_a_400_naming_each_member(string body, string members)

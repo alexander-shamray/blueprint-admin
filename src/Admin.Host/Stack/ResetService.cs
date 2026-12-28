@@ -36,16 +36,21 @@ public sealed class ResetService(
     /// Starts a reset under <see cref="ComposeGate"/>, or returns the job still running there: two resets at once would
     /// race each other's down and up, and a reset beside an Up, a Down or a projection rebuild would race theirs.
     /// </summary>
-    public Claim Start() => composeGate.Claim(Kind, () =>
-    {
-        Job reset = registry.Create(new ProcessSpec("reset", ["down -v", "up -d --wait", ReadinessStep], paths.BackendDir)
+    public Claim Start() => composeGate.Claim(
+        Kind,
+        () =>
         {
-            Steps = ["down -v", "up -d --wait", ReadinessStep],
-        });
-        _ = Task.Run(() => RunAsync(reset));
+            Job reset = registry.Create(new ProcessSpec(
+                "reset",
+                ["down -v", "up -d --wait", ReadinessStep],
+                paths.BackendDir)
+            {
+                Steps = ["down -v", "up -d --wait", ReadinessStep],
+            });
+            _ = Task.Run(() => RunAsync(reset));
 
-        return reset;
-    });
+            return reset;
+        });
 
     private async Task RunAsync(Job reset)
     {
@@ -112,7 +117,9 @@ public sealed class ResetService(
 
             if (time.GetUtcNow() >= deadline)
             {
-                reset.Append(OutputStream.Stderr, $"not ready after {ReadinessCap.TotalSeconds:0} s: {string.Join(", ", waiting)}");
+                reset.Append(
+                    OutputStream.Stderr,
+                    $"not ready after {ReadinessCap.TotalSeconds:0} s: {string.Join(", ", waiting)}");
                 return false;
             }
 

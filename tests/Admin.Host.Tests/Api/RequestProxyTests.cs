@@ -19,27 +19,44 @@ public sealed class RequestProxyTests
 
     private static readonly string DemoToken = TokenServiceTests.Jwt("""{"preferred_username":"demo"}""");
 
-    private static bool IsToken(HttpRequestMessage request) => request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal);
+    private static bool IsToken(HttpRequestMessage request) => request.RequestUri!.AbsolutePath.EndsWith(
+        "/token",
+        StringComparison.Ordinal);
 
     private static HttpResponseMessage Granted() => new(HttpStatusCode.OK)
     {
-        Content = new StringContent($$"""{"access_token":"{{DemoToken}}","expires_in":300}""", Encoding.UTF8, "application/json"),
+        Content = new StringContent(
+            $$"""{"access_token":"{{DemoToken}}","expires_in":300}""",
+            Encoding.UTF8,
+            "application/json"),
     };
 
-    private static RequestProxy Proxy(ScriptedHandler handler, AdminOptions? options = null, FakeTimeProvider? time = null, OperatorTranscript? transcript = null)
+    private static RequestProxy Proxy(
+        ScriptedHandler handler,
+        AdminOptions? options = null,
+        FakeTimeProvider? time = null,
+        OperatorTranscript? transcript = null)
     {
         IOptions<AdminOptions> wrapped = Options.Create(options ?? new AdminOptions());
         HttpClient http = new(handler);
 
         return new RequestProxy(
-            http, new TokenService(http, wrapped, TimeProvider.System), wrapped, time ?? new FakeTimeProvider(), transcript ?? new OperatorTranscript(TimeProvider.System));
+            http,
+            new TokenService(http, wrapped, TimeProvider.System),
+            wrapped,
+            time ?? new FakeTimeProvider(),
+            transcript ?? new OperatorTranscript(TimeProvider.System));
     }
 
     /// <summary>A 200 whose body yields <paramref name="prefix"/>, then runs <paramref name="then"/>, which is expected to throw.</summary>
     private static HttpResponseMessage BreaksAfter(string prefix, Func<CancellationToken, Task> then) =>
         new(HttpStatusCode.OK) { Content = new StreamContent(new BreakingStream(Encoding.UTF8.GetBytes(prefix), then)) };
 
-    private static ProxyRequest Get(string url = "http://localhost:5000/api/v1/catalog/products", IdentityRequest? identity = null, string? correlationId = null, IReadOnlyDictionary<string, string>? headers = null) =>
+    private static ProxyRequest Get(
+        string url = "http://localhost:5000/api/v1/catalog/products",
+        IdentityRequest? identity = null,
+        string? correlationId = null,
+        IReadOnlyDictionary<string, string>? headers = null) =>
         new("GET", url, headers, null, identity, correlationId);
 
     [Theory]
@@ -129,10 +146,16 @@ public sealed class RequestProxyTests
     [Fact]
     public void A_header_given_twice_in_different_case_is_refused_by_name()
     {
-        Dictionary<string, string> headers = new() { ["Content-Type"] = "text/plain", ["content-type"] = "not a media type;;" };
+        Dictionary<string, string> headers = new()
+        {
+            ["Content-Type"] = "text/plain",
+            ["content-type"] = "not a media type;;"
+        };
 
         Proxy(new ScriptedHandler(_ => Granted())).Validate(Get(headers: headers))
-            .ShouldNotBeNull().ShouldSatisfyAllConditions(p => p.ShouldContain("more than once"), p => p.ShouldContain("content-type", Case.Insensitive));
+            .ShouldNotBeNull().ShouldSatisfyAllConditions(
+                p => p.ShouldContain("more than once"),
+                p => p.ShouldContain("content-type", Case.Insensitive));
     }
 
     [Theory]
@@ -160,7 +183,13 @@ public sealed class RequestProxyTests
     {
         ScriptedHandler handler = new(request =>
         {
-            HttpResponseMessage response = new(HttpStatusCode.OK) { Content = new StringContent("""{"items":[]}""", Encoding.UTF8, "application/json") };
+            HttpResponseMessage response = new(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"items":[]}""",
+                    Encoding.UTF8,
+                    "application/json")
+            };
             response.Headers.Add("X-Correlation-Id", request.Headers.GetValues("X-Correlation-Id"));
 
             return response;
@@ -188,7 +217,13 @@ public sealed class RequestProxyTests
     public async Task Error_and_redirect_statuses_pass_through_with_their_bodies(HttpStatusCode status)
     {
         const string Problem = """{"status":409,"code":"command.already_committed"}""";
-        ScriptedHandler handler = new(_ => new HttpResponseMessage(status) { Content = new StringContent(Problem, Encoding.UTF8, "application/problem+json") });
+        ScriptedHandler handler = new(_ => new HttpResponseMessage(status)
+        {
+            Content = new StringContent(
+                Problem,
+                Encoding.UTF8,
+                "application/problem+json")
+        });
 
         ProxyResponded responded = (await Proxy(handler).SendAsync(Get(), Token)).ShouldBeOfType<ProxyResponded>();
 
@@ -237,7 +272,13 @@ public sealed class RequestProxyTests
     public async Task A_given_content_type_replaces_the_json_default()
     {
         ScriptedHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        ProxyRequest request = new("POST", "http://localhost:5000/bff/x", new Dictionary<string, string> { ["Content-Type"] = "text/plain" }, "hi", null, null);
+        ProxyRequest request = new(
+            "POST",
+            "http://localhost:5000/bff/x",
+            new Dictionary<string, string> { ["Content-Type"] = "text/plain" },
+            "hi",
+            null,
+            null);
 
         await Proxy(handler).SendAsync(request, Token);
 
@@ -265,7 +306,13 @@ public sealed class RequestProxyTests
         ScriptedHandler handler = new(request => IsToken(request) ? Granted() : new HttpResponseMessage(HttpStatusCode.Created));
         OperatorTranscript transcript = new(TimeProvider.System);
         RequestProxy proxy = Proxy(handler, transcript: transcript);
-        ProxyRequest request = new("POST", "http://localhost:5000/api/v1/orders", null, """{"basketId":"b-1"}""", new IdentityRequest("demo", null), "c-1");
+        ProxyRequest request = new(
+            "POST",
+            "http://localhost:5000/api/v1/orders",
+            null,
+            """{"basketId":"b-1"}""",
+            new IdentityRequest("demo", null),
+            "c-1");
 
         await proxy.SendAsync(request, Token);
 
@@ -283,7 +330,9 @@ public sealed class RequestProxyTests
             : new HttpResponseMessage(HttpStatusCode.OK));
         OperatorTranscript untouched = new(TimeProvider.System);
 
-        await Proxy(refusing, transcript: untouched).SendAsync(Get(identity: new IdentityRequest("demo", "wrong")), Token);
+        await Proxy(refusing, transcript: untouched).SendAsync(
+            Get(identity: new IdentityRequest("demo", "wrong")),
+            Token);
 
         untouched.Read().Entries.ShouldBeEmpty();
     }
@@ -330,15 +379,19 @@ public sealed class RequestProxyTests
         using CancellationTokenSource caller = new();
         ScriptedHandler handler = new(request => IsToken(request)
             ? Granted()
-            : BreaksAfter("""{"orderId":""", _ =>
-            {
-                caller.Cancel();
-                throw new OperationCanceledException(caller.Token);
-            }));
+            : BreaksAfter(
+                """{"orderId":""",
+                _ =>
+                {
+                    caller.Cancel();
+                    throw new OperationCanceledException(caller.Token);
+                }));
         OperatorTranscript transcript = new(TimeProvider.System);
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            Proxy(handler, transcript: transcript).SendAsync(Get(identity: new IdentityRequest("demo", null)), caller.Token));
+            Proxy(handler, transcript: transcript).SendAsync(
+                Get(identity: new IdentityRequest("demo", null)),
+                caller.Token));
 
         TranscriptEntry entry = transcript.Read().Entries.ShouldHaveSingleItem();
         entry.Settled.ShouldBeTrue();
@@ -363,7 +416,9 @@ public sealed class RequestProxyTests
         OperatorTranscript transcript = new(TimeProvider.System);
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
-            Proxy(handler, transcript: transcript).SendAsync(new("POST", "http://localhost:5000/api/v1/orders", null, "{}", new IdentityRequest("demo", null), "c-2"), caller.Token));
+            Proxy(handler, transcript: transcript).SendAsync(
+                new("POST", "http://localhost:5000/api/v1/orders", null, "{}", new IdentityRequest("demo", null), "c-2"),
+                caller.Token));
 
         TranscriptEntry entry = transcript.Read().Entries.ShouldHaveSingleItem();
         entry.Settled.ShouldBeTrue();
@@ -386,7 +441,9 @@ public sealed class RequestProxyTests
     [Fact]
     public async Task An_unreached_error_names_the_inner_reason_behind_a_generic_message()
     {
-        ScriptedHandler handler = new(_ => throw new HttpRequestException("An error occurred while sending the request.", new IOException("Connection reset by peer")));
+        ScriptedHandler handler = new(_ => throw new HttpRequestException(
+            "An error occurred while sending the request.",
+            new IOException("Connection reset by peer")));
 
         ProxyUnreached unreached = (await Proxy(handler).SendAsync(Get(), Token)).ShouldBeOfType<ProxyUnreached>();
 
@@ -399,9 +456,11 @@ public sealed class RequestProxyTests
     [InlineData("http")]
     public async Task A_body_that_breaks_after_the_headers_is_responded_with_what_arrived_and_the_reason(string failure)
     {
-        ScriptedHandler handler = new(_ => BreaksAfter("""{"items":[""", _ => failure == "io"
-            ? throw new IOException("The response ended prematurely.")
-            : throw new HttpRequestException("Error while copying content to a stream.")));
+        ScriptedHandler handler = new(_ => BreaksAfter(
+            """{"items":[""",
+            _ => failure == "io"
+                ? throw new IOException("The response ended prematurely.")
+                : throw new HttpRequestException("Error while copying content to a stream.")));
 
         ProxyResponded responded = (await Proxy(handler).SendAsync(Get(), Token)).ShouldBeOfType<ProxyResponded>();
 
@@ -433,11 +492,13 @@ public sealed class RequestProxyTests
     public async Task The_timeout_firing_during_the_body_read_is_responded_not_unreached()
     {
         FakeTimeProvider time = new();
-        ScriptedHandler handler = new(_ => BreaksAfter("partial", async token =>
-        {
-            time.Advance(TimeSpan.FromSeconds(31));
-            await Task.Delay(Timeout.Infinite, token);
-        }));
+        ScriptedHandler handler = new(_ => BreaksAfter(
+            "partial",
+            async token =>
+            {
+                time.Advance(TimeSpan.FromSeconds(31));
+                await Task.Delay(Timeout.Infinite, token);
+            }));
 
         ProxyResponded responded = (await Proxy(handler, time: time).SendAsync(Get(), Token)).ShouldBeOfType<ProxyResponded>();
 
@@ -457,11 +518,13 @@ public sealed class RequestProxyTests
     public async Task The_callers_own_cancellation_during_the_body_read_still_throws()
     {
         using CancellationTokenSource caller = new();
-        ScriptedHandler handler = new(_ => BreaksAfter("partial", async token =>
-        {
-            await caller.CancelAsync();
-            await Task.Delay(Timeout.Infinite, token);
-        }));
+        ScriptedHandler handler = new(_ => BreaksAfter(
+            "partial",
+            async token =>
+            {
+                await caller.CancelAsync();
+                await Task.Delay(Timeout.Infinite, token);
+            }));
 
         await Should.ThrowAsync<OperationCanceledException>(() => Proxy(handler).SendAsync(Get(), caller.Token));
     }
@@ -477,7 +540,9 @@ public sealed class RequestProxyTests
             return IsToken(request) ? Granted() : new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        ProxyResult result = await Proxy(handler, time: time).SendAsync(Get(identity: new IdentityRequest("demo", null)), Token);
+        ProxyResult result = await Proxy(handler, time: time).SendAsync(
+            Get(identity: new IdentityRequest("demo", null)),
+            Token);
 
         result.ShouldBeOfType<ProxyResponded>().ElapsedMs.ShouldBe(40);
     }
@@ -487,7 +552,9 @@ public sealed class RequestProxyTests
     {
         ScriptedHandler handler = new(request => IsToken(request) ? throw new HttpRequestException("refused") : new HttpResponseMessage(HttpStatusCode.OK));
 
-        ProxyUnreached unreached = (await Proxy(handler).SendAsync(Get(identity: new IdentityRequest("demo", null)), Token))
+        ProxyUnreached unreached = (await Proxy(handler).SendAsync(
+            Get(identity: new IdentityRequest("demo", null)),
+            Token))
             .ShouldBeOfType<ProxyUnreached>();
 
         unreached.Error.ShouldStartWith("Keycloak did not answer");
@@ -521,7 +588,9 @@ public sealed class RequestProxyTests
     [InlineData("Content-Language", null)]
     [InlineData("Content-Type", null)]
     [InlineData("Content-Language", "")]
-    public void A_content_header_on_a_request_without_a_body_is_refused_rather_than_silently_dropped(string name, string? body)
+    public void A_content_header_on_a_request_without_a_body_is_refused_rather_than_silently_dropped(
+        string name,
+        string? body)
     {
         Dictionary<string, string> headers = new() { [name] = name == "Content-Type" ? "text/plain" : "en" };
 
@@ -533,7 +602,11 @@ public sealed class RequestProxyTests
     public async Task A_content_header_on_a_request_with_a_body_is_sent()
     {
         ScriptedHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        ProxyRequest request = Get(headers: new Dictionary<string, string> { ["Content-Language"] = "en" }) with { Method = "POST", Body = "{}" };
+        ProxyRequest request = Get(headers: new Dictionary<string, string> { ["Content-Language"] = "en" }) with
+        {
+            Method = "POST",
+            Body = "{}"
+        };
 
         Proxy(handler).Validate(request).ShouldBeNull();
         await Proxy(handler).SendAsync(request, Token);
@@ -546,7 +619,14 @@ public sealed class RequestProxyTests
     {
         ScriptedHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new ByteArrayContent([0x63, 0x61, 0x66, 0xE9]) { Headers = { { "Content-Type", "text/plain; charset=iso-8859-1" } } },
+            Content = new ByteArrayContent([0x63, 0x61, 0x66, 0xE9])
+            {
+                Headers = {
+                {
+                    "Content-Type",
+                    "text/plain; charset=iso-8859-1"
+                } }
+            },
         });
 
         (await Proxy(handler).SendAsync(Get(), Token)).ShouldBeOfType<ProxyResponded>().Body.ShouldBe("café");
@@ -555,7 +635,11 @@ public sealed class RequestProxyTests
     [Fact]
     public async Task A_truncation_that_splits_a_multibyte_character_drops_the_partial_character()
     {
-        byte[] body = [.. Encoding.UTF8.GetBytes(new string('x', RequestProxy.MaxBodyBytes - 1)), .. Encoding.UTF8.GetBytes("é and more")];
+        byte[] body =
+        [
+            .. Encoding.UTF8.GetBytes(new string('x', RequestProxy.MaxBodyBytes - 1)),
+            .. Encoding.UTF8.GetBytes("é and more")
+        ];
         ScriptedHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
 
         ProxyResponded responded = (await Proxy(handler).SendAsync(Get(), Token)).ShouldBeOfType<ProxyResponded>();
@@ -568,7 +652,12 @@ public sealed class RequestProxyTests
     [Fact]
     public async Task A_body_over_one_mebibyte_is_truncated_and_flagged()
     {
-        ScriptedHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(new string('x', RequestProxy.MaxBodyBytes + 10)) });
+        ScriptedHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(new string(
+                'x',
+                RequestProxy.MaxBodyBytes + 10))
+        });
 
         ProxyResponded responded = (await Proxy(handler).SendAsync(Get(), Token)).ShouldBeOfType<ProxyResponded>();
 
@@ -599,7 +688,9 @@ public sealed class RequestProxyTests
 
         public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
 
-        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
         {
             if (!prefixSent)
             {

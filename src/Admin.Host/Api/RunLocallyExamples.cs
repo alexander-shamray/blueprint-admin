@@ -100,5 +100,7 @@ public static class RunLocallyExamples
             """,
     };
 
-    public static string? For(string? operationId) => operationId is not null && Bodies.TryGetValue(operationId, out string? body) ? body : null;
+    public static string? For(string? operationId) => operationId is not null && Bodies.TryGetValue(
+        operationId,
+        out string? body) ? body : null;
 }

@@ -77,9 +77,21 @@ public sealed class Ipv4FirstConnectTests
     public void Orders_every_ipv4_address_before_any_ipv6_one_and_keeps_each_family_in_resolver_order()
     {
         // Each family arrives in descending order, by string and by byte alike, so a sort within a family would show.
-        IPAddress[] resolved = [IPAddress.Parse("fe80::1"), IPAddress.Loopback, IPAddress.IPv6Loopback, IPAddress.Parse("10.0.0.2")];
+        IPAddress[] resolved =
+        [
+            IPAddress.Parse("fe80::1"),
+            IPAddress.Loopback,
+            IPAddress.IPv6Loopback,
+            IPAddress.Parse("10.0.0.2")
+        ];
 
-        Ipv4FirstConnect.Order(resolved).ShouldBe([IPAddress.Loopback, IPAddress.Parse("10.0.0.2"), IPAddress.Parse("fe80::1"), IPAddress.IPv6Loopback]);
+        Ipv4FirstConnect.Order(resolved).ShouldBe(
+            [
+                IPAddress.Loopback,
+                IPAddress.Parse("10.0.0.2"),
+                IPAddress.Parse("fe80::1"),
+                IPAddress.IPv6Loopback
+            ]);
     }
 
     [Fact]
@@ -88,7 +100,9 @@ public sealed class Ipv4FirstConnectTests
         using LoopbackServer server = new();
         using HttpClient http = new(Ipv4FirstConnect.Handler());
 
-        using HttpResponseMessage response = await http.GetAsync($"http://localhost:{server.Port}/health/ready", TestContext.Current.CancellationToken);
+        using HttpResponseMessage response = await http.GetAsync(
+            $"http://localhost:{server.Port}/health/ready",
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
@@ -142,6 +156,8 @@ public sealed class Ipv4FirstConnectTests
         // `localhost` resolves to both families, so every address is tried and the last failure is what surfaces.
         // The port was released a moment ago; if another process took it the request would be answered, which is
         // a risk of a few microseconds on an ephemeral port that this test accepts.
-        await Should.ThrowAsync<HttpRequestException>(() => http.GetAsync($"http://localhost:{port}/", TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<HttpRequestException>(() => http.GetAsync(
+            $"http://localhost:{port}/",
+            TestContext.Current.CancellationToken));
     }
 }

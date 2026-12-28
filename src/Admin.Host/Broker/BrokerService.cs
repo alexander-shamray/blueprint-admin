@@ -11,7 +11,9 @@ namespace Admin.Host.Broker;
 /// container (spec §5.5): the management UI on 15672 has no login, so the console does not use it.
 /// </summary>
 public sealed class BrokerService(
-    ComposeService compose, IOptions<AdminOptions> options, StackServices? services = null)
+    ComposeService compose,
+    IOptions<AdminOptions> options,
+    StackServices? services = null)
 {
     private readonly StackServices stack = services ?? StackServices.Platform;
 
@@ -23,7 +25,9 @@ public sealed class BrokerService(
 
     public async Task<QueuesView> QueuesAsync(CancellationToken cancellationToken)
     {
-        (IReadOnlyList<QueueRow>? rows, string? error) = await ListAsync<QueueRow>(["list_queues", "name", "messages"], cancellationToken);
+        (IReadOnlyList<QueueRow>? rows, string? error) = await ListAsync<QueueRow>(
+            ["list_queues", "name", "messages"],
+            cancellationToken);
 
         if (rows is null)
         {
@@ -58,7 +62,9 @@ public sealed class BrokerService(
 
     public async Task<ExchangesView> ExchangesAsync(CancellationToken cancellationToken)
     {
-        (IReadOnlyList<BrokerExchange>? rows, string? error) = await ListAsync<BrokerExchange>(["list_exchanges", "name", "type"], cancellationToken);
+        (IReadOnlyList<BrokerExchange>? rows, string? error) = await ListAsync<BrokerExchange>(
+            ["list_exchanges", "name", "type"],
+            cancellationToken);
 
         return rows is null
             ? new ExchangesView(false, error, [])
@@ -69,20 +75,31 @@ public sealed class BrokerService(
     public async Task<BindingsView> BindingsAsync(CancellationToken cancellationToken)
     {
         (IReadOnlyList<BindingRow>? rows, string? error) = await ListAsync<BindingRow>(
-            ["list_bindings", "source_name", "source_kind", "destination_name", "destination_kind", "routing_key"], cancellationToken);
+            ["list_bindings", "source_name", "source_kind", "destination_name", "destination_kind", "routing_key"],
+            cancellationToken);
 
         return rows is null
             ? new BindingsView(false, error, [])
-            : new BindingsView(true, null, [.. rows
-                .OrderBy(r => r.SourceName, StringComparer.Ordinal)
-                .ThenBy(r => r.DestinationName, StringComparer.Ordinal)
-                .ThenBy(r => r.RoutingKey, StringComparer.Ordinal)
-                .Select(r => new BrokerBinding(r.SourceName, r.SourceKind, r.DestinationName, r.DestinationKind, r.RoutingKey))]);
+            : new BindingsView(
+                true,
+                null,
+                [.. rows
+                    .OrderBy(r => r.SourceName, StringComparer.Ordinal)
+                    .ThenBy(r => r.DestinationName, StringComparer.Ordinal)
+                    .ThenBy(r => r.RoutingKey, StringComparer.Ordinal)
+                    .Select(r => new BrokerBinding(
+                        r.SourceName,
+                        r.SourceKind,
+                        r.DestinationName,
+                        r.DestinationKind,
+                        r.RoutingKey))]);
     }
 
     public async Task<PermissionsView> PermissionsAsync(CancellationToken cancellationToken)
     {
-        (IReadOnlyList<BrokerPermission>? rows, string? error) = await ListAsync<BrokerPermission>(["list_permissions"], cancellationToken);
+        (IReadOnlyList<BrokerPermission>? rows, string? error) = await ListAsync<BrokerPermission>(
+            ["list_permissions"],
+            cancellationToken);
 
         return rows is null
             ? new PermissionsView(false, error, [])
@@ -96,9 +113,14 @@ public sealed class BrokerService(
         return new ProjectionDrain(queue, found is not null, found?.Messages, found?.Messages == 0);
     }
 
-    private async Task<(IReadOnlyList<T>? Rows, string? Error)> ListAsync<T>(string[] command, CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<T>? Rows, string? Error)> ListAsync<T>(
+        string[] command,
+        CancellationToken cancellationToken)
     {
-        CommandOutput output = await compose.ExecAsync(Service, ["rabbitmqctl", .. command, "--formatter", "json"], cancellationToken);
+        CommandOutput output = await compose.ExecAsync(
+            Service,
+            ["rabbitmqctl", .. command, "--formatter", "json"],
+            cancellationToken);
 
         if (output.Error is not null)
         {

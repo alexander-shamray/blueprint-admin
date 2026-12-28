@@ -86,7 +86,12 @@ public sealed partial class DeadLetterService(
     /// record each taken message is written to first, and the audit log.
     /// </summary>
     public static ProcessSpec MoveSpec(
-        DeadLetterVerb verb, string queue, IReadOnlyList<string> messageIds, (string Record, string AuditLog)? execute, RepoPaths paths, string password) =>
+        DeadLetterVerb verb,
+        string queue,
+        IReadOnlyList<string> messageIds,
+        (string Record, string AuditLog)? execute,
+        RepoPaths paths,
+        string password) =>
         ToolSpec(
             [
                 Verb(verb),
@@ -130,7 +135,10 @@ public sealed partial class DeadLetterService(
         }
     }
 
-    private async Task<DeadLetterInspection> ReadAsync(string queue, string password, CancellationToken cancellationToken)
+    private async Task<DeadLetterInspection> ReadAsync(
+        string queue,
+        string password,
+        CancellationToken cancellationToken)
     {
         if ((await SetAsync(password, cancellationToken)).Error is { } refused)
         {
@@ -138,7 +146,12 @@ public sealed partial class DeadLetterService(
         }
 
         Job read = runner.Start(InspectSpec(queue, InspectLimit, paths, password));
-        CommandOutput output = await OneShot.CompleteAsync(runner, read, "dead_letters inspect", time, cancellationToken);
+        CommandOutput output = await OneShot.CompleteAsync(
+            runner,
+            read,
+            "dead_letters inspect",
+            time,
+            cancellationToken);
 
         return output.Error is { } error ? Failed(queue, error) : Parse(queue, output.Stdout);
     }
@@ -185,7 +198,10 @@ public sealed partial class DeadLetterService(
 
         try
         {
-            Job job = registry.Create(new ProcessSpec("dead_letters", [Verb(verb), queue, .. execute ? [ExecuteConfirm] : Array.Empty<string>()], paths.BackendDir));
+            Job job = registry.Create(new ProcessSpec(
+                "dead_letters",
+                [Verb(verb), queue, .. execute ? [ExecuteConfirm] : Array.Empty<string>()],
+                paths.BackendDir));
             _ = Task.Run(() => RunAsync(job, verb, queue, messageIds, execute));
 
             return job;
@@ -197,7 +213,12 @@ public sealed partial class DeadLetterService(
         }
     }
 
-    private async Task RunAsync(Job job, DeadLetterVerb verb, string queue, IReadOnlyList<string> messageIds, bool execute)
+    private async Task RunAsync(
+        Job job,
+        DeadLetterVerb verb,
+        string queue,
+        IReadOnlyList<string> messageIds,
+        bool execute)
     {
         try
         {
@@ -214,7 +235,12 @@ public sealed partial class DeadLetterService(
         }
     }
 
-    private async Task<int> MoveAsync(Job job, DeadLetterVerb verb, string queue, IReadOnlyList<string> messageIds, bool execute)
+    private async Task<int> MoveAsync(
+        Job job,
+        DeadLetterVerb verb,
+        string queue,
+        IReadOnlyList<string> messageIds,
+        bool execute)
     {
         string password = NewPassword();
         int exitCode;
@@ -226,7 +252,9 @@ public sealed partial class DeadLetterService(
 
             if ((await SetAsync(password, CancellationToken.None)).Error is { } refused)
             {
-                job.Append(OutputStream.Stderr, $"The operator's password could not be set, so the tool did not run: {refused}");
+                job.Append(
+                    OutputStream.Stderr,
+                    $"The operator's password could not be set, so the tool did not run: {refused}");
                 exitCode = 1;
             }
             else
@@ -241,7 +269,9 @@ public sealed partial class DeadLetterService(
         }
         finally
         {
-            job.Append(OutputStream.Stdout, $"$ docker compose exec rabbitmq {string.Join(' ', ClearPasswordArguments)}");
+            job.Append(
+                OutputStream.Stdout,
+                $"$ docker compose exec rabbitmq {string.Join(' ', ClearPasswordArguments)}");
 
             if ((await ClearAsync()).Error is { } stuck)
             {
@@ -256,7 +286,13 @@ public sealed partial class DeadLetterService(
     /// Runs the tool and copies its lines into the job. A stderr line the tool prefixes <see cref="UnrecordedPrefix"/> is
     /// the last copy of a message it took and could not record, so it is kept beside the record and named on screen.
     /// </summary>
-    private async Task<int> ToolAsync(Job job, DeadLetterVerb verb, string queue, IReadOnlyList<string> messageIds, bool execute, string password)
+    private async Task<int> ToolAsync(
+        Job job,
+        DeadLetterVerb verb,
+        string queue,
+        IReadOnlyList<string> messageIds,
+        bool execute,
+        string password)
     {
         (string Record, string AuditLog)? files = null;
         string? unrecorded = null;
@@ -267,7 +303,9 @@ public sealed partial class DeadLetterService(
             string stem = Path.Combine(recordDir, $"{time.GetUtcNow():yyyyMMdd-HHmmss}-{queue}-{Verb(verb)}");
             files = ($"{stem}.record.jsonl", Path.Combine(recordDir, "audit.jsonl"));
             unrecorded = $"{stem}.unrecorded.jsonl";
-            job.Append(OutputStream.Stdout, $"Each message is written to {files.Value.Record} before it leaves {queue}; keep that file.");
+            job.Append(
+                OutputStream.Stdout,
+                $"Each message is written to {files.Value.Record} before it leaves {queue}; keep that file.");
         }
 
         ProcessSpec move = MoveSpec(verb, queue, messageIds, files, paths, password);
@@ -285,11 +323,15 @@ public sealed partial class DeadLetterService(
                 try
                 {
                     await File.AppendAllTextAsync(unrecorded, line.Text[UnrecordedPrefix.Length..] + "\n");
-                    job.Append(OutputStream.Stderr, $"The line above is the last copy of a message the tool could not record; it is kept in {unrecorded}.");
+                    job.Append(
+                        OutputStream.Stderr,
+                        $"The line above is the last copy of a message the tool could not record; it is kept in {unrecorded}.");
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    job.Append(OutputStream.Stderr, $"The line above is the last copy of a message the tool could not record, and {unrecorded} could not be written ({ex.Message}): copy the line now.");
+                    job.Append(
+                        OutputStream.Stderr,
+                        $"The line above is the last copy of a message the tool could not record, and {unrecorded} could not be written ({ex.Message}): copy the line now.");
                 }
             }
         }
@@ -383,7 +425,9 @@ public sealed partial class DeadLetterService(
                 || !schema.TryGetInt32(out int version)
                 || version != 1)
             {
-                return Failed(queue, "The tool's JSON is not schema 1, the one this console reads; see the tool's README, \"The JSON contract\".");
+                return Failed(
+                    queue,
+                    "The tool's JSON is not schema 1, the one this console reads; see the tool's README, \"The JSON contract\".");
             }
 
             if (root.TryGetProperty("error", out JsonElement error))
@@ -415,7 +459,9 @@ public sealed partial class DeadLetterService(
         !element.TryGetProperty(name, out JsonElement value) ? null : value.ValueKind switch
         {
             JsonValueKind.String => value.GetString(),
-            JsonValueKind.Array => string.Join(", ", value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString())),
+            JsonValueKind.Array => string.Join(
+                ", ",
+                value.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString())),
             _ => null,
         };
 

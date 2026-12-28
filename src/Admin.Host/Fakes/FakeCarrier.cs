@@ -23,7 +23,12 @@ internal static partial class FakeCarrier
 
         if (method == "GET" && FeedPath().Match(path) is { Success: true } feed)
         {
-            return FakeHttp.Json(HttpStatusCode.OK, orders.CarrierLog(feed.Groups["code"].Value, polls: true, feed.Groups["order"] is { Success: true } order ? order.Value : null));
+            return FakeHttp.Json(
+                HttpStatusCode.OK,
+                orders.CarrierLog(
+                    feed.Groups["code"].Value,
+                    polls: true,
+                    feed.Groups["order"] is { Success: true } order ? order.Value : null));
         }
 
         if (method == "POST" && path == "/v1/shipments" && Code().Match(content) is { Success: true } booking)

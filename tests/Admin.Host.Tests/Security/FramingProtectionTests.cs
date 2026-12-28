@@ -65,8 +65,13 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
 
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"), "<!doctype html><title>console</title>", TestContext.Current.CancellationToken);
-            using WebApplicationFactory<Program> built = factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:WebRoot", webRoot));
+            await File.WriteAllTextAsync(
+                Path.Combine(webRoot, "index.html"),
+                "<!doctype html><title>console</title>",
+                TestContext.Current.CancellationToken);
+            using WebApplicationFactory<Program> built = factory.WithWebHostBuilder(builder => builder.UseSetting(
+                "Admin:WebRoot",
+                webRoot));
             using HttpClient builtClient = built.CreateClient();
 
             using HttpResponseMessage response = await builtClient.GetAsync(path, TestContext.Current.CancellationToken);

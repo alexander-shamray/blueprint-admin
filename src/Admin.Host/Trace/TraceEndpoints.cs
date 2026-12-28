@@ -12,30 +12,32 @@ public static class TraceEndpoints
 {
     public static IEndpointRouteBuilder MapTrace(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/trace/{correlationId}", async Task<Results<Ok<TraceView>, ProblemHttpResult>> (
-            string correlationId,
-            string? window,
-            EventTraceService trace,
-            CancellationToken cancellationToken) =>
-        {
-            if (!CorrelationId.IsAdoptable(correlationId))
+        app.MapGet(
+            "/api/trace/{correlationId}",
+            async Task<Results<Ok<TraceView>, ProblemHttpResult>> (
+                string correlationId,
+                string? window,
+                EventTraceService trace,
+                CancellationToken cancellationToken) =>
             {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Invalid correlation id",
-                    detail: $"A correlation id is 1-{CorrelationId.MaxLength} characters of letters, digits, '-' or '_'.");
-            }
+                if (!CorrelationId.IsAdoptable(correlationId))
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Invalid correlation id",
+                        detail: $"A correlation id is 1-{CorrelationId.MaxLength} characters of letters, digits, '-' or '_'.");
+                }
 
-            if (!TraceWindow.TryParse(window, out TimeSpan parsed, out string? error))
-            {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Invalid window",
-                    detail: error);
-            }
+                if (!TraceWindow.TryParse(window, out TimeSpan parsed, out string? error))
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Invalid window",
+                        detail: error);
+                }
 
-            return TypedResults.Ok(await trace.BuildAsync(correlationId, parsed, cancellationToken));
-        });
+                return TypedResults.Ok(await trace.BuildAsync(correlationId, parsed, cancellationToken));
+            });
 
         return app;
     }

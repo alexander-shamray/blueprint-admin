@@ -220,7 +220,10 @@ public sealed class TokenServiceTests
     {
         ScriptedHandler handler = new(_ => Granted("demo"));
 
-        TokenOutcome outcome = await Service(handler, new AdminOptions { KeycloakUrl = "localhost:8080" }).GetAsync("demo", "demo", Token);
+        TokenOutcome outcome = await Service(handler, new AdminOptions { KeycloakUrl = "localhost:8080" }).GetAsync(
+            "demo",
+            "demo",
+            Token);
 
         outcome.ShouldBeOfType<KeycloakUnreachable>();
         handler.Requests.ShouldBeEmpty();

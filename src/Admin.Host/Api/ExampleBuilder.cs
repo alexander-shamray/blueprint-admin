@@ -28,7 +28,9 @@ public static class ExampleBuilder
         {
             string name = reference.GetString() is string r && r.StartsWith(RefPrefix, StringComparison.Ordinal) ? r[RefPrefix.Length..] : "";
 
-            if (name.Length == 0 || schemas.ValueKind != JsonValueKind.Object || !schemas.TryGetProperty(name, out JsonElement target) || !visiting.Add(name))
+            if (name.Length == 0 || schemas.ValueKind != JsonValueKind.Object || !schemas.TryGetProperty(
+                name,
+                out JsonElement target) || !visiting.Add(name))
             {
                 return null;
             }
@@ -53,7 +55,9 @@ public static class ExampleBuilder
         {
             if (schema.TryGetProperty(choice, out JsonElement branches))
             {
-                JsonElement branch = branches.EnumerateArray().FirstOrDefault(b => !(b.TryGetProperty("type", out JsonElement t) && t.ValueKind == JsonValueKind.String && t.GetString() == "null"));
+                JsonElement branch = branches.EnumerateArray().FirstOrDefault(b => !(b.TryGetProperty(
+                    "type",
+                    out JsonElement t) && t.ValueKind == JsonValueKind.String && t.GetString() == "null"));
 
                 return Build(branch, schemas, visiting, depth + 1);
             }
@@ -81,7 +85,11 @@ public static class ExampleBuilder
         return TypeOf(schema) switch
         {
             "object" => BuildObject(schema, schemas, visiting, depth),
-            "array" => new JsonArray(schema.TryGetProperty("items", out JsonElement items) ? Build(items, schemas, visiting, depth + 1) : null),
+            "array" => new JsonArray(schema.TryGetProperty("items", out JsonElement items) ? Build(
+                items,
+                schemas,
+                visiting,
+                depth + 1) : null),
             "integer" or "number" => JsonValue.Create(0),
             "boolean" => JsonValue.Create(false),
             "string" => JsonValue.Create(StringFor(schema)),

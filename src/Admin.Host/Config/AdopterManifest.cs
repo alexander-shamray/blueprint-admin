@@ -115,7 +115,15 @@ public static partial class AdopterManifest
 
     private static readonly string[] TopKeys =
     [
-        "schemaVersion", "name", "owner", "composeFiles", "services", "queues", "routes", "spans", "processes",
+        "schemaVersion",
+        "name",
+        "owner",
+        "composeFiles",
+        "services",
+        "queues",
+        "routes",
+        "spans",
+        "processes",
         "scenarios",
     ];
 
@@ -171,7 +179,8 @@ public static partial class AdopterManifest
             if (file.Length > MaxBytes)
             {
                 return ManifestLoad.Refused(
-                    path, [$"The file is {file.Length} bytes; a manifest holds at most {MaxBytes}."]);
+                    path,
+                    [$"The file is {file.Length} bytes; a manifest holds at most {MaxBytes}."]);
             }
 
             return Read(path, File.ReadAllText(path), options);
@@ -245,7 +254,10 @@ public static partial class AdopterManifest
                 {
                     ComposeFiles = composeFiles,
                     Spans = [.. spans.Select(s => SpanRecogniser.Consumes(
-                        s.Urn, services.FirstOrDefault(v => v.Name == s.Service)?.SpanService, s.Label, s.Why))],
+                        s.Urn,
+                        services.FirstOrDefault(v => v.Name == s.Service)?.SpanService,
+                        s.Label,
+                        s.Why))],
                     Processes = processes,
                     Name = name,
                     Owner = owner,
@@ -518,7 +530,9 @@ public static partial class AdopterManifest
 
     // §4.3: a route row; a method left out or null is any method.
     private static (string?, string, string) RouteOf(
-        Dictionary<string, JsonElement> fields, string where, List<string> errors)
+        Dictionary<string, JsonElement> fields,
+        string where,
+        List<string> errors)
     {
         string? method = Text(fields, "method", where, required: false, errors);
         string? prefix = Text(fields, "prefix", where, required: true, errors);
@@ -751,7 +765,9 @@ public static partial class AdopterManifest
     // prefix where it has one, and is a GET no platform route takes first, so the gateway routes the read to that
     // service and to no platform one.
     private static void ConsistentProcesses(
-        List<PlatformService> services, List<ManifestProcess> processes, List<string> errors)
+        List<PlatformService> services,
+        List<ManifestProcess> processes,
+        List<string> errors)
     {
         foreach (ManifestProcess process in processes)
         {
@@ -892,7 +908,10 @@ public static partial class AdopterManifest
     }
 
     private static Dictionary<string, JsonElement> Fields(
-        JsonElement element, string where, string[] allowed, List<string> errors)
+        JsonElement element,
+        string where,
+        string[] allowed,
+        List<string> errors)
     {
         Dictionary<string, JsonElement> fields = new(StringComparer.Ordinal);
 

@@ -56,7 +56,11 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
     /// For tests: <paramref name="stopWait"/> bounds the wait after a kill, and
     /// <paramref name="killOverride"/>, when given, replaces the kill itself.
     /// </summary>
-    internal ProcessRunner(JobRegistry registry, ILogger<ProcessRunner> logger, TimeSpan stopWait, Action<Job>? killOverride)
+    internal ProcessRunner(
+        JobRegistry registry,
+        ILogger<ProcessRunner> logger,
+        TimeSpan stopWait,
+        Action<Job>? killOverride)
     {
         this.registry = registry;
         this.logger = logger;
@@ -200,7 +204,9 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
         catch (TimeoutException)
         {
             LogStopTimedOut(job.Spec.CommandLine, stopWait);
-            job.Append(OutputStream.Stderr, $"Stopped waiting after {stopWait.TotalSeconds:0} s; a process may still be running and holding the output.");
+            job.Append(
+                OutputStream.Stderr,
+                $"Stopped waiting after {stopWait.TotalSeconds:0} s; a process may still be running and holding the output.");
             job.MarkExited(-1);
         }
     }
@@ -343,13 +349,19 @@ public sealed partial class ProcessRunner : IProcessRunner, IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not kill {CommandLine}")]
     private partial void LogCouldNotKill(Exception ex, string commandLine);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not put {CommandLine} in a job object; stopping it falls back to a process tree kill")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Could not put {CommandLine} in a job object; stopping it falls back to a process tree kill")]
     private partial void LogCouldNotAssignJobObject(Exception ex, string commandLine);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Output of {CommandLine} was still open {Wait} after the kill; the job is marked exited with -1")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Output of {CommandLine} was still open {Wait} after the kill; the job is marked exited with -1")]
     private partial void LogStopTimedOut(string commandLine, TimeSpan wait);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} child processes had not exited when shutdown stopped waiting")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Count} child processes had not exited when shutdown stopped waiting")]
     private partial void LogShutdownTimedOut(Exception ex, int count);
 
     /// <summary>A started process, and on Windows the job object holding it and its descendants.</summary>

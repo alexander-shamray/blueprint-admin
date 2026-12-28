@@ -14,7 +14,11 @@ namespace Admin.Host.Stack;
 /// in order, under one id, as the reset does. It claims no <see cref="Compose.ComposeGate"/>: it stops and starts nothing, and a Down
 /// under it fails the step it lands in.
 /// </summary>
-public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, RepoPaths paths, IOptions<AdminOptions> options)
+public sealed class LoadRunService(
+    IProcessRunner runner,
+    JobRegistry registry,
+    RepoPaths paths,
+    IOptions<AdminOptions> options)
 {
     /// <summary>The load-run job's name in the job list, followed by its steps' names.</summary>
     public const string Kind = "load-run";
@@ -305,7 +309,9 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
 
                 if (ReferenceEquals(next, Steps[^1]))
                 {
-                    run.Append(exitCode == 0 ? OutputStream.Stdout : OutputStream.Stderr, $"k6 exited {exitCode}: {Verdict(exitCode)}");
+                    run.Append(
+                        exitCode == 0 ? OutputStream.Stdout : OutputStream.Stderr,
+                        $"k6 exited {exitCode}: {Verdict(exitCode)}");
                     run.MarkExited(exitCode);
                     return;
                 }
@@ -346,7 +352,10 @@ public sealed class LoadRunService(IProcessRunner runner, JobRegistry registry, 
     }
 
     /// <summary>Whether a step's job is k6's own, the last block, as <see cref="Spec"/> built it.</summary>
-    private bool IsRun(Job job) => job.Spec.Arguments is [.., var block] && block == Spec(Run, paths, options.Value.SqlPassword).Arguments[^1];
+    private bool IsRun(Job job) => job.Spec.Arguments is [.., var block] && block == Spec(
+        Run,
+        paths,
+        options.Value.SqlPassword).Arguments[^1];
 
     private static string Verdict(int exitCode) => Verdicts.TryGetValue(exitCode, out string? verdict) ? verdict : "k6's own code, which run-locally.md does not read";
 

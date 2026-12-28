@@ -22,7 +22,11 @@ public static class OpenApiReader
     /// the gateway does not front.
     /// </summary>
     public static IReadOnlyList<ApiOperation> Read(
-        string source, JsonElement document, string gatewayUrl, StackServices stack, string? directUrl = null)
+        string source,
+        JsonElement document,
+        string gatewayUrl,
+        StackServices stack,
+        string? directUrl = null)
     {
         List<ApiOperation> operations = [];
 
@@ -31,7 +35,9 @@ public static class OpenApiReader
             return operations;
         }
 
-        JsonElement schemas = document.TryGetProperty("components", out JsonElement components) && components.TryGetProperty("schemas", out JsonElement s) ? s : default;
+        JsonElement schemas = document.TryGetProperty("components", out JsonElement components) && components.TryGetProperty(
+            "schemas",
+            out JsonElement s) ? s : default;
 
         // RunLocallyExamples holds the platform's bodies; a manifest service's operation of the same id is another.
         bool platform = StackServices.Platform.All.Any(p => p.Name == source);
@@ -84,7 +90,9 @@ public static class OpenApiReader
 
         foreach (JsonElement parameter in parameters.EnumerateArray())
         {
-            if (parameter.TryGetProperty("name", out JsonElement name) && parameter.TryGetProperty("in", out JsonElement location))
+            if (parameter.TryGetProperty("name", out JsonElement name) && parameter.TryGetProperty(
+                "in",
+                out JsonElement location))
             {
                 bool required = parameter.TryGetProperty("required", out JsonElement r) && r.ValueKind == JsonValueKind.True;
                 string? type = parameter.TryGetProperty("schema", out JsonElement schema) ? ExampleBuilder.TypeOf(schema) : null;

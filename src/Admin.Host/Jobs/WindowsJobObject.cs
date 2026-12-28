@@ -48,7 +48,11 @@ internal sealed class WindowsJobObject : IDisposable
             JobObjectExtendedLimit limits = new();
             limits.BasicLimitInformation.LimitFlags = JobObjectLimitKillOnJobClose;
 
-            if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<JobObjectExtendedLimit>()))
+            if (!SetInformationJobObject(
+                handle,
+                JobObjectExtendedLimitInformation,
+                ref limits,
+                (uint)Marshal.SizeOf<JobObjectExtendedLimit>()))
             {
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
             }
@@ -87,7 +91,11 @@ internal sealed class WindowsJobObject : IDisposable
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetInformationJobObject(SafeJobHandle job, int informationClass, ref JobObjectExtendedLimit information, uint length);
+    private static extern bool SetInformationJobObject(
+        SafeJobHandle job,
+        int informationClass,
+        ref JobObjectExtendedLimit information,
+        uint length);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

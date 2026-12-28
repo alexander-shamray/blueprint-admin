@@ -62,7 +62,9 @@ public static class FrontendInstall
         {
             string absent = lockFile.Exists ? "node_modules/.package-lock.json" : "package-lock.json";
 
-            return new InstallReading(InstallState.Unverified, $"{absent} is not there, so the install cannot be compared with the lock.");
+            return new InstallReading(
+                InstallState.Unverified,
+                $"{absent} is not there, so the install cannot be compared with the lock.");
         }
 
         Stamp lockStamp = new(lockFile.LastWriteTimeUtc.Ticks, lockFile.Length);
@@ -106,7 +108,9 @@ public static class FrontendInstall
             // should be installed, so "no differences" would be "agrees" by default rather than by comparison.
             if (wanted.Count == 0)
             {
-                return new InstallReading(InstallState.Unverified, "package-lock.json lists no node_modules packages, so the install cannot be compared with it.");
+                return new InstallReading(
+                    InstallState.Unverified,
+                    "package-lock.json lists no node_modules packages, so the install cannot be compared with it.");
             }
 
             foreach ((string key, string version, bool optional) in wanted)
@@ -142,7 +146,9 @@ public static class FrontendInstall
         }
     }
 
-    private static string Date(FileInfo file) => file.LastWriteTimeUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    private static string Date(FileInfo file) => file.LastWriteTimeUtc.ToString(
+        "yyyy-MM-dd",
+        CultureInfo.InvariantCulture);
 
     /// <summary>A key such as <c>node_modules/a/node_modules/@b/c</c> by the package it names, <c>@b/c</c>.</summary>
     private static string Short(string key) => key[(key.LastIndexOf("node_modules/", StringComparison.Ordinal) + "node_modules/".Length)..];
@@ -167,7 +173,10 @@ public static class FrontendInstall
                 continue;
             }
 
-            yield return (entry.Name, version.GetString()!, Flag(entry.Value, "optional") || Flag(entry.Value, "devOptional"));
+            yield return (
+                entry.Name,
+                version.GetString()!,
+                Flag(entry.Value, "optional") || Flag(entry.Value, "devOptional"));
         }
     }
 

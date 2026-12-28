@@ -28,7 +28,16 @@ public sealed partial class PlatformServiceDriftTests
     [Fact]
     public void The_platform_diagram_names_the_compose_service_of_every_service_and_no_other()
     {
-        string source = File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Web", "src", "app", "workspace", "widgets", "topology", "topology-graph.ts"));
+        string source = File.ReadAllText(Path.Combine(
+            Backend.AdminRoot,
+            "src",
+            "Admin.Web",
+            "src",
+            "app",
+            "workspace",
+            "widgets",
+            "topology",
+            "topology-graph.ts"));
         Match table = ComposeOfLiteral().Match(source);
         table.Success.ShouldBeTrue("COMPOSE_OF is no longer an object literal this test can read");
 
@@ -44,7 +53,9 @@ public sealed partial class PlatformServiceDriftTests
             .ToDictionary(m => m.Groups[1].Value, m => m.Groups[2].Value);
 
         listed.OrderBy(p => p.Key, StringComparer.Ordinal)
-            .ShouldBe(PlatformServices.All.Select(s => KeyValuePair.Create(s.Name, s.ComposeService)).OrderBy(p => p.Key, StringComparer.Ordinal));
+            .ShouldBe(PlatformServices.All.Select(s => KeyValuePair.Create(s.Name, s.ComposeService)).OrderBy(
+                p => p.Key,
+                StringComparer.Ordinal));
     }
 
     [Fact]
@@ -77,11 +88,15 @@ public sealed partial class PlatformServiceDriftTests
         // The gateway only routes; it declares no consumer queue.
         foreach (PlatformService service in PlatformServices.All.Where(s => s.Name != "gateway"))
         {
-            PlatformQueues.Table.ShouldContain(q => q.BackendSymbol.StartsWith(service.BackendNamespace + ".", StringComparison.Ordinal), service.Name);
+            PlatformQueues.Table.ShouldContain(
+                q => q.BackendSymbol.StartsWith(service.BackendNamespace + ".", StringComparison.Ordinal),
+                service.Name);
         }
 
         PlatformQueues.Table
-            .Where(q => !PlatformServices.All.Any(s => q.BackendSymbol.StartsWith(s.BackendNamespace + ".", StringComparison.Ordinal)))
+            .Where(q => !PlatformServices.All.Any(s => q.BackendSymbol.StartsWith(
+                s.BackendNamespace + ".",
+                StringComparison.Ordinal)))
             .ShouldBeEmpty();
     }
 

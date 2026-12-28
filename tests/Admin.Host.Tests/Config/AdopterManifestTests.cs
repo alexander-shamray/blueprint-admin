@@ -57,7 +57,8 @@ public sealed class AdopterManifestTests : IDisposable
         load.State.ShouldBe(ManifestState.Refused);
         load.Services.ShouldBeEmpty();
         load.Errors.ShouldContain(
-            e => e.Contains(reason, StringComparison.Ordinal), string.Join(Environment.NewLine, load.Errors));
+            e => e.Contains(reason, StringComparison.Ordinal),
+            string.Join(Environment.NewLine, load.Errors));
         new StackServices(load).All.ShouldBe(PlatformServices.All);
     }
 

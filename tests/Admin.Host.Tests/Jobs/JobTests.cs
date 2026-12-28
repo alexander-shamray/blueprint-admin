@@ -18,7 +18,11 @@ public sealed class JobTests
         job.Append(OutputStream.Stdout, "one");
         job.Append(OutputStream.Stderr, "two");
 
-        job.Since(-1).Select(l => (l.Sequence, l.Stream, l.Text)).ShouldBe([(0L, OutputStream.Stdout, "one"), (1L, OutputStream.Stderr, "two")]);
+        job.Since(-1).Select(l => (l.Sequence, l.Stream, l.Text)).ShouldBe(
+            [
+                (0L, OutputStream.Stdout, "one"),
+                (1L, OutputStream.Stderr, "two")
+            ]);
     }
 
     [Fact]
@@ -64,13 +68,15 @@ public sealed class JobTests
         job.Append(OutputStream.Stdout, "before");
         List<string> seen = [];
 
-        Task reader = Task.Run(async () =>
-        {
-            await foreach (OutputLine line in job.Follow(-1, TestContext.Current.CancellationToken))
+        Task reader = Task.Run(
+            async () =>
             {
-                seen.Add(line.Text);
-            }
-        }, TestContext.Current.CancellationToken);
+                await foreach (OutputLine line in job.Follow(-1, TestContext.Current.CancellationToken))
+                {
+                    seen.Add(line.Text);
+                }
+            },
+            TestContext.Current.CancellationToken);
 
         await Task.Delay(50, TestContext.Current.CancellationToken);
         job.Append(OutputStream.Stdout, "during");
@@ -106,13 +112,17 @@ public sealed class JobTests
         IAsyncEnumerable<OutputLine> follower = job.Follow(-1, TestContext.Current.CancellationToken);
 
         // Nobody reads: the fourth line finds the follower's queue full.
-        await Task.Run(() =>
-        {
-            for (int i = 0; i < 10; i++)
+        await Task.Run(
+            () =>
             {
-                job.Append(OutputStream.Stdout, $"line {i}");
-            }
-        }, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+                for (int i = 0; i < 10; i++)
+                {
+                    job.Append(OutputStream.Stdout, $"line {i}");
+                }
+            },
+            TestContext.Current.CancellationToken).WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken);
 
         job.FollowerCount.ShouldBe(0);
 
@@ -135,13 +145,15 @@ public sealed class JobTests
         IAsyncEnumerable<OutputLine> follower = job.FollowToEnd(TestContext.Current.CancellationToken);
 
         // Nobody reads while ten lines go through a three-line ring.
-        await Task.Run(() =>
-        {
-            for (int i = 0; i < 10; i++)
+        await Task.Run(
+            () =>
             {
-                job.Append(OutputStream.Stdout, $"line {i}");
-            }
-        }, TestContext.Current.CancellationToken)
+                for (int i = 0; i < 10; i++)
+                {
+                    job.Append(OutputStream.Stdout, $"line {i}");
+                }
+            },
+            TestContext.Current.CancellationToken)
             .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         job.FollowerCount.ShouldBe(1);

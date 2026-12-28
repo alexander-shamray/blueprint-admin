@@ -30,7 +30,12 @@ public sealed record DeadLetterMessage(
 /// A parked queue's messages, read and put back. A tool or broker that does not answer is a state, not an exception
 /// (spec §9): <see cref="Error"/> says why, and <see cref="Messages"/> is empty.
 /// </summary>
-public sealed record DeadLetterInspection(string Queue, string? Endpoint, string? Kind, IReadOnlyList<DeadLetterMessage> Messages, string? Error);
+public sealed record DeadLetterInspection(
+    string Queue,
+    string? Endpoint,
+    string? Kind,
+    IReadOnlyList<DeadLetterMessage> Messages,
+    string? Error);
 
 /// <summary>A replay or discard as the Broker screen sends it: the messages by id, and whether it is the real run.</summary>
 public sealed record DeadLetterMoveRequest(IReadOnlyList<string>? MessageIds, bool Execute, string? Confirm);

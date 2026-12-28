@@ -17,7 +17,10 @@ public sealed class ExportEndpointTests(AdminHostFactory factory) : IClassFixtur
     {
         const string Document = "# Run\n\n```json\n{\"password\":\"hunter2\",\"id\":\"42\"}\n```\n";
 
-        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/scenario/export", new ScenarioExportRequest(Document), Token);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/scenario/export",
+            new ScenarioExportRequest(Document),
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("text/markdown");
@@ -32,7 +35,10 @@ public sealed class ExportEndpointTests(AdminHostFactory factory) : IClassFixtur
     {
         const string Document = "# Run\n\nThe order read shows confirmed.\n";
 
-        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/scenario/export", new ScenarioExportRequest(Document), Token);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/scenario/export",
+            new ScenarioExportRequest(Document),
+            Token);
 
         (await response.Content.ReadAsStringAsync(Token)).ShouldBe(Document);
     }
@@ -40,7 +46,10 @@ public sealed class ExportEndpointTests(AdminHostFactory factory) : IClassFixtur
     [Fact]
     public async Task No_document_is_a_400()
     {
-        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/scenario/export", new ScenarioExportRequest(null), Token);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/scenario/export",
+            new ScenarioExportRequest(null),
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync(Token)).ShouldContain("Nothing to export");
@@ -51,7 +60,10 @@ public sealed class ExportEndpointTests(AdminHostFactory factory) : IClassFixtur
     {
         string huge = new('a', ExportEndpoints.MaxCharacters + 1);
 
-        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/scenario/export", new ScenarioExportRequest(huge), Token);
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/scenario/export",
+            new ScenarioExportRequest(huge),
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
     }

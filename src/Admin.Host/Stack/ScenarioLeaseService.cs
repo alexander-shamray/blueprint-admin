@@ -86,16 +86,31 @@ public sealed partial class ScenarioLeaseService(
     public LeaseView? Current => current is { } held ? View(held) : null;
 
     public LeaseState State() =>
-        new(Current, [.. ScenarioControl.Table.Values.Select(c => new ChangeView(c.Id, c.Title, c.Service, c.Description, (int)c.MaxHold.TotalSeconds))]);
+        new(
+            Current,
+            [.. ScenarioControl.Table.Values.Select(c => new ChangeView(
+                c.Id,
+                c.Title,
+                c.Service,
+                c.Description,
+                (int)c.MaxHold.TotalSeconds))]);
 
-    public async Task<AcquireResult> AcquireAsync(IReadOnlyList<string> changeIds, TimeSpan hold, string? label, CancellationToken cancellationToken)
+    public async Task<AcquireResult> AcquireAsync(
+        IReadOnlyList<string> changeIds,
+        TimeSpan hold,
+        string? label,
+        CancellationToken cancellationToken)
     {
         if (changeIds.Count == 0 || changeIds.Distinct(StringComparer.Ordinal).Count() != changeIds.Count
             || changeIds.Any(id => id is null || !ScenarioControl.Table.ContainsKey(id)))
         {
             string named = changeIds.Count == 0 ? "none" : string.Join(", ", changeIds);
 
-            return new(AcquireOutcome.UnknownChange, null, null, $"A lease takes one or more of {string.Join(", ", ScenarioControl.Table.Keys)}, each once; this asked for {named}.");
+            return new(
+                AcquireOutcome.UnknownChange,
+                null,
+                null,
+                $"A lease takes one or more of {string.Join(", ", ScenarioControl.Table.Keys)}, each once; this asked for {named}.");
         }
 
         ScenarioChange[] changes = [.. changeIds.Select(id => ScenarioControl.Table[id])];
@@ -103,7 +118,11 @@ public sealed partial class ScenarioLeaseService(
 
         if (hold <= TimeSpan.Zero || hold > longest)
         {
-            return new(AcquireOutcome.BadHold, null, null, $"A lease for {string.Join(" and ", changeIds)} may be held for 1 to {longest.TotalSeconds:0} seconds.");
+            return new(
+                AcquireOutcome.BadHold,
+                null,
+                null,
+                $"A lease for {string.Join(" and ", changeIds)} may be held for 1 to {longest.TotalSeconds:0} seconds.");
         }
 
         await operations.WaitAsync(cancellationToken);
@@ -200,9 +219,13 @@ public sealed partial class ScenarioLeaseService(
             {
                 RestoreResult undone = await FinishRestoreAsync(lease, null);
 
-                return new(AcquireOutcome.Failed, null, null, undone.Outcome == RestoreOutcome.Restored
-                    ? $"{failure} The changes were undone."
-                    : $"{failure} They could not be undone: {undone.Detail} The lease is still held; Restore it from the Stack screen.");
+                return new(
+                    AcquireOutcome.Failed,
+                    null,
+                    null,
+                    undone.Outcome == RestoreOutcome.Restored
+                        ? $"{failure} The changes were undone."
+                        : $"{failure} They could not be undone: {undone.Detail} The lease is still held; Restore it from the Stack screen.");
             }
 
             return new(AcquireOutcome.Held, View(lease), null, null);
@@ -223,7 +246,10 @@ public sealed partial class ScenarioLeaseService(
     {
         if (!ScenarioControl.Table.TryGetValue(changeId, out ScenarioChange? change))
         {
-            return new(AddOutcome.UnknownChange, null, $"A lease takes one of {string.Join(", ", ScenarioControl.Table.Keys)}; this asked for {changeId}.");
+            return new(
+                AddOutcome.UnknownChange,
+                null,
+                $"A lease takes one of {string.Join(", ", ScenarioControl.Table.Keys)}; this asked for {changeId}.");
         }
 
         await operations.WaitAsync(cancellationToken);
@@ -232,7 +258,10 @@ public sealed partial class ScenarioLeaseService(
         {
             if (current is not { RestoreError: null } held)
             {
-                return new(AddOutcome.NothingHeld, null, current is null ? "No lease is held, so there is nothing to add a change to." : "The held lease is being restored.");
+                return new(
+                    AddOutcome.NothingHeld,
+                    null,
+                    current is null ? "No lease is held, so there is nothing to add a change to." : "The held lease is being restored.");
             }
 
             // The deadline is the lease's own and does not move, so a change added at or past it would be made on a lease whose
@@ -283,9 +312,12 @@ public sealed partial class ScenarioLeaseService(
             {
                 RestoreResult undone = await FinishRestoreAsync(lease, null);
 
-                return new(AddOutcome.Failed, null, undone.Outcome == RestoreOutcome.Restored
-                    ? $"{failure} The changes were undone."
-                    : $"{failure} They could not be undone: {undone.Detail} The lease is still held; Restore it from the Stack screen.");
+                return new(
+                    AddOutcome.Failed,
+                    null,
+                    undone.Outcome == RestoreOutcome.Restored
+                        ? $"{failure} The changes were undone."
+                        : $"{failure} They could not be undone: {undone.Detail} The lease is still held; Restore it from the Stack screen.");
             }
 
             return new(AddOutcome.Held, View(lease), null);
@@ -390,7 +422,10 @@ public sealed partial class ScenarioLeaseService(
     {
         reconcileRetry?.Dispose();
         reconcileRetry = time.CreateTimer(
-            _ => { _ = RetryReconcileAsync(); }, null, RetryAfter, Timeout.InfiniteTimeSpan);
+            _ => { _ = RetryReconcileAsync(); },
+            null,
+            RetryAfter,
+            Timeout.InfiniteTimeSpan);
     }
 
     private string UnrestoredDetail() =>
@@ -534,7 +569,11 @@ public sealed partial class ScenarioLeaseService(
     private void ArmDeadline(TimeSpan due)
     {
         deadline?.Dispose();
-        deadline = time.CreateTimer(state => { _ = RestoreAtDeadlineAsync(); }, null, due < TimeSpan.Zero ? TimeSpan.Zero : due, Timeout.InfiniteTimeSpan);
+        deadline = time.CreateTimer(
+            state => { _ = RestoreAtDeadlineAsync(); },
+            null,
+            due < TimeSpan.Zero ? TimeSpan.Zero : due,
+            Timeout.InfiniteTimeSpan);
     }
 
     private async Task RestoreAtDeadlineAsync()
@@ -550,7 +589,9 @@ public sealed partial class ScenarioLeaseService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The lease journal at {Path} names no change this host knows; it was left in place for a person to read.")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The lease journal at {Path} names no change this host knows; it was left in place for a person to read.")]
     private static partial void JournalUnknown(ILogger logger, string path);
 
     [LoggerMessage(
@@ -558,7 +599,9 @@ public sealed partial class ScenarioLeaseService(
         Message = "The lease journal at {Path} could not be read; the host tries it again shortly.")]
     private static partial void JournalUnreadable(ILogger logger, string path, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The host found the lease {Id} ({Changes}) in its journal and is restoring it.")]
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The host found the lease {Id} ({Changes}) in its journal and is restoring it.")]
     private static partial void JournalFound(ILogger logger, string id, string changes);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The lease {Id} could not be restored: {Failure}")]
@@ -627,7 +670,17 @@ public sealed partial class ScenarioLeaseService(
     /// What the journal file holds: enough to restore a lease the host died holding. <c>Change</c> is the single-change
     /// field the first version wrote, still read so a journal it left is restored rather than ignored.
     /// </summary>
-    private sealed record Journal(string Id, string[]? Changes, string? Change, string? Label, DateTimeOffset Since, DateTimeOffset ExpiresAt);
+    private sealed record Journal(
+        string Id,
+        string[]? Changes,
+        string? Change,
+        string? Label,
+        DateTimeOffset Since,
+        DateTimeOffset ExpiresAt);
 
-    private sealed record Held(Journal Journal, IReadOnlyList<ScenarioChange> Changes, string? ApplyJob, string? RestoreError);
+    private sealed record Held(
+        Journal Journal,
+        IReadOnlyList<ScenarioChange> Changes,
+        string? ApplyJob,
+        string? RestoreError);
 }

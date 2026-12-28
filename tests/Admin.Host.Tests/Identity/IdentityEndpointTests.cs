@@ -24,7 +24,10 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
     [Fact]
     public async Task A_named_user_gets_a_token_with_its_permission_claims()
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/identity/token", new { username = "demo" }, Token);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/identity/token",
+            new { username = "demo" },
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement token = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
@@ -33,8 +36,16 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
         JsonElement permission = token.GetProperty("claims").GetProperty("permission");
         permission.EnumerateArray().Select(p => p.GetString()).ShouldBe(
         [
-            "catalog:write", "catalog:admin", "orders:write", "orders:cancel", "inventory:admin", "payments:admin",
-            "orders:saga-read", "orders:list", "orders:fulfil", "exchange:admin"
+            "catalog:write",
+            "catalog:admin",
+            "orders:write",
+            "orders:cancel",
+            "inventory:admin",
+            "payments:admin",
+            "orders:saga-read",
+            "orders:list",
+            "orders:fulfil",
+            "exchange:admin"
         ]);
     }
 
@@ -42,10 +53,16 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
     public async Task The_clock_reads_the_held_token_with_its_renewal_and_grants_and_never_the_token()
     {
         // A fresh host per test would hold nothing; a user only this test mints keeps the read independent.
-        HttpResponseMessage minted = await client.PostAsJsonAsync("/api/identity/token", new { username = "browser" }, Token);
+        HttpResponseMessage minted = await client.PostAsJsonAsync(
+            "/api/identity/token",
+            new { username = "browser" },
+            Token);
         string accessToken = (await minted.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("accessToken").GetString()!;
 
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/identity/clock", new { username = "browser" }, Token);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/identity/clock",
+            new { username = "browser" },
+            Token);
         string body = await response.Content.ReadAsStringAsync(Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
@@ -79,9 +96,15 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
         // depend on which test of this shared host ran before.
         (await client.PostAsJsonAsync("/api/identity/token", new { username = "demo" }, Token)).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        JsonElement custom = await (await client.PostAsJsonAsync("/api/identity/clock", new { username = "demo", password = "never-sent" }, Token))
+        JsonElement custom = await (await client.PostAsJsonAsync(
+            "/api/identity/clock",
+            new { username = "demo", password = "never-sent" },
+            Token))
             .Content.ReadFromJsonAsync<JsonElement>(Token);
-        JsonElement anonymous = await (await client.PostAsJsonAsync("/api/identity/clock", new { username = (string?)null }, Token))
+        JsonElement anonymous = await (await client.PostAsJsonAsync(
+            "/api/identity/clock",
+            new { username = (string?)null },
+            Token))
             .Content.ReadFromJsonAsync<JsonElement>(Token);
 
         custom.GetProperty("held").GetBoolean().ShouldBeFalse();
@@ -92,7 +115,10 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
     [Fact]
     public async Task A_wrong_password_returns_keycloaks_401_body_as_is()
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/identity/token", new { username = "demo", password = "wrong" }, Token);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/identity/token",
+            new { username = "demo", password = "wrong" },
+            Token);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/json");
@@ -102,11 +128,17 @@ public sealed class IdentityEndpointTests(AdminHostFactory factory) : IClassFixt
     [Fact]
     public async Task Anonymous_and_unknown_users_are_problems()
     {
-        HttpResponseMessage anonymous = await client.PostAsJsonAsync("/api/identity/token", new { username = (string?)null }, Token);
+        HttpResponseMessage anonymous = await client.PostAsJsonAsync(
+            "/api/identity/token",
+            new { username = (string?)null },
+            Token);
         anonymous.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await anonymous.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("title").GetString().ShouldBe("Anonymous has no token");
 
-        HttpResponseMessage unknown = await client.PostAsJsonAsync("/api/identity/token", new { username = "nobody" }, Token);
+        HttpResponseMessage unknown = await client.PostAsJsonAsync(
+            "/api/identity/token",
+            new { username = "nobody" },
+            Token);
         unknown.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await unknown.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("title").GetString().ShouldBe("Unknown realm user");
     }

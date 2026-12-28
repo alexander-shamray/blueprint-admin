@@ -12,18 +12,25 @@ public sealed record HolderView(string Name, string Queue, long? Pending);
 /// the list is still there, with no depths. The request itself is read and raised through the proxy, as the gateway
 /// answers it, so this carries only what the gateway does not.
 /// </summary>
-public sealed record HoldersView(bool Reachable, string? Error, IReadOnlyList<HolderView> Holders, long? CompletionsPending, string RunbookUrl);
+public sealed record HoldersView(
+    bool Reachable,
+    string? Error,
+    IReadOnlyList<HolderView> Holders,
+    long? CompletionsPending,
+    string RunbookUrl);
 
 public static class ErasureEndpoints
 {
     public static IEndpointRouteBuilder MapErasure(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/erasure/holders", async (BrokerService broker, IOptions<AdminOptions> options, CancellationToken cancellationToken) =>
-        {
-            QueuesView queues = await broker.QueuesAsync(cancellationToken);
+        app.MapGet(
+            "/api/erasure/holders",
+            async (BrokerService broker, IOptions<AdminOptions> options, CancellationToken cancellationToken) =>
+            {
+                QueuesView queues = await broker.QueuesAsync(cancellationToken);
 
-            return TypedResults.Ok(View(queues, options.Value.BackendRunbooksUrl));
-        });
+                return TypedResults.Ok(View(queues, options.Value.BackendRunbooksUrl));
+            });
 
         return app;
     }

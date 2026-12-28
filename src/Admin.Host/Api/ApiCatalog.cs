@@ -41,7 +41,9 @@ public sealed class ApiCatalog(
     public async Task<ApiCatalogView> GetAsync(CancellationToken cancellationToken) =>
         current ?? await LoadCatalogAsync(force: false, cancellationToken);
 
-    public Task<ApiCatalogView> ReloadAsync(CancellationToken cancellationToken) => LoadCatalogAsync(force: true, cancellationToken);
+    public Task<ApiCatalogView> ReloadAsync(CancellationToken cancellationToken) => LoadCatalogAsync(
+        force: true,
+        cancellationToken);
 
     /// <summary>
     /// Makes the document last fetched for <paramref name="service"/> its baseline, then reloads, if it is still the
@@ -156,7 +158,9 @@ public sealed class ApiCatalog(
     {
         (string name, string baseUrl, bool direct) = service;
         string documentUrl = baseUrl.TrimEnd('/') + "/openapi/v1.json";
-        (ApiSource, IReadOnlyList<ApiOperation>?) Unavailable(string error) => (new ApiSource(name, documentUrl, false, error), null);
+        (ApiSource, IReadOnlyList<ApiOperation>?) Unavailable(string error) => (
+            new ApiSource(name, documentUrl, false, error),
+            null);
 
         if (!Uri.TryCreate(documentUrl, UriKind.Absolute, out Uri? uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {

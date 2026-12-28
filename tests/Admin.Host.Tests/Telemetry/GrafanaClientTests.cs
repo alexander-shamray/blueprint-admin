@@ -143,7 +143,12 @@ public sealed class GrafanaClientTests
             : FakeJson(LokiQueryRange));
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 100, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            100,
+            Token);
 
         result.Reachable.ShouldBeTrue();
         LokiLine line = result.Lines.ShouldHaveSingleItem();
@@ -220,7 +225,12 @@ public sealed class GrafanaClientTests
             : FakeJson("""{"status":"success"}"""));
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
 
         result.Reachable.ShouldBeFalse();
         result.Error.ShouldNotBeNull();
@@ -263,7 +273,12 @@ public sealed class GrafanaClientTests
         await client.UidsAsync(Token);
         options.GrafanaUrl = "localhost:3000";
 
-        LokiResult loki = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult loki = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
         TempoResult tempo = await client.TraceAsync("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", Token);
 
         loki.Reachable.ShouldBeFalse();
@@ -284,7 +299,12 @@ public sealed class GrafanaClientTests
                 """));
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
 
         result.Reachable.ShouldBeFalse();
         result.Lines.ShouldBeEmpty();
@@ -302,7 +322,12 @@ public sealed class GrafanaClientTests
                 """));
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
 
         result.Reachable.ShouldBeFalse();
         result.Lines.ShouldBeEmpty();
@@ -356,7 +381,12 @@ public sealed class GrafanaClientTests
         });
         GrafanaClient client = Client(handler);
 
-        LokiResult loki = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult loki = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
         TempoResult tempo = await client.TraceAsync("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", Token);
 
         // Sending an operator to check configuration during an outage is the wrong answer.
@@ -370,7 +400,12 @@ public sealed class GrafanaClientTests
         ScriptedHandler handler = new(_ => FakeJson("""[{"uid":"tempo","type":"tempo"}]"""));
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
 
         result.Error.ShouldBe("Grafana has no Loki datasource.");
     }
@@ -388,7 +423,12 @@ public sealed class GrafanaClientTests
                 """));
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
 
         result.Lines[0].At.ShouldBeLessThan(result.Lines[1].At);
         (result.Lines[1].At - result.Lines[0].At).ShouldBe(TimeSpan.FromTicks(8000));
@@ -401,7 +441,12 @@ public sealed class GrafanaClientTests
             : new HttpResponseMessage(HttpStatusCode.OK) { Content = new BrokenContent() });
         GrafanaClient client = Client(handler);
 
-        LokiResult result = await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
+        LokiResult result = await client.QueryAsync(
+            "{service_name=~\".+\"}",
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            10,
+            Token);
 
         result.Reachable.ShouldBeFalse();
         result.Error.ShouldNotBeNull();
@@ -495,7 +540,9 @@ public sealed class GrafanaClientTests
         GrafanaClient client = Client(handler);
 
         await client.QueryAsync("{service_name=~\".+\"}", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 10, Token);
-        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => client.TraceAsync("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1", Token)));
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => client.TraceAsync(
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+            Token)));
 
         handler.Requests.Count(r => r.Request.RequestUri!.AbsolutePath == "/api/datasources").ShouldBe(1);
     }

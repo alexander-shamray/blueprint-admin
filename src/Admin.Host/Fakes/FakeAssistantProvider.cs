@@ -22,9 +22,14 @@ public sealed class FakeAssistantProvider : IAssistantProvider
 
     public string Id => AssistantOptions.Fake;
 
-    public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(true, Model, null));
+    public ValueTask<ProviderStatus> StatusAsync(CancellationToken cancellationToken) => ValueTask.FromResult(new ProviderStatus(
+        true,
+        Model,
+        null));
 
-    public async IAsyncEnumerable<ProviderEvent> TurnAsync(TurnRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<ProviderEvent> TurnAsync(
+        TurnRequest request,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
         cancellationToken.ThrowIfCancellationRequested();
@@ -33,7 +38,12 @@ public sealed class FakeAssistantProvider : IAssistantProvider
         bool russian = FakeAssistantScripts.IsRussian(question);
         long input = request.History.Sum(m => m.ToString().Length) / 4;
 
-        if (request.History is [.., AssistantMessage { Calls: [ToolCall call, ..] }, ToolResultsMessage { Results: [ToolResult result, ..] }])
+        if (request.History is
+        [
+            ..,
+            AssistantMessage { Calls: [ToolCall call, ..] },
+            ToolResultsMessage { Results: [ToolResult result, ..] }
+        ])
         {
             string reply = call.Name switch
             {
@@ -73,14 +83,20 @@ public sealed class FakeAssistantProvider : IAssistantProvider
 
             if (page is null)
             {
-                yield return new ToolCall($"fake-{Guid.NewGuid():N}", "propose_widget", new JsonObject { ["type"] = widget.Id });
+                yield return new ToolCall(
+                    $"fake-{Guid.NewGuid():N}",
+                    "propose_widget",
+                    new JsonObject { ["type"] = widget.Id });
             }
             else
             {
                 yield return new ToolCall($"fake-{Guid.NewGuid():N}", "open_page", new JsonObject { ["page"] = page });
                 // No page: the widget is on the page open_page is taking the console to, as a model that trusts the
                 // navigation would ask, so the client has to wait for it.
-                yield return new ToolCall($"fake-{Guid.NewGuid():N}", "highlight_widget", new JsonObject { ["widget"] = widget.Id });
+                yield return new ToolCall(
+                    $"fake-{Guid.NewGuid():N}",
+                    "highlight_widget",
+                    new JsonObject { ["widget"] = widget.Id });
             }
 
             yield return new UsageReport(new Usage(input, said.Length / 4, 0));
@@ -124,7 +140,10 @@ public sealed class FakeAssistantProvider : IAssistantProvider
     {
         string label = Label(request, call.Input["path"]?.GetValue<string>());
 
-        return result.Ok ? FakeAssistantScripts.Opened(label, russian) : FakeAssistantScripts.NotOpened(label, result.Content, russian);
+        return result.Ok ? FakeAssistantScripts.Opened(label, russian) : FakeAssistantScripts.NotOpened(
+            label,
+            result.Content,
+            russian);
     }
 
     // The round's results, read together: a widget found on its page, an offer made, or the first thing that went wrong.
@@ -174,8 +193,13 @@ public sealed class FakeAssistantProvider : IAssistantProvider
 
             return (tool, body) switch
             {
-                ("get_stock", { } b) => FakeAssistantScripts.StockRead(b["available"]?.GetValue<long>() ?? 0, b["reserved"]?.GetValue<long>() ?? 0, russian),
-                ("get_payment", { } b) => FakeAssistantScripts.PaymentRead(b["intent"]?["status"]?.GetValue<string>() ?? "?", russian),
+                ("get_stock", { } b) => FakeAssistantScripts.StockRead(
+                    b["available"]?.GetValue<long>() ?? 0,
+                    b["reserved"]?.GetValue<long>() ?? 0,
+                    russian),
+                ("get_payment", { } b) => FakeAssistantScripts.PaymentRead(
+                    b["intent"]?["status"]?.GetValue<string>() ?? "?",
+                    russian),
                 _ => FakeAssistantScripts.PlatformAnswered(status, russian),
             };
         }

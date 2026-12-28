@@ -19,7 +19,12 @@ public sealed record RunbookPhase(
 /// A runbook in the backend's <c>docs/runbooks/</c>. <paramref name="Script"/> says whether the game day can cause its alerts; a
 /// runbook it cannot has <paramref name="Reason"/> and no phases, and is still listed, because its text can be read beside the alert.
 /// </summary>
-public sealed record RunbookEntry(string Runbook, IReadOnlyList<string> Alerts, bool Script, string? Reason, IReadOnlyList<RunbookPhase> Phases);
+public sealed record RunbookEntry(
+    string Runbook,
+    IReadOnlyList<string> Alerts,
+    bool Script,
+    string? Reason,
+    IReadOnlyList<RunbookPhase> Phases);
 
 /// <summary>The listing, or why it could not be read: a clone without the tool is a state the screen says, not an exception (spec §9).</summary>
 public sealed record RunbookCatalogue(IReadOnlyList<RunbookEntry> Runbooks, string? Error);

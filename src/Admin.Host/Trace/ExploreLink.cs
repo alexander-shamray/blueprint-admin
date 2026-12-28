@@ -12,20 +12,28 @@ public static class ExploreLink
 {
     /// <summary>The Explore query for the correlation id's own Loki filter.</summary>
     public static string Loki(string grafanaUrl, string lokiUid, string logQl, string window) =>
-        Pane(grafanaUrl, lokiUid, window, new JsonObject
-        {
-            ["refId"] = "A",
-            ["expr"] = logQl,
-        });
+        Pane(
+            grafanaUrl,
+            lokiUid,
+            window,
+            new JsonObject
+            {
+                ["refId"] = "A",
+                ["expr"] = logQl,
+            });
 
     /// <summary>The Explore query that opens one trace in Tempo by its hex id.</summary>
     public static string Tempo(string grafanaUrl, string tempoUid, string traceIdHex, string window) =>
-        Pane(grafanaUrl, tempoUid, window, new JsonObject
-        {
-            ["refId"] = "A",
-            ["queryType"] = "traceql",
-            ["query"] = traceIdHex,
-        });
+        Pane(
+            grafanaUrl,
+            tempoUid,
+            window,
+            new JsonObject
+            {
+                ["refId"] = "A",
+                ["queryType"] = "traceql",
+                ["query"] = traceIdHex,
+            });
 
     private static string Pane(string grafanaUrl, string uid, string window, JsonObject query)
     {

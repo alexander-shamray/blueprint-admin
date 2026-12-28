@@ -172,7 +172,12 @@ public static class RunbookRecordings
             string causing = $"{runbook}: causing {phase.Alert}; it fires within {phase.FiresWithinSeconds}s once caused";
 
             return phase.Sustained
-                ? [causing, $"{phase.Alert}: the cause is running in the background (pid {BackgroundPid}); --restore ends it", "game day: cause OK in 0m05s"]
+                ?
+                [
+                    causing,
+                    $"{phase.Alert}: the cause is running in the background (pid {BackgroundPid}); --restore ends it",
+                    "game day: cause OK in 0m05s"
+                ]
                 : [causing, "game day: cause OK in 0m05s"];
         }
 
@@ -193,12 +198,19 @@ public static class RunbookRecordings
     /// The runbooks whose scenario gives a phase a <c>SETTLE</c> of its own, which the restore's line then names
     /// (<c>tools/game-day/scenarios/</c>): the others print no window, and the listing's <c>clears_within_seconds</c> is their deadline.
     /// </summary>
-    private static readonly HashSet<string> SettlesOnItsOwn = new(StringComparer.Ordinal) { "contact-refused", "error-rate" };
+    private static readonly HashSet<string> SettlesOnItsOwn = new(StringComparer.Ordinal)
+    {
+        "contact-refused",
+        "error-rate"
+    };
 
     private static readonly JsonSerializerOptions ToolJson = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private static readonly Lazy<Dictionary<string, Phase[]>> Listed = new(() =>
-        (JsonSerializer.Deserialize<Row[]>(Catalogue, ToolJson) ?? []).ToDictionary(r => r.Runbook, r => r.Phases ?? [], StringComparer.Ordinal));
+        (JsonSerializer.Deserialize<Row[]>(Catalogue, ToolJson) ?? []).ToDictionary(
+            r => r.Runbook,
+            r => r.Phases ?? [],
+            StringComparer.Ordinal));
 
     /// <summary>The phases the <see cref="Catalogue"/> lists for a runbook, the one owner of their alerts and windows here.</summary>
     private static Phase[] PhasesOf(string runbook) => Listed.Value.GetValueOrDefault(runbook) ?? [];

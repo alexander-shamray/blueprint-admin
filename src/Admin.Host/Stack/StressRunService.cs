@@ -91,7 +91,10 @@ public sealed partial class StressRunService(
     /// <summary>The steps in the document's order, each a block but the settle; the k6 read and Prometheus's are the load run's.</summary>
     public static readonly IReadOnlyList<LoadRunStep> Steps =
     [
-        new("k6", LoadRunService.K6Read, lines => !lines.Any(l => l.StartsWith(LoadRunService.K6Missing, StringComparison.Ordinal))),
+        new(
+            "k6",
+            LoadRunService.K6Read,
+            lines => !lines.Any(l => l.StartsWith(LoadRunService.K6Missing, StringComparison.Ordinal))),
         new("up", Up, _ => true),
         new(SettleStep, "", _ => true),
         new("prometheus", LoadRunService.PrometheusReady, lines => lines.Contains(LoadRunService.PrometheusYes)),
@@ -168,7 +171,13 @@ public sealed partial class StressRunService(
 
     /// <summary>The last run with its step and its knee, as the Stack screen reads it; null before the first.</summary>
     public StressRunView? View() =>
-        current is { } run ? new StressRunView(JobSummary.Of(run), staircase?.Current, knee, choice, ended, firstToGiveUp) : null;
+        current is { } run ? new StressRunView(
+            JobSummary.Of(run),
+            staircase?.Current,
+            knee,
+            choice,
+            ended,
+            firstToGiveUp) : null;
 
     /// <summary>
     /// The services the override changes whose running container was created with <see cref="OverrideFile"/>: what the Stack
@@ -217,7 +226,9 @@ public sealed partial class StressRunService(
     public static IReadOnlyList<string> ServicesOf(string overlay)
     {
         string[] lines = overlay.ReplaceLineEndings("\n").Split('\n');
-        int services = Array.FindIndex(lines, l => TopLevelKey().Match(l) is { Success: true } m && m.Groups[1].Value == "services");
+        int services = Array.FindIndex(
+            lines,
+            l => TopLevelKey().Match(l) is { Success: true } m && m.Groups[1].Value == "services");
         if (services < 0)
         {
             return [];
@@ -270,26 +281,35 @@ public sealed partial class StressRunService(
     /// Starts a run under <see cref="ComposeGate"/>, or returns the one still going: its up recreates services, so it races an Up,
     /// a Down, a reset or a lease as they race each other.
     /// </summary>
-    public Claim Start(StressChoice? asked = null) => composeGate.Claim(Kind, () =>
-    {
-        lock (gate)
+    public Claim Start(StressChoice? asked = null) => composeGate.Claim(
+        Kind,
+        () =>
         {
-            Job run = registry.Create(new ProcessSpec(Kind, [.. Steps.Select(s => s.Name)], paths.BackendDir) { Steps = [.. Steps.Select(s => s.Name), SummaryStep] });
-            current = run;
-            staircase = null;
-            knee = null;
-            firstToGiveUp = null;
-            ended = null;
-            choice = asked ?? StressChoice.Default;
-            step = null;
-            k6Ended = false;
-            stopping = false;
-            stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _ = Task.Run(() => RunAsync(run));
+            lock (gate)
+            {
+                Job run = registry.Create(new ProcessSpec(Kind, [.. Steps.Select(s => s.Name)], paths.BackendDir)
+                {
+                    Steps =
+                    [
+                        .. Steps.Select(s => s.Name),
+                        SummaryStep
+                    ]
+                });
+                current = run;
+                staircase = null;
+                knee = null;
+                firstToGiveUp = null;
+                ended = null;
+                choice = asked ?? StressChoice.Default;
+                step = null;
+                k6Ended = false;
+                stopping = false;
+                stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _ = Task.Run(() => RunAsync(run));
 
-            return run;
-        }
-    });
+                return run;
+            }
+        });
 
     /// <summary>
     /// Ends the run going, at the step it is in, and waits for the job to say so; null when none is going. As the load run's Stop,
@@ -393,7 +413,9 @@ public sealed partial class StressRunService(
 
                 if (stopped)
                 {
-                    run.Append(OutputStream.Stderr, !IsRun(job) ? StoppedBefore(next.Name) : k6Ended ? StoppedSummarising : StoppedInRun);
+                    run.Append(
+                        OutputStream.Stderr,
+                        !IsRun(job) ? StoppedBefore(next.Name) : k6Ended ? StoppedSummarising : StoppedInRun);
                     run.MarkExited(-1);
                     return;
                 }
@@ -437,7 +459,9 @@ public sealed partial class StressRunService(
 
         // The timer starts before the line that says so; a Stop leaves it to run out on its own, since it holds nothing.
         Task idle = Task.Delay(settle, time);
-        run.Append(OutputStream.Stdout, $"== {SettleStep}: the stack is left idle for {settle.TotalSeconds:0} s, as run-locally.md asks");
+        run.Append(
+            OutputStream.Stdout,
+            $"== {SettleStep}: the stack is left idle for {settle.TotalSeconds:0} s, as run-locally.md asks");
 
         return await Task.WhenAny(idle, stop) == idle;
     }
@@ -469,7 +493,9 @@ public sealed partial class StressRunService(
             }
             else
             {
-                run.Append(OutputStream.Stderr, $"the summary {summary} could not be read under the clone's artifacts/stress, so it is not carried here.");
+                run.Append(
+                    OutputStream.Stderr,
+                    $"the summary {summary} could not be read under the clone's artifacts/stress, so it is not carried here.");
             }
         }
 
@@ -477,13 +503,17 @@ public sealed partial class StressRunService(
         if (!stdout.Any(l => l.StartsWith(K6ExitPrefix, StringComparison.Ordinal)))
         {
             string last = stdout.LastOrDefault(l => l.Length > 0) ?? "";
-            run.Append(OutputStream.Stderr, $"the run block exited {exitCode} before k6 ran, saying \"{last}\": no load was driven.");
+            run.Append(
+                OutputStream.Stderr,
+                $"the run block exited {exitCode} before k6 ran, saying \"{last}\": no load was driven.");
             run.MarkExited(exitCode != 0 ? exitCode : 1);
             return;
         }
 
         string verdict = Verdicts.TryGetValue(exitCode, out string? said) ? said : "k6's own code, which run-locally.md does not read";
-        run.Append(exitCode == 0 ? OutputStream.Stdout : OutputStream.Stderr, $"k6 exited {exitCode}: {verdict}. {kneeLine ?? "No knee was named."}{(endedLine is null ? "" : $" {endedLine}")}{(giveUpLine is null ? "" : $" {giveUpLine}")}");
+        run.Append(
+            exitCode == 0 ? OutputStream.Stdout : OutputStream.Stderr,
+            $"k6 exited {exitCode}: {verdict}. {kneeLine ?? "No knee was named."}{(endedLine is null ? "" : $" {endedLine}")}{(giveUpLine is null ? "" : $" {giveUpLine}")}");
         run.MarkExited(exitCode);
     }
 
@@ -491,7 +521,9 @@ public sealed partial class StressRunService(
     private string? SummaryPath(string relative)
     {
         string root = Path.GetFullPath(Path.Combine(paths.BackendDir, "artifacts", "stress")) + Path.DirectorySeparatorChar;
-        string full = Path.GetFullPath(Path.Combine(paths.BackendDir, relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)));
+        string full = Path.GetFullPath(Path.Combine(
+            paths.BackendDir,
+            relative.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar)));
 
         return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? full : null;
     }
@@ -503,7 +535,12 @@ public sealed partial class StressRunService(
     /// Copies a step's lines into the run as they arrive, under a line naming the step and its own job. The run block's feed the
     /// staircase, and its k6 exit line calls <paramref name="ended"/>.
     /// </summary>
-    private static async Task<(int ExitCode, List<string> Stdout)> FollowAsync(Job run, LoadRunStep next, Job job, StressStaircase? read, Action ended)
+    private static async Task<(int ExitCode, List<string> Stdout)> FollowAsync(
+        Job run,
+        LoadRunStep next,
+        Job job,
+        StressStaircase? read,
+        Action ended)
     {
         List<string> stdout = [];
         run.Append(OutputStream.Stdout, $"== {next.Name} (job {job.Id})");
@@ -529,10 +566,14 @@ public sealed partial class StressRunService(
     }
 
     /// <summary>Whether a step's job is the run block's, as <see cref="LoadRunService.Spec"/> built it.</summary>
-    private bool IsRun(Job job) => job.Spec.Arguments is [.., var block] && block == LoadRunService.Spec(Run, paths, options.Value.SqlPassword).Arguments[^1];
+    private bool IsRun(Job job) => job.Spec.Arguments is [.., var block] && block == LoadRunService.Spec(
+        Run,
+        paths,
+        options.Value.SqlPassword).Arguments[^1];
 
     private static IReadOnlyDictionary<string, string>? Merged(
-        IReadOnlyDictionary<string, string>? first, IReadOnlyDictionary<string, string>? second) =>
+        IReadOnlyDictionary<string, string>? first,
+        IReadOnlyDictionary<string, string>? second) =>
         first is null ? second : second is null ? first : new Dictionary<string, string>(first.Concat(second));
 
     /// <summary>A block as the document prints it, one line to a newline, whatever line ending this file was checked out with.</summary>
@@ -569,7 +610,13 @@ public sealed partial class StressRunService(
 /// The last stress run as the Stack screen reads it: the job, the step k6 is at while it runs, the level and stop rule it was asked
 /// for, and once summarise.mjs has printed them the knee, why the run ended and the service that crossed first, each as its line.
 /// </summary>
-public sealed record StressRunView(JobSummary Job, StressProgress? Progress, string? Knee, StressChoice? Choice, string? Ended, string? FirstToGiveUp);
+public sealed record StressRunView(
+    JobSummary Job,
+    StressProgress? Progress,
+    string? Knee,
+    StressChoice? Choice,
+    string? Ended,
+    string? FirstToGiveUp);
 
 /// <summary>
 /// Where k6 is on the staircase: the users it runs and k6's ceiling, its elapsed time as it prints it, and the hold it is in or

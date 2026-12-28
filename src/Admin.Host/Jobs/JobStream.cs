@@ -23,7 +23,10 @@ public static class JobStream
         Converters = { new JsonStringEnumConverter() },
     };
 
-    public static async IAsyncEnumerable<SseItem<string>> Events(Job job, long afterSequence, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public static async IAsyncEnumerable<SseItem<string>> Events(
+        Job job,
+        long afterSequence,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         long last = afterSequence;
 

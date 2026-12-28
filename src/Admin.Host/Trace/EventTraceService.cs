@@ -121,7 +121,8 @@ public sealed class EventTraceService(
         // Appended after the sort, never sorted into the middle: it is the end of what this id can see.
         bool handedToTheBroker = ordered.Any(e => e.Kind is TraceEventKind.Outbox or TraceEventKind.Publish);
         string[] crossed = Crossed(
-            traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans), stack.Queues);
+            traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans),
+            stack.Queues);
         bool consumed = traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans).Any(SpanRecogniser.IsConsumeSide);
         bool unread = linesTruncated || truncated || traces.Any(trace => !trace.Reachable);
         string summary = QueuedSummary(queues, crossed, handedToTheBroker, consumed, unread);
@@ -134,7 +135,15 @@ public sealed class EventTraceService(
             null,
             null));
 
-        return new TraceView(correlationId, windowText, true, null, traceIds, truncated, Warnings(traceIds, traces, linesTruncated, windowText), ordered);
+        return new TraceView(
+            correlationId,
+            windowText,
+            true,
+            null,
+            traceIds,
+            truncated,
+            Warnings(traceIds, traces, linesTruncated, windowText),
+            ordered);
     }
 
     /// <summary>

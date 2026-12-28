@@ -26,7 +26,10 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
     /// The clones and the compose file as run-locally.md spells them from the workspace root, so the host's argv and
     /// the document's compare token for token.
     /// </summary>
-    private static readonly RepoPaths Paths = new("blueprint-backend", "blueprint-frontend", new AdminOptions().ComposeFile);
+    private static readonly RepoPaths Paths = new(
+        "blueprint-backend",
+        "blueprint-frontend",
+        new AdminOptions().ComposeFile);
 
     /// <summary>Commands in the document the console does not run, and why.</summary>
     private static readonly Dictionary<string, string> NotRun = new(StringComparer.Ordinal)
@@ -101,7 +104,9 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
         HashSet<string> configured = [.. Urls(new AdminOptions()).Select(u => new Uri(u).Authority)];
         List<string> unaccounted = [];
 
-        lines.ShouldContain(l => Command().IsMatch(l), "no fenced command was read; the fence reader no longer fits the document");
+        lines.ShouldContain(
+            l => Command().IsMatch(l),
+            "no fenced command was read; the fence reader no longer fits the document");
 
         foreach (string line in lines.Where(l => !NotRun.ContainsKey(l) && !Accounted.ContainsKey(l)))
         {
@@ -160,7 +165,20 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
     [Fact]
     public void A_host_command_with_extra_flags_runs_the_documents_line_and_a_different_verb_does_not()
     {
-        string[] host = ["docker", "compose", "-f", "f.yml", "exec", "-T", "rabbitmq", "rabbitmqctl", "list_queues", "--formatter", "json"];
+        string[] host =
+        [
+            "docker",
+            "compose",
+            "-f",
+            "f.yml",
+            "exec",
+            "-T",
+            "rabbitmq",
+            "rabbitmqctl",
+            "list_queues",
+            "--formatter",
+            "json"
+        ];
         HashSet<string> services = ["rabbitmq"];
 
         Runs(host, "docker compose -f f.yml exec rabbitmq rabbitmqctl list_queues".Split(' '), services).ShouldBeTrue();
@@ -207,7 +225,13 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
         foreach (DeadLetterVerb verb in Enum.GetValues<DeadLetterVerb>())
         {
             runner.Start(DeadLetterService.MoveSpec(verb, Queue, ["<id>"], null, Paths, Variable));
-            runner.Start(DeadLetterService.MoveSpec(verb, Queue, ["<id>"], ("incident.jsonl", "audit.jsonl"), Paths, Variable));
+            runner.Start(DeadLetterService.MoveSpec(
+                verb,
+                Queue,
+                ["<id>"],
+                ("incident.jsonl", "audit.jsonl"),
+                Paths,
+                Variable));
         }
 
         // The load run: every block it runs, each whole, as it starts them.
@@ -239,7 +263,13 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
         await frontend.StartAsync(TestContext.Current.CancellationToken);
         await frontend.StartDeviceBuildAsync(TestContext.Current.CancellationToken);
         await new DeviceReads(runner, Paths, time).ReadAsync(TestContext.Current.CancellationToken);
-        await new WorkstationDoctor(runner, compose, Paths, Options.Create(new AdminOptions()), time, _ => new InstallReading(InstallState.Current, "")).ReadAsync(TestContext.Current.CancellationToken);
+        await new WorkstationDoctor(
+            runner,
+            compose,
+            Paths,
+            Options.Create(new AdminOptions()),
+            time,
+            _ => new InstallReading(InstallState.Current, "")).ReadAsync(TestContext.Current.CancellationToken);
 
         return [.. runner.Started.Select(s => (string[])[s.FileName, .. s.Arguments])];
     }

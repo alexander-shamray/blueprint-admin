@@ -26,7 +26,11 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
         catalogue.GetProperty("runbooks").EnumerateArray().Select(r => r.GetProperty("runbook").GetString())
             .ShouldBe(
                 [
-                    "contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue",
+                    "contact-refused",
+                    "error-rate",
+                    "order-review",
+                    "outbox-growth",
+                    "payment-collection-overdue",
                     "stuck-saga"
                 ]);
     }
@@ -57,7 +61,10 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
     public async Task A_cause_that_deletes_data_takes_the_runbooks_name_typed()
     {
         await CauseAsync("contact-refused", new { confirm = "cause" }, HttpStatusCode.BadRequest);
-        JsonElement job = await CauseAsync("contact-refused", new { confirm = "contact-refused" }, HttpStatusCode.Accepted);
+        JsonElement job = await CauseAsync(
+            "contact-refused",
+            new { confirm = "contact-refused" },
+            HttpStatusCode.Accepted);
         await LinesAsync(job.GetProperty("id").GetString()!);
 
         await RestoreAsync("contact-refused");
@@ -79,10 +86,16 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task A_second_phase_is_named_by_its_alert_and_an_alert_the_script_does_not_cause_is_refused()
     {
-        JsonElement unknown = await CauseAsync("error-rate", new { phase = "Nope", confirm = "cause" }, HttpStatusCode.BadRequest);
+        JsonElement unknown = await CauseAsync(
+            "error-rate",
+            new { phase = "Nope", confirm = "cause" },
+            HttpStatusCode.BadRequest);
         unknown.GetProperty("title").GetString().ShouldBe("No such phase");
 
-        JsonElement job = await CauseAsync("error-rate", new { phase = "ErrorRateService", confirm = "cause" }, HttpStatusCode.Accepted);
+        JsonElement job = await CauseAsync(
+            "error-rate",
+            new { phase = "ErrorRateService", confirm = "cause" },
+            HttpStatusCode.Accepted);
         await LinesAsync(job.GetProperty("id").GetString()!);
         (await StateOfAsync("ErrorRateService")).ShouldBe("firing");
         (await StateOfAsync("ErrorRateGateway")).ShouldBe("inactive");
@@ -94,7 +107,9 @@ public sealed class RunbookEndpointTests : IClassFixture<AdminHostFactory>
     [InlineData("order-review", HttpStatusCode.BadRequest)]
     [InlineData("no-such-runbook", HttpStatusCode.NotFound)]
     [InlineData("--restore", HttpStatusCode.BadRequest)]
-    public async Task A_runbook_with_no_script_or_no_listing_is_never_handed_to_the_tool(string name, HttpStatusCode expected)
+    public async Task A_runbook_with_no_script_or_no_listing_is_never_handed_to_the_tool(
+        string name,
+        HttpStatusCode expected)
     {
         await CauseAsync(name, new { confirm = "cause" }, expected);
 

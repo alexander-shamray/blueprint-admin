@@ -18,7 +18,13 @@ namespace Admin.Host.Tests.Drift;
 /// </summary>
 public sealed partial class LiteralDriftTests
 {
-    private static readonly string[] CorrelationIdExtensions = ["src", "BuildingBlocks", "Common.Web", "CorrelationIdExtensions.cs"];
+    private static readonly string[] CorrelationIdExtensions =
+    [
+        "src",
+        "BuildingBlocks",
+        "Common.Web",
+        "CorrelationIdExtensions.cs"
+    ];
 
     /// <summary>
     /// Grants the real realm gives that the fake does not yet, with the issue that adds them. Its row
@@ -109,7 +115,9 @@ public sealed partial class LiteralDriftTests
     [Theory]
     [InlineData(SpanRecogniser.ReserveStockUrn, "Inventory")]
     [InlineData(SpanRecogniser.AuthorisePaymentUrn, "Payments")]
-    public void Each_contract_the_trace_recognises_by_urn_is_declared_under_that_namespace_and_name(string urn, string service)
+    public void Each_contract_the_trace_recognises_by_urn_is_declared_under_that_namespace_and_name(
+        string urn,
+        string service)
     {
         string[] parts = urn.Split(':');
         string version = parts[2].Split('.')[^1];
@@ -124,7 +132,12 @@ public sealed partial class LiteralDriftTests
     {
         string[] parts = SpanRecogniser.OrderPackedUrn.Split(':');
         string version = parts[2].Split('.')[^1];
-        string contract = Backend.Read("src", "BuildingBlocks", "Common.Contracts", "Ordering", version,
+        string contract = Backend.Read(
+            "src",
+            "BuildingBlocks",
+            "Common.Contracts",
+            "Ordering",
+            version,
             $"{parts[3]}.cs");
 
         contract.ShouldContain($"namespace {parts[2]};");
@@ -135,8 +148,14 @@ public sealed partial class LiteralDriftTests
     public void Shipping_creates_the_shipment_on_the_event_the_trace_reads_as_its_despatch()
     {
         string name = SpanRecogniser.OrderPackedUrn.Split(':')[3];
-        string handler = Backend.Read("src", "Services", "Shipping", "Shipping.Application", "Orders",
-            "RecordOrderConfirmed", $"{name}Handler.cs");
+        string handler = Backend.Read(
+            "src",
+            "Services",
+            "Shipping",
+            "Shipping.Application",
+            "Orders",
+            "RecordOrderConfirmed",
+            $"{name}Handler.cs");
 
         handler.ShouldContain($"IIntegrationEventHandler<{name}>");
         handler.ShouldContain("new CreateShipmentCommand(");
@@ -161,7 +180,11 @@ public sealed partial class LiteralDriftTests
 
         // The fallback is the one that applies only while nothing local names the service: a Compose file, or the
         // host's own Dockerfile or appsettings, that set the variable would make Shipping's spans carry that value.
-        string[] namers = [Path.Combine(Backend.Dir, "deploy", "compose"), Path.Combine(Backend.Dir, "src", "Services", "Shipping", service)];
+        string[] namers =
+        [
+            Path.Combine(Backend.Dir, "deploy", "compose"),
+            Path.Combine(Backend.Dir, "src", "Services", "Shipping", service)
+        ];
         namers
             .SelectMany(dir => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
                 .Where(f => !Path.GetRelativePath(dir, f).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj")))
@@ -206,8 +229,21 @@ public sealed partial class LiteralDriftTests
     public void The_saga_read_the_strip_makes_is_orderings_route_name_permission_and_view()
     {
         string endpoints = Backend.Read("src", "Services", "Ordering", "Ordering.Api", "Endpoints", "OrderEndpoints.cs");
-        string view = Backend.Read("src", "Services", "Ordering", "Ordering.Application", "Orders", "GetSagaState", "SagaStateView.cs");
-        using JsonDocument fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Host", "Fakes", "fixtures", "openapi-ordering.json")));
+        string view = Backend.Read(
+            "src",
+            "Services",
+            "Ordering",
+            "Ordering.Application",
+            "Orders",
+            "GetSagaState",
+            "SagaStateView.cs");
+        using JsonDocument fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            Backend.AdminRoot,
+            "src",
+            "Admin.Host",
+            "Fakes",
+            "fixtures",
+            "openapi-ordering.json")));
         JsonElement saga = fixture.RootElement.GetProperty("paths").GetProperty("/v1/orders/{id}/saga").GetProperty("get");
 
         endpoints.ShouldContain(".MapGroup(\"/v1/orders\")");
@@ -307,8 +343,12 @@ public sealed partial class LiteralDriftTests
         {
             (string?, string[], string[]) found = copied.Single(c => c.Item1 == state);
 
-            found.Item2.OrderBy(s => s, StringComparer.Ordinal).ShouldBe(rest.OrderBy(s => s, StringComparer.Ordinal), $"{state ?? "no row"}: at rest");
-            found.Item3.OrderBy(s => s, StringComparer.Ordinal).ShouldBe(ahead.OrderBy(s => s, StringComparer.Ordinal), $"{state ?? "no row"}: ahead");
+            found.Item2.OrderBy(s => s, StringComparer.Ordinal).ShouldBe(
+                rest.OrderBy(s => s, StringComparer.Ordinal),
+                $"{state ?? "no row"}: at rest");
+            found.Item3.OrderBy(s => s, StringComparer.Ordinal).ShouldBe(
+                ahead.OrderBy(s => s, StringComparer.Ordinal),
+                $"{state ?? "no row"}: ahead");
         }
     }
 
@@ -320,7 +360,12 @@ public sealed partial class LiteralDriftTests
         return
         [
             .. Regex.Matches(listed, "`([a-z_]+)`").Select(m => m.Groups[1].Value),
-            .. listed.Contains("a cancellation", StringComparison.Ordinal) ? new[] { "cancelled", "out_of_stock", "declined" } : [],
+            .. listed.Contains("a cancellation", StringComparison.Ordinal) ? new[]
+            {
+                "cancelled",
+                "out_of_stock",
+                "declined"
+            } : [],
         ];
     }
 
@@ -344,8 +389,16 @@ public sealed partial class LiteralDriftTests
     [Fact]
     public void The_mail_the_scenario_counts_is_the_templates_and_events_notifications_sends()
     {
-        string keys = Backend.Read("src", "Services", "Notifications", "Notifications.Application", "Rendering", "TemplateKeys.cs");
-        Dictionary<string, string> constants = TemplateKey().Matches(keys).ToDictionary(m => m.Groups["value"].Value, m => m.Groups["name"].Value);
+        string keys = Backend.Read(
+            "src",
+            "Services",
+            "Notifications",
+            "Notifications.Application",
+            "Rendering",
+            "TemplateKeys.cs");
+        Dictionary<string, string> constants = TemplateKey().Matches(keys).ToDictionary(
+            m => m.Groups["value"].Value,
+            m => m.Groups["name"].Value);
 
         constants.ShouldNotBeEmpty("TemplateKeys no longer declares string constants this test can read");
 
@@ -356,7 +409,13 @@ public sealed partial class LiteralDriftTests
         foreach (string entry in table)
         {
             string[] pair = entry.Split('=');
-            string handler = Backend.Read("src", "Services", "Notifications", "Notifications.Application", "Intake", $"{pair[1]}Handler.cs");
+            string handler = Backend.Read(
+                "src",
+                "Services",
+                "Notifications",
+                "Notifications.Application",
+                "Intake",
+                $"{pair[1]}Handler.cs");
 
             handler.ShouldContain($"IIntegrationEventHandler<{pair[1]}>", customMessage: entry);
             handler.ShouldContain($"TemplateKeys.{constants[pair[0]]},", customMessage: entry);
@@ -399,7 +458,11 @@ public sealed partial class LiteralDriftTests
     [Fact]
     public void The_statuses_the_fake_order_gives_are_the_bffs()
     {
-        string statuses = Backend.Read("src", "BFF", "Web.Bff", "Orders", "BuyerStatuses.cs") + Backend.Read("src", "BFF", "Web.Bff.Persistence", "CancelOutcomes.cs");
+        string statuses = Backend.Read("src", "BFF", "Web.Bff", "Orders", "BuyerStatuses.cs") + Backend.Read(
+            "src",
+            "BFF",
+            "Web.Bff.Persistence",
+            "CancelOutcomes.cs");
         string fake = File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Host", "Fakes", "FakeOrders.cs"));
 
         string[] backends = [.. ConstantValue().Matches(statuses).Select(m => m.Groups["value"].Value).Distinct()];
@@ -474,7 +537,15 @@ public sealed partial class LiteralDriftTests
     [Fact]
     public void The_erasure_widget_sends_as_the_realm_login_that_holds_privacy_erase_and_nothing_else()
     {
-        string page = File.ReadAllText(Path.Combine(Backend.AdminRoot, "src", "Admin.Web", "src", "app", "features", "erasure", "erasure-run.ts"));
+        string page = File.ReadAllText(Path.Combine(
+            Backend.AdminRoot,
+            "src",
+            "Admin.Web",
+            "src",
+            "app",
+            "features",
+            "erasure",
+            "erasure-run.ts"));
         Match identity = Regex.Match(page, @"PRIVACY_IDENTITY: Identity = \{ username: '(?<user>[^']+)'");
         identity.Success.ShouldBeTrue("PRIVACY_IDENTITY is no longer a literal this test can read");
 
@@ -510,18 +581,31 @@ public sealed partial class LiteralDriftTests
 
         return realm.RootElement.GetProperty("users").EnumerateArray().ToDictionary(
             u => u.GetProperty("username").GetString()!,
-            u => u.TryGetProperty("clientRoles", out JsonElement roles) && roles.TryGetProperty("commerce-api", out JsonElement api)
+            u => u.TryGetProperty("clientRoles", out JsonElement roles) && roles.TryGetProperty(
+                "commerce-api",
+                out JsonElement api)
                 ? [.. api.EnumerateArray().Select(r => r.GetString()!)]
                 : Array.Empty<string>(),
             StringComparer.Ordinal);
     }
 
-    private static JsonDocument RealmExport() => JsonDocument.Parse(Backend.Read("deploy", "compose", "keycloak", "realm-export.json"));
+    private static JsonDocument RealmExport() => JsonDocument.Parse(Backend.Read(
+        "deploy",
+        "compose",
+        "keycloak",
+        "realm-export.json"));
 
     /// <summary>The SPA's <c>scenario-PART.ts</c>.</summary>
     private static string Scenario(string part) =>
         File.ReadAllText(Path.Combine(
-            Backend.AdminRoot, "src", "Admin.Web", "src", "app", "features", "scenario", $"scenario-{part}.ts"));
+            Backend.AdminRoot,
+            "src",
+            "Admin.Web",
+            "src",
+            "app",
+            "features",
+            "scenario",
+            $"scenario-{part}.ts"));
 
     /// <summary>The single-quoted strings of a TypeScript <c>const NAME … = [ … ];</c>, in order.</summary>
     private static string[] ArrayLiteral(string source, string name)

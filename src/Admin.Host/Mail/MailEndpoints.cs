@@ -11,24 +11,28 @@ public static class MailEndpoints
 {
     public static IEndpointRouteBuilder MapMail(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/mail/messages", async (MailSinkClient sink, CancellationToken cancellationToken) =>
-            TypedResults.Ok(await sink.ListAsync(cancellationToken)));
+        app.MapGet(
+            "/api/mail/messages",
+            async (MailSinkClient sink, CancellationToken cancellationToken) =>
+                TypedResults.Ok(await sink.ListAsync(cancellationToken)));
 
-        app.MapGet("/api/mail/messages/{id}", async Task<Results<Ok<MailMessageRead>, ProblemHttpResult>> (
-            string id,
-            MailSinkClient sink,
-            CancellationToken cancellationToken) =>
-        {
-            if (!MailSinkClient.IsMessageId(id))
+        app.MapGet(
+            "/api/mail/messages/{id}",
+            async Task<Results<Ok<MailMessageRead>, ProblemHttpResult>> (
+                string id,
+                MailSinkClient sink,
+                CancellationToken cancellationToken) =>
             {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Invalid message id",
-                    detail: "A mail sink message id is 1-64 letters or digits.");
-            }
+                if (!MailSinkClient.IsMessageId(id))
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Invalid message id",
+                        detail: "A mail sink message id is 1-64 letters or digits.");
+                }
 
-            return TypedResults.Ok(await sink.ReadAsync(id, cancellationToken));
-        });
+                return TypedResults.Ok(await sink.ReadAsync(id, cancellationToken));
+            });
 
         return app;
     }

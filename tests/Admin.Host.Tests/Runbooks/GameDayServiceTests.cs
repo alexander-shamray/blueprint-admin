@@ -10,7 +10,10 @@ namespace Admin.Host.Tests.Runbooks;
 
 public sealed class GameDayServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private const string Prefix = "-3.12 tools/game-day/game_day.py ";
 
     private readonly FakeTimeProvider time = new();
@@ -33,12 +36,20 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         catalogue.Error.ShouldBeNull();
         catalogue.Runbooks.Select(r => r.Runbook).ShouldBe(
             [
-                "contact-refused", "error-rate", "order-review", "outbox-growth", "payment-collection-overdue",
+                "contact-refused",
+                "error-rate",
+                "order-review",
+                "outbox-growth",
+                "payment-collection-overdue",
                 "stuck-saga"
             ]);
         catalogue.Runbooks.Single(r => r.Runbook == "contact-refused").Phases.Single().ConfirmWith.ShouldBe("contact-refused");
         catalogue.Runbooks.Single(r => r.Runbook == "outbox-growth").Phases.Single().ConfirmWith.ShouldBe(GameDayService.CauseConfirm);
-        catalogue.Runbooks.Single(r => r.Runbook == "error-rate").Phases.Select(p => p.Alert).ShouldBe(["ErrorRateGateway", "ErrorRateService"]);
+        catalogue.Runbooks.Single(r => r.Runbook == "error-rate").Phases.Select(p => p.Alert).ShouldBe(
+            [
+                "ErrorRateGateway",
+                "ErrorRateService"
+            ]);
 
         RunbookEntry unscripted = catalogue.Runbooks.Single(r => r.Runbook == "order-review");
         unscripted.Script.ShouldBeFalse();
@@ -211,6 +222,9 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         }
     }
 
-    private GameDayService Service(FakeProcessRunner? process = null, ComposeGate? gate = null, Func<string, string?>? read = null) =>
+    private GameDayService Service(
+        FakeProcessRunner? process = null,
+        ComposeGate? gate = null,
+        Func<string, string?>? read = null) =>
         new(process ?? runner, gate ?? new ComposeGate(), Paths, read ?? (_ => null), time);
 }

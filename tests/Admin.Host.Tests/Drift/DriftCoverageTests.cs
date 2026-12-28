@@ -118,9 +118,13 @@ public sealed class DriftCoverageTests
     {
         (string Root, string Pattern)[] scanned =
         [
-            ("src/Admin.Host", "*.cs"), ("src/Admin.Host", "*.csproj"),
-            ("src/Admin.Host", "*.json"), ("src/Admin.Host", "*.jsonl"),
-            ("src/Admin.Mcp", "*.cs"), ("src/Admin.Mcp", "*.csproj"), ("src/Admin.Mcp", "*.json"),
+            ("src/Admin.Host", "*.cs"),
+            ("src/Admin.Host", "*.csproj"),
+            ("src/Admin.Host", "*.json"),
+            ("src/Admin.Host", "*.jsonl"),
+            ("src/Admin.Mcp", "*.cs"),
+            ("src/Admin.Mcp", "*.csproj"),
+            ("src/Admin.Mcp", "*.json"),
             ("src/Admin.Web/src", "*.ts"),
             ("src/Admin.Web/src", "*.json"),
             ("src/Admin.Web/public", "*.json"),
@@ -129,7 +133,10 @@ public sealed class DriftCoverageTests
 
         foreach ((string root, string pattern) in scanned)
         {
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(Backend.AdminRoot, root), pattern, SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(
+                Path.Combine(Backend.AdminRoot, root),
+                pattern,
+                SearchOption.AllDirectories))
             {
                 if (Path.GetFullPath(file).StartsWith(wwwroot, StringComparison.Ordinal)
                     || file.EndsWith(".spec.ts", StringComparison.Ordinal)

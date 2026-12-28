@@ -18,21 +18,29 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task Captures_stdout_and_stderr_and_the_exit_code()
     {
-        ProcessSpec spec = new("node", ["-e", "console.log('out'); console.error('err'); process.exit(3)"], Environment.CurrentDirectory);
+        ProcessSpec spec = new(
+            "node",
+            ["-e", "console.log('out'); console.error('err'); process.exit(3)"],
+            Environment.CurrentDirectory);
 
         Job job = Runner.Start(spec);
         int exit = await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
 
         exit.ShouldBe(3);
         job.Status.State.ShouldBe(JobState.Exited);
-        job.Since(-1).Select(l => (l.Stream, l.Text)).ShouldBe([(OutputStream.Stdout, "out"), (OutputStream.Stderr, "err")], ignoreOrder: true);
+        job.Since(-1).Select(l => (l.Stream, l.Text)).ShouldBe(
+            [(OutputStream.Stdout, "out"), (OutputStream.Stderr, "err")],
+            ignoreOrder: true);
         registry.Find(job.Id).ShouldBeSameAs(job);
     }
 
     [Fact]
     public async Task A_variable_in_the_spec_reaches_the_child_and_stays_out_of_the_command_line()
     {
-        ProcessSpec spec = new("node", ["-e", "console.log('seen=' + process.env.ADMIN_TEST_VARIABLE)"], Environment.CurrentDirectory)
+        ProcessSpec spec = new(
+            "node",
+            ["-e", "console.log('seen=' + process.env.ADMIN_TEST_VARIABLE)"],
+            Environment.CurrentDirectory)
         {
             Environment = new Dictionary<string, string> { ["ADMIN_TEST_VARIABLE"] = "a-value" },
         };
@@ -109,7 +117,10 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task Stop_kills_a_long_running_process()
     {
-        ProcessSpec spec = new("node", ["-e", "setInterval(() => console.log('tick'), 50)"], Environment.CurrentDirectory);
+        ProcessSpec spec = new(
+            "node",
+            ["-e", "setInterval(() => console.log('tick'), 50)"],
+            Environment.CurrentDirectory);
         ProcessRunner runner = Runner;
 
         Job job = runner.Start(spec);
@@ -137,7 +148,10 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task Disposing_the_runner_kills_a_long_running_child_and_its_job_exits()
     {
-        ProcessSpec spec = new("node", ["-e", "setInterval(() => console.log('tick'), 50)"], Environment.CurrentDirectory);
+        ProcessSpec spec = new(
+            "node",
+            ["-e", "setInterval(() => console.log('tick'), 50)"],
+            Environment.CurrentDirectory);
         ProcessRunner runner = Runner;
 
         Job job = runner.Start(spec);
@@ -208,13 +222,17 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task Stop_kills_a_grandchild_whose_intermediate_parent_has_already_exited()
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Orphaned descendants escape a parent-link tree walk on Windows only.");
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "Orphaned descendants escape a parent-link tree walk on Windows only.");
         ProcessRunner runner = Runner;
         (Job job, int pid) = await StartOrphanedGrandchildAsync(runner);
 
         try
         {
-            await runner.StopAsync(job, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            await runner.StopAsync(job, TestContext.Current.CancellationToken).WaitAsync(
+                TimeSpan.FromSeconds(20),
+                TestContext.Current.CancellationToken);
 
             job.Status.State.ShouldBe(JobState.Exited);
             (await IsRunningAfterAsync(pid, TimeSpan.FromSeconds(5))).ShouldBeFalse();
@@ -228,13 +246,17 @@ public sealed class ProcessRunnerTests
     [Fact]
     public async Task Disposing_the_runner_kills_a_grandchild_whose_intermediate_parent_has_already_exited()
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Orphaned descendants escape a parent-link tree walk on Windows only.");
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "Orphaned descendants escape a parent-link tree walk on Windows only.");
         ProcessRunner runner = Runner;
         (Job job, int pid) = await StartOrphanedGrandchildAsync(runner);
 
         try
         {
-            await runner.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+            await runner.DisposeAsync().AsTask().WaitAsync(
+                TimeSpan.FromSeconds(20),
+                TestContext.Current.CancellationToken);
 
             (await IsRunningAfterAsync(pid, TimeSpan.FromSeconds(5))).ShouldBeFalse();
             await job.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -252,16 +274,23 @@ public sealed class ProcessRunnerTests
         // the pipes would: the job's output never ends on its own.
         CapturingLogger logger = new();
         ProcessRunner runner = new(registry, logger, TimeSpan.FromMilliseconds(500), _ => { });
-        Job job = runner.Start(new ProcessSpec("node", ["-e", "console.log('pid=' + process.pid); setInterval(() => console.log('tick'), 50)"], Environment.CurrentDirectory));
+        Job job = runner.Start(new ProcessSpec(
+            "node",
+            ["-e", "console.log('pid=' + process.pid); setInterval(() => console.log('tick'), 50)"],
+            Environment.CurrentDirectory));
         int? pid = null;
 
         try
         {
             pid = await WaitForPidAsync(job);
-            await runner.StopAsync(job, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+            await runner.StopAsync(job, TestContext.Current.CancellationToken).WaitAsync(
+                TimeSpan.FromSeconds(15),
+                TestContext.Current.CancellationToken);
 
             job.Status.ShouldBe((JobState.Exited, -1));
-            job.Since(-1).ShouldContain(l => l.Stream == OutputStream.Stderr && l.Text.Contains("Stopped waiting", StringComparison.Ordinal));
+            job.Since(-1).ShouldContain(l => l.Stream == OutputStream.Stderr && l.Text.Contains(
+                "Stopped waiting",
+                StringComparison.Ordinal));
             logger.Entries.ShouldContain(e => e.Level == LogLevel.Warning
                 && e.Message.Contains("was still open", StringComparison.Ordinal)
                 && e.Message.Contains(job.Spec.CommandLine, StringComparison.Ordinal));
@@ -393,7 +422,12 @@ public sealed class ProcessRunnerTests
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
             entries.Enqueue((logLevel, formatter(state, exception)));
     }
 }

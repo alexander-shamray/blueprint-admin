@@ -72,7 +72,10 @@ public sealed class OpenApiBaselines(string directory, TimeProvider time)
             using JsonDocument baseline = JsonDocument.Parse(keptDocument.ToJsonString());
             using JsonDocument current = JsonDocument.Parse(document);
 
-            return OpenApiChanges.Between(OpenApiShape.Of(baseline.RootElement), OpenApiShape.Of(current.RootElement), savedAt.GetValue<DateTimeOffset>());
+            return OpenApiChanges.Between(
+                OpenApiShape.Of(baseline.RootElement),
+                OpenApiShape.Of(current.RootElement),
+                savedAt.GetValue<DateTimeOffset>());
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
         {

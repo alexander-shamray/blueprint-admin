@@ -19,7 +19,9 @@ public sealed class ErasureEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Holders_lists_every_holder_with_its_queue_depth_and_the_runbook()
     {
-        JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/erasure/holders", TestContext.Current.CancellationToken);
+        JsonElement view = await client.GetFromJsonAsync<JsonElement>(
+            "/api/erasure/holders",
+            TestContext.Current.CancellationToken);
 
         view.GetProperty("reachable").GetBoolean().ShouldBeTrue();
         JsonElement[] holders = [.. view.GetProperty("holders").EnumerateArray()];
@@ -55,7 +57,11 @@ public sealed class ErasureEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public void A_broker_that_does_not_answer_leaves_the_holders_listed_with_no_depths()
     {
-        QueuesView down = new(false, "rabbitmq is not running", [], new ProjectionDrain(PlatformQueues.Projection, false, null, false));
+        QueuesView down = new(
+            false,
+            "rabbitmq is not running",
+            [],
+            new ProjectionDrain(PlatformQueues.Projection, false, null, false));
 
         HoldersView view = ErasureEndpoints.View(down, "https://example.test/runbooks");
 

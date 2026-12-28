@@ -28,7 +28,10 @@ public sealed class OperatorTranscriptTests
     public void A_listed_process_is_kept_with_its_directory_and_reads_its_exit_once_it_has_one()
     {
         TranscribingProcessRunner runner = new(new StubRunner(), transcript);
-        Job job = runner.Start(new ProcessSpec("docker", ["compose", "-f", "deploy/compose/docker-compose.yml", "up", "-d", "--wait"], "/work/backend"));
+        Job job = runner.Start(new ProcessSpec(
+            "docker",
+            ["compose", "-f", "deploy/compose/docker-compose.yml", "up", "-d", "--wait"],
+            "/work/backend"));
 
         TranscriptEntry running = transcript.Read().Entries.ShouldHaveSingleItem();
         running.Kind.ShouldBe(TranscriptKind.Process);
@@ -181,7 +184,10 @@ public sealed class OperatorTranscriptTests
     {
         using HttpRequestMessage message = new(HttpMethod.Post, "http://localhost:5000/api/v1/orders");
         transcript.Request(ShellLine.Curl(message, """{"password":"hunter2","note":"ok"}"""), "demo")(201);
-        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec("tool", ["--token", Token], "/work"));
+        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec(
+            "tool",
+            ["--token", Token],
+            "/work"));
 
         TranscriptView view = transcript.Read();
 
@@ -212,12 +218,23 @@ public sealed class OperatorTranscriptTests
     [Fact]
     public void A_secret_value_is_scrubbed_in_a_variable_and_in_an_argument_where_no_pattern_would_catch_it()
     {
-        Dictionary<string, string> environment = new() { ["DEAD_LETTERS_PASSWORD"] = "0f3c9a2be41d", ["DEAD_LETTERS_USER"] = "dead-letter-operator" };
+        Dictionary<string, string> environment = new()
+        {
+            ["DEAD_LETTERS_PASSWORD"] = "0f3c9a2be41d",
+            ["DEAD_LETTERS_USER"] = "dead-letter-operator"
+        };
         HashSet<string> secrets = ["0f3c9a2be41d"];
         TranscribingProcessRunner runner = new(new StubRunner(), transcript);
 
-        runner.Start(new ProcessSpec("py", ["-3.12", "dead_letters.py", "list"], "/work/backend") { Environment = environment, Secrets = secrets });
-        ProcessSpec set = new("docker", ["exec", "rabbitmq", "rabbitmqctl", "change_password", "dead-letter-operator", "0f3c9a2be41d"], "/work/backend")
+        runner.Start(new ProcessSpec("py", ["-3.12", "dead_letters.py", "list"], "/work/backend")
+        {
+            Environment = environment,
+            Secrets = secrets
+        });
+        ProcessSpec set = new(
+            "docker",
+            ["exec", "rabbitmq", "rabbitmqctl", "change_password", "dead-letter-operator", "0f3c9a2be41d"],
+            "/work/backend")
         {
             Secrets = secrets,
         };
@@ -356,13 +373,23 @@ public sealed class OperatorTranscriptTests
     [Fact]
     public void Every_entry_is_clean_by_the_fixture_gates_rules_whatever_went_into_it()
     {
-        using HttpRequestMessage message = new(HttpMethod.Post, "http://localhost:8080/realms/commerce/protocol/openid-connect/token")
+        using HttpRequestMessage message = new(
+            HttpMethod.Post,
+            "http://localhost:8080/realms/commerce/protocol/openid-connect/token")
         {
-            Content = new StringContent("grant_type=password&username=demo&password=demo&client_secret=s3cret", Encoding.UTF8, "application/x-www-form-urlencoded"),
+            Content = new StringContent(
+                "grant_type=password&username=demo&password=demo&client_secret=s3cret",
+                Encoding.UTF8,
+                "application/x-www-form-urlencoded"),
         };
         message.Headers.Authorization = new("Bearer", Token);
-        transcript.Request(ShellLine.Curl(message, "grant_type=password&username=demo&password=demo&client_secret=s3cret"), "demo")(200);
-        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec("curl", ["-H", $"Authorization: Bearer {Token}"], "/work"));
+        transcript.Request(
+            ShellLine.Curl(message, "grant_type=password&username=demo&password=demo&client_secret=s3cret"),
+            "demo")(200);
+        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec(
+            "curl",
+            ["-H", $"Authorization: Bearer {Token}"],
+            "/work"));
 
         IReadOnlyList<TranscriptEntry> entries = transcript.Read().Entries;
 
@@ -388,7 +415,9 @@ public sealed class OperatorTranscriptTests
     [Fact]
     public void A_scrubbed_query_stays_inside_its_quotes()
     {
-        using HttpRequestMessage message = new(HttpMethod.Get, "http://localhost:5000/api/v1/orders?client_secret=s3cret");
+        using HttpRequestMessage message = new(
+            HttpMethod.Get,
+            "http://localhost:5000/api/v1/orders?client_secret=s3cret");
 
         ShellLine.Curl(message, null).ShouldBe("curl -i 'http://localhost:5000/api/v1/orders?client_secret=<scrubbed>'");
     }
@@ -400,7 +429,10 @@ public sealed class OperatorTranscriptTests
         using HttpRequestMessage message = new(HttpMethod.Get, "http://localhost:5000/api/v1/orders?password=");
         string curl = ShellLine.Curl(message, "username=a&password=");
         transcript.Request(curl, null)(400);
-        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec("npm", ["start"], "/work/front end"));
+        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec(
+            "npm",
+            ["start"],
+            "/work/front end"));
 
         curl.ShouldBe("curl -i -X GET 'http://localhost:5000/api/v1/orders?password=' --data-raw 'username=a&password='");
         transcript.Script().ShouldContain("\n" + curl + "\n");
@@ -410,7 +442,10 @@ public sealed class OperatorTranscriptTests
     [Fact]
     public void A_working_directory_is_scrubbed_when_it_is_kept_so_the_screen_and_the_script_agree()
     {
-        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec("npm", ["start"], "/work/password=x"));
+        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec(
+            "npm",
+            ["start"],
+            "/work/password=x"));
 
         transcript.Read().Entries.ShouldHaveSingleItem().WorkingDirectory.ShouldBe("/work/password=<scrubbed>");
         transcript.Script().ShouldContain("\n(cd '/work/password=<scrubbed>' && npm start)\n");
@@ -454,7 +489,10 @@ public sealed class OperatorTranscriptTests
     public void A_request_takes_its_place_when_sent_and_awaits_its_answer()
     {
         Action<int?> answered = transcript.Request("curl -i -X POST http://localhost:5000/api/v1/orders", "demo");
-        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec("docker", ["compose", "down"], "/work"));
+        new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec(
+            "docker",
+            ["compose", "down"],
+            "/work"));
 
         TranscriptEntry waiting = transcript.Read().Entries[0];
         waiting.Kind.ShouldBe(TranscriptKind.Request);
@@ -497,7 +535,10 @@ public sealed class OperatorTranscriptTests
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private WeakReference StartAndExit(int exitCode)
     {
-        Job job = new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec("docker", ["compose", "logs", "-f"], "/work"));
+        Job job = new TranscribingProcessRunner(new StubRunner(), transcript).Start(new ProcessSpec(
+            "docker",
+            ["compose", "logs", "-f"],
+            "/work"));
         job.MarkExited(exitCode);
 
         return new WeakReference(job);

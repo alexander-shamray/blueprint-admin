@@ -173,11 +173,17 @@ public sealed class FixtureScrubberTests
     [InlineData("""Server=s;Password=",hunter2";X=1""", "Server=s;Password=<scrubbed>;X=1")]
     [InlineData("""pwd="}Zk9";X=1""", "pwd=<scrubbed>;X=1")]
     [InlineData("""Password=":abc";X=1""", "Password=<scrubbed>;X=1")]
-    [InlineData("""{"b":"{\"c\":\"Password=\"s3cret;x\",\"d\":1}"}""", """{"b":"{\"c\":\"Password=<scrubbed>,\"d\":1}"}""")]
+    [InlineData(
+        """{"b":"{\"c\":\"Password=\"s3cret;x\",\"d\":1}"}""",
+        """{"b":"{\"c\":\"Password=<scrubbed>,\"d\":1}"}""")]
     [InlineData("Server=s;Password='a''b';X=1", "Server=s;Password=<scrubbed>;X=1")]
     [InlineData("Password='abc;X=1", "Password=<scrubbed>;X=1")]
-    [InlineData("""{"cs":"{\"ConnectionString\":\"Server=s;Password=pw\"}"}""", """{"cs":"{\"ConnectionString\":\"Server=s;Password=<scrubbed>\"}"}""")]
-    public void A_quoted_value_is_taken_whole_whatever_escape_it_uses_and_a_scrubbed_one_is_left(string text, string expected)
+    [InlineData(
+        """{"cs":"{\"ConnectionString\":\"Server=s;Password=pw\"}"}""",
+        """{"cs":"{\"ConnectionString\":\"Server=s;Password=<scrubbed>\"}"}""")]
+    public void A_quoted_value_is_taken_whole_whatever_escape_it_uses_and_a_scrubbed_one_is_left(
+        string text,
+        string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
         FixtureScrubber.Findings(expected).ShouldBeEmpty();
@@ -220,9 +226,13 @@ public sealed class FixtureScrubberTests
     [InlineData("""{"AdminPassword":"hunter2","n":1}""", """{"AdminPassword":"<scrubbed>","n":1}""")]
     [InlineData("""{"secret":"x"}""", """{"secret":"<scrubbed>"}""")]
     [InlineData("""{"my_refresh_token":"r"}""", """{"my_refresh_token":"<scrubbed>"}""")]
-    [InlineData("""{"body":"{\"password\":\"demo\",\"u\":1}"}""", """{"body":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
+    [InlineData(
+        """{"body":"{\"password\":\"demo\",\"u\":1}"}""",
+        """{"body":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
     [InlineData("""{"body":"{\"access_token\":\"abc\"}"}""", """{"body":"{\"access_token\":\"<scrubbed>\"}"}""")]
-    [InlineData("""{"b":"{\"Authorization\":\"Basic ZGVtbzpkZW1v\"}"}""", """{"b":"{\"Authorization\":\"<scrubbed>\"}"}""")]
+    [InlineData(
+        """{"b":"{\"Authorization\":\"Basic ZGVtbzpkZW1v\"}"}""",
+        """{"b":"{\"Authorization\":\"<scrubbed>\"}"}""")]
     [InlineData("""{"body":"{\"password\":\"<scrubbed>\"}"}""", """{"body":"{\"password\":\"<scrubbed>\"}"}""")]
     public void A_json_key_is_scrubbed_whatever_prefixes_its_name(string json, string expected)
     {
@@ -313,7 +323,9 @@ public sealed class FixtureScrubberTests
     [InlineData("""{"api_key":42,"n":1}""", """{"api_key":"<scrubbed>","n":1}""")]
     [InlineData("""{"access_token":9007199254740993}""", """{"access_token":"<scrubbed>"}""")]
     [InlineData("""{"body":"{\"password\":12345,\"u\":1}"}""", """{"body":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
-    public void A_secret_written_as_a_json_number_is_scrubbed_in_the_quotes_of_the_document_it_sits_in(string text, string expected)
+    public void A_secret_written_as_a_json_number_is_scrubbed_in_the_quotes_of_the_document_it_sits_in(
+        string text,
+        string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
         FixtureScrubber.Findings(text).ShouldNotBeEmpty();
@@ -329,10 +341,18 @@ public sealed class FixtureScrubberTests
     }
 
     [Theory]
-    [InlineData("""{"authorization": ["Basic aaa", "Basic bbb"]}""", """{"authorization": ["<scrubbed>", "<scrubbed>"]}""")]
-    [InlineData("""{"Authorization":["Basic a","Bearer b","x"],"n":1}""", """{"Authorization":["<scrubbed>","<scrubbed>","<scrubbed>"],"n":1}""")]
-    [InlineData("""{"authorization": ["<scrubbed>", "Basic bbb"]}""", """{"authorization": ["<scrubbed>", "<scrubbed>"]}""")]
-    [InlineData("""{"b":"{\"authorization\":[\"Basic a\",\"Basic b\"]}"}""", """{"b":"{\"authorization\":[\"<scrubbed>\",\"<scrubbed>\"]}"}""")]
+    [InlineData(
+        """{"authorization": ["Basic aaa", "Basic bbb"]}""",
+        """{"authorization": ["<scrubbed>", "<scrubbed>"]}""")]
+    [InlineData(
+        """{"Authorization":["Basic a","Bearer b","x"],"n":1}""",
+        """{"Authorization":["<scrubbed>","<scrubbed>","<scrubbed>"],"n":1}""")]
+    [InlineData(
+        """{"authorization": ["<scrubbed>", "Basic bbb"]}""",
+        """{"authorization": ["<scrubbed>", "<scrubbed>"]}""")]
+    [InlineData(
+        """{"b":"{\"authorization\":[\"Basic a\",\"Basic b\"]}"}""",
+        """{"b":"{\"authorization\":[\"<scrubbed>\",\"<scrubbed>\"]}"}""")]
     public void Every_element_of_a_multi_value_authorization_array_is_scrubbed(string text, string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
@@ -342,9 +362,13 @@ public sealed class FixtureScrubberTests
 
     /// <summary>A value that only begins like a scrubbed one is still a credential: the skip is the whole value, as the other rules' is.</summary>
     [Theory]
-    [InlineData("""{"authorization": ["<scrubbed>hunter2", "<scrubbed>"]}""", """{"authorization": ["<scrubbed>", "<scrubbed>"]}""")]
+    [InlineData(
+        """{"authorization": ["<scrubbed>hunter2", "<scrubbed>"]}""",
+        """{"authorization": ["<scrubbed>", "<scrubbed>"]}""")]
     [InlineData("""{"authorization":"<scrubbed>hunter2"}""", """{"authorization":"<scrubbed>"}""")]
-    [InlineData("""{"b":"{\"authorization\":[\"<scrubbed>hunter2\"]}"}""", """{"b":"{\"authorization\":[\"<scrubbed>\"]}"}""")]
+    [InlineData(
+        """{"b":"{\"authorization\":[\"<scrubbed>hunter2\"]}"}""",
+        """{"b":"{\"authorization\":[\"<scrubbed>\"]}"}""")]
     public void A_value_that_merely_begins_with_the_scrubbed_marker_is_scrubbed_too(string text, string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
@@ -354,15 +378,23 @@ public sealed class FixtureScrubberTests
     /// <summary>A value holding an escaped quote is taken whole inside an escaped document too, at the depth the document sits at.</summary>
     [Theory]
     [InlineData("""{"b":"{\"password\":\"pa\\\"ss\",\"u\":1}"}""", """{"b":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
-    [InlineData("""{"b":"{\"authorization\":[\"Basic a\\\"b\",\"Basic c\"]}"}""", """{"b":"{\"authorization\":[\"<scrubbed>\",\"<scrubbed>\"]}"}""")]
+    [InlineData(
+        """{"b":"{\"authorization\":[\"Basic a\\\"b\",\"Basic c\"]}"}""",
+        """{"b":"{\"authorization\":[\"<scrubbed>\",\"<scrubbed>\"]}"}""")]
     [InlineData(
         """{"a":"{\"b\":\"{\\\"password\\\":\\\"pa\\\\\\\"ss\\\",\\\"u\\\":1}\"}"}""",
         """{"a":"{\"b\":\"{\\\"password\\\":\\\"<scrubbed>\\\",\\\"u\\\":1}\"}"}""")]
     [InlineData("""{"b":"{\"password\":\"ab\\\\\",\"u\":1}"}""", """{"b":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
-    [InlineData("""{"b":"{\"password\":\"pa\\\"ss\\\\\",\"u\":1}"}""", """{"b":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
-    [InlineData("""{"b":"{\"authorization\":[\"Basic a\\\\\",\"Basic b\"]}"}""", """{"b":"{\"authorization\":[\"<scrubbed>\",\"<scrubbed>\"]}"}""")]
+    [InlineData(
+        """{"b":"{\"password\":\"pa\\\"ss\\\\\",\"u\":1}"}""",
+        """{"b":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
+    [InlineData(
+        """{"b":"{\"authorization\":[\"Basic a\\\\\",\"Basic b\"]}"}""",
+        """{"b":"{\"authorization\":[\"<scrubbed>\",\"<scrubbed>\"]}"}""")]
     [InlineData("""{"b":"{\"password\":\"a\\nb\",\"u\":1}"}""", """{"b":"{\"password\":\"<scrubbed>\",\"u\":1}"}""")]
-    public void A_value_holding_an_escaped_quote_inside_an_escaped_document_is_scrubbed_whole(string text, string expected)
+    public void A_value_holding_an_escaped_quote_inside_an_escaped_document_is_scrubbed_whole(
+        string text,
+        string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
         FixtureScrubber.Findings(expected).ShouldBeEmpty();
@@ -410,9 +442,13 @@ public sealed class FixtureScrubberTests
 
     [Theory]
     [InlineData("password= abc", "password=<scrubbed>")]
-    [InlineData("grant_type=password&password=\t s3&client_id=web-app", "grant_type=password&password=<scrubbed>&client_id=web-app")]
+    [InlineData(
+        "grant_type=password&password=\t s3&client_id=web-app",
+        "grant_type=password&password=<scrubbed>&client_id=web-app")]
     [InlineData("Server=db;Pwd= hunter2;Encrypt=true", "Server=db;Pwd=<scrubbed>;Encrypt=true")]
-    [InlineData("""{"body":"username=demo&password= abc","n":1}""", """{"body":"username=demo&password=<scrubbed>","n":1}""")]
+    [InlineData(
+        """{"body":"username=demo&password= abc","n":1}""",
+        """{"body":"username=demo&password=<scrubbed>","n":1}""")]
     public void A_space_after_the_equals_sign_does_not_hide_the_value(string text, string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
@@ -438,7 +474,9 @@ public sealed class FixtureScrubberTests
     [Theory]
     [InlineData("password=ab\"cd", "password=<scrubbed>\"cd")]
     [InlineData("password=\"abc def;x=1", "password=<scrubbed> def;x=1")]
-    public void A_bare_value_holding_a_double_quote_and_an_unterminated_quote_keep_what_the_value_cannot_be_told_to_include(string text, string expected)
+    public void A_bare_value_holding_a_double_quote_and_an_unterminated_quote_keep_what_the_value_cannot_be_told_to_include(
+        string text,
+        string expected)
     {
         FixtureScrubber.Scrub(text).ShouldBe(expected);
     }
@@ -446,6 +484,10 @@ public sealed class FixtureScrubberTests
     [Fact]
     public void Findings_name_each_rule_the_text_still_breaks()
     {
-        FixtureScrubber.Findings($$"""{"password":"demo","t":"{{Jwt}}"}""").ShouldBe(["a JWT", "a password or client secret"]);
+        FixtureScrubber.Findings($$"""{"password":"demo","t":"{{Jwt}}"}""").ShouldBe(
+            [
+                "a JWT",
+                "a password or client secret"
+            ]);
     }
 }

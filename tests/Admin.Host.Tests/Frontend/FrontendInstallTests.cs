@@ -11,7 +11,9 @@ public sealed class FrontendInstallTests : IDisposable
 
     private static string Lock(params (string Key, string Version, string? Extra)[] packages) =>
         "{\"lockfileVersion\":3,\"packages\":{\"\":{\"name\":\"app\"},"
-        + string.Join(",", packages.Select(p => $"\"{p.Key}\":{{\"version\":\"{p.Version}\"{(p.Extra is null ? "" : "," + p.Extra)}}}"))
+        + string.Join(
+            ",",
+            packages.Select(p => $"\"{p.Key}\":{{\"version\":\"{p.Version}\"{(p.Extra is null ? "" : "," + p.Extra)}}}"))
         + "}}";
 
     private void Write(string locked, string? installed)
@@ -52,7 +54,10 @@ public sealed class FrontendInstallTests : IDisposable
     {
         // A stale install: core at 22.1.6 against a lock at 22.2.3, and a package added since the last npm ci.
         Write(
-            Lock(("node_modules/@angular/core", "22.2.3", null), ("node_modules/@angular/service-worker", "22.2.3", null), ("node_modules/rxjs", "7.8.2", null)),
+            Lock(
+                ("node_modules/@angular/core", "22.2.3", null),
+                ("node_modules/@angular/service-worker", "22.2.3", null),
+                ("node_modules/rxjs", "7.8.2", null)),
             Lock(("node_modules/@angular/core", "22.1.6", null), ("node_modules/rxjs", "7.8.2", null)));
 
         InstallReading reading = FrontendInstall.Read(clone.FullName);
@@ -70,7 +75,9 @@ public sealed class FrontendInstallTests : IDisposable
     public void An_optional_package_the_platform_skipped_and_an_extraneous_one_do_not_make_it_stale()
     {
         Write(
-            Lock(("node_modules/rxjs", "7.8.2", null), ("node_modules/@esbuild/darwin-arm64", "0.25.0", "\"optional\":true")),
+            Lock(
+                ("node_modules/rxjs", "7.8.2", null),
+                ("node_modules/@esbuild/darwin-arm64", "0.25.0", "\"optional\":true")),
             Lock(("node_modules/rxjs", "7.8.2", null), ("node_modules/left-over", "1.0.0", null)));
 
         FrontendInstall.Read(clone.FullName).State.ShouldBe(InstallState.Current);
@@ -108,7 +115,9 @@ public sealed class FrontendInstallTests : IDisposable
     public void A_lock_that_lists_no_packages_is_unverified_not_current()
     {
         // lockfileVersion 1 keeps `dependencies`, not `packages`.
-        Write("{\"lockfileVersion\":1,\"dependencies\":{\"rxjs\":{\"version\":\"7.8.2\"}}}", Lock(("node_modules/rxjs", "7.8.2", null)));
+        Write(
+            "{\"lockfileVersion\":1,\"dependencies\":{\"rxjs\":{\"version\":\"7.8.2\"}}}",
+            Lock(("node_modules/rxjs", "7.8.2", null)));
 
         InstallReading reading = FrontendInstall.Read(clone.FullName);
 
@@ -124,7 +133,11 @@ public sealed class FrontendInstallTests : IDisposable
         Write(both, both);
 
         // npm or a scanner holds the lock for a moment: the read fails, and the files do not change when it lets go.
-        using (new FileStream(Path.Combine(clone.FullName, "package-lock.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(
+            Path.Combine(clone.FullName, "package-lock.json"),
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.None))
         {
             FrontendInstall.Read(clone.FullName).State.ShouldBe(InstallState.Unverified);
         }

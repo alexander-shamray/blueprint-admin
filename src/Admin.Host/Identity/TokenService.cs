@@ -84,7 +84,10 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
     public Job ForgetAfter(Job job)
     {
         _ = job.Completion.ContinueWith(
-            _ => cache.Clear(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            _ => cache.Clear(),
+            CancellationToken.None,
+            TaskContinuationOptions.None,
+            TaskScheduler.Default);
 
         return job;
     }
@@ -136,14 +139,21 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
 
             if (!response.IsSuccessStatusCode)
             {
-                return new TokenRejected((int)response.StatusCode, body, response.Content.Headers.ContentType?.ToString());
+                return new TokenRejected(
+                    (int)response.StatusCode,
+                    body,
+                    response.Content.Headers.ContentType?.ToString());
             }
 
             using JsonDocument document = JsonDocument.Parse(body);
             string accessToken = document.RootElement.GetProperty("access_token").GetString()
                 ?? throw new FormatException("access_token is null.");
             int expiresIn = document.RootElement.GetProperty("expires_in").GetInt32();
-            TokenIssued issued = new(username, accessToken, requestedAt.AddSeconds(expiresIn), JwtPayload.Decode(accessToken));
+            TokenIssued issued = new(
+                username,
+                accessToken,
+                requestedAt.AddSeconds(expiresIn),
+                JwtPayload.Decode(accessToken));
             DropExpired();
             cache[(username, Digest(password))] = issued;
 
@@ -175,5 +185,7 @@ public sealed class TokenService(HttpClient http, IOptions<AdminOptions> options
         }
     }
 
-    private string Digest(string password) => Convert.ToHexString(HMACSHA256.HashData(passwordKey, Encoding.UTF8.GetBytes(password)));
+    private string Digest(string password) => Convert.ToHexString(HMACSHA256.HashData(
+        passwordKey,
+        Encoding.UTF8.GetBytes(password)));
 }

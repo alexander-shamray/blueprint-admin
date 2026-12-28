@@ -29,7 +29,9 @@ public sealed class SpaFallbackTests : IDisposable
 
         string absoluteRelativeWebRoot = Path.Combine(repoRoot, relativeWebRoot);
         Directory.CreateDirectory(absoluteRelativeWebRoot);
-        File.WriteAllText(Path.Combine(absoluteRelativeWebRoot, "index.html"), $"<html><body>{RelativeMarker}</body></html>");
+        File.WriteAllText(
+            Path.Combine(absoluteRelativeWebRoot, "index.html"),
+            $"<html><body>{RelativeMarker}</body></html>");
     }
 
     public void Dispose()
@@ -104,7 +106,8 @@ public sealed class SpaFallbackTests : IDisposable
     [Fact]
     public async Task WebRoot_is_resolved_against_the_repository_root_not_the_process_working_directory()
     {
-        Directory.GetCurrentDirectory().ShouldNotBe(repoRoot,
+        Directory.GetCurrentDirectory().ShouldNotBe(
+            repoRoot,
             "this test proves nothing about repo-root-relative resolution when the process's working directory already is the repository root");
 
         using WebApplicationFactory<Program> factory = MakeFactory(relativeWebRoot);

@@ -40,8 +40,10 @@ public static class AssistantEndpoints
     {
         AssistantRuntime runtime = app.Services.GetRequiredService<AssistantRuntime>();
 
-        app.MapGet("/api/assistant", async (CancellationToken cancellationToken) =>
-            runtime.Core is { } on ? await on.StatusAsync(cancellationToken) : AssistantStatus.Off);
+        app.MapGet(
+            "/api/assistant",
+            async (CancellationToken cancellationToken) =>
+                runtime.Core is { } on ? await on.StatusAsync(cancellationToken) : AssistantStatus.Off);
 
         if (runtime.Core is not AssistantCore core || runtime.ServerTools is not ServerToolCalls serverTools)
         {
@@ -54,86 +56,113 @@ public static class AssistantEndpoints
         // redactor a conversation's calls go through. The platform tools are listed from the API catalogue, as for a conversation.
         // The registry is rebuilt on each call, because the platform tools are listed from a catalogue that changes. A source
         // whose tool the policy then refuses is the host's fault, answered as a problem as a conversation's open is (400).
-        app.MapGet("/api/assistant/tools", async Task<Results<Ok<IReadOnlyList<ToolDescriptor>>, ProblemHttpResult>> (CancellationToken cancellationToken) =>
-        {
-            await runtime.PrepareAsync(cancellationToken);
-
-            try
+        app.MapGet(
+            "/api/assistant/tools",
+            async Task<Results<Ok<IReadOnlyList<ToolDescriptor>>, ProblemHttpResult>> (CancellationToken cancellationToken) =>
             {
-                return TypedResults.Ok(serverTools.Tools());
-            }
-            catch (ToolRefusedException refused)
-            {
-                return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "A tool was refused", detail: refused.Message);
-            }
-        });
+                await runtime.PrepareAsync(cancellationToken);
 
-        app.MapPost("/api/assistant/tools/{name}", async Task<Results<Ok<ToolOutcome>, ProblemHttpResult>> (string name, JsonObject? arguments, CancellationToken cancellationToken) =>
-        {
-            await runtime.PrepareAsync(cancellationToken);
+                try
+                {
+                    return TypedResults.Ok(serverTools.Tools());
+                }
+                catch (ToolRefusedException refused)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status500InternalServerError,
+                        title: "A tool was refused",
+                        detail: refused.Message);
+                }
+            });
 
-            try
+        app.MapPost(
+            "/api/assistant/tools/{name}",
+            async Task<Results<Ok<ToolOutcome>, ProblemHttpResult>> (
+                string name,
+                JsonObject? arguments,
+                CancellationToken cancellationToken) =>
             {
-                return await serverTools.CallAsync(caller, name, arguments ?? [], cancellationToken) is { } outcome
-                    ? TypedResults.Ok(outcome)
-                    : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: NoSuchTool, detail: name);
-            }
-            catch (ToolRefusedException refused)
-            {
-                return TypedResults.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "A tool was refused", detail: refused.Message);
-            }
-        });
+                await runtime.PrepareAsync(cancellationToken);
 
-        app.MapPost("/api/assistant/conversations", async Task<Results<Ok<ConversationOpened>, ProblemHttpResult>> (OpenConversation? request, CancellationToken cancellationToken) =>
-        {
-            if (Invalid(request) is { } problem)
-            {
-                return problem;
-            }
+                try
+                {
+                    return await serverTools.CallAsync(caller, name, arguments ?? [], cancellationToken) is { } outcome
+                        ? TypedResults.Ok(outcome)
+                        : TypedResults.Problem(
+                            statusCode: StatusCodes.Status404NotFound,
+                            title: NoSuchTool,
+                            detail: name);
+                }
+                catch (ToolRefusedException refused)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status500InternalServerError,
+                        title: "A tool was refused",
+                        detail: refused.Message);
+                }
+            });
 
-            // The platform tools are listed from the API catalogue, which a conversation's tools are fixed from (§6.5).
-            await runtime.PrepareAsync(cancellationToken);
-
-            try
+        app.MapPost(
+            "/api/assistant/conversations",
+            async Task<Results<Ok<ConversationOpened>, ProblemHttpResult>> (
+                OpenConversation? request,
+                CancellationToken cancellationToken) =>
             {
-                return core.Open(caller, request!) is { } session
-                    ? TypedResults.Ok(new ConversationOpened(session.Id))
+                if (Invalid(request) is { } problem)
+                {
+                    return problem;
+                }
+
+                // The platform tools are listed from the API catalogue, which a conversation's tools are fixed from (§6.5).
+                await runtime.PrepareAsync(cancellationToken);
+
+                try
+                {
+                    return core.Open(caller, request!) is { } session
+                        ? TypedResults.Ok(new ConversationOpened(session.Id))
+                        : TypedResults.Problem(
+                            statusCode: StatusCodes.Status429TooManyRequests,
+                            title: "Too many conversations",
+                            detail: "Every conversation this console holds is running a turn; let one end or cancel it.");
+                }
+                catch (ToolRefusedException refused)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "A client tool was refused",
+                        detail: refused.Message);
+                }
+            });
+
+        app.MapGet(
+            "/api/assistant/conversations/{id}",
+            Results<Ok<ConversationView>, ProblemHttpResult> (string id) =>
+                core.Find(caller, id) is { } session ? TypedResults.Ok(session.View()) : Unknown(id));
+
+        app.MapPost(
+            "/api/assistant/conversations/{id}/turns",
+            Results<Accepted, ProblemHttpResult> (string id, StartTurn? request) =>
+            {
+                if (core.Find(caller, id) is not { } session)
+                {
+                    return Unknown(id);
+                }
+
+                if (request is null || string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > MaxTextLength)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Not a message",
+                        detail: $"A turn needs text, at most {MaxTextLength} characters.");
+                }
+
+                return session.TryStart(request)
+                    ? TypedResults.Accepted((string?)null)
                     : TypedResults.Problem(
-                        statusCode: StatusCodes.Status429TooManyRequests,
-                        title: "Too many conversations",
-                        detail: "Every conversation this console holds is running a turn; let one end or cancel it.");
-            }
-            catch (ToolRefusedException refused)
-            {
-                return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "A client tool was refused", detail: refused.Message);
-            }
-        });
-
-        app.MapGet("/api/assistant/conversations/{id}", Results<Ok<ConversationView>, ProblemHttpResult> (string id) =>
-            core.Find(caller, id) is { } session ? TypedResults.Ok(session.View()) : Unknown(id));
-
-        app.MapPost("/api/assistant/conversations/{id}/turns", Results<Accepted, ProblemHttpResult> (string id, StartTurn? request) =>
-        {
-            if (core.Find(caller, id) is not { } session)
-            {
-                return Unknown(id);
-            }
-
-            if (request is null || string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > MaxTextLength)
-            {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Not a message",
-                    detail: $"A turn needs text, at most {MaxTextLength} characters.");
-            }
-
-            return session.TryStart(request)
-                ? TypedResults.Accepted((string?)null)
-                : TypedResults.Problem(
-                    statusCode: StatusCodes.Status409Conflict,
-                    title: "A turn is running",
-                    detail: "Wait for the running turn to end, or cancel it.");
-        });
+                        statusCode: StatusCodes.Status409Conflict,
+                        title: "A turn is running",
+                        detail: "Wait for the running turn to end, or cancel it.");
+            });
 
         app.MapGet(
             "/api/assistant/conversations/{id}/events",
@@ -171,42 +200,57 @@ public static class AssistantEndpoints
                 await SseFormatter.WriteAsync(events, context.Response.Body, cancellationToken);
             });
 
-        app.MapPost("/api/assistant/conversations/{id}/tool-results", Results<NoContent, ProblemHttpResult> (string id, ClientToolResult? result) =>
-        {
-            if (core.Find(caller, id) is not { } session)
+        app.MapPost(
+            "/api/assistant/conversations/{id}/tool-results",
+            Results<NoContent, ProblemHttpResult> (string id, ClientToolResult? result) =>
             {
-                return Unknown(id);
-            }
+                if (core.Find(caller, id) is not { } session)
+                {
+                    return Unknown(id);
+                }
 
-            if (result is null || result.CallId is null || result.Content is null)
+                if (result is null || result.CallId is null || result.Content is null)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Not a tool result",
+                        detail: "Send callId, ok and content.");
+                }
+
+                return session.TryAnswer(result)
+                    ? TypedResults.NoContent()
+                    : TypedResults.Problem(
+                        statusCode: StatusCodes.Status404NotFound,
+                        title: "No such tool call",
+                        detail: result.CallId);
+            });
+
+        app.MapPost(
+            "/api/assistant/conversations/{id}/cancel",
+            Results<NoContent, ProblemHttpResult> (string id) =>
             {
-                return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Not a tool result", detail: "Send callId, ok and content.");
-            }
+                if (core.Find(caller, id) is not { } session)
+                {
+                    return Unknown(id);
+                }
 
-            return session.TryAnswer(result)
-                ? TypedResults.NoContent()
-                : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such tool call", detail: result.CallId);
-        });
+                session.Cancel();
 
-        app.MapPost("/api/assistant/conversations/{id}/cancel", Results<NoContent, ProblemHttpResult> (string id) =>
-        {
-            if (core.Find(caller, id) is not { } session)
-            {
-                return Unknown(id);
-            }
+                return TypedResults.NoContent();
+            });
 
-            session.Cancel();
-
-            return TypedResults.NoContent();
-        });
-
-        app.MapDelete("/api/assistant/conversations/{id}", Results<NoContent, ProblemHttpResult> (string id) =>
-            core.Delete(caller, id) ? TypedResults.NoContent() : Unknown(id));
+        app.MapDelete(
+            "/api/assistant/conversations/{id}",
+            Results<NoContent, ProblemHttpResult> (string id) =>
+                core.Delete(caller, id) ? TypedResults.NoContent() : Unknown(id));
 
         return app;
     }
 
-    private static async IAsyncEnumerable<SseItem<string>> Events(AssistantSession session, long afterId, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private static async IAsyncEnumerable<SseItem<string>> Events(
+        AssistantSession session,
+        long afterId,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await foreach ((long id, AssistantEvent value) in session.Events(afterId, cancellationToken))
         {
@@ -234,7 +278,10 @@ public static class AssistantEndpoints
             _ => null,
         };
 
-        return why is null ? null : TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Not a conversation", detail: why);
+        return why is null ? null : TypedResults.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Not a conversation",
+            detail: why);
     }
 
     // Another caller's id answers the same as an unknown one, so an id reveals nothing (§5.2).

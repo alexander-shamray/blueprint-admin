@@ -20,7 +20,9 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders,
 {
     private readonly StackServices stack = services ?? StackServices.Platform;
 
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
     {
         Uri uri = request.RequestUri!;
         string path = uri.AbsolutePath;
@@ -30,7 +32,9 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders,
             && StackServices.Platform.WithUrl.Any(s =>
                 s.ComposeService == FakePlatformScripts.UnpublishedOnOverride && Is(uri, s.Url!(options))))
         {
-            throw new HttpRequestException(HttpRequestError.ConnectionError, "No connection could be made because the target machine actively refused it.");
+            throw new HttpRequestException(
+                HttpRequestError.ConnectionError,
+                "No connection could be made because the target machine actively refused it.");
         }
 
         HttpResponseMessage response =
@@ -38,20 +42,32 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders,
             : path == "/api/health" ? FakeHttp.Json(HttpStatusCode.OK, """{"database":"ok","version":"fake"}""")
             : Is(uri, options.ObjectStoreUrl) ? await FakeObjectStore.SendAsync(request, orders, cancellationToken)
             : Is(uri, options.ImageEdgeUrl) ? FakeObjectStore.Edge(request, orders)
-            : Is(uri, options.KeycloakUrl) && path.EndsWith("/protocol/openid-connect/token", StringComparison.Ordinal) ? await FakeKeycloak.TokenAsync(request, cancellationToken)
+            : Is(uri, options.KeycloakUrl) && path.EndsWith("/protocol/openid-connect/token", StringComparison.Ordinal) ? await FakeKeycloak.TokenAsync(
+                request,
+                cancellationToken)
             : path == "/openapi/v1.json"
                 && StackServices.Platform.WithOpenApi.FirstOrDefault(s => Is(uri, s.Url!(options))) is { } documented
                 ? FakeOpenApi.Document(request, documented.Name)
             // WireMock.Net's request log, as the simulator answered it with nothing yet asked of it.
-            : Is(uri, options.PaymentSimulatorUrl) && path == "/__admin/requests" ? FakeHttp.Json(HttpStatusCode.OK, "[]")
+            : Is(uri, options.PaymentSimulatorUrl) && path == "/__admin/requests" ? FakeHttp.Json(
+                HttpStatusCode.OK,
+                "[]")
             // The carrier simulator is the same WireMock.Net image, answering the same way before Shipping despatches.
-            : Is(uri, options.CarrierSimulatorUrl) && path == "/__admin/requests" ? FakeHttp.Json(HttpStatusCode.OK, "[]")
-            : Is(uri, options.CarrierSimulatorUrl) && path == "/__admin/requests/find" ? FakeCarrier.Find(request, orders)
+            : Is(uri, options.CarrierSimulatorUrl) && path == "/__admin/requests" ? FakeHttp.Json(
+                HttpStatusCode.OK,
+                "[]")
+            : Is(uri, options.CarrierSimulatorUrl) && path == "/__admin/requests/find" ? FakeCarrier.Find(
+                request,
+                orders)
             : Is(uri, options.MailSinkUrl) ? FakeMailSink.Send(request, orders)
             : Is(uri, options.GrafanaUrl) && path == "/api/datasources" ? FakeGrafana.Datasources()
-            : Is(uri, options.GrafanaUrl) && path.Contains("/loki/api/v1/query_range", StringComparison.Ordinal) ? FakeGrafana.Loki(request, orders)
+            : Is(uri, options.GrafanaUrl) && path.Contains("/loki/api/v1/query_range", StringComparison.Ordinal) ? FakeGrafana.Loki(
+                request,
+                orders)
             : Is(uri, options.GrafanaUrl) && path.Contains("/api/traces/", StringComparison.Ordinal) ? FakeGrafana.Tempo(request)
-            : Is(uri, options.GrafanaUrl) && path.EndsWith("/api/v1/query", StringComparison.Ordinal) ? FakeGrafana.Prometheus(request, orders.Stack)
+            : Is(uri, options.GrafanaUrl) && path.EndsWith("/api/v1/query", StringComparison.Ordinal) ? FakeGrafana.Prometheus(
+                request,
+                orders.Stack)
             : Is(uri, options.GrafanaUrl) && path.EndsWith("/api/v1/rules", StringComparison.Ordinal) ? FakeGrafana.Rules(orders.Stack)
             : Is(uri, options.GatewayUrl) ? FakeGateway.Send(request, orders, options)
             : Is(uri, options.BffUrl) ? await FakeBff.SendAsync(request, orders, options, cancellationToken)
@@ -76,7 +92,10 @@ public sealed class FakePlatformHandler(AdminOptions options, FakeOrders orders,
     /// <summary>Whether <paramref name="uri"/> is on the host a configured URL names; the recorder tells hosts apart the same way.</summary>
     internal static bool Is(Uri uri, string configured) =>
         Uri.TryCreate(configured, UriKind.Absolute, out Uri? baseUri)
-        && string.Equals(uri.GetLeftPart(UriPartial.Authority), baseUri.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
+        && string.Equals(
+            uri.GetLeftPart(UriPartial.Authority),
+            baseUri.GetLeftPart(UriPartial.Authority),
+            StringComparison.OrdinalIgnoreCase);
 }
 
 internal static class FakeHttp

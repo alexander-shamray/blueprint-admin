@@ -24,7 +24,11 @@ public sealed partial class DeadLetterDriftTests
     [Fact]
     public void The_operator_is_declared_on_the_broker_with_no_password_and_the_tool_runs_as_it()
     {
-        using JsonDocument definitions = JsonDocument.Parse(Backend.Read("deploy", "compose", "rabbitmq", "definitions.json"));
+        using JsonDocument definitions = JsonDocument.Parse(Backend.Read(
+            "deploy",
+            "compose",
+            "rabbitmq",
+            "definitions.json"));
         JsonElement user = definitions.RootElement.GetProperty("users").EnumerateArray()
             .Single(u => u.GetProperty("name").GetString() == DeadLetterService.Operator);
 
@@ -53,10 +57,23 @@ public sealed partial class DeadLetterDriftTests
         row.Success.ShouldBeTrue("the README's `inspect` row of the JSON contract was not found");
         HashSet<string> fields = [.. Field().Matches(row.Value).Select(m => m.Groups[1].Value)];
 
-        string[] read = ["message_id", "correlation_id", "message_type", "fault_message", "fault_exception_type", "input_address", "reason", "redelivered", "body"];
+        string[] read =
+        [
+            "message_id",
+            "correlation_id",
+            "message_type",
+            "fault_message",
+            "fault_exception_type",
+            "input_address",
+            "reason",
+            "redelivered",
+            "body"
+        ];
         read.Where(f => !fields.Contains(f)).ShouldBeEmpty();
 
-        using JsonDocument fake = JsonDocument.Parse(string.Join('\n', DeadLetterRecordings.Inspect(["ordering-catalog-events_error"])));
+        using JsonDocument fake = JsonDocument.Parse(string.Join(
+            '\n',
+            DeadLetterRecordings.Inspect(["ordering-catalog-events_error"])));
         fake.RootElement.EnumerateObject().Select(p => p.Name).Where(f => !fields.Contains(f)).ShouldBeEmpty();
         fake.RootElement.GetProperty("messages")[0].EnumerateObject().Select(p => p.Name).Where(f => !fields.Contains(f)).ShouldBeEmpty();
     }

@@ -18,7 +18,14 @@ public sealed class AssistantOptions
     private static readonly AssistantLimits Defaults = new();
 
     /// <summary>Catalog, Inventory, Ordering, Payments and the BFF (§6.5, §9).</summary>
-    public static readonly IReadOnlyList<string> DefaultPlatformReads = ["catalog", "inventory", "ordering", "payments", "bff"];
+    public static readonly IReadOnlyList<string> DefaultPlatformReads =
+    [
+        "catalog",
+        "inventory",
+        "ordering",
+        "payments",
+        "bff"
+    ];
 
     /// <summary>
     /// <c>off</c>, <c>fake</c> or <c>anthropic</c>. Unset is off, except under FakePlatform, where it is the fake provider;

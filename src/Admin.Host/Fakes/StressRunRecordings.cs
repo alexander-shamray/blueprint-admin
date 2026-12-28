@@ -78,7 +78,10 @@ internal static partial class StressRunRecordings
     {
         string level = environment is not null && environment.TryGetValue("STRESS_PROFILE", out string? asked) && Levels.ContainsKey(asked) ? asked : "low";
         string stop = environment is not null && environment.TryGetValue("STRESS_STOP", out string? rule) && rule == "errors" ? "errors" : "knee";
-        int cap = environment is not null && environment.TryGetValue("STRESS_MAX_USERS", out string? max) && int.TryParse(max, CultureInfo.InvariantCulture, out int parsed) ? parsed : DefaultCap;
+        int cap = environment is not null && environment.TryGetValue("STRESS_MAX_USERS", out string? max) && int.TryParse(
+            max,
+            CultureInfo.InvariantCulture,
+            out int parsed) ? parsed : DefaultCap;
         (int[] steps, int broke) = Levels[level];
 
         return level == "xhigh"
@@ -98,7 +101,9 @@ internal static partial class StressRunRecordings
     /// <see cref="FakeStack.StressUsers"/> as each progress line is printed so the fake strip rises with the steps; the count goes
     /// back to none when the run ends or is stopped. The exit code is the plan's.
     /// </summary>
-    public static (IEnumerable<string> Lines, int ExitCode) Run(FakeStack stack, IReadOnlyDictionary<string, string>? environment)
+    public static (IEnumerable<string> Lines, int ExitCode) Run(
+        FakeStack stack,
+        IReadOnlyDictionary<string, string>? environment)
     {
         Plan plan = PlanFor(environment);
 
@@ -171,7 +176,11 @@ internal static partial class StressRunRecordings
     {
         Match m = Folder().Match(path);
         Plan plan = PlanFor(m.Success
-            ? new Dictionary<string, string> { ["STRESS_PROFILE"] = m.Groups["level"].Value, ["STRESS_STOP"] = m.Groups["stop"].Value }
+            ? new Dictionary<string, string>
+            {
+                ["STRESS_PROFILE"] = m.Groups["level"].Value,
+                ["STRESS_STOP"] = m.Groups["stop"].Value
+            }
             : null);
         string Failed(int step) =>
             step >= plan.Break && plan.Reason != "generator" ? "23.4% (past the abort rate)" : "0.0%";

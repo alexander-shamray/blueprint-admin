@@ -17,7 +17,9 @@ public static partial class FakeAssistantScripts
     public static readonly string[] StatusWords = ["status", "running", "healthy", "состояни", "работает", "запущен"];
 
     /// <summary>Whether a message asks how the platform is doing, before which screen it names.</summary>
-    public static bool AsksStatus(string text) => StatusWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
+    public static bool AsksStatus(string text) => StatusWords.Any(w => text.Contains(
+        w,
+        StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The platform reads the script knows (§6.5): a message that names an id and asks for the product's stock or the
@@ -39,7 +41,9 @@ public static partial class FakeAssistantScripts
             return null;
         }
 
-        string tool = PlatformReads.FirstOrDefault(r => r.Words.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))).Tool;
+        string tool = PlatformReads.FirstOrDefault(r => r.Words.Any(w => text.Contains(
+            w,
+            StringComparison.OrdinalIgnoreCase))).Tool;
 
         return tool is null ? null : (tool, id.Value);
     }
@@ -65,7 +69,9 @@ public static partial class FakeAssistantScripts
         }
 
         CatalogueEntry? named = catalogue
-            .Where(e => e.Id.StartsWith(WidgetIdPrefix, StringComparison.Ordinal) && text.Contains(e.Label, StringComparison.OrdinalIgnoreCase))
+            .Where(e => e.Id.StartsWith(WidgetIdPrefix, StringComparison.Ordinal) && text.Contains(
+                e.Label,
+                StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(e => e.Label.Length)
             .FirstOrDefault();
 

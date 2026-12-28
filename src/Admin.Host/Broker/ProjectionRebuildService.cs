@@ -152,7 +152,9 @@ public sealed class ProjectionRebuildService(
 
         if (!replayed)
         {
-            job.Append(OutputStream.Stderr, "The tool did not finish; the BFF is started again and the projection may be partial. Read the tool's lines above before another run.");
+            job.Append(
+                OutputStream.Stderr,
+                "The tool did not finish; the BFF is started again and the projection may be partial. Read the tool's lines above before another run.");
         }
 
         bool started = await StepAsync(job, compose.Start(BffService));

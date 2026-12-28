@@ -14,7 +14,10 @@ namespace Admin.Host.Tests.Stack;
 
 public sealed class ResetServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
     private static readonly string Prefix = $"compose -f {Paths.ComposeFile} ";
 
     private readonly FakeTimeProvider time = new();
@@ -169,7 +172,9 @@ public sealed class ResetServiceTests : IAsyncDisposable
         gate.Claim("up", () => registry.Create(new ProcessSpec("up", [], Paths.BackendDir))).Kind.ShouldBe("up");
     }
 
-    private static int Waits(Job reset) => Texts(reset).Count(t => t.StartsWith("waiting for:", StringComparison.Ordinal));
+    private static int Waits(Job reset) => Texts(reset).Count(t => t.StartsWith(
+        "waiting for:",
+        StringComparison.Ordinal));
 
     private ResetService Service(Func<CancellationToken, Task<IReadOnlyList<Reachability>>> probe) =>
         new(new ComposeService(runner, Paths, time), gate, probe, registry, Paths, time);
@@ -198,7 +203,10 @@ public sealed class ResetEndpointTests(AdminHostFactory factory) : IClassFixture
     [Fact]
     public async Task Reset_without_the_typed_confirmation_is_refused()
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/stack/backend/reset", new { confirm = "yes" }, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/stack/backend/reset",
+            new { confirm = "yes" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         JsonElement problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -208,13 +216,18 @@ public sealed class ResetEndpointTests(AdminHostFactory factory) : IClassFixture
     [Fact]
     public async Task Reset_with_the_typed_confirmation_starts_one_listed_job()
     {
-        HttpResponseMessage response = await client.PostAsJsonAsync("/api/stack/backend/reset", new { confirm = "down -v" }, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/stack/backend/reset",
+            new { confirm = "down -v" },
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         JsonElement job = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         job.GetProperty("commandLine").GetString().ShouldBe("reset down -v up -d --wait readiness");
 
-        HttpResponseMessage listed = await client.GetAsync($"/api/jobs/{job.GetProperty("id").GetString()}", TestContext.Current.CancellationToken);
+        HttpResponseMessage listed = await client.GetAsync(
+            $"/api/jobs/{job.GetProperty("id").GetString()}",
+            TestContext.Current.CancellationToken);
         listed.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 }

@@ -65,7 +65,10 @@ public sealed class PlatformProbe(HttpClient http, IOptions<AdminOptions> option
 
         try
         {
-            using HttpResponseMessage response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            using HttpResponseMessage response = await http.GetAsync(
+                url,
+                HttpCompletionOption.ResponseHeadersRead,
+                timeout.Token);
 
             return new Reachability(name, url, response.IsSuccessStatusCode, (int)response.StatusCode);
         }

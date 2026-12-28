@@ -10,12 +10,16 @@ public sealed class PlatformProbeTests
 {
     private sealed class ScriptedHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(respond(request));
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) => Task.FromResult(respond(request));
     }
 
     private sealed class DelayedHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => respond(request, cancellationToken);
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) => respond(request, cancellationToken);
     }
 
     private static PlatformProbe Probe(Func<HttpRequestMessage, HttpResponseMessage> respond) =>
@@ -35,12 +39,32 @@ public sealed class PlatformProbeTests
 
         result.Select(r => r.Name).ShouldBe(
         [
-            "gateway", "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts", "exchange",
-            "object-store", "image-edge", "keycloak", "grafana", "client",
+            "gateway",
+            "catalog",
+            "ordering",
+            "bff",
+            "inventory",
+            "payments",
+            "privacy",
+            "receipts",
+            "exchange",
+            "object-store",
+            "image-edge",
+            "keycloak",
+            "grafana",
+            "client",
         ]);
         result.Single(r => r.Name == "gateway").Url.ShouldBe("http://localhost:5000/health/ready");
-        result.Single(r => r.Name == "keycloak").ShouldBe(new Reachability("keycloak", "http://localhost:8080/realms/commerce", true, 200));
-        result.Single(r => r.Name == "grafana").ShouldBe(new Reachability("grafana", "http://localhost:3000/api/health", false, null));
+        result.Single(r => r.Name == "keycloak").ShouldBe(new Reachability(
+            "keycloak",
+            "http://localhost:8080/realms/commerce",
+            true,
+            200));
+        result.Single(r => r.Name == "grafana").ShouldBe(new Reachability(
+            "grafana",
+            "http://localhost:3000/api/health",
+            false,
+            null));
         result.Single(r => r.Name == "gateway").Up.ShouldBeFalse();
         result.Single(r => r.Name == "gateway").Status.ShouldBe(503);
     }
@@ -65,7 +89,9 @@ public sealed class PlatformProbeTests
             GrafanaUrl = "http://localhost:3000/",
             ClientUrl = "http://localhost:5173/",
         };
-        PlatformProbe probe = new(new HttpClient(new ScriptedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))), Options.Create(slashed));
+        PlatformProbe probe = new(
+            new HttpClient(new ScriptedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK))),
+            Options.Create(slashed));
 
         IReadOnlyList<Reachability> result = await probe.ProbeAsync(TestContext.Current.CancellationToken);
 
@@ -105,8 +131,19 @@ public sealed class PlatformProbeTests
         Reachability[] rest = [.. result.Where(r => r.Name != "gateway")];
         rest.Select(r => r.Name).ShouldBe(
         [
-            "catalog", "ordering", "bff", "inventory", "payments", "privacy", "receipts", "exchange",
-            "object-store", "image-edge", "keycloak", "grafana", "client",
+            "catalog",
+            "ordering",
+            "bff",
+            "inventory",
+            "payments",
+            "privacy",
+            "receipts",
+            "exchange",
+            "object-store",
+            "image-edge",
+            "keycloak",
+            "grafana",
+            "client",
         ]);
         rest.ShouldAllBe(r => r.Up);
     }
@@ -126,7 +163,11 @@ public sealed class PlatformProbeTests
 
         IReadOnlyList<Reachability> result = await probe.ProbeAsync(TestContext.Current.CancellationToken);
 
-        result.Single(r => r.Name == "grafana").ShouldBe(new Reachability("grafana", "http://localhost:3000/api/health", false, null));
+        result.Single(r => r.Name == "grafana").ShouldBe(new Reachability(
+            "grafana",
+            "http://localhost:3000/api/health",
+            false,
+            null));
         result.Single(r => r.Name == "keycloak").Up.ShouldBeTrue();
     }
 

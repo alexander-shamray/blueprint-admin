@@ -85,7 +85,13 @@ internal static class DeadLetterRecordings
     }
 
     private static JsonObject Message(
-        string id, string correlationId, string[] messageType, string? faultMessage, string? faultType, string? inputAddress, string reason)
+        string id,
+        string correlationId,
+        string[] messageType,
+        string? faultMessage,
+        string? faultType,
+        string? inputAddress,
+        string reason)
     {
         JsonObject envelope = new()
         {
@@ -106,7 +112,12 @@ internal static class DeadLetterRecordings
             ["input_address"] = inputAddress,
             ["reason"] = reason,
             ["redelivered"] = true,
-            ["properties"] = new JsonObject { ["message_id"] = id, ["correlation_id"] = correlationId, ["content_type"] = "application/vnd.masstransit+json" },
+            ["properties"] = new JsonObject
+            {
+                ["message_id"] = id,
+                ["correlation_id"] = correlationId,
+                ["content_type"] = "application/vnd.masstransit+json"
+            },
             ["body"] = body,
             ["body_base64"] = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(body)),
         };

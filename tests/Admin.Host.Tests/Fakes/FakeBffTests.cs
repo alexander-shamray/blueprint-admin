@@ -16,7 +16,14 @@ namespace Admin.Host.Tests.Fakes;
 public sealed class FakeBffTests : IDisposable
 {
     private readonly AdminOptions options = new();
-    private readonly FakeOrders orders = new(new FakeTimeProvider(new DateTimeOffset(2026, 10, 18, 12, 0, 0, TimeSpan.Zero)));
+    private readonly FakeOrders orders = new(new FakeTimeProvider(new DateTimeOffset(
+        2026,
+        10,
+        18,
+        12,
+        0,
+        0,
+        TimeSpan.Zero)));
     private readonly HttpClient client;
 
     public FakeBffTests() => client = new HttpClient(new FakePlatformHandler(options, orders));
@@ -31,7 +38,9 @@ public sealed class FakeBffTests : IDisposable
 
         if (withToken)
         {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TokenServiceTests.Jwt("""{"permission":["orders:write"]}"""));
+            request.Headers.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                TokenServiceTests.Jwt("""{"permission":["orders:write"]}"""));
         }
 
         if (correlationId is not null)
@@ -50,7 +59,9 @@ public sealed class FakeBffTests : IDisposable
         {
             Content = new StringContent("""{"items":[{"productId":"0199a1b2-0000-7000-8000-000000000001","quantity":1}]}"""),
         };
-        place.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TokenServiceTests.Jwt("""{"permission":["orders:write"]}"""));
+        place.Headers.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            TokenServiceTests.Jwt("""{"permission":["orders:write"]}"""));
 
         return FakeGateway.Send(place, orders).Content.ReadAsStringAsync(Token).GetAwaiter().GetResult().Trim('"');
     }
@@ -72,7 +83,10 @@ public sealed class FakeBffTests : IDisposable
     [Fact]
     public async Task A_path_the_bff_does_not_serve_is_a_404_problem_not_the_generic_fake_200()
     {
-        using HttpResponseMessage response = await GetAsync(Bff("/v1/no-such-path"), withToken: true, correlationId: "direct-1");
+        using HttpResponseMessage response = await GetAsync(
+            Bff("/v1/no-such-path"),
+            withToken: true,
+            correlationId: "direct-1");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
@@ -89,7 +103,9 @@ public sealed class FakeBffTests : IDisposable
         string orderId = PlacedOrder();
 
         using HttpResponseMessage direct = await GetAsync(Bff($"/v1/orders/{orderId}"), withToken: true);
-        using HttpResponseMessage viaGateway = await GetAsync(options.GatewayUrl.TrimEnd('/') + $"/bff/v1/orders/{orderId}", withToken: true);
+        using HttpResponseMessage viaGateway = await GetAsync(
+            options.GatewayUrl.TrimEnd('/') + $"/bff/v1/orders/{orderId}",
+            withToken: true);
 
         direct.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await direct.Content.ReadAsStringAsync(Token)).ShouldBe(await viaGateway.Content.ReadAsStringAsync(Token));
@@ -100,7 +116,10 @@ public sealed class FakeBffTests : IDisposable
     [Fact]
     public async Task An_order_the_bff_holds_no_row_for_is_its_problem_with_the_correlation_id()
     {
-        using HttpResponseMessage response = await GetAsync(Bff($"/v1/orders/{Guid.Empty}"), withToken: true, correlationId: "direct-2");
+        using HttpResponseMessage response = await GetAsync(
+            Bff($"/v1/orders/{Guid.Empty}"),
+            withToken: true,
+            correlationId: "direct-2");
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");

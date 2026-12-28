@@ -20,7 +20,10 @@ internal static class FakeObjectStore
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    public static async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, FakeOrders orders, CancellationToken cancellationToken)
+    public static async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        FakeOrders orders,
+        CancellationToken cancellationToken)
     {
         Uri uri = request.RequestUri!;
         string prefix = $"/{Bucket}/";
@@ -30,7 +33,9 @@ internal static class FakeObjectStore
             return FakeHttp.Json(HttpStatusCode.OK, """{"Version":"fake"}""");
         }
 
-        if (request.Method != HttpMethod.Put || !uri.AbsolutePath.StartsWith(prefix + "uploads/", StringComparison.Ordinal))
+        if (request.Method != HttpMethod.Put || !uri.AbsolutePath.StartsWith(
+            prefix + "uploads/",
+            StringComparison.Ordinal))
         {
             return Denied();
         }

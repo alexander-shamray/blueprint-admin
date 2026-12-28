@@ -17,7 +17,9 @@ public sealed class ConfigEndpointTests : IClassFixture<AdminHostFactory>
     [Fact]
     public async Task Reports_the_resolved_paths_and_urls()
     {
-        JsonElement body = await client.GetFromJsonAsync<JsonElement>("/api/config", TestContext.Current.CancellationToken);
+        JsonElement body = await client.GetFromJsonAsync<JsonElement>(
+            "/api/config",
+            TestContext.Current.CancellationToken);
 
         body.GetProperty("fakePlatform").GetBoolean().ShouldBeTrue();
         body.GetProperty("backendDir").GetString().ShouldEndWith("blueprint-backend");

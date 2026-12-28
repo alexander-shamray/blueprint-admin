@@ -27,7 +27,9 @@ public sealed class FakeMailTests
         FakeMail[] mail = [.. orders.Mail()];
         mail.Select(m => m.Template).ShouldBe(
             ["order-placed", "order-confirmed", "shipment-dispatched", "receipt-issued", "shipment-delivered"]);
-        mail.ShouldAllBe(m => m.CorrelationId == id, "Notifications stamps the order's own id, never the id the request carried");
+        mail.ShouldAllBe(
+            m => m.CorrelationId == id,
+            "Notifications stamps the order's own id, never the id the request carried");
         mail.Select(m => m.MessageId).Distinct().Count().ShouldBe(5);
 
         time.Advance(FakeOrders.Step * 3);
@@ -174,9 +176,15 @@ public sealed class FakeMailTests
         view.Reachable.ShouldBeTrue();
         view.Total.ShouldBe(6);
         MailSummary[] ours = [.. view.Messages.Where(m => m.CorrelationId == id)];
-        ours.Select(m => m.MessageId.Split('@')[0].Split('.', 2)[1]).Order().ShouldBe(["order-confirmed", "order-placed"]);
+        ours.Select(m => m.MessageId.Split('@')[0].Split('.', 2)[1]).Order().ShouldBe(
+            [
+                "order-confirmed",
+                "order-placed"
+            ]);
         ours.ShouldAllBe(m => m.MessageId.EndsWith("@commerce.test", StringComparison.Ordinal));
-        view.Messages.Where(m => m.CorrelationId != id).ShouldAllBe(m => m.MessageId.Contains(".shipment-", StringComparison.Ordinal) || m.MessageId.Contains(".order-", StringComparison.Ordinal));
+        view.Messages.Where(m => m.CorrelationId != id).ShouldAllBe(m => m.MessageId.Contains(
+            ".shipment-",
+            StringComparison.Ordinal) || m.MessageId.Contains(".order-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -195,7 +203,9 @@ public sealed class FakeMailTests
 
     private sealed class FakeSink(FakeOrders orders) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken) =>
             Task.FromResult(FakeMailSink.Send(request, orders));
     }
 }

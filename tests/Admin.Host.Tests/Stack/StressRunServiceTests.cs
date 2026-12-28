@@ -15,7 +15,10 @@ namespace Admin.Host.Tests.Stack;
 
 public sealed class StressRunServiceTests : IAsyncDisposable
 {
-    private static readonly RepoPaths Paths = new("/repo/backend", "/repo/frontend", "/repo/backend/deploy/compose/docker-compose.yml");
+    private static readonly RepoPaths Paths = new(
+        "/repo/backend",
+        "/repo/frontend",
+        "/repo/backend/deploy/compose/docker-compose.yml");
 
     private static readonly string[] RunLines =
     [
@@ -34,7 +37,13 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     private readonly ComposeGate composeGate = new();
     private readonly List<string> summariesRead = [];
     private readonly List<string> overridesRead = [];
-    private IReadOnlyList<string> overrideServices = ["gateway", "shipping-worker", "notifications-worker", "ordering-api"];
+    private IReadOnlyList<string> overrideServices =
+    [
+        "gateway",
+        "shipping-worker",
+        "notifications-worker",
+        "ordering-api"
+    ];
 
     public StressRunServiceTests()
     {
@@ -57,7 +66,13 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         int exitCode = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         exitCode.ShouldBe(99);
-        runner.Started.Select(s => s.Arguments[^1]).ShouldBe([LoadRunService.K6Read, StressRunService.Up, LoadRunService.PrometheusReady, StressRunService.Run]);
+        runner.Started.Select(s => s.Arguments[^1]).ShouldBe(
+            [
+                LoadRunService.K6Read,
+                StressRunService.Up,
+                LoadRunService.PrometheusReady,
+                StressRunService.Run
+            ]);
         runner.Started.ShouldAllBe(s => s.FileName == "powershell" && s.WorkingDirectory == Paths.BackendDir);
         run.Spec.CommandLine.ShouldBe("stress-run k6 up settle prometheus run");
         Texts(run)[^1].ShouldBe($"k6 exited 99: {StressRunService.Verdicts[99]}. Knee: step 2 (50 VUs): failures, 23.4% of requests failed");
@@ -72,7 +87,12 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         Job run = Service(settle: TimeSpan.Zero).Start().Job;
         await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        summariesRead.ShouldBe([Path.GetFullPath(Path.Combine(Paths.BackendDir, "artifacts", "stress", "20261027-150000", "summary.md"))]);
+        summariesRead.ShouldBe([Path.GetFullPath(Path.Combine(
+            Paths.BackendDir,
+            "artifacts",
+            "stress",
+            "20261027-150000",
+            "summary.md"))]);
         List<string> texts = Texts(run);
         int header = texts.IndexOf(@"== summary (artifacts\stress\20261027-150000\summary.md)");
         header.ShouldBeGreaterThanOrEqualTo(0);
@@ -83,7 +103,13 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     public async Task A_summary_line_outside_the_clones_artifacts_is_not_read()
     {
         ScriptUntilRun();
-        runner.On("powershell", Arguments(StressRunService.Run), 0, "k6 exit: 0", "Knee: none; every measured step held.", @"Summary: ..\..\elsewhere\summary.md");
+        runner.On(
+            "powershell",
+            Arguments(StressRunService.Run),
+            0,
+            "k6 exit: 0",
+            "Knee: none; every measured step held.",
+            @"Summary: ..\..\elsewhere\summary.md");
 
         Job run = Service(settle: TimeSpan.Zero).Start().Job;
         await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -95,7 +121,13 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     [Fact]
     public async Task The_choice_is_the_run_blocks_environment_alone_and_the_ending_and_the_first_to_give_up_are_read_into_the_view()
     {
-        string[] lines = [.. RunLines.Where(l => !l.StartsWith("k6 exit", StringComparison.Ordinal)), "First to give up: Ordering.Api: 5xx 3.2%", "Ended: errors at step 4 (800 VUs); level medium, stop rule errors", "k6 exit: 99"];
+        string[] lines =
+        [
+            .. RunLines.Where(l => !l.StartsWith("k6 exit", StringComparison.Ordinal)),
+            "First to give up: Ordering.Api: 5xx 3.2%",
+            "Ended: errors at step 4 (800 VUs); level medium, stop rule errors",
+            "k6 exit: 99"
+        ];
         ScriptUntilRun();
         runner.On("powershell", Arguments(StressRunService.Run), 99, lines);
         StressRunService service = Service(settle: TimeSpan.Zero);
@@ -104,7 +136,12 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
         runner.Started.Take(3).ShouldAllBe(s => s.Environment == null);
-        runner.Started[3].Environment.ShouldBe(new Dictionary<string, string> { ["STRESS_PROFILE"] = "xhigh", ["STRESS_STOP"] = "errors", ["STRESS_MAX_USERS"] = "25600" });
+        runner.Started[3].Environment.ShouldBe(new Dictionary<string, string>
+        {
+            ["STRESS_PROFILE"] = "xhigh",
+            ["STRESS_STOP"] = "errors",
+            ["STRESS_MAX_USERS"] = "25600"
+        });
         StressRunView view = service.View()!;
         view.Choice.ShouldBe(new StressChoice("xhigh", "errors"));
         view.FirstToGiveUp.ShouldBe("First to give up: Ordering.Api: 5xx 3.2%");
@@ -121,7 +158,11 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         Job run = service.Start().Job;
         await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-        runner.Started[3].Environment.ShouldBe(new Dictionary<string, string> { ["STRESS_PROFILE"] = "low", ["STRESS_STOP"] = "knee" });
+        runner.Started[3].Environment.ShouldBe(new Dictionary<string, string>
+        {
+            ["STRESS_PROFILE"] = "low",
+            ["STRESS_STOP"] = "knee"
+        });
         service.View()!.Choice.ShouldBe(StressChoice.Default);
     }
 
@@ -161,8 +202,20 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         runner.On("powershell", Arguments(LoadRunService.K6Read), 0, "k6.exe v2.2.0")
             .On("powershell", Arguments(StressRunService.Up), 0, " Container commerce-gateway-1  Recreated")
             .On("powershell", Arguments(LoadRunService.PrometheusReady), 0, LoadRunService.PrometheusYes)
-            .OnLongRunning("powershell", string.Join(' ', LoadRunService.Spec(StressRunService.Run, Paths, password).Arguments), "running (01.0s), 05/50 VUs, 0 complete and 0 interrupted iterations");
-        StressRunService service = new(runner, composeGate, registry, Paths, Options.Create(new AdminOptions { SqlPassword = password }), time, TimeSpan.Zero, _ => null, _ => overrideServices);
+            .OnLongRunning(
+                "powershell",
+                string.Join(' ', LoadRunService.Spec(StressRunService.Run, Paths, password).Arguments),
+                "running (01.0s), 05/50 VUs, 0 complete and 0 interrupted iterations");
+        StressRunService service = new(
+            runner,
+            composeGate,
+            registry,
+            Paths,
+            Options.Create(new AdminOptions { SqlPassword = password }),
+            time,
+            TimeSpan.Zero,
+            _ => null,
+            _ => overrideServices);
 
         Job run = service.Start().Job;
         await WaitUntilAsync(() => runner.Started.Count == 4
@@ -179,7 +232,11 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     [Fact]
     public async Task A_missing_k6_ends_the_run_at_its_first_block_before_the_stack_is_touched()
     {
-        runner.On("powershell", Arguments(LoadRunService.K6Read), 0, "k6: not installed (winget install k6 --source winget)");
+        runner.On(
+            "powershell",
+            Arguments(LoadRunService.K6Read),
+            0,
+            "k6: not installed (winget install k6 --source winget)");
 
         Job run = Service(settle: TimeSpan.Zero).Start().Job;
         int exitCode = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -193,14 +250,19 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     public async Task The_run_holds_the_compose_gate_so_an_up_beside_it_is_refused_and_a_second_run_is_the_one_going()
     {
         ScriptUntilRun();
-        runner.OnLongRunning("powershell", Arguments(StressRunService.Run), "running (01.0s), 05/50 VUs, 0 complete and 0 interrupted iterations");
+        runner.OnLongRunning(
+            "powershell",
+            Arguments(StressRunService.Run),
+            "running (01.0s), 05/50 VUs, 0 complete and 0 interrupted iterations");
         StressRunService service = Service(settle: TimeSpan.Zero);
 
         Job run = service.Start().Job;
         await WaitUntilAsync(() => runner.Started.Count == 4);
 
         service.Start().Job.ShouldBeSameAs(run);
-        Claim up = composeGate.Claim("up", () => throw new InvalidOperationException("an up started beside the stress run"));
+        Claim up = composeGate.Claim(
+            "up",
+            () => throw new InvalidOperationException("an up started beside the stress run"));
         up.Kind.ShouldBe(StressRunService.Kind);
         up.Job.ShouldBeSameAs(run);
 
@@ -231,7 +293,10 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     public async Task Stop_in_the_run_block_says_there_is_no_knee_and_neither_a_pass_nor_a_fail()
     {
         ScriptUntilRun();
-        runner.OnLongRunning("powershell", Arguments(StressRunService.Run), "running (01.0s), 05/50 VUs, 0 complete and 0 interrupted iterations");
+        runner.OnLongRunning(
+            "powershell",
+            Arguments(StressRunService.Run),
+            "running (01.0s), 05/50 VUs, 0 complete and 0 interrupted iterations");
         StressRunService service = Service(settle: TimeSpan.Zero);
 
         Job run = service.Start().Job;
@@ -351,7 +416,9 @@ public sealed class StressRunServiceTests : IAsyncDisposable
 
         service.OnOverride(backend).ShouldBe(["gateway", StressRunService.ObservabilityService]);
         StressRunService.UpRecreatesObservability(service.OnOverride(backend)).ShouldBeTrue();
-        overridesRead.ShouldBe([.. Enumerable.Repeat(Path.Combine(Paths.BackendDir, "deploy", "compose", StressRunService.OverrideFile), 4)]);
+        overridesRead.ShouldBe([.. Enumerable.Repeat(
+            Path.Combine(Paths.BackendDir, "deploy", "compose", StressRunService.OverrideFile),
+            4)]);
     }
 
     [Fact]
@@ -398,13 +465,29 @@ public sealed class StressRunServiceTests : IAsyncDisposable
             volumes:
               sql-data:
             """;
-        string[] keys = ["gateway", "ordering-api", "otel.collector_2", "grafana", "web-bff", "payments-api", "inventory-api", "notifications-api", "shipping-worker", "catalog-api", "privacy-api"];
+        string[] keys =
+        [
+            "gateway",
+            "ordering-api",
+            "otel.collector_2",
+            "grafana",
+            "web-bff",
+            "payments-api",
+            "inventory-api",
+            "notifications-api",
+            "shipping-worker",
+            "catalog-api",
+            "privacy-api"
+        ];
 
         StressRunService.ServicesOf(overlay).ShouldBe(keys);
         StressRunService.ServicesOf(overlay.ReplaceLineEndings("\r\n")).ShouldBe(keys);
         StressRunService.ServicesOf(overlay.ReplaceLineEndings("\n")).ShouldBe(keys);
         StressRunService.ServicesOf("volumes:\n  sql-data:\n").ShouldBeEmpty();
-        StressRunService.ReadOverride(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), StressRunService.OverrideFile)).ShouldBeEmpty();
+        StressRunService.ReadOverride(Path.Combine(
+            Path.GetTempPath(),
+            Guid.NewGuid().ToString("N"),
+            StressRunService.OverrideFile)).ShouldBeEmpty();
         StressRunService.ReadOverride(Path.GetTempPath()).ShouldBeEmpty();
     }
 
@@ -437,20 +520,31 @@ public sealed class StressRunServiceTests : IAsyncDisposable
         StressRunService.MarkUnpublished(stack, backend, [], [ordering]).ShouldBe([ordering]);
     }
 
-    private static void NoVerdictWasRead(Job run) => Texts(run).ShouldNotContain(t => t.StartsWith("k6 exited", StringComparison.Ordinal));
+    private static void NoVerdictWasRead(Job run) => Texts(run).ShouldNotContain(t => t.StartsWith(
+        "k6 exited",
+        StringComparison.Ordinal));
 
     private StressRunService Service(TimeSpan? settle = null) =>
-        new(runner, composeGate, registry, Paths, Options.Create(new AdminOptions()), time, settle ?? StressRunService.Settle, path =>
-        {
-            summariesRead.Add(path);
+        new(
+            runner,
+            composeGate,
+            registry,
+            Paths,
+            Options.Create(new AdminOptions()),
+            time,
+            settle ?? StressRunService.Settle,
+            path =>
+            {
+                summariesRead.Add(path);
 
-            return ["| Step | VUs |", "| 1 | 10 |"];
-        }, path =>
-        {
-            overridesRead.Add(path);
+                return ["| Step | VUs |", "| 1 | 10 |"];
+            },
+            path =>
+            {
+                overridesRead.Add(path);
 
-            return overrideServices;
-        });
+                return overrideServices;
+            });
 
     private void Script(int run)
     {
@@ -459,7 +553,11 @@ public sealed class StressRunServiceTests : IAsyncDisposable
     }
 
     private void ScriptUntilRun() =>
-        runner.On("powershell", Arguments(LoadRunService.K6Read), 0, "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64)")
+        runner.On(
+            "powershell",
+            Arguments(LoadRunService.K6Read),
+            0,
+            "k6.exe v2.2.0 (commit/00a9a1b7f5, go1.26.5, windows/amd64)")
             .On("powershell", Arguments(StressRunService.Up), 0, " Container commerce-gateway-1  Recreated")
             .On("powershell", Arguments(LoadRunService.PrometheusReady), 0, LoadRunService.PrometheusYes);
 
@@ -546,7 +644,10 @@ public sealed class StressRunEndpointTests(AdminHostFactory factory) : IClassFix
     public async Task A_fake_stress_run_shows_its_step_and_the_override_refuses_an_up_and_its_stop_leaves_the_override_for_the_up_to_undo()
     {
         JsonElement idle = await GatewayAsync();
-        HttpResponseMessage response = await client.PostAsync("/api/stack/stress-run", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsync(
+            "/api/stack/stress-run",
+            null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         JsonElement job = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -563,12 +664,18 @@ public sealed class StressRunEndpointTests(AdminHostFactory factory) : IClassFix
         (await client.PostAsync("/api/stack/backend/up", null, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await client.PostAsync("/api/stack/load-run", null, TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
-        HttpResponseMessage stop = await client.PostAsync("/api/stack/stress-run/stop", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage stop = await client.PostAsync(
+            "/api/stack/stress-run/stop",
+            null,
+            TestContext.Current.CancellationToken);
         stop.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await stop.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("exitCode").GetInt32().ShouldBe(-1);
         (await StackAsync()).GetProperty("stressOverride").GetArrayLength().ShouldBe(FakePlatformScripts.OverrideServices.Count);
 
-        HttpResponseMessage up = await client.PostAsync("/api/stack/backend/up", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage up = await client.PostAsync(
+            "/api/stack/backend/up",
+            null,
+            TestContext.Current.CancellationToken);
         up.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         JsonElement back = await WaitForStackAsync(s => s.GetProperty("stressOverride").GetArrayLength() == 0);
         Ordering(back).GetProperty("up").GetBoolean().ShouldBeTrue();
@@ -581,12 +688,17 @@ public sealed class StressRunEndpointTests(AdminHostFactory factory) : IClassFix
     [Fact]
     public async Task Stop_with_no_run_going_is_a_conflict()
     {
-        HttpResponseMessage response = await client.PostAsync("/api/stack/stress-run/stop", null, TestContext.Current.CancellationToken);
+        HttpResponseMessage response = await client.PostAsync(
+            "/api/stack/stress-run/stop",
+            null,
+            TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
-    private Task<JsonElement> StackAsync() => client.GetFromJsonAsync<JsonElement>("/api/stack", TestContext.Current.CancellationToken);
+    private Task<JsonElement> StackAsync() => client.GetFromJsonAsync<JsonElement>(
+        "/api/stack",
+        TestContext.Current.CancellationToken);
 
     private async Task<JsonElement> WaitForStackAsync(Func<JsonElement, bool> condition)
     {
@@ -608,7 +720,9 @@ public sealed class StressRunEndpointTests(AdminHostFactory factory) : IClassFix
 
     private async Task<JsonElement> GatewayAsync()
     {
-        JsonElement health = await client.GetFromJsonAsync<JsonElement>("/api/telemetry/health", TestContext.Current.CancellationToken);
+        JsonElement health = await client.GetFromJsonAsync<JsonElement>(
+            "/api/telemetry/health",
+            TestContext.Current.CancellationToken);
 
         return health.GetProperty("services").EnumerateArray().Single(s => s.GetProperty("service").GetString() == "Gateway.Api");
     }

@@ -40,7 +40,14 @@ public sealed partial class ProcessStateDriftTests
     }
 
     private static string StripSource() => File.ReadAllText(Path.Combine(
-        Backend.AdminRoot, "src", "Admin.Web", "src", "app", "features", "scenario", "scenario-processes.ts"));
+        Backend.AdminRoot,
+        "src",
+        "Admin.Web",
+        "src",
+        "app",
+        "features",
+        "scenario",
+        "scenario-processes.ts"));
 
     [GeneratedRegex(@"public record ProcessState\((?<members>[^)]*)\)")]
     private static partial Regex PositionalRecord();

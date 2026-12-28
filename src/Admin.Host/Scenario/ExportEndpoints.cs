@@ -18,26 +18,28 @@ public static class ExportEndpoints
 
     public static IEndpointRouteBuilder MapScenarioExport(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/scenario/export", Results<ContentHttpResult, ProblemHttpResult> (ScenarioExportRequest request) =>
-        {
-            if (string.IsNullOrEmpty(request.Markdown))
+        app.MapPost(
+            "/api/scenario/export",
+            Results<ContentHttpResult, ProblemHttpResult> (ScenarioExportRequest request) =>
             {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status400BadRequest,
-                    title: "Nothing to export",
-                    detail: "The request carries no document.");
-            }
+                if (string.IsNullOrEmpty(request.Markdown))
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Nothing to export",
+                        detail: "The request carries no document.");
+                }
 
-            if (request.Markdown.Length > MaxCharacters)
-            {
-                return TypedResults.Problem(
-                    statusCode: StatusCodes.Status413PayloadTooLarge,
-                    title: "Export too large",
-                    detail: $"A document is at most {MaxCharacters} characters.");
-            }
+                if (request.Markdown.Length > MaxCharacters)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status413PayloadTooLarge,
+                        title: "Export too large",
+                        detail: $"A document is at most {MaxCharacters} characters.");
+                }
 
-            return TypedResults.Text(FixtureScrubber.Scrub(request.Markdown), "text/markdown; charset=utf-8");
-        });
+                return TypedResults.Text(FixtureScrubber.Scrub(request.Markdown), "text/markdown; charset=utf-8");
+            });
 
         return app;
     }
