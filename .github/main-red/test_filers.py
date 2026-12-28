@@ -181,15 +181,16 @@ class ACancelledFirstRun(Reported):
                 self.assertNotIn("check-runs/1/", self.calls())
 
     def test_a_run_a_newer_one_replaced_is_neither_rerun_nor_filed(self) -> None:
-        for jobs in ({1: "success", 2: "cancelled"}, {}):
-            with self.subTest(jobs=jobs):
-                self.assertEqual({}, self.cancelled(jobs, {2: [self.REPLACED, self.BESIDE_BOTH]}))
-                self.assertNotIn("run rerun", self.calls())
-                self.assertNotIn("issue c", self.calls())
+        jobs = {1: "success", 2: "cancelled"}
+        self.assertEqual({}, self.cancelled(jobs, {2: [self.REPLACED, self.BESIDE_BOTH]}))
+        self.assertNotIn("run rerun", self.calls())
+        self.assertNotIn("issue c", self.calls())
 
     def test_a_cancel_nothing_explains_is_red_rather_than_silent(self) -> None:
-        self.assertEqual({"filed": "77"}, self.cancelled({2: "cancelled"}, {2: [self.BESIDE_BOTH]}))
-        self.assertIn("Nothing says a newer run replaced it.", self.calls())
+        for jobs in ({2: "cancelled"}, {}):
+            with self.subTest(jobs=jobs):
+                self.assertEqual({"filed": "77"}, self.cancelled(jobs, {2: [self.BESIDE_BOTH]}))
+                self.assertIn("Nothing says a newer run replaced it.", self.calls())
 
     def test_a_run_that_could_not_be_read_is_red_rather_than_silent(self) -> None:
         unread = [(None, {}), ({2: "cancelled", 3: "cancelled"}, {3: [self.REPLACED]})]
