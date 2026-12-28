@@ -68,8 +68,11 @@ class ACheckout(unittest.TestCase):
             handle.write(data)
 
     def verdict(self, command, strips_cr=True, tool="Bash"):
-        event = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": tool,
-                 "tool_input": {"command": command}}
+        event = {
+            "hook_event_name": "PreToolUse",
+            "cwd": self.root,
+            "tool_name": tool,
+            "tool_input": {"command": command}}
         return GUARD.offence(event, strips_cr=strips_cr)
 
     def assertRefused(self, command, names):
@@ -133,6 +136,37 @@ class ARewriteOfATrackedCrlfFileIsRefused(ACheckout):
             "sed -i \\\n  -e 's/one/uno/' \\\n  crlf.txt",
             "# don't touch the build\nsed -i 's/one/uno/' crlf.txt",
             "true # it's fine\nsed -i 's/one/uno/' crlf.txt",
+        ):
+            with self.subTest(command=command):
+                self.assertRefused(command, "crlf.txt")
+
+    def test_a_hash_in_a_parameter_expansion_opens_no_comment(self):
+        # The `#` opened one, so the rest of the line went unread.
+        for command in (
+            "x=${x%% #*}; sed -i s/one/uno/ crlf.txt",
+            'x="${x%% #*}"; sed -i s/one/uno/ crlf.txt',
+            'x="${x%" #"*}"; sed -i s/one/uno/ crlf.txt',
+            "x=${x:-${y%% #*}}; sed -i s/one/uno/ crlf.txt",
+            "x=$(echo ${x%% #*}); sed -i s/one/uno/ crlf.txt",
+            "echo $(echo ${x%% #*}; sed -i s/one/uno/ crlf.txt)",
+            "bash -c 'x=${x%% #*}; sed -i s/one/uno/ crlf.txt'",
+            "cat <<'EOF'\nit's ${x\nEOF\nx=${x%% #*}; sed -i s/one/uno/ crlf.txt",
+            # A comment is still one behind the expansion and in a substitution it holds.
+            "echo ${x%% #*} # it's\nsed -i s/one/uno/ crlf.txt",
+            "x=${x:-$(date # it's\n)}; sed -i s/one/uno/ crlf.txt",
+            "echo ${x:-`date # it's`}; sed -i s/one/uno/ crlf.txt",
+        ):
+            with self.subTest(command=command):
+                self.assertRefused(command, "crlf.txt")
+        self.assertAdmitted("echo ${x%% #*} # ; sed -i s/one/uno/ crlf.txt")
+
+    def test_a_blank_in_an_assignments_expansion_does_not_hide_the_command(self):
+        # It split the assignment in two, and the second half was read as the command word.
+        for command in (
+            "x=${x%% *} sed -i s/one/uno/ crlf.txt",
+            "x=${x%% #*} sed -i s/one/uno/ crlf.txt",
+            "env x=${x:-a ${y:-b c} d} sed -i s/one/uno/ crlf.txt",
+            "x='${' sed -i s/one/uno/ crlf.txt",
         ):
             with self.subTest(command=command):
                 self.assertRefused(command, "crlf.txt")
@@ -781,7 +815,8 @@ class AGitPlantedWhereTheHookStands(ACheckout):
 
     def plant(self, folder):
         lines = [f'@echo ran> "{self.mark}"', "@exit /b 0"] if os.name == "nt" else [
-            "#!/bin/sh", f"echo ran > '{self.mark}'"]
+            "#!/bin/sh",
+            f"echo ran > '{self.mark}'"]
         name = "git.cmd" if os.name == "nt" else "git"
         self.executable(folder, name, "".join(line + chr(10) for line in lines))
 
@@ -834,8 +869,11 @@ class TheHookAsTheHarnessRunsIt(ACheckout):
         return subprocess.run([sys.executable, str(HOOK)], input=payload.encode("utf-8"), capture_output=True)
 
     def test_the_host_gives_its_own_answer(self):
-        event = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Bash",
-                 "tool_input": {"command": "sed -i 's/one/uno/' crlf.txt"}}
+        event = {
+            "hook_event_name": "PreToolUse",
+            "cwd": self.root,
+            "tool_name": "Bash",
+            "tool_input": {"command": "sed -i 's/one/uno/' crlf.txt"}}
         result = self.run_hook(json.dumps(event))
         self.assertEqual(0, result.returncode)
         if os.name == "nt":
@@ -867,8 +905,11 @@ class ACrashWhileJudgingRefuses(ACheckout):
     def test_a_crash_while_judging_refuses_the_command(self):
         # Any exception under offence() escaped main() as a traceback and empty stdout, which admits the sed -i.
         module = guard_module()
-        event = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Bash",
-                 "tool_input": {"command": "sed -i 's/one/uno/' crlf.txt"}}
+        event = {
+            "hook_event_name": "PreToolUse",
+            "cwd": self.root,
+            "tool_name": "Bash",
+            "tool_input": {"command": "sed -i 's/one/uno/' crlf.txt"}}
         stdin = io.TextIOWrapper(io.BytesIO(json.dumps(event).encode("utf-8")), encoding="utf-8")
         stdout, stderr = io.StringIO(), io.StringIO()
         with mock.patch.object(module, "offence", side_effect=ValueError("a digit limit")), \
@@ -888,8 +929,11 @@ class ACrashWhileJudgingRefuses(ACheckout):
         hook = shutil.copy(HOOK, hooks)
         with open(os.path.join(hooks, "path_grammar.py"), "w", encoding="utf-8") as handle:
             handle.write("def (\n")
-        event = {"hook_event_name": "PreToolUse", "cwd": self.root, "tool_name": "Bash",
-                 "tool_input": {"command": "sed -i 's/one/uno/' crlf.txt"}}
+        event = {
+            "hook_event_name": "PreToolUse",
+            "cwd": self.root,
+            "tool_name": "Bash",
+            "tool_input": {"command": "sed -i 's/one/uno/' crlf.txt"}}
         result = subprocess.run([sys.executable, hook], input=json.dumps(event).encode("utf-8"), capture_output=True)
         self.assertEqual(0, result.returncode, result.stderr)
         verdict = json.loads(result.stdout.decode("utf-8"))["hookSpecificOutput"]
@@ -898,7 +942,7 @@ class ACrashWhileJudgingRefuses(ACheckout):
         self.assertIn(b"did not load", result.stderr)
 
     def test_a_shell_reader_that_will_not_load_refuses_a_substitution(self):
-        # It loads only where a `$(` is read, so a line with none is judged without it.
+        # It loads only where a `$(`, or a `${` beside a `#`, is read, so a line with none is judged without it.
         hooks = os.path.join(self.root, "copy")
         os.makedirs(hooks)
         shutil.copy(HOOK, hooks)

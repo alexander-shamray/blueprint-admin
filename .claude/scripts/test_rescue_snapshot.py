@@ -24,8 +24,12 @@ TIMEOUT = 60
 
 
 def git(root, *arguments, check=True):
-    done = subprocess.run(["git", "-C", str(root), *arguments], capture_output=True, text=True, encoding="utf-8",
-                          timeout=TIMEOUT)
+    done = subprocess.run(
+        ["git", "-C", str(root), *arguments],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=TIMEOUT)
     if check and done.returncode != 0:
         raise AssertionError(f"git {' '.join(arguments)}: {done.stderr}")
     return done.stdout.strip()
@@ -63,11 +67,19 @@ class Fixture(unittest.TestCase):
 
     def fire(self, command, cwd=None, tool="Bash", project=None):
         """`(stdout, stderr)` of the hook on `command`, after asserting it exited 0."""
-        event = {"hook_event_name": "PreToolUse", "tool_name": tool, "cwd": str(cwd or self.root),
-                 "tool_input": {"command": command}}
-        done = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
-                              encoding="utf-8", timeout=TIMEOUT,
-                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(project or self.root)})
+        event = {
+            "hook_event_name": "PreToolUse",
+            "tool_name": tool,
+            "cwd": str(cwd or self.root),
+            "tool_input": {"command": command}}
+        done = subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(event),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=TIMEOUT,
+            env={**os.environ, "CLAUDE_PROJECT_DIR": str(project or self.root)})
         self.assertEqual(0, done.returncode, done.stderr)
         return done.stdout, done.stderr
 
@@ -117,6 +129,10 @@ class TheWorkingTreeClasses(Fixture):
             ("git rm -f tracked.txt", "rm"),
             ("git rm -rf .", "rm"),
             ("git rm --force tracked.txt", "rm"),
+            ("git mv -f untracked.txt tracked.txt", "mv"),
+            ("git mv --force untracked.txt tracked.txt", "mv"),
+            ("git merge --abort", "reset-merge"),
+            ("git restore --staged --work tracked.txt", "restore"),
             ("git reset --merge", "reset-merge"),
             # git takes a long option by any unambiguous prefix.
             ("git reset --har", "reset-hard"),
@@ -158,15 +174,39 @@ class TheWorkingTreeClasses(Fixture):
 
     def test_a_form_that_loses_nothing_writes_no_ref(self):
         self.dirty()
-        for command in ("git status", "git reset --soft HEAD", "git reset", "git clean -n", "git clean --dry-run -fd",
-                        "git restore --staged tracked.txt", "git checkout main", "git stash list",
-                        "git checkout @{-1}", "git checkout -b fix", "git checkout -b tracked.txt",
-                        "git checkout -bfix", "git checkout -Bfix main", "git switch main", "git switch -c fix",
-                        "git switch -cfix", "git switch --force-create fix", "git rm tracked.txt",
-                        "git rm -f --cached tracked.txt", "git rm -nf tracked.txt",
-                        "git rm --dry-run -f tracked.txt", "git reset --keep HEAD",
-                        "git branch -v", "git push origin feature", "echo git reset --hard",
-                        "git log --grep reset"):
+        for command in (
+            "git status",
+            "git reset --soft HEAD",
+            "git reset",
+            "git clean -n",
+            "git clean --dry-run -fd",
+            "git restore --staged tracked.txt",
+            "git checkout main",
+            "git stash list",
+            "git checkout @{-1}",
+            "git checkout -b fix",
+            "git checkout -b tracked.txt",
+            "git checkout -bfix",
+            "git checkout -Bfix main",
+            "git switch main",
+            "git switch -c fix",
+            "git switch -cfix",
+            "git switch --force-create fix",
+            "git rm tracked.txt",
+            "git rm -f --cached tracked.txt",
+            "git rm -nf tracked.txt",
+            "git rm --dry-run -f tracked.txt",
+            "git rm --dry -f tracked.txt",
+            "git mv tracked.txt moved.txt",
+            "git mv -nf untracked.txt tracked.txt",
+            "git merge feature",
+            "git restore --stag tracked.txt",
+            "git reset --keep HEAD",
+            "git branch -v",
+            "git push origin feature",
+            "echo git reset --hard",
+            "git log --grep reset"
+        ):
             with self.subTest(command=command):
                 stdout, _ = self.fire(command)
                 self.assertEqual("", stdout)
@@ -253,8 +293,14 @@ class TheWorkingTreeClasses(Fixture):
         self.dirty()
         event = {"tool_name": "Bash", "cwd": str(self.root), "tool_input": {"command": "git reset --hard"}}
         env = {key: value for key, value in os.environ.items() if key != "CLAUDE_PROJECT_DIR"}
-        done = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(event), capture_output=True, text=True,
-                              encoding="utf-8", timeout=TIMEOUT, env=env)
+        done = subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(event),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=TIMEOUT,
+            env=env)
         self.assertEqual(("", 0), (done.stdout, done.returncode), done.stderr)
         self.only_rescue("reset-hard")
 
@@ -263,9 +309,13 @@ class TheWorkingTreeClasses(Fixture):
         hook = load_hook()
         guard = hook.guard_body()
         guard.EVENT_CWD = str(self.root)
-        for command in ("git -C //host/share/r reset --hard", "git --git-dir=//host/s/.git reset --hard",
-                        "git --work-tree=//host/s reset --hard", "git worktree remove //host/s/w",
-                        "cd //host/share/r && git clean -fd"):
+        for command in (
+            "git -C //host/share/r reset --hard",
+            "git --git-dir=//host/s/.git reset --hard",
+            "git --work-tree=//host/s reset --hard",
+            "git worktree remove //host/s/w",
+            "cd //host/share/r && git clean -fd"
+        ):
             with self.subTest(command=command), mock.patch.object(guard.GRAMMAR, "WINDOWS", True):
                 self.assertEqual([], hook.read_jobs(guard, command, (str(self.root),)))
         # The same reader finds the job when the path is this machine's, so the empty lists above are the share's.
@@ -388,8 +438,9 @@ class WhatACopyHolds(Fixture):
         stdout, _ = self.fire("git clean -fd")
         self.assertEqual("", stdout)
         name, _ = self.only_rescue("clean")
-        self.assertEqual({".gitignore", "tracked.txt", "kept/file.txt", "left/file.txt", "left/new.txt"},
-                         self.files_in(name))
+        self.assertEqual(
+            {".gitignore", "tracked.txt", "kept/file.txt", "left/file.txt", "left/new.txt"},
+            self.files_in(name))
 
     def test_an_edit_in_the_tick_of_the_last_add_is_saved(self):
         tracked, index, tick = self.root / "tracked.txt", self.root / ".git" / "index", (1700000000 * 10 ** 9,) * 2
@@ -545,8 +596,7 @@ class TheIgnoredFilesACleanDeletes(Fixture):
 
     def test_past_the_bound_the_clean_is_refused_and_told_what_is_large(self):
         for bound, value in (("IGNORED_FILES", 1), ("IGNORED_BYTES", 10)):
-            for command, refused in (("git clean -fdx", True), ("git clean -fd", False),
-                                     ("git clean -fdx new", False)):
+            for command, refused in (("git clean -fdx", True), ("git clean -fd", False), ("git clean -fdx new", False)):
                 with self.subTest(bound=bound, command=command):
                     hook = load_hook()
                     event = {"tool_name": "Bash", "cwd": str(self.root), "tool_input": {"command": command}}
@@ -582,8 +632,10 @@ class TheWorktreeClass(Fixture):
         linked = Path(holder.name) / "wt"
         git(self.root, "worktree", "add", "-q", "-b", "x", str(linked))
         spelled = f"/tmp/{os.path.basename(holder.name)}/wt"
-        for command, klass in ((f"git worktree remove --force {spelled}", "worktree-remove"),
-                               (f"git -C {spelled} reset --hard", "reset-hard")):
+        for command, klass in (
+            (f"git worktree remove --force {spelled}", "worktree-remove"),
+            (f"git -C {spelled} reset --hard", "reset-hard")
+        ):
             with self.subTest(command=command):
                 self.dirty(linked)
                 self.fire(command)
@@ -627,18 +679,21 @@ class TheWorktreeClass(Fixture):
         self.dirty(first)
         self.dirty(second)
         (second / "second.txt").write_text("b\n", encoding="utf-8")
-        both = [{".gitignore", "ignored.log", "tracked.txt", "untracked.txt"},
-                {".gitignore", "ignored.log", "second.txt", "tracked.txt", "untracked.txt"}]
-        for command in ('for w in a b; do git worktree remove --force "$w"; done',
-                        # A `cd` leaves two directories the removal may run from, and each worktree is saved once.
-                        'cd .claude; for w in a b; do git worktree remove --force "$w"; done',
-                        "echo wt | xargs git worktree remove --force",
-                        "echo wt | xargs -I% git worktree remove --force %",
-                        'git worktree remove --force -- "$w"',
-                        "git worktree remove --force $(cat list)",
-                        "git worktree remove --force .claude/worktrees/?",
-                        # git takes a worktree's last path components for its path.
-                        "git worktree remove --force a"):
+        both = [
+            {".gitignore", "ignored.log", "tracked.txt", "untracked.txt"},
+            {".gitignore", "ignored.log", "second.txt", "tracked.txt", "untracked.txt"}]
+        for command in (
+            'for w in a b; do git worktree remove --force "$w"; done',
+            # A `cd` leaves two directories the removal may run from, and each worktree is saved once.
+            'cd .claude; for w in a b; do git worktree remove --force "$w"; done',
+            "echo wt | xargs git worktree remove --force",
+            "echo wt | xargs -I% git worktree remove --force %",
+            'git worktree remove --force -- "$w"',
+            "git worktree remove --force $(cat list)",
+            "git worktree remove --force .claude/worktrees/?",
+            # git takes a worktree's last path components for its path.
+            "git worktree remove --force a"
+        ):
             with self.subTest(command=command):
                 stdout, stderr = self.fire(command)
                 self.assertEqual("", stdout)
@@ -653,8 +708,10 @@ class TheWorktreeClass(Fixture):
     def test_a_worktree_the_line_names_is_saved_alone(self):
         for place in self.linked("a", "b"):
             self.dirty(place)
-        for command in ("git worktree remove --force .claude/worktrees/a",
-                        "git worktree remove --force -- .claude/worktrees/a"):
+        for command in (
+            "git worktree remove --force .claude/worktrees/a",
+            "git worktree remove --force -- .claude/worktrees/a"
+        ):
             with self.subTest(command=command):
                 _, stderr = self.fire(command)
                 name, _ = self.only_rescue("worktree-remove")
@@ -698,23 +755,25 @@ class TheWorktreeClass(Fixture):
         guard = mock.Mock(elsewhere=mock.Mock(return_value=False))
         common = str(self.root / ".git")
         # git registers the resolved path, which macOS's temp directory is not.
-        self.assertEqual([os.path.realpath(place)],
-                         [os.path.realpath(path) for path in hook.linked_worktrees(guard, common)])
+        self.assertEqual(
+            [os.path.realpath(place)],
+            [os.path.realpath(path) for path in hook.linked_worktrees(guard, common)])
         guard.elsewhere.return_value = True
         with mock.patch.object(hook.os.path, "isdir", side_effect=[True]):
             self.assertEqual([], hook.linked_worktrees(guard, common))
 
     def test_an_unspelled_path_that_cannot_be_saved_is_refused_and_asked_for_by_name(self):
         self.dirty(self.linked("a")[0])
-        for path, asked in (('"$w"', True), (".claude/worktrees/?", True), ("a", True),
-                            (".claude/worktrees/a", False)):
+        for path, asked in (('"$w"', True), (".claude/worktrees/?", True), ("a", True), (".claude/worktrees/a", False)):
             for failure in ("SnapshotError", "TimeoutExpired"):
                 with self.subTest(path=path, failure=failure):
                     hook = load_hook()
                     raised = hook.SnapshotError("past its time") if failure == "SnapshotError" else (
                         subprocess.TimeoutExpired("git", 1))
-                    event = {"tool_name": "Bash", "cwd": str(self.root),
-                             "tool_input": {"command": f"git worktree remove --force {path}"}}
+                    event = {
+                        "tool_name": "Bash",
+                        "cwd": str(self.root),
+                        "tool_input": {"command": f"git worktree remove --force {path}"}}
                     stdin, out = mock.Mock(buffer=io.BytesIO(json.dumps(event).encode("utf-8"))), io.StringIO()
                     with mock.patch.dict(os.environ, {"CLAUDE_PROJECT_DIR": str(self.root)}), \
                             mock.patch.object(hook, "tree_commits", side_effect=raised), \
@@ -746,6 +805,9 @@ class TheRefClasses(Fixture):
             ("git branch --move feature renamed", "branch-move", [self.tip]),
             ("git branch --force other HEAD", "branch-force", [self.base]),
             ("git branch -f other main", "branch-force", [self.base]),
+            # git takes a long option by any unambiguous prefix.
+            ("git branch --del feature", "branch-delete", [self.tip]),
+            ("git branch --mov --force feature other", "branch-move", [self.tip, self.base]),
             ("git branch -C feature other", "branch-copy", [self.base]),
             ("git branch --copy --force feature other", "branch-copy", [self.base]),
             ("git branch -c -f feature other", "branch-copy", [self.base]),
@@ -790,8 +852,10 @@ class TheRefClasses(Fixture):
 
     def test_the_branch_checked_out_is_saved_too_where_the_line_may_leave_it(self):
         git(self.root, "checkout", "-q", "feature")
-        for command in ('b=$(git branch --show-current); git switch main; git branch -D "$b"',
-                        'git checkout main && git branch -D "$b"'):
+        for command in (
+            'b=$(git branch --show-current); git switch main; git branch -D "$b"',
+            'git checkout main && git branch -D "$b"'
+        ):
             with self.subTest(command=command):
                 _, stderr = self.fire(command)
                 self.assertIn("refs/heads/feature is saved as", stderr)
@@ -810,8 +874,11 @@ class TheRefClasses(Fixture):
         # More branches than the 200 runs the hook keeps, and one ref of an earlier run.
         names = [f"refs/heads/many-{n}" for n in range(205)]
         old = "refs/rescue/20200101T000000.000000Z-clean"
-        subprocess.run(["git", "-C", str(self.root), "update-ref", "--stdin"], check=True, timeout=TIMEOUT,
-                       input="".join(f"create {name} {self.base}\n" for name in [*names, old]).encode("utf-8"))
+        subprocess.run(
+            ["git", "-C", str(self.root), "update-ref", "--stdin"],
+            check=True,
+            timeout=TIMEOUT,
+            input="".join(f"create {name} {self.base}\n" for name in [*names, old]).encode("utf-8"))
         self.fire('git branch -D "$b"')
         refs = self.rescues()
         self.assertEqual(208, len(refs))
@@ -842,6 +909,22 @@ class TheRefClasses(Fixture):
                 name, oid = self.only_rescue(klass)
                 self.assertEqual(self.base, oid)
                 git(self.root, "update-ref", "-d", name)
+        # Deleting the remote-tracking name loses the same tip, whether the line spells it or not.
+        git(self.root, "branch", "-q", "feature-local")
+        for command in (
+            "git branch -d -r origin/feature",
+            "git branch -dr origin/feature",
+            "git branch --delete --remotes origin/feature"
+        ):
+            with self.subTest(command=command):
+                self.fire(command)
+                name, oid = self.only_rescue("branch-delete")
+                self.assertEqual(self.base, oid)
+                git(self.root, "update-ref", "-d", name)
+        self.fire('git branch -dr "$b"')
+        self.assertEqual(2, len(self.rescues()), "the two remote-tracking tips, and no local branch")
+        for name in self.rescues():
+            git(self.root, "update-ref", "-d", name)
         # A plain push replaces nothing it could not fast-forward.
         self.fire("git push origin feature")
         self.assertEqual({}, self.rescues())
@@ -878,6 +961,101 @@ class TheRefClasses(Fixture):
                     git(self.root, "update-ref", "-d", name)
 
 
+class TheStashesOfOneLine(Fixture):
+    """The hook runs before the line, so an entry the line itself makes or renumbers is not the one it reads."""
+
+    def setUp(self):
+        super().setUp()
+        for text in ("a\n", "b\n"):
+            (self.root / "tracked.txt").write_text(text, encoding="utf-8")
+            git(self.root, "stash", "push", "-q")
+        self.entries = git(self.root, "stash", "list", "--format=%H").split()
+
+    def jobs(self, command):
+        hook = load_hook()
+        guard = hook.guard_body()
+        guard.EVENT_CWD = str(self.root)
+        return [job[:2] for job in hook.read_jobs(guard, command, (str(self.root),))]
+
+    def test_a_stash_dropped_on_its_own_line_leaves_the_working_tree_and_the_older_entries(self):
+        for command in ("git stash -u && git stash drop", "git stash; git stash clear"):
+            with self.subTest(command=command):
+                self.dirty()
+                _, stderr = self.fire(command)
+                refs = self.rescues()
+                (tree,) = [oid for name, oid in refs.items() if name.endswith("-stash-push")]
+                self.assertEqual("one\nmodified", git(self.root, "show", f"{tree}:tracked.txt"))
+                self.assertEqual({".gitignore", "tracked.txt", "untracked.txt"}, self.files_in(tree))
+                self.assertEqual(sorted([tree, *self.entries]), sorted(refs.values()))
+                self.assertIn("the working tree of", stderr.splitlines()[0])
+                for name in refs:
+                    git(self.root, "update-ref", "-d", name)
+
+    def test_a_second_drop_on_a_line_saves_every_entry(self):
+        for command in ("git stash drop && git stash drop", "git stash drop 0 && git stash drop 1"):
+            with self.subTest(command=command):
+                self.fire(command)
+                refs = self.rescues()
+                self.assertEqual(sorted(self.entries), sorted(refs.values()))
+                for name in refs:
+                    git(self.root, "update-ref", "-d", name)
+
+    def test_a_stash_of_ignored_files_dropped_on_its_line_leaves_them_too(self):
+        (self.root / "sub").mkdir()
+        for command, cwd in (
+            ("git stash -a && git stash drop", self.root),
+            ("git stash push --all && git stash drop", self.root / "sub")
+        ):
+            with self.subTest(command=command):
+                self.dirty()
+                self.fire(command, cwd=cwd)
+                refs = self.rescues()
+                (tree,) = [oid for name, oid in refs.items() if name.endswith("-stash-push")]
+                self.assertIn("ignored.log", self.files_in(tree))
+                for name in refs:
+                    git(self.root, "update-ref", "-d", name)
+
+    def test_each_line_that_moves_the_list_before_a_drop_saves_all_of_it(self):
+        tree, entry, every = ("tree", "stash-push"), ("revision", "stash-drop"), ("stash", "stash-drop")
+        for command, expected in (
+            ("git stash push -m drop && git stash drop 1", [tree, every]),
+            ("git stash -m drop && git stash drop", [tree, every]),
+            ("git stash -- tracked.txt && git stash drop", [tree, every]),
+            ("git stash save wip && bash -c 'git stash drop'", [tree, every]),
+            ("git stash drop && git stash", [tree, every]),
+            ("git stash pop && git stash drop", [every]),
+            ("git stash branch fix && git stash drop", [every]),
+            ("for n in 1 2; do git stash drop; done", [every]),
+            ("while git stash drop; do :; done", [every]),
+            ("f() { git stash drop; }; f; f", [every]),
+            # What a pop put in the tree is in neither the tree nor the list the hook reads.
+            ("git stash pop && git reset --hard", [every, ("tree", "reset-hard")]),
+            ("git stash pop && git clean -fdx", [every, ("clean", "clean")]),
+            ("git stash -u && git -C . stash pop && git reset --hard", [tree, every, ("tree", "reset-hard")]),
+            ("git stash store HEAD && git stash drop 1", [every]),
+            ("seq 2 | xargs -I{} sh -c 'git stash drop'", [every]),
+            # One drop of an entry nothing on the line moved is that entry alone.
+            ("git stash apply && git stash drop", [entry]),
+            ("git stash list; git stash drop 1", [entry]),
+        ):
+            with self.subTest(command=command):
+                self.assertEqual(expected, self.jobs(command))
+
+    def test_a_stash_the_line_keeps_saves_nothing(self):
+        for command in (
+            "git stash",
+            "git stash -a",
+            "git stash push -u -m wip",
+            "git stash pop",
+            "git stash store HEAD",
+            "git stash && git switch main && git stash pop",
+            "git stash && git stash apply",
+            "for n in 1 2; do git stash; done"
+        ):
+            with self.subTest(command=command):
+                self.assertEqual([], self.jobs(command))
+
+
 class FailingClosedAndRetention(Fixture):
     def assertRefusedWithReason(self, stdout):
         decision = json.loads(stdout)["hookSpecificOutput"]
@@ -892,8 +1070,9 @@ class FailingClosedAndRetention(Fixture):
         self.assertRefusedWithReason(stdout)
         self.assertEqual("one\nmodified\n", (self.root / "tracked.txt").read_text(encoding="utf-8"))
 
-    @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
-                     "a directory's write bit binds only a non-root POSIX user")
+    @unittest.skipIf(
+        os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
+        "a directory's write bit binds only a non-root POSIX user")
     def test_an_unwritable_object_store_makes_the_hook_refuse(self):
         self.dirty()
         objects = self.root / ".git" / "objects"
@@ -918,8 +1097,11 @@ class FailingClosedAndRetention(Fixture):
     def test_retention_keeps_the_newest_two_hundred(self):
         old = [f"refs/rescue/20200101T{n // 60:02d}{n % 60:02d}00.000000Z-clean" for n in range(205)]
         # Bytes: a text pipe on Windows ends each line with a CR, which `update-ref --stdin` refuses.
-        subprocess.run(["git", "-C", str(self.root), "update-ref", "--stdin"], check=True, timeout=TIMEOUT,
-                       input="".join(f"create {name} {self.base}\n" for name in old).encode("utf-8"))
+        subprocess.run(
+            ["git", "-C", str(self.root), "update-ref", "--stdin"],
+            check=True,
+            timeout=TIMEOUT,
+            input="".join(f"create {name} {self.base}\n" for name in old).encode("utf-8"))
         self.dirty()
         self.fire("git reset --hard")
         refs = sorted(self.rescues())
