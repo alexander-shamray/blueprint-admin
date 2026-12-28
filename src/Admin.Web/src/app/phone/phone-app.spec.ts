@@ -183,13 +183,17 @@ describe('PhoneApp', () => {
       connection.answered();
       await settle(fixture);
     };
-    input.value = 'corr-1';
-    input.dispatchEvent(new Event('input'));
+    const type = (id: string): void => {
+      input.value = id;
+      input.dispatchEvent(new Event('input'));
+    };
+    type('corr-1');
     await loseAndRecover();
     expect(host['trace']).not.toHaveBeenCalled();
 
     input.form!.dispatchEvent(new Event('submit'));
     await settle(fixture);
+    type('corr-2');
     await loseAndRecover();
 
     expect(host['trace'].mock.calls.map(([id]) => id as string)).toEqual(['corr-1', 'corr-1']);
