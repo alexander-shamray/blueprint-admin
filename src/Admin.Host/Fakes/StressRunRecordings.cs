@@ -58,7 +58,7 @@ internal static partial class StressRunRecordings
     public sealed record Plan(string Level, string Stop, int[] Steps, int Cap, int EndStep, string Reason, int ExitCode)
     {
         /// <summary>The step the level breaks at, 1-based; the generator's cannot hold its users, so its step is not measured.</summary>
-        private int Break => Levels[Level].Break;
+        public int Break => Levels[Level].Break;
 
         public int Users => Steps[EndStep - 1];
 
@@ -163,7 +163,7 @@ internal static partial class StressRunRecordings
         }
     }
 
-    /// <summary>The summary summarise.mjs writes, as the fake's for a path: one row a step of the plan its folder names, the break's marked.</summary>
+    /// <summary>The summary summarise.mjs writes, as the fake's for a path: one row a step of the plan its folder names, marked from the break on.</summary>
     public static IReadOnlyList<string>? ReadSummary(string path)
     {
         Match m = Folder().Match(path);
@@ -181,8 +181,9 @@ internal static partial class StressRunRecordings
             "",
             "| Step | VUs | Requests/s | p95 ms | p99 ms | Failed |",
             "|---|---|---|---|---|---|",
-            .. plan.Steps.Take(plan.EndStep).Select((users, i) =>
-                $"| {i + 1} | {users} | {users / 4.0:0.0} | {48 * (i + 1) * (i + 1)} | {91 * (i + 1) * (i + 1)} | {(i + 1 == plan.EndStep && plan.Reason != "generator" ? "23.4% (past the abort rate)" : "0.0%")} |"),
+            .. plan.Steps.Take(plan.EndStep).Select((users, i) => string.Create(
+                CultureInfo.InvariantCulture,
+                $"| {i + 1} | {users} | {users / 4.0:0.0} | {48 * (i + 1) * (i + 1)} | {91 * (i + 1) * (i + 1)} | {(i + 1 >= plan.Break && plan.Reason != "generator" ? "23.4% (past the abort rate)" : "0.0%")} |")),
         ];
     }
 

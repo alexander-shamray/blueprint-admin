@@ -1,3 +1,4 @@
+using System.Globalization;
 using Admin.Host.Fakes;
 using Admin.Host.Stack;
 using Shouldly;
@@ -71,7 +72,26 @@ public sealed class StressChoiceTests
     {
         IReadOnlyList<string> summary = StressRunRecordings.ReadSummary(@"artifacts\stress\20261027-150000-medium-errors\summary.md")!;
 
+        summary.ShouldContain("| 1 | 800 | 200.0 | 48 | 91 | 23.4% (past the abort rate) |", "the step the knee line names");
         summary.ShouldContain("| 3 | 3200 | 800.0 | 432 | 819 | 23.4% (past the abort rate) |");
         summary.Count(l => l.StartsWith("| ", StringComparison.Ordinal) && char.IsDigit(l[2])).ShouldBe(3);
+    }
+
+    [Fact]
+    public void The_fake_summary_writes_its_numbers_the_same_whatever_the_workstations_culture()
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("ru-RU");
+
+            StressRunRecordings.ReadSummary(@"artifacts\stress\20261027-150000-low-knee\summary.md")!
+                .ShouldContain("| 1 | 100 | 25.0 | 48 | 91 | 0.0% |");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 }

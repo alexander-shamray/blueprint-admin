@@ -81,8 +81,13 @@ public static partial class FakePlatformScripts
         Config.RepoPaths paths,
         FakeStack? stack = null,
         TimeProvider? time = null,
-        Config.StackServices? services = null)
+        Config.StackServices? services = null,
+        string? sqlPassword = null)
     {
+        // A block as the services spell it, its arguments joined as the runner joins them: with a password that is not
+        // run-locally.md's, one that reads the database differs.
+        string PowerShell(string block) => string.Join(' ', LoadRunService.Spec(block, paths, sqlPassword).Arguments);
+
         stack ??= new FakeStack();
         // Each line as ComposeService spells it, a manifest's files in its -f list (adopter manifest design §4.5).
         string files = string.Join(' ', ComposeService.Files(paths, services ?? Config.StackServices.Platform));
@@ -299,9 +304,6 @@ public static partial class FakePlatformScripts
 
     private static string[] Lines(string recording) =>
         recording.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-    /// <summary>The arguments the host gives <c>powershell</c> for one block (<see cref="LoadRunService.Arguments"/>), joined as the runner joins them.</summary>
-    private static string PowerShell(string block) => string.Join(' ', LoadRunService.Arguments(block));
 
     /// <summary>A recording one line to an entry as it printed, its indentation and blank lines kept, whatever this file's line ending.</summary>
     private static string[] Recorded(string recording) => recording.ReplaceLineEndings("\n").Split('\n');

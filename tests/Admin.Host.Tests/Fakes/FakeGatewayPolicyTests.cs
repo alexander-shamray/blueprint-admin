@@ -72,6 +72,72 @@ public sealed class FakeGatewayPolicyTests
         return (response.StatusCode, response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult());
     }
 
+    private string? Read(string path)
+    {
+        using HttpRequestMessage read = new(HttpMethod.Get, $"{Origin}{path}");
+        read.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt("""["inventory:admin","payments:admin"]"""));
+        using HttpResponseMessage response = FakeGateway.Send(read, orders);
+
+        return response.StatusCode == HttpStatusCode.OK
+            ? response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).GetAwaiter().GetResult()
+            : null;
+    }
+
+    [Fact]
+    public void Each_product_the_listing_holds_reads_by_its_id()
+    {
+        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-00000000000a").ShouldNotBeNull().ShouldContain("Walnut desk");
+        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-00000000000b").ShouldNotBeNull().ShouldContain("Oak shelf");
+        Read("/api/v1/catalog/products/0199a1b2-0000-7000-8000-0000000000ff").ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_products_publish_time_is_the_publishs_and_not_the_reads()
+    {
+        string id = orders.Publish(10m);
+        string first = Read($"/api/v1/catalog/products/{id}").ShouldNotBeNull();
+
+        time.Advance(TimeSpan.FromMinutes(1));
+
+        Read($"/api/v1/catalog/products/{id}").ShouldBe(first);
+    }
+
+    [Fact]
+    public void The_recorded_reservation_and_payment_are_read_only_until_an_order_takes_their_id()
+    {
+        const string Reservation = $"/api/v1/inventory/reservations/{FakeGateway.PlacedOrderId}";
+        const string Payment = $"/api/v1/payments/{FakeGateway.PlacedOrderId}";
+        Read(Reservation).ShouldNotBeNull();
+        Read(Payment).ShouldNotBeNull().ShouldContain("Authorised");
+        string product = orders.Publish(10.01m);
+        orders.Stock(product, 0);
+
+        orders.Place(product).ShouldBe(FakeGateway.PlacedOrderId);
+        time.Advance(FakeOrders.Step * 2);
+
+        Read(Reservation).ShouldBeNull("its stock was refused");
+        Read(Payment).ShouldNotBeNull().ShouldContain("\"intent\":null");
+    }
+
+    [Theory]
+    [InlineData(25.50, null, "Authorised")]
+    [InlineData(25.01, null, "Declined")]
+    [InlineData(25.09, "Pending", "Cancelled")]
+    public void A_placed_orders_payment_follows_the_order_and_its_amount(double amount, string? before, string after)
+    {
+        orders.Stack.ShortWaits = true;
+        string product = orders.Publish((decimal)amount);
+        orders.Stock(product, 5);
+        string path = $"/api/v1/payments/{orders.Place(product)}";
+        (Read(path).ShouldNotBeNull().Contains("\"intent\":null", StringComparison.Ordinal)).ShouldBe(before is null);
+
+        time.Advance(FakeOrders.ShortPaymentWait);
+
+        string body = Read(path).ShouldNotBeNull();
+        body.ShouldContain($"\"status\":\"{after}\"");
+        body.ShouldContain($"\"amount\":{((decimal)amount).ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+    }
+
     private HttpStatusCode ReadSaga(string orderId, string? permissions)
     {
         using HttpRequestMessage read = new(HttpMethod.Get, $"{Origin}/api/v1/orders/{orderId}/saga");

@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Web;
 using Admin.Host.Api;
 
 namespace Admin.Host.Fakes;
@@ -29,7 +31,7 @@ internal static class FakeMailSink
         string path = request.RequestUri!.AbsolutePath;
 
         return request.Method != HttpMethod.Get ? Text(HttpStatusCode.MethodNotAllowed, "405 method not allowed")
-            : path == Messages ? FakeHttp.Json(HttpStatusCode.OK, List(orders.Mail()))
+            : path == Messages ? FakeHttp.Json(HttpStatusCode.OK, List(orders.Mail(), LimitOf(request.RequestUri)))
             : HeadersIdOf(path) is { } headers ? Keyed("mailpit-headers.json", headers, orders, HeadersOf)
             : MessageIdOf(path) is { } message ? Keyed("mailpit-message.json", message, orders, MessageOf)
             : Text(HttpStatusCode.NotFound, "404 page not found");
@@ -54,8 +56,12 @@ internal static class FakeMailSink
             : Text(HttpStatusCode.NotFound, "404 page not found");
     }
 
-    /// <summary>The recorded list with the Scenario's messages added, in the sink's shape; the client sorts them by <c>Created</c>.</summary>
-    private static string List(IReadOnlyList<FakeMail> mail)
+    /// <summary>The list's <c>limit</c>, or Mailpit's own 50 when the query names none.</summary>
+    private static int LimitOf(Uri uri) =>
+        int.TryParse(HttpUtility.ParseQueryString(uri.Query)["limit"], NumberStyles.None, CultureInfo.InvariantCulture, out int limit) ? limit : 50;
+
+    /// <summary>The recorded list with the Scenario's messages added, in the sink's shape: the newest <paramref name="limit"/>, with <c>total</c> counting all.</summary>
+    private static string List(IReadOnlyList<FakeMail> mail, int limit)
     {
         JsonObject list = JsonNode.Parse(Fixture("mailpit-messages.json"))!.AsObject();
         JsonArray messages = list["messages"]!.AsArray();
@@ -76,6 +82,8 @@ internal static class FakeMailSink
         }
 
         list["total"] = (int)list["total"]! + mail.Count;
+        list["messages"] = new JsonArray(
+            [.. messages.OrderByDescending(m => m!["Created"]!.GetValue<DateTimeOffset>()).Take(limit).Select(m => m!.DeepClone())]);
 
         return list.ToJsonString();
     }

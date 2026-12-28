@@ -105,7 +105,8 @@ builder.Services.AddSingleton(sp => FakePlatformScripts.Script(
     sp.GetRequiredService<RepoPaths>(),
     sp.GetRequiredService<FakeStack>(),
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<StackServices>()));
+    sp.GetRequiredService<StackServices>(),
+    sp.GetRequiredService<IOptions<AdminOptions>>().Value.SqlPassword));
 builder.Services.AddSingleton<IProcessRunner>(sp => new TranscribingProcessRunner(
     sp.GetRequiredService<IOptions<AdminOptions>>().Value.FakePlatform ? sp.GetRequiredService<FakeProcessRunner>()
     : sp.GetRequiredService<FixtureRecorder>().On ? new RecordingProcessRunner(
