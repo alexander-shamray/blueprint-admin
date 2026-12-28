@@ -98,7 +98,8 @@ public sealed class AdminRedactorTests(AdminHostFactory factory) : IClassFixture
         string redacted = Redactor(("Admin:Users:0:Username", "ops"), ("Admin:Users:0:Password", known))
             .Redact($"\"password\": {written}, next", AssistantRuntime.Operator);
 
-        redacted.Replace("\"", string.Empty, StringComparison.Ordinal).ShouldBe($"password: {FixtureScrubber.Scrubbed}, next");
+        redacted.Replace("\"", string.Empty, StringComparison.Ordinal)
+            .ShouldBe($"password: {FixtureScrubber.Scrubbed}, next");
     }
 
     [Fact]
