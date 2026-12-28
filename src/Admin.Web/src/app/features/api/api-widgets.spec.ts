@@ -373,7 +373,7 @@ describe('ApiWidgets', async () => {
       method: 'POST',
       url: 'http://localhost:5000/api/v1/catalog/products/',
       headers: {},
-      body: '{\n  "commandId": "fresh-uuid",\n  "name": "Walnut desk"\n}',
+      body: '{"commandId":"fresh-uuid","name":"Walnut desk"}',
       identity: { username: 'demo', password: null },
       correlationId: 'my-corr',
     });
