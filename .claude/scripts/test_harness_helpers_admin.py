@@ -348,9 +348,8 @@ class AdminStack(unittest.TestCase):
 class HarnessChecksFindsAGenericPyLauncher(unittest.TestCase):
     """A `py -3.<minor>` selector is not the only route to a Python the helper can use.
 
-    A host with 3.13 registered and not the selected minor fails the exact selector;
-    run-guard.sh already probes `py -3` next. harness-checks.sh did not, so
-    /pr, /review-branch and /ship refused a machine that satisfied the floor.
+    A host with 3.13 and not the selected minor fails the exact selector; harness-checks.sh
+    did not go on to `py -3`, so /pr, /review-branch and /ship refused a machine above the floor.
     """
 
     HELPER = SCRIPTS / "harness-checks.sh"
