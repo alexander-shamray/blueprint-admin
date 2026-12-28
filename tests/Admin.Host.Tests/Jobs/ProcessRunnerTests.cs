@@ -46,6 +46,43 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public async Task What_a_child_writes_in_UTF_8_is_read_as_UTF_8()
+    {
+        ProcessSpec spec = new("node", ["-e", "console.log('\\u2714 \\u043e\\u043a'); console.error('\\u2718')"], Environment.CurrentDirectory);
+
+        Job job = Runner.Start(spec);
+        await job.Completion.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+        job.Since(-1).Select(l => l.Text).ShouldBe(["\u2714 \u043e\u043a", "\u2718"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Windows_PowerShells_output_is_left_to_the_consoles_own_code_page()
+    {
+        ProcessRunner.StartInfo(new ProcessSpec("powershell", [], "/")).StandardOutputEncoding.ShouldBeNull();
+        ProcessRunner.StartInfo(new ProcessSpec("docker", [], "/")).StandardOutputEncoding!.WebName.ShouldBe("utf-8");
+    }
+
+    [Fact]
+    public void A_child_inherits_neither_the_hosts_configuration_nor_the_assistants_credential()
+    {
+        Dictionary<string, string?> environment = new()
+        {
+            ["ANTHROPIC_API_KEY"] = "key",
+            ["anthropic_auth_token"] = "token",
+            ["Admin__SqlPassword"] = "password",
+            ["Admin:SqlPassword"] = "password",
+            ["BLUEPRINT_Admin__SqlPassword"] = "password",
+            ["BLUEPRINT_REGISTRY"] = "ghcr.io",
+            ["PATH"] = "/bin",
+        };
+
+        ProcessRunner.DropHostOnly(environment);
+
+        environment.Keys.ShouldBe(["BLUEPRINT_REGISTRY", "PATH"], ignoreOrder: true);
+    }
+
+    [Fact]
     public async Task Text_in_the_spec_reaches_the_child_on_stdin_whole_and_stays_out_of_the_argv()
     {
         // The child reads stdin to its end, so it exits only once the host has closed it; the brackets show the text
