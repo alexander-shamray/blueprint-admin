@@ -99,6 +99,25 @@ describe('safeSvg', () => {
     );
   });
 
+  it('judges a style by the text a browser applies, so an element inside it cannot split a word', () => {
+    for (const rule of [
+      ':ho<g>x</g>st{position:fixed}',
+      '.a{fill:ur<title>x</title>l(https://example.com/x)}',
+      '@imp<desc/>ort "https://example.com/y.css";',
+      '@font-<g><title>x</title></g>face{font-family:x}',
+      ':ho<!-- x -->st{position:fixed}',
+      ':ho<![CDATA[st{position:fixed}]]>',
+      ':ho<a/>st{position:fixed}',
+    ]) {
+      const style = safeSvg(wrap(`<style>#m1 text{fill:red} ${rule}</style>`))!.querySelector('style')!;
+      expect(style.textContent, rule).toBe('');
+    }
+
+    const kept = safeSvg(wrap('<style>#m1 text{<title>x</title>fill:red}</style>'))!.querySelector('style')!;
+    expect(kept.children).toHaveLength(0);
+    expect(kept.textContent).toBe('#m1 text{fill:red}');
+  });
+
   it('answers null for text that is not one SVG document', () => {
     expect(safeSvg('<div>no</div>')).toBeNull();
     expect(safeSvg('<svg')).toBeNull();
