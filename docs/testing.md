@@ -89,7 +89,9 @@ smoke. `playwright.config.ts` starts
 a second fake host, with the assistant off, on the port `e2e/hosts.ts` names;
 only `assistant-off.spec.ts` reads it. A third, which loads
 `e2e/adopter-manifest.json` on the port `e2e/hosts.ts` names, is read only
-by `manifest.spec.ts`. Every spec takes `test` and `expect`
+by `manifest.spec.ts`. A fourth answers the invented phone's name
+`e2e/hosts.ts` gives it (spec §8) and is read only by `phone.spec.ts`, whose
+browser is told that name is this machine. Every spec takes `test` and `expect`
 from `e2e/fixtures.ts`, whose `test` fails one in which a page logged a
 Content-Security-Policy violation: the smoke is the browser run that holds
 the host's policy to what each screen needs.

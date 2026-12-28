@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import { MANIFEST_PORT, MANIFEST_URL, OFF_PORT, OFF_URL } from './e2e/hosts';
+import { MANIFEST_PORT, MANIFEST_URL, OFF_PORT, OFF_URL, PHONE_NAME, PHONE_PORT } from './e2e/hosts';
 
 const url = 'http://127.0.0.1:5300';
 
@@ -44,6 +44,16 @@ export default defineConfig({
       ].join(' '),
       cwd: __dirname,
       url: `${MANIFEST_URL}/api/config`,
+      reuseExistingServer: !process.env['CI'],
+      timeout: 120_000,
+    },
+    {
+      // A fourth fake host that answers a phone's name (spec §8), for phone.spec.ts. The setting is an environment
+      // variable because the host reads it from nowhere else (`PhoneAccess.Variable`).
+      command: `dotnet run --project ../Admin.Host --no-build -- --Admin:FakePlatform=true --Admin:Port=${PHONE_PORT}`,
+      cwd: __dirname,
+      env: { BLUEPRINT_Admin__PhoneHost: `${PHONE_NAME}:${PHONE_PORT}` },
+      url: `http://127.0.0.1:${PHONE_PORT}/api/config`,
       reuseExistingServer: !process.env['CI'],
       timeout: 120_000,
     },

@@ -306,6 +306,10 @@ export class HostClient {
     return this.http.post<JobSummary>(`/api/runbooks/${encodeURIComponent(name)}/restore`, null);
   }
 
+  jobs(): Observable<JobSummary[]> {
+    return this.http.get<JobSummary[]>('/api/jobs');
+  }
+
   job(id: string): Observable<JobView> {
     return this.http.get<JobView>(`/api/jobs/${encodeURIComponent(id)}`);
   }

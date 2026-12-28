@@ -38,7 +38,9 @@ restates no port, count or version.
   [design's §8](superpowers/specs/2026-09-14-blueprint-admin-design.md#8-security-posture)).
 - A closed list of reads answered to the operator's phone over Tailscale, and
   every other call refused there
-  ([`PhoneAccess`](../src/Admin.Host/Security/PhoneAccess.cs)).
+  ([`PhoneAccess`](../src/Admin.Host/Security/PhoneAccess.cs)), on a page of its
+  own: one column, two on a foldable opened, and no controls
+  ([`phone-app.ts`](../src/Admin.Web/src/app/phone/phone-app.ts)).
 
 ## Running the stack
 

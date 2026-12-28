@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angul
 import { BehaviorSubject, of } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import { TraceView } from '../../../core/host/host-types';
+import { PHONE_VIEW } from '../../../core/phone/phone-view';
 import { WIDGET_CONTEXT } from '../../../workspace/widget-context';
 import { firstRender } from '../../../first-render-testing';
 import { TraceFollow } from '../trace-follow';
@@ -89,6 +90,24 @@ describe('TraceWidget', async () => {
 
     expect(host.trace).toHaveBeenCalledWith('typed-1', '15m');
     expect(fixture.nativeElement.querySelector('table.timeline')).not.toBeNull();
+  });
+
+  it.each([
+    { phone: false, links: 1, hint: 'API screen' },
+    { phone: true, links: 0, hint: 'Enter a correlation id.' },
+  ])('offers what the page can open, on a phone: $phone', ({ phone, links, hint }) => {
+    const view = viewOf('linked-1');
+    view.events[0].link = 'http://localhost:3000/explore';
+    host.trace.mockReturnValue(of(view));
+    configure([{ provide: PHONE_VIEW, useValue: phone }]);
+    const fixture = render();
+    expect(fixture.nativeElement.querySelector('p.empty')?.textContent).toContain(hint);
+
+    fixture.componentInstance.correlationId.set('linked-1');
+    fixture.componentInstance.submit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('a.explore')).toHaveLength(links);
   });
 
   describe('following the last Trace link', () => {
