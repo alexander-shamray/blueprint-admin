@@ -107,15 +107,14 @@ public sealed class PhoneAccess
             return "The console answers a request handed on to it only under the one https address set for the phone.";
         }
 
-        Endpoint? endpoint = context.GetEndpoint();
-
-        if (endpoint is null && !request.Path.StartsWithSegments("/api"))
+        // The page and its files; every route the host maps itself is under /api.
+        if (!request.Path.StartsWithSegments("/api"))
         {
             return null;
         }
 
         if (!HttpMethods.IsGet(request.Method)
-            || endpoint is not RouteEndpoint { RoutePattern.RawText: { } route }
+            || context.GetEndpoint() is not RouteEndpoint { RoutePattern.RawText: { } route }
             || !Reads.Contains(route))
         {
             return "The phone's address only reads, from a closed list, and this is not on it. "
@@ -136,7 +135,8 @@ public sealed class PhoneAccess
     /// </summary>
     public static async Task RedactedAsync(HttpContext context, RequestDelegate next, Func<string, string> redact)
     {
-        if (context.GetEndpoint() is not RouteEndpoint { RoutePattern.RawText: { } route } || route == JobStreamRoute)
+        if (!context.Request.Path.StartsWithSegments("/api")
+            || context.GetEndpoint() is RouteEndpoint { RoutePattern.RawText: JobStreamRoute })
         {
             await next(context);
 
