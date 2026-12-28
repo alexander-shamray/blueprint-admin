@@ -344,7 +344,11 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
     [Fact]
     public async Task The_placed_orders_payment_is_authorised_with_the_simulators_reference()
     {
-        JsonElement result = await ProxyAsync(new { method = "GET", url = "http://localhost:5000/api/v1/payments/0199a1b2-0000-7000-8000-000000000002", identity = new { username = "demo" } });
+        // The recording answers only while the fake has placed no order under that id, which another test of this
+        // class does on the shared host; its payment then has no intent until the order is confirmed.
+        using HttpClient own = factory.WithWebHostBuilder(_ => { }).CreateClient();
+        const string url = "http://localhost:5000/api/v1/payments/0199a1b2-0000-7000-8000-000000000002";
+        JsonElement result = await ProxyAsync(own, new { method = "GET", url, identity = new { username = "demo" } });
 
         using JsonDocument body = JsonDocument.Parse(result.GetProperty("body").GetString()!);
         body.RootElement.GetProperty("intent").GetProperty("status").GetString().ShouldBe("Authorised");
