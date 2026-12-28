@@ -165,7 +165,7 @@ public sealed class AdopterManifestSpansTests
         JsonObject manifest = Loyalty();
         ((JsonArray)manifest["spans"]!).Add(Row(manifest).DeepClone());
 
-        ShouldRefuse(manifest, $"Span '{AwardPoints}' is already the host's");
+        ShouldRefuse(manifest, $"Span '{AwardPoints}' is labelled twice");
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class AdopterManifestSpansTests
         ((JsonArray)manifest["spans"]!).Add(Row(manifest).DeepClone());
         Row(manifest, nameless).Remove("service");
 
-        ShouldRefuse(manifest, $"Span '{AwardPoints}' is already the host's");
+        ShouldRefuse(manifest, $"Span '{AwardPoints}' is labelled twice");
     }
 
     [Fact]
