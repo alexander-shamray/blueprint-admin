@@ -89,6 +89,18 @@ public sealed class AdminRedactorTests(AdminHostFactory factory) : IClassFixture
             .ShouldBe($"signed in with {FixtureScrubber.Scrubbed}");
     }
 
+    [Theory]
+    [InlineData("12ab-pa55", "12ab-pa55")]
+    [InlineData("-1ab-pa55", "-1ab-pa55")]
+    [InlineData("1234", "1234567")]
+    public void A_password_that_opens_as_a_number_leaves_no_tail_as_a_bare_json_value(string known, string written)
+    {
+        string redacted = Redactor(("Admin:Users:0:Username", "ops"), ("Admin:Users:0:Password", known))
+            .Redact($"\"password\": {written}, next", AssistantRuntime.Operator);
+
+        redacted.Replace("\"", string.Empty, StringComparison.Ordinal).ShouldBe($"password: {FixtureScrubber.Scrubbed}, next");
+    }
+
     [Fact]
     public void A_known_password_that_opens_a_longer_unknown_one_leaves_no_tail()
     {

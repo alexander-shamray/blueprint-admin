@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Admin.Host.Broker;
 using Admin.Host.Config;
 using Admin.Host.Fakes;
@@ -12,7 +13,7 @@ namespace Admin.Host.Assistant;
 /// <see cref="FixtureScrubber"/>'s rules. The one exemption is a realm user still on the password the realm export
 /// publishes (<see cref="RealmUsers.HasPublishedPassword"/>).
 /// </summary>
-public sealed class AdminRedactor(AdminOptions options, DeadLetterService deadLetters) : IRedactor
+public sealed partial class AdminRedactor(AdminOptions options, DeadLetterService deadLetters) : IRedactor
 {
     // Stands in for a secret taken before the rules run. A plain word, so a rule reads it as part of the value around
     // it: Scrubbed there would read as a value already clean, and what follows it would stay.
@@ -20,10 +21,10 @@ public sealed class AdminRedactor(AdminOptions options, DeadLetterService deadLe
 
     public string Redact(string text, Caller caller)
     {
-        ILookup<bool, string> secrets = Secrets().OrderByDescending(s => s.Length).ToLookup(IsPlainWord);
+        ILookup<bool, string> secrets = Secrets().OrderByDescending(s => s.Length).ToLookup(s => Unbroken().IsMatch(s));
 
-        // A rule may end inside a secret that is not a plain word, and the rest would no longer match the exact value,
-        // so those go first. No rule ends inside a plain word, and one may be a key's name ("secret") a rule needs.
+        // A rule may end inside a secret that is not unbroken, and the rest would no longer match the exact value, so
+        // those go first. The others wait, since one may be a key's name ("secret") a rule needs.
         string taken = Replace(text, secrets[false], Taken);
         string scrubbed = Replace(FixtureScrubber.Scrub(taken), [Taken], FixtureScrubber.Scrubbed);
 
@@ -33,7 +34,12 @@ public sealed class AdminRedactor(AdminOptions options, DeadLetterService deadLe
     private static string Replace(string text, IEnumerable<string> secrets, string replacement) =>
         secrets.Aggregate(text, (current, secret) => current.Replace(secret, replacement, StringComparison.Ordinal));
 
-    private static bool IsPlainWord(string secret) => secret.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+    /// <summary>
+    /// A secret no rule ends inside: a word, or a number. One that opens as a number and goes on as a word is neither,
+    /// since the rules for a JSON field take a bare number and stop where it does.
+    /// </summary>
+    [GeneratedRegex(@"\A(?:(?!-?[0-9])[A-Za-z0-9_-]+|-?[0-9][0-9eE-]*)\z")]
+    private static partial Regex Unbroken();
 
     private IEnumerable<string> Secrets()
     {
