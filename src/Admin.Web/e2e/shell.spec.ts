@@ -27,3 +27,22 @@ test('the theme switch applies light and dark and is remembered', async ({ page 
   await page.getByRole('radio', { name: 'system theme' }).click();
   await expect(html).not.toHaveAttribute('data-theme');
 });
+
+test('the system theme follows the operating system preference', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/stack');
+  await expect(page.getByRole('radio', { name: 'system theme' })).toBeChecked();
+
+  // The sum of the surface's RGB channels: under 200 is a dark surface, over 600 a light one.
+  const surface = () =>
+    page.locator('body').evaluate((body) =>
+      getComputedStyle(body)
+        .backgroundColor.match(/\d+/g)!
+        .slice(0, 3)
+        .reduce((sum, channel) => sum + Number(channel), 0),
+    );
+  await expect.poll(surface).toBeLessThan(200);
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect.poll(surface).toBeGreaterThan(600);
+});

@@ -9,7 +9,7 @@ export const THEME_CHOICES: readonly ThemeChoice[] = ['system', 'light', 'dark']
 export const THEME_STORAGE_KEY = 'admin.theme';
 
 /**
- * The operator's light/dark choice. `system` removes the attribute and leaves `color-scheme` to the browser; the
+ * The operator's light/dark choice. `system` removes the attribute, so `color-scheme` follows the OS; the
  * other two set `data-theme` on <html>, which styles.css turns into `color-scheme`, and the Material tokens
  * (theme.scss) follow it. Storage can be missing or throw (private window, blocked site data), so the service
  * works without it and the choice then lasts the page's life.
