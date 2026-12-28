@@ -816,6 +816,45 @@ describe('ApiWidgets', async () => {
     expect(host.brokerQueues).toHaveBeenCalledTimes(2);
   });
 
+  it('does not call the queue drained on a first read that may be earlier than the event', async () => {
+    vi.useFakeTimers();
+    host.brokerQueues
+      .mockReturnValueOnce(of(drainedView))
+      .mockReturnValueOnce(of(waitingView))
+      .mockReturnValue(of(drainedView));
+    const fixture = render();
+    fixture.componentInstance.select(catalog.operations[1]);
+    const shown = (): string | undefined => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.response app-drained-indicator')?.textContent;
+    };
+
+    fixture.componentInstance.send();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown()).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(shown()).toContain('[waiting]');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(shown()).toContain('[drained]');
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(host.brokerQueues).toHaveBeenCalledTimes(3);
+  });
+
+  it('calls the queue drained when a second read finds it empty too', async () => {
+    vi.useFakeTimers();
+    const fixture = render();
+    fixture.componentInstance.select(catalog.operations[1]);
+
+    fixture.componentInstance.send();
+    await vi.advanceTimersByTimeAsync(2000);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.response app-drained-indicator')?.textContent).toContain('[drained]');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(host.brokerQueues).toHaveBeenCalledTimes(2);
+  });
+
   it('reads no broker after a send that is not PublishProduct', async () => {
     vi.useFakeTimers();
     const fixture = render();

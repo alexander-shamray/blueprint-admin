@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { EMPTY, Subscription, catchError, exhaustMap, map, takeUntil, takeWhile, tap, timer } from 'rxjs';
+import { EMPTY, Subscription, catchError, exhaustMap, filter, map, takeUntil, takeWhile, tap, timer } from 'rxjs';
 import { HostClient } from '../../../core/host/host-client';
 import {
   ApiCatalogView,
@@ -30,6 +30,7 @@ import {
   UUID,
   clockText,
   redact,
+  watchesOn,
 } from '../api-client';
 import {
   buildUrl,
@@ -542,8 +543,8 @@ export class ApiRequestWidget {
   }
 
   /**
-   * Polls queues while the last answer was reachable, found and not drained; stops on drain, an
-   * unreachable broker, an undeclared queue, or the two-minute cap, leaving the last view shown.
+   * Polls queues while `watchesOn` says so; stops on drain, an unreachable broker, an undeclared queue, or the
+   * two-minute cap, leaving the last view shown. A first read that finds the queue empty is not shown as drained.
    */
   private watchProjection(): void {
     this.stopWatchingProjection();
@@ -561,7 +562,8 @@ export class ApiRequestWidget {
         // After exhaustMap, so the cap also unsubscribes a still-open brokerQueues() request instead of
         // just stopping the outer timer and leaving exhaustMap waiting on it forever.
         takeUntil(timer(DRAIN_WATCH_MS).pipe(tap(() => this.projectionWatchExpired.set(true)))),
-        takeWhile((view) => view.reachable && view.projection.found && !view.projection.drained, true),
+        takeWhile(watchesOn, true),
+        filter((view, index) => index > 0 || !view.reachable || !view.projection.drained),
       )
       .subscribe((view) => {
         this.projectionError.set(view.reachable ? null : view.error);
