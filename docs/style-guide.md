@@ -51,10 +51,10 @@ No setting expresses the control-flow rule just above, so it stays a review
 matter.
 
 **The shape of a list**, in C#, TypeScript and Python, is
-[`docs/harness/list-shape.md`](harness/list-shape.md)'s rule, which
-`.github/list-shape-gate/` holds the whole tree to: its `config.json` names every
-file clean. In TypeScript the width and the shapes that rule excepts stay
-Prettier's.
+[`docs/harness/list-shape.md`](harness/list-shape.md)'s rule. `.github/list-shape-gate/`
+holds every file it reads here to it, since its `config.json` names them all clean;
+[its README](../.github/list-shape-gate/README.md) says which it does not read. In
+TypeScript the width and the shapes that rule excepts stay Prettier's.
 
 **Prose** wraps at 120 columns, as code does (tables, links and fences may exceed it), British spelling, identifiers
 keep their real spelling. A paragraph already wrapped narrower is wrapped anew only where a change touches it.
