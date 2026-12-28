@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Admin.Host.Config;
@@ -14,7 +15,13 @@ namespace Admin.Host.Fakes;
 public sealed partial class FixtureRecorder
 {
     /// <summary>LF whatever the platform, so recordings made on Windows and on Linux differ only in content.</summary>
-    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, NewLine = "\n" };
+    // Relaxed, because the default encoder escapes the marker's angle brackets, which the fixture gate then reads as unscrubbed.
+    private static readonly JsonSerializerOptions Indented = new()
+    {
+        WriteIndented = true,
+        NewLine = "\n",
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     private readonly Lock gate = new();
     private readonly ILogger logger;

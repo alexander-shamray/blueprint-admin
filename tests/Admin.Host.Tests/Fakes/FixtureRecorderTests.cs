@@ -106,6 +106,15 @@ public sealed class FixtureRecorderTests : IDisposable
     }
 
     [Fact]
+    public void A_scrubbed_keyed_answer_is_clean_to_the_fixture_gate()
+    {
+        Recorder().WriteKeyed("signals.json", "RequestRate", """{"access_token":"opaque"}""");
+
+        Recorded("signals.json").ShouldContain(FixtureScrubber.Scrubbed);
+        FixtureScrubber.Findings(Recorded("signals.json")).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task A_named_answer_is_recorded_and_its_caller_still_reads_the_whole_body()
     {
         const string document = """{"openapi":"3.1.1"}""";
