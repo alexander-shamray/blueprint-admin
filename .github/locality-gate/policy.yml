@@ -7,10 +7,10 @@
 # section 3 admits none.
 admit_ade: false
 
-# Paths no class admits, each with why, compared case-folded because the
-# Windows checkouts that read them open `.MCP.json` as `.mcp.json`. The
-# ignored-path check reads the pull request's own .gitignore, which the same
-# pull request can edit; this list is the base commit's, which it cannot.
+# Paths no class admits, each with why, at the root and below any directory, since Claude Code reads both files from the
+# directory it is started in, and case-folded, since a Windows checkout opens `.MCP.json` as `.mcp.json`. The
+# ignored-path check reads the pull request's own .gitignore, which the same pull request can edit; this list is the
+# base commit's, which it cannot.
 owner_only:
   '.mcp.json': 'Claude Code approves its MCP servers by name, so a branch that changes it runs its own command under the existing approval (#797); the owner lands it by a pull request that first changes this policy'
   '.claude/settings.local.json': 'Claude Code loads it as the checkout''s own settings, so a tracked copy reaches every clone and fork with grants and hooks no settings render controls (#799); it is never tracked'
