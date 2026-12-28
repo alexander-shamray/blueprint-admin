@@ -36,6 +36,9 @@ restates no port, count or version.
 - Loopback only, with an origin guard, a content security policy and framing
   protection ([`Security/`](../src/Admin.Host/Security/), the
   [design's §8](superpowers/specs/2026-09-14-blueprint-admin-design.md#8-security-posture)).
+- A closed list of reads answered to the operator's phone over Tailscale, and
+  every other call refused there
+  ([`PhoneAccess`](../src/Admin.Host/Security/PhoneAccess.cs)).
 
 ## Running the stack
 

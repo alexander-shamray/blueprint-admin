@@ -37,7 +37,9 @@ one page that runs, stops, observes and exercises the platform, doing verbatim
 what the workspace's `run-locally.md` says a developer does by hand. It binds
 **loopback only**, holds the realm passwords, is **never deployed** and has
 **no login**. Spec §8 is why; never add a listener, a CORS header or a
-credential store.
+credential store. The operator's phone reads a closed list through
+`tailscale serve` and changes nothing: a new route is refused there until
+`PhoneAccess.Reads` names it.
 
 It is a **client of two siblings it does not own**. Nothing in
 `../blueprint-backend` or `../blueprint-frontend` is edited from here. A
@@ -67,6 +69,7 @@ tools/                     game-day/ (real failures against the stack),
 | Which services the platform has, and what hangs from each | `PlatformServices.All` in `src/Admin.Host/Config/PlatformServices.cs` |
 | An adopter's manifest: its checks, and the service, queue and route lists with its rows merged | `AdopterManifest` and `StackServices` in `src/Admin.Host/Config/` |
 | SPA dev server and `/api` proxy | `src/Admin.Web/angular.json`, `proxy.conf.json` |
+| What the operator's phone may read, and the setting that names its address | `PhoneAccess` in `src/Admin.Host/Security/PhoneAccess.cs` |
 | Compose service list | backend `deploy/compose/` |
 | Fake recordings | `src/Admin.Host/Fakes/` |
 | Gateway routes (copied, cited) | `src/Admin.Host/Api/GatewayRoutes.cs` |

@@ -53,6 +53,34 @@ open **http://127.0.0.1:5301**, which proxies `/api` to the host (dev-server
 port and proxy target are `src/Admin.Web/angular.json` and
 `src/Admin.Web/proxy.conf.json`).
 
+## Read it from your phone
+
+The console can answer your phone over [Tailscale](https://tailscale.com), to
+read and nothing else: the stack, the jobs and their output, the queues, the
+map, the telemetry strips and a trace. Every other call is refused there, and
+the host still binds loopback only. The design's §8 says why, and
+`PhoneAccess.Reads` in `src/Admin.Host/Security/PhoneAccess.cs` is the list.
+The page served there is still the desktop's, so its other widgets show the
+refusal.
+
+The phone and the workstation must be in one tailnet, with MagicDNS and HTTPS
+certificates on; a certificate puts the machine's name in a public log. Both
+steps are yours to run, since the second changes the workstation's settings:
+
+1. Set the workstation's full tailnet name as an environment variable of your
+   user, `BLUEPRINT_Admin__PhoneHost=console.example.ts.net` with your own name,
+   and start the host from a new shell. A port other than 443 goes after the
+   name. The setting works from nowhere else, `appsettings.json` and the
+   command line included. Never commit the real name: this repository is public.
+2. `tailscale serve --bg --https=443 http://127.0.0.1:5300`
+
+Then open `https://console.example.ts.net` on the phone. Never use
+`tailscale funnel` for this, which is the public internet, nor `serve --tcp`,
+which hides from the host that a request came from outside.
+
+To take the access away, run `tailscale serve --https=443 off`, then remove the
+variable and restart the host.
+
 ## No platform? Fake it
 
     dotnet run --project src/Admin.Host -- --Admin:FakePlatform=true
