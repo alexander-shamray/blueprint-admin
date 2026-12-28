@@ -86,9 +86,9 @@ public sealed partial class LiteralDriftTests
         Backend.Read("src", "Services", "Payments", "Payments.Application", "Provider", "StartRequest.cs")
             .ShouldContain("""IdempotencyKey => $"start:{Payment}";""");
         // The fake's order has one payment and one attempt at it, whose key is the bare order id.
-        string paymentId = Backend.Read("src", "Services", "Payments", "Payments.Domain", "Intents", "PaymentIntentId.cs");
-        paymentId.ShouldContain("0 => Order.Value.ToString(),");
-        paymentId.ShouldContain("public override string ToString() => Key;");
+        string key = Backend.Read("src", "Services", "Payments", "Payments.Domain", "Intents", "PaymentIntentId.cs");
+        key.ShouldContain("0 => Order.Value.ToString(),");
+        key.ShouldContain("public override string ToString() => Key;");
     }
 
     [Fact]
