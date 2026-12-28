@@ -2,10 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>AdminWeb</title>
+    <title>blueprint-admin</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- theme.scss's surface in each theme: a manifest holds one colour, and these win over it. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9fd" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121316" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   </head>
   <body>
     <app-root></app-root>
