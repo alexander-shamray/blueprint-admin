@@ -61,8 +61,8 @@ jobs:
             and .author.is_bot))) | .[0].number // empty' <<<"$rows")
           # A job past its `timeout-minutes` ends its run cancelled, as a run a
           # newer one replaced does; the failure annotations tell them apart.
-          # Replaced is read, never assumed, so a cancel nothing explains is red.
-          # A run with no job was replaced while it queued.
+          # Replaced is read, never assumed, so a cancel nothing explains is red,
+          # one with no job included: `ci` gives each commit here its own group.
           why=''
           if [ "$CONCLUSION" = cancelled ]; then
             unread='' notes=''
@@ -77,7 +77,7 @@ jobs:
               why='A job hit its time limit.'
             elif [ -n "$unread" ]; then
               why='Why it was cancelled could not be read.'
-            elif [ -z "$jobs" ] || [[ $notes == *'higher priority waiting request'* ]]; then
+            elif [[ $notes == *'higher priority waiting request'* ]]; then
               echo "a newer run replaced $RUN_URL, and that one reports"
               exit 0
             else
