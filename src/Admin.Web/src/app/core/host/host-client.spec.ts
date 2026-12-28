@@ -232,11 +232,12 @@ describe('HostClient', () => {
     reload.flush({ sources: [], operations: [] });
   });
 
-  it('accepts a baseline by the service name', () => {
-    client.acceptBaseline('catalog').subscribe();
+  it('accepts a baseline by the service name and the document it was shown', () => {
+    client.acceptBaseline('catalog', 'a1b2').subscribe();
 
     const req = http.expectOne('/api/catalog/baseline/catalog');
     expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ document: 'a1b2' });
     req.flush({ sources: [], operations: [] });
   });
 

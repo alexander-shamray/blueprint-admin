@@ -656,6 +656,7 @@ describe('ApiWidgets', async () => {
       statusesRemoved: [],
       fieldsAdded: [],
       fieldsRemoved: [],
+      document: 'a1b2',
       error: null,
     };
     const withChanges = (changes: object): ApiCatalogView => ({
@@ -694,7 +695,7 @@ describe('ApiWidgets', async () => {
 
       click(fixture, 'Accept as baseline');
 
-      expect(host.acceptBaseline).toHaveBeenCalledWith('catalog');
+      expect(host.acceptBaseline).toHaveBeenCalledWith('catalog', 'a1b2');
       expect(fixture.nativeElement.querySelector('.contract-changes')).toBeNull();
       expect(contract(fixture)).toContain('unchanged since 2026-10-01');
     });

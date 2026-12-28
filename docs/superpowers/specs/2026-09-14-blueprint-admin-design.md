@@ -1062,7 +1062,7 @@ All under `/api`, JSON, loopback only.
 | `GET /mail/messages`, `GET /mail/messages/{id}` | §5.12; the list, and one message read, each 200 whatever the sink did, its 404 included. 400 for an id that is not 1-64 letters or digits, since it becomes a path segment of the URL the host builds |
 | `GET /identity/users`, `POST /identity/token`, `POST /identity/clock` | §5.6 |
 | `GET /catalog/operations`, `POST /catalog/reload` | §5.7 |
-| `POST /catalog/baseline/{service}` | makes that service's last fetched document its baseline, then reloads; 404 for a name the catalog has not fetched |
+| `POST /catalog/baseline/{service}` | makes that service's last fetched document its baseline, then reloads; the body's `document` names the one whose changes were shown, and 409 answers when another has been fetched since; 404 for a name the catalog has not fetched |
 | `GET /manifest` | what became of `Admin:ServiceManifest` at start (adopter manifest design §7): `{ state, path, counts, errors, processes, name, owner, scenarios }`, `state` one of `absent`, `loaded` or `refused`, the rows per table a loaded one added, every check a refused one failed, a loaded one's processes, each with the URL its read is sent to (§5.13), and a loaded one's `name`, `owner` and scenarios, each as the manifest writes it with the failures the manifest note §5.8 found in it, none for one that runs (§5.13). The shell shows a refused one as one notice naming the path and linking this read, and a loaded one with a refused scenario as one notice naming each such scenario |
 | `POST /proxy` | §5.7 |
 | `POST /product-images/upload` | body `{ uploadUrl, headers }`; §5.7's `PUT` of the sample image, in the proxy's result shape; 400 for a URL that is not the configured object store |

@@ -278,8 +278,8 @@ export class ApiRequestWidget {
     ];
   }
 
-  acceptBaseline(service: string): void {
-    this.host.acceptBaseline(service).subscribe({
+  acceptBaseline(service: string, document: string | null): void {
+    this.host.acceptBaseline(service, document).subscribe({
       next: (view) => {
         this.error.set(null);
         this.catalog.set(view);

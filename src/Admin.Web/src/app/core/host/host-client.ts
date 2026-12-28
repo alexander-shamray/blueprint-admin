@@ -167,8 +167,8 @@ export class HostClient {
   }
 
   /** Makes the service's last fetched document the baseline its changes are read against; answers the reloaded catalog. */
-  acceptBaseline(service: string): Observable<ApiCatalogView> {
-    return this.http.post<ApiCatalogView>(`/api/catalog/baseline/${encodeURIComponent(service)}`, null);
+  acceptBaseline(service: string, document: string | null): Observable<ApiCatalogView> {
+    return this.http.post<ApiCatalogView>(`/api/catalog/baseline/${encodeURIComponent(service)}`, { document });
   }
 
   proxy(request: ProxyRequest): Observable<ProxyResult> {
