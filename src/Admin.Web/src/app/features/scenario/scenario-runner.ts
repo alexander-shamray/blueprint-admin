@@ -56,9 +56,12 @@ export class ScenarioRunner {
   readonly intro = computed(() => this.scenario()?.intro ?? this.library.platformScript()?.intro ?? '');
   readonly catalog = signal<ApiCatalogView | null>(null);
   readonly runbooks = this.library.runbooks;
-  readonly confirmations = this.library.confirmations;
   readonly causes = this.library.causes;
-  readonly confirmed = this.library.confirmed;
+  /**
+   * Counts the picks and the runs. A cause's confirmation answers one Run of one choice, so each view that holds one
+   * forgets it when this moves (§6.2).
+   */
+  readonly asks = signal(0);
   /** The manifest's processes keyed by an order, which each of a run's order reads reads too. */
   readonly processes = signal<ManifestProcess[]>([]);
   readonly error = signal<string | null>(null);
@@ -104,9 +107,8 @@ export class ScenarioRunner {
     return script ? this.lease.note(script) : '';
   });
 
-  readonly canRun = computed(
-    () => !this.running() && this.resolved()?.operations != null && this.runAs() !== '' && this.confirmed(),
-  );
+  /** Whether Run can start, short of the causes' confirmations, which each view holds for itself. */
+  readonly canRun = computed(() => !this.running() && this.resolved()?.operations != null && this.runAs() !== '');
 
   /** One line for the polite live region, so a screen reader hears each step start and the run end. */
   readonly announcement = computed(() => {
@@ -242,7 +244,7 @@ export class ScenarioRunner {
   pick(script: string): void {
     if (this.running() || script === this.script()) return;
     this.script.set(script);
-    this.confirmations.set({});
+    this.asks.update((n) => n + 1);
     this.steps.set(this.library.stepsOf(script));
     this.runId.set(null);
     this.projection.set(null);
@@ -267,16 +269,14 @@ export class ScenarioRunner {
     });
   }
 
-  async run(): Promise<void> {
+  async run(confirmations: Readonly<Record<string, string>> = {}): Promise<void> {
     const operations = this.resolved()?.operations;
     const username = this.runAs();
     if (!operations || !username || this.running()) return;
 
     const script = this.script();
     const scenario = this.scenario();
-    // A confirmation answers one Run: taken here, and cleared so the next Run asks again.
-    const confirmations = this.confirmations();
-    this.confirmations.set({});
+    this.asks.update((n) => n + 1);
     const run = this.uuid().slice(0, 8);
     const identity: Identity = { username, password: null };
     this.runId.set(run);

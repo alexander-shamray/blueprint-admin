@@ -27,7 +27,7 @@
       }
     </select>
   </label>
-  <button class="run" type="button" [disabled]="!runner.canRun()" (click)="runner.run()" i18n>Run</button>
+  <button class="run" type="button" [disabled]="!canRun()" (click)="run()" i18n>Run</button>
   <button class="cancel" type="button" [disabled]="!runner.running() || runner.cancelling()" (click)="runner.cancel()">
     @if (runner.cancelling()) {
       <ng-container i18n>Cancelling…</ng-container>
@@ -91,7 +91,7 @@
             <label class="confirm-cause">
               <input
                 type="checkbox"
-                [checked]="runner.confirmations()[c.step] === c.confirmWith"
+                [checked]="confirmations()[c.step] === c.confirmWith"
                 [disabled]="runner.running()"
                 (change)="confirmCause(c, $event)"
               />
@@ -105,7 +105,7 @@
               [attr.aria-label]="typeLabel(c.confirmWith)"
               placeholder="type: {{ c.confirmWith }}"
               [disabled]="runner.running()"
-              [ngModel]="runner.confirmations()[c.step] ?? ''"
+              [ngModel]="confirmations()[c.step] ?? ''"
               (ngModelChange)="typeCause(c, $event)"
             />
           }
