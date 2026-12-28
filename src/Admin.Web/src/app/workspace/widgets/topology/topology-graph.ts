@@ -197,7 +197,7 @@ export function topologyOf(map: PlatformMapView, reads: TopologyReads): Topology
       text = $localize`parked: ${holding.map((t) => `${t.parked} ${t.messages}`).join(', ')}:twins:`;
     } else if (queue.messages === null) {
       state = 'unknown';
-      text = $localize`the broker does not list it`;
+      text = map.brokerReachable ? $localize`the broker does not list it` : $localize`the broker did not answer`;
     } else if (rate !== undefined && rate > 0) {
       state = 'growing';
       text = $localize`growing`;
