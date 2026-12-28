@@ -1,6 +1,9 @@
 /* The Material theme is theme.scss; this file is what the screens share. */
 
-/* The operator's choice (system, light, dark) is a data-theme attribute on <html>; without one the browser decides. */
+/* The operator's choice (light, dark) is a data-theme attribute on <html>; system has none, and follows the OS. */
+html {
+  color-scheme: light dark;
+}
 html[data-theme='light'] {
   color-scheme: light;
 }
