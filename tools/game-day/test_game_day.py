@@ -17,12 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import game_day  # noqa: E402
 import harness  # noqa: E402
-from scenarios import (
+from scenarios import (  # noqa: E402
     broker_down,
     frontend_killed,
     grafana_down,
     keycloak_down,
-    service_paused,  # noqa: E402
+    service_paused,
     service_stopped,
     sibling_dirs)
 

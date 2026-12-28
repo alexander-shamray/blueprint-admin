@@ -71,8 +71,8 @@ public sealed class StackEndpointTests : IClassFixture<AdminHostFactory>
     [InlineData("low", "never")]
     public async Task
         A_stress_run_asked_for_a_level_or_rule_the_backend_does_not_name_is_refused_before_anything_starts(
-        string level,
-        string stop)
+            string level,
+            string stop)
     {
         int stressSpecsBefore = Runner.Started.Count(s => s.Arguments.Contains(Admin.Host.Stack.StressRunService.Up));
 
