@@ -51,8 +51,8 @@ public sealed class FramingProtectionTests : IClassFixture<AdminHostFactory>
     }
 
     /// <summary>
-    /// With a build present the SPA is served by the static files and by a short-circuited fallback endpoint, which runs inside
-    /// routing and before the middleware: each must carry the headers, a deep link included.
+    /// With a build present the SPA is served by the static files and by a fallback endpoint: each must carry the
+    /// headers, a deep link included.
     /// </summary>
     [Theory]
     [InlineData("/")]

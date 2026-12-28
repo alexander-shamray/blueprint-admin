@@ -226,13 +226,51 @@ public sealed class PhoneAccessTests : IClassFixture<AdminHostFactory>, IDisposa
 
     [Theory]
     [InlineData("/")]
+    [InlineData("/index.html")]
+    [InlineData("/stack")]
     [InlineData("/api/stack")]
-    public async Task A_request_from_the_public_internet_is_refused(string path)
+    public async Task A_request_at_any_other_address_is_refused_the_built_page_too(string path)
     {
-        using HttpResponseMessage response = await SendAsync(
-            client, "GET", path, request => request.Headers.Add("Tailscale-Funnel-Request", "?1"));
+        string webRoot = Directory.CreateTempSubdirectory("admin-webroot-").FullName;
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        try
+        {
+            await File.WriteAllTextAsync(
+                Path.Combine(webRoot, "index.html"), "<title>console</title>", TestContext.Current.CancellationToken);
+            using WebApplicationFactory<Program> built =
+                factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:WebRoot", webRoot));
+            using HttpClient page = built.CreateClient();
+
+            using HttpResponseMessage own = await SendAsync(page, "GET", path);
+            using HttpResponseMessage funnel = await SendAsync(
+                page, "GET", path, request => request.Headers.Add("Tailscale-Funnel-Request", "?1"));
+            using HttpResponseMessage loopback = await SendAsync(page, "GET", path, host: "localhost");
+            using HttpResponseMessage port = await SendAsync(page, "GET", path, host: $"{Name}:8443");
+
+            own.StatusCode.ShouldBe(HttpStatusCode.OK);
+            funnel.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            loopback.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            port.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            Directory.Delete(webRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void What_a_credentials_key_holds_is_dropped_and_the_rest_of_the_answer_stands()
+    {
+        string read = PhoneAccess.RedactJson(
+            """{"attributes":{"db.password":5,"access_token":["a"],"rows":2,"none":null},"line":"kept"}""", text => text);
+
+        using JsonDocument answer = JsonDocument.Parse(read);
+        JsonElement attributes = answer.RootElement.GetProperty("attributes");
+        attributes.GetProperty("db.password").GetString().ShouldBe("<scrubbed>");
+        attributes.GetProperty("access_token").GetString().ShouldBe("<scrubbed>");
+        attributes.GetProperty("rows").GetInt32().ShouldBe(2);
+        attributes.GetProperty("none").ValueKind.ShouldBe(JsonValueKind.Null);
+        answer.RootElement.GetProperty("line").GetString().ShouldBe("kept");
     }
 
     [Theory]
