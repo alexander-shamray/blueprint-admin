@@ -71,4 +71,38 @@ public sealed class AdminRedactorTests(AdminHostFactory factory) : IClassFixture
             .Redact("privacy-api", AssistantRuntime.Operator)
             .ShouldBe($"{FixtureScrubber.Scrubbed}-api");
     }
+
+    [Theory]
+    [InlineData("ab;cd-pa55")]
+    [InlineData("ab&cd-pa55")]
+    [InlineData("ab cd-pa55")]
+    [InlineData("ab\"cd-pa55")]
+    [InlineData("ab'cd-pa55")]
+    [InlineData("ab&cd ef;gh\"ij'kl")]
+    public void A_password_holding_a_character_a_pattern_ends_at_is_redacted_whole(string password)
+    {
+        IRedactor redactor = Redactor(("Admin:Users:0:Username", "ops"), ("Admin:Users:0:Password", password));
+
+        redactor.Redact($"login failed, Password={password} for ops", AssistantRuntime.Operator)
+            .ShouldBe($"login failed, Password={FixtureScrubber.Scrubbed} for ops");
+        redactor.Redact($"signed in with {password}", AssistantRuntime.Operator)
+            .ShouldBe($"signed in with {FixtureScrubber.Scrubbed}");
+    }
+
+    [Fact]
+    public void A_known_password_that_opens_a_longer_unknown_one_leaves_no_tail()
+    {
+        // The value goes before the patterns, so what stands in for it must not read as a secret already scrubbed.
+        Redactor(("Admin:Users:0:Username", "ops"), ("Admin:Users:0:Password", "ab!cd"))
+            .Redact("Password=ab!cd-and-more", AssistantRuntime.Operator)
+            .ShouldBe($"Password={FixtureScrubber.Scrubbed}");
+    }
+
+    [Fact]
+    public void A_known_password_that_is_a_keys_name_does_not_hide_the_key_from_the_patterns()
+    {
+        Redactor(("Admin:Users:0:Username", "ops"), ("Admin:Users:0:Password", "secret"))
+            .Redact("client_secret=unknown-pa55", AssistantRuntime.Operator)
+            .ShouldNotContain("unknown-pa55");
+    }
 }
