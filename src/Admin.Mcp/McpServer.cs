@@ -39,15 +39,32 @@ public sealed class McpServer(IAdminHost host)
                 continue;
             }
 
-            if (await HandleAsync(line, cancellationToken) is { } reply)
+            if (await AnswerAsync(line, cancellationToken) is { } reply)
             {
-                await output.WriteLineAsync(reply.ToJsonString());
+                await output.WriteLineAsync(reply);
                 await output.FlushAsync(cancellationToken);
             }
         }
     }
 
-    /// <summary>One message to its reply; null for a notification, which is never answered.</summary>
+    // A line can parse and still not be readable: a repeated key or half a surrogate pair throws only when it is read, or
+    // when the reply that echoes it is written. Either is that one message's fault and must not end the agent's server.
+    private async Task<string?> AnswerAsync(string line, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await HandleAsync(line, cancellationToken))?.ToJsonString();
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return Failure(null, InvalidRequest, "The message cannot be read.").ToJsonString();
+        }
+    }
+
+    /// <summary>
+    /// One line to its reply; null for a notification, which is never answered. A batch, which revision 2025-03-26 has a
+    /// server accept, is answered by an array of its messages' replies, or by nothing when none of them has one.
+    /// </summary>
     internal async Task<JsonNode?> HandleAsync(string line, CancellationToken cancellationToken)
     {
         JsonNode? message;
@@ -61,9 +78,29 @@ public sealed class McpServer(IAdminHost host)
             return Failure(null, ParseError, "The line is not JSON.");
         }
 
+        if (message is not JsonArray { Count: > 0 } batch)
+        {
+            return await HandleAsync(message, cancellationToken);
+        }
+
+        JsonArray replies = [];
+
+        foreach (JsonNode? one in batch)
+        {
+            if (await HandleAsync(one, cancellationToken) is { } reply)
+            {
+                replies.Add(reply);
+            }
+        }
+
+        return replies.Count == 0 ? null : replies;
+    }
+
+    private async Task<JsonNode?> HandleAsync(JsonNode? message, CancellationToken cancellationToken)
+    {
         if (message is not JsonObject request)
         {
-            return Failure(null, InvalidRequest, "A message is one JSON object.");
+            return Failure(null, InvalidRequest, "A message is one JSON object, or a batch of them.");
         }
 
         JsonNode? id = request["id"]?.DeepClone();

@@ -23,7 +23,7 @@ internal static class McpProcess
             return 2;
         }
 
-        using HttpClient http = new() { BaseAddress = baseAddress, Timeout = TimeSpan.FromMinutes(2) };
+        using HttpClient http = new(Handler()) { BaseAddress = baseAddress, Timeout = TimeSpan.FromMinutes(2) };
         using Stream stdin = Console.OpenStandardInput();
         using Stream stdout = Console.OpenStandardOutput();
         using StreamReader input = new(stdin, new UTF8Encoding(false));
@@ -33,4 +33,7 @@ internal static class McpProcess
 
         return 0;
     }
+
+    /// <summary>The console host's handler, with no proxy: HTTP_PROXY would otherwise be asked for a loopback address.</summary>
+    internal static SocketsHttpHandler Handler() => new() { UseProxy = false };
 }

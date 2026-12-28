@@ -11,6 +11,14 @@ namespace Admin.Host.Tests.Platform;
 
 public sealed class Ipv4FirstConnectTests
 {
+    [Fact]
+    public void A_platform_client_never_goes_through_the_environments_proxy()
+    {
+        using SocketsHttpHandler handler = Ipv4FirstConnect.Handler(h => h.UseCookies = false);
+
+        handler.UseProxy.ShouldBeFalse();
+    }
+
     // Answers 200 to anything, on 127.0.0.1 only: the shape Compose publishes its ports in.
     private sealed class LoopbackServer : IDisposable
     {
