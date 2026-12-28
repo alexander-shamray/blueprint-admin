@@ -1011,9 +1011,18 @@ class OwnerOnly(unittest.TestCase):
             self.assertEqual(len(problems), 1, entry)
             self.assertIn("owner's", problems[0])
 
-    def test_a_nested_file_of_that_name_is_not_the_root_one(self) -> None:
-        problems = check(payload(["docs/.mcp.json"], class_cell="D", touch_cell="`docs/**`"), read_map(MAP))
-        self.assertEqual(problems, [])
+    def test_a_nested_file_of_that_name_is_refused_in_every_class(self) -> None:
+        class_map = read_map(MAP)
+        for path in ("src/Admin.Web/.mcp.json", "docs/.MCP.json", "src/Admin.Web/.claude/settings.local.json"):
+            for klass in "ABCDE":
+                with self.subTest(path=path, klass=klass):
+                    problems = check(payload([path], class_cell=klass, touch_cell=f"`{path}`"), class_map)
+                    self.assertEqual(len(problems), 1)
+                    self.assertIn("is the owner's", problems[0])
+
+    def test_a_name_that_only_ends_alike_is_not_the_owners(self) -> None:
+        paths = ["docs/x.mcp.json", "docs/.mcp.json.md", "docs/settings.local.json"]
+        self.assertEqual(check(payload(paths, class_cell="D", touch_cell="`docs/**`"), read_map(MAP)), [])
 
 
 class IgnoredPaths(unittest.TestCase):

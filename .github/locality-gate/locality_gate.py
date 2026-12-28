@@ -160,6 +160,11 @@ class Policy:
     admit_ade: bool
     owner_only: dict[str, str]
 
+    def owners(self, path: str) -> str | None:
+        """Why `path` is the owner's, or None. A listed path is held at the root and below any directory."""
+        folded = "/" + path.lower()
+        return next((why for held, why in self.owner_only.items() if folded.endswith("/" + held)), None)
+
 
 def read_policy(text: str) -> Policy:
     """The policy, from the one shape `policy.yml` may take, which `pr-locality.sh` reads by the same grammar.
@@ -667,9 +672,8 @@ def check(payload: dict, class_map: dict[str, list[str]], policy: Policy) -> lis
     label = "+".join(members)
     problems = []
     for path in paths:
-        if path.lower() in policy.owner_only:
-            problems.append(f"`{path}` is the owner's, and no class admits it: {policy.owner_only[path.lower()]}. "
-                            f"Leave it out")
+        if why := policy.owners(path):
+            problems.append(f"`{path}` is the owner's, and no class admits it: {why}. Leave it out")
             continue
         in_e = path not in HARNESS_PIN and any(match(path.lower()) for match in dependency)
         if in_e and "E" not in members:
@@ -736,7 +740,7 @@ def check_ignored(payload: dict, root: Path, policy: Policy) -> list[str]:
     """Every path the diff leaves in the tree that the ignore rules match case-folded; empty when there is none.
 
     An owner's path is left to `check`, whose refusal un-ignoring does not lift."""
-    asked = [path for path in arriving(payload["files"]) if path.lower() not in policy.owner_only]
+    asked = [path for path in arriving(payload["files"]) if not policy.owners(path)]
     excluded = ignored_paths(asked, root)
     return [
         f"`{path}` matches this checkout's ignore rules read case-folded, as a Windows checkout reads them; "
