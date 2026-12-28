@@ -46,6 +46,20 @@ public sealed class Job
 
     private int? ExitCode { get; set; }
 
+    private DateTimeOffset? exitedAt;
+
+    /// <summary>When the job exited, or null while it runs: what <see cref="JobRegistry"/> orders its trim by.</summary>
+    internal DateTimeOffset? ExitedAt
+    {
+        get
+        {
+            lock (gate)
+            {
+                return exitedAt;
+            }
+        }
+    }
+
     /// <summary>
     /// An atomic snapshot of the state and the exit code, ordered against <see cref="MarkExited"/> by its lock: the two
     /// read apart could be seen mid-update (Running with an exit code, or Exited without one).
@@ -112,6 +126,7 @@ public sealed class Job
 
             State = JobState.Exited;
             ExitCode = exitCode;
+            exitedAt = time.GetUtcNow();
 
             foreach (Channel<OutputLine> follower in followers)
             {
