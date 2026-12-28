@@ -110,6 +110,13 @@ describe('runbook markdown', () => {
     expect(blocks('| not a table |').map((b) => b.kind)).toEqual(['paragraph']);
   });
 
+  it('reads an escaped bar as text in its cell, in a code span and at the end of a line too', () => {
+    const [table] = blocks(['| Do | Why |', '|---|---|', '| `ps \\| grep x` | either \\| or \\|'].join('\n'));
+
+    const { rows } = table as { kind: 'table'; rows: { kind: string; text: string }[][][] };
+    expect(rows).toEqual([[[{ kind: 'code', text: 'ps | grep x' }], [{ kind: 'text', text: 'either | or |' }]]]);
+  });
+
   it('keeps markup in the text as text: nothing is ever HTML', () => {
     const [paragraph] = blocks('<img src=x onerror=alert(1)> and `<b>`');
 

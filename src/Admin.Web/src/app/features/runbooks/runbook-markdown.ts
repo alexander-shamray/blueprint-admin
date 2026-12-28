@@ -54,9 +54,13 @@ export function inline(text: string): Span[] {
     });
 }
 
+/** A table line's cells: a `\|` is a bar in a cell's text, inside a code span too, and not the end of the cell. */
 function cells(line: string): string[] {
-  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return trimmed.split('|').map((c) => c.trim());
+  const trimmed = line
+    .trim()
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '');
+  return trimmed.split(/(?<!\\)\|/).map((c) => c.trim().replaceAll('\\|', '|'));
 }
 
 /** One list line as read: how far it is indented, its marker (`-`, `*` or a number and a stop), and its text. */
