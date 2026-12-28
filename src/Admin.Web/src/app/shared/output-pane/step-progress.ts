@@ -71,17 +71,21 @@ export class StepTracker {
     }
   }
 
-  /** Reads k6's verdict on a `run` step already past, which is that step's and not the current one's. */
+  /**
+   * Reads k6's verdict, which is the `run` step's though a later one has started. A knee stop fails no step; any other
+   * verdict on a `run` still current is left to end it as every step's stop line does.
+   */
   private k6Ended(line: OutputLine): boolean {
     const verdict = line.stream === 'Stderr' ? K6_EXITED.exec(line.text) : null;
     const run = this.steps.findIndex((s) => s.name === 'run');
-    if (!verdict || run < 0 || run >= this.current) return false;
+    if (!verdict || run < 0) return false;
     if (Number(verdict[1]) === KNEE_STOP) {
       this.stoppedAtKnee = true;
-    } else {
-      this.steps[run].state = 'failed';
-      this.steps[run].detail = line.text;
+      return true;
     }
+    if (run >= this.current) return false;
+    this.steps[run].state = 'failed';
+    this.steps[run].detail = line.text;
     return true;
   }
 

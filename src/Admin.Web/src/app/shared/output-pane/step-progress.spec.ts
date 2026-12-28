@@ -53,6 +53,18 @@ describe('StepTracker', () => {
     ]);
   });
 
+  it('fails no step for a knee stop told while run is the current step, as when no summary was written', () => {
+    const tracker = new StepTracker(['run', 'summary']);
+    tracker.add(line(0, '== run (job j-2)'));
+    tracker.add(line(300, 'k6 exited 108: the knee stop ended the run.', 'Stderr'));
+    tracker.finish(108);
+
+    expect(tracker.snapshot().map((s) => [s.name, s.state])).toEqual([
+      ['run', 'done'],
+      ['summary', 'skipped'],
+    ]);
+  });
+
   it('gives k6’s failure to the run step, though the stress run writes it under its summary', () => {
     const tracker = new StepTracker(['run', 'summary']);
     const verdict = "k6 exited 99: a step's requests failed. No knee was named.";
