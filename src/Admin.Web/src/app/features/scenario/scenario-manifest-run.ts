@@ -352,10 +352,9 @@ export class ManifestScenarioRun {
   }
 
   /**
-   * The runbook's restore (§4.7), whatever happened before it and whatever Cancel said, for a runbook whose cause the host
-   * took, once the cause's job has ended: a cause cut short by Cancel or by its `within` still holds `ComposeGate`, and a
-   * restore sent beside it would be refused. A restore that fails fails the run, and a later restore of the same runbook
-   * is sent again.
+   * The runbook's restore (§4.7), whatever came before it and whatever Cancel said, where the host took its cause. It
+   * waits for the last job to end: one cut short by Cancel or its `within` still holds `ComposeGate`, and the host would
+   * refuse the restore. One that fails fails the run, and a later restore of the same runbook is sent again.
    */
   private async restore(step: RestoreStep): Promise<boolean> {
     const lastJob = this.caused.get(step.runbook);
