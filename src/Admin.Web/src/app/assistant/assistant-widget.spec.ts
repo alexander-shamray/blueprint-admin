@@ -48,6 +48,15 @@ describe('AssistantWidget', () => {
     expect(element.querySelector('.off')?.textContent).toBe(STATUS_REASON_TEXT.off);
   });
 
+  it.each(['no-credential', 'unreachable'] as const)(
+    'says why the assistant is not on when it is %s',
+    async (reason) => {
+      const { element } = await render({ enabled: false, provider: 'anthropic', model: null, reason });
+
+      expect(element.querySelector('.off')?.textContent).toBe(STATUS_REASON_TEXT[reason]);
+    },
+  );
+
   it('shows nothing while the status has not been read, so a notice does not flash', async () => {
     const { element } = await render(null);
 
