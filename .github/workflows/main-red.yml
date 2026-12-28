@@ -2,9 +2,9 @@ name: main red
 
 # A `ci` run's first attempt on `main`: green closes the open `main is red`
 # issue; red is rerun once, failed jobs only, and written on the flaky tests
-# tracker, filed here only if GitHub refuses the rerun. Only main's tip acts, as
-# a later push's run can finish first. What a red `main` is owed is
-# docs/harness/working-rules.md, *CI*.
+# tracker, filed here only if GitHub refuses the rerun. A cancelled run is red
+# unless a newer one replaced it. Only main's tip acts, as a later push's run can
+# finish first. What a red `main` is owed is docs/harness/working-rules.md, *CI*.
 on:
   workflow_run:
     workflows: [ci]
@@ -29,6 +29,7 @@ jobs:
     # one queues, and a first attempt dropped so would be neither rerun nor filed.
     permissions:
       actions: write
+      checks: read
       contents: read
       issues: write
       pull-requests: read
@@ -58,8 +59,33 @@ jobs:
           all_open=$(jq -r '.[].number' <<<"$rows")
           open=$(jq -r 'map(select(.author.login == env.OWNER or (.author.login == "app/github-actions"
             and .author.is_bot))) | .[0].number // empty' <<<"$rows")
+          # A job past its `timeout-minutes` ends its run cancelled, as a run a
+          # newer one replaced does; the failure annotations tell them apart.
+          # Replaced is read, never assumed, so a cancel nothing explains is red.
+          # A run with no job was replaced while it queued.
+          why=''
+          if [ "$CONCLUSION" = cancelled ]; then
+            unread='' notes=''
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/1/jobs?per_page=100" --paginate \
+              --jq '.jobs[] | "\(.id) \(.conclusion)"') || unread=1
+            while read -r id result; do
+              case "$result" in success|skipped|'') continue ;; esac
+              notes+=$(gh api "repos/$GH_REPO/check-runs/$id/annotations?per_page=100" --paginate \
+                --jq '.[] | select(.annotation_level == "failure") | .message')$'\n' || unread=1
+            done <<<"$jobs"
+            if [[ $notes == *'exceeded the maximum execution time'* ]]; then
+              why='A job hit its time limit.'
+            elif [ -n "$unread" ]; then
+              why='Why it was cancelled could not be read.'
+            elif [ -z "$jobs" ] || [[ $notes == *'higher priority waiting request'* ]]; then
+              echo "a newer run replaced $RUN_URL, and that one reports"
+              exit 0
+            else
+              why='Nothing says a newer run replaced it. Cancelled by hand, it owes no revert: run the head again.'
+            fi
+          fi
           case "$CONCLUSION" in
-            failure|timed_out|startup_failure|action_required)
+            failure|timed_out|startup_failure|action_required|cancelled)
               # Each job that did not pass, and its steps that did not, read
               # before the rerun replaces them.
               failed=$(gh run view "$RUN_ID" --attempt 1 --json jobs --jq '
@@ -67,6 +93,7 @@ jobs:
                 | "- \u0060\(.name)\u0060 (\(.conclusion)): \([.steps[]? | select(.conclusion == "failure" or .conclusion == "cancelled"
                 or .conclusion == "timed_out") | "\u0060\(.name)\u0060"] | if length == 0 then "no step failed" else join(", ") end)"' ||
                 echo '- its jobs could not be read')
+              [ -z "$why" ] || failed="$why"$'\n\n'"$failed"
               if gh run rerun "$RUN_ID" --failed; then
                 # A flake that reruns green is still written down, or the
                 # tracker goes blind. A missing tracker is a warning: the rerun,
