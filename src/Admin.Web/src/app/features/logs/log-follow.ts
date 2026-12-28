@@ -45,6 +45,8 @@ export class LogFollowService {
   private stopping: string | null = null;
   /** What the running follow was asked for, to tell when the widgets' union has moved on from it. */
   private followedKey: string | null = null;
+  /** The union is to be judged once the widgets leaving or coming together have all said so (see settle). */
+  private settling = false;
 
   readonly following = signal(false);
   /** The follow request is out and has not answered, and Stop has not been pressed since. */
@@ -86,8 +88,11 @@ export class LogFollowService {
 
   /** A Logs widget says which services it shows; call again when that changes. */
   ask(key: string, services: readonly string[]): void {
+    const first = this.asked().size === 0;
     this.asked.update((all) => new Map(all).set(key, services));
-    this.reconcile();
+    // The first to ask is a page coming back, whose other widgets ask next.
+    if (first) this.settle();
+    else if (!this.settling) this.reconcile();
   }
 
   /** A Logs widget is gone. The follow is not: only Stop ends it. */
@@ -97,7 +102,20 @@ export class LogFollowService {
       next.delete(key);
       return next;
     });
-    this.reconcile();
+    this.settle();
+  }
+
+  /**
+   * Judges the union once, after every widget leaving or coming with this one: a page's widgets go one by one, and each
+   * step of that would otherwise restart the follow and empty the buffer.
+   */
+  private settle(): void {
+    if (this.settling || !this.live()) return;
+    this.settling = true;
+    queueMicrotask(() => {
+      this.settling = false;
+      this.reconcile();
+    });
   }
 
   /**
@@ -219,14 +237,18 @@ export class LogFollowService {
    * covers them. With no widget left to ask nothing changes: the follow runs on until Stop.
    */
   private reconcile(): void {
-    const live = this.following() || this.requestOut();
-    if (!live || this.stopOnArrival || this.asked().size === 0) return;
+    if (!this.live() || this.stopOnArrival || this.asked().size === 0) return;
     if (this.services().join('\n') === this.followedKey) return;
     if (this.requestOut()) {
       this.restartOnArrival = true;
     } else {
       this.follow();
     }
+  }
+
+  /** A follow is running or asked for: with neither, a change of the union waits for the next Follow. */
+  private live(): boolean {
+    return this.following() || this.requestOut();
   }
 
   private detach(): void {

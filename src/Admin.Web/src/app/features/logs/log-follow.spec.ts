@@ -179,6 +179,53 @@ describe('LogFollowService', () => {
     expect(service.hostJob()).toBe('logs-1');
   });
 
+  it('keeps the follow and its lines when a page of several widgets goes and comes back', async () => {
+    service.ask('a', ['gateway']);
+    service.ask('b', ['web-bff']);
+    service.follow();
+    events.next(line(0, 'gateway | before'));
+    vi.advanceTimersByTime(BATCH_MS);
+
+    service.withdraw('a');
+    service.withdraw('b');
+    await Promise.resolve();
+    service.ask('a', ['gateway']);
+    service.ask('b', ['web-bff']);
+    await Promise.resolve();
+
+    expect(host.followLogs).toHaveBeenCalledTimes(1);
+    expect(host.stopFollow).not.toHaveBeenCalled();
+    expect(service.lines().map((l) => l.text)).toEqual(['gateway | before']);
+  });
+
+  it('restarts once for a page whose widgets ask for other services than the one before it', async () => {
+    host.followLogs.mockReturnValueOnce(of(summary('job-a'))).mockReturnValueOnce(of(summary('job-b')));
+    service.ask('a', ['gateway']);
+    service.ask('b', ['web-bff']);
+    service.follow();
+
+    service.withdraw('a');
+    service.withdraw('b');
+    service.ask('c', ['catalog-api']);
+    service.ask('d', ['ordering-api']);
+    await Promise.resolve();
+
+    expect(host.followLogs).toHaveBeenCalledTimes(2);
+    expect(host.followLogs).toHaveBeenLastCalledWith(['catalog-api', 'ordering-api']);
+  });
+
+  it('restarts over the services left when one of several widgets is removed', async () => {
+    host.followLogs.mockReturnValueOnce(of(summary('job-a'))).mockReturnValueOnce(of(summary('job-b')));
+    service.ask('a', ['gateway']);
+    service.ask('b', ['web-bff']);
+    service.follow();
+
+    service.withdraw('b');
+    await Promise.resolve();
+
+    expect(host.followLogs).toHaveBeenLastCalledWith(['gateway']);
+  });
+
   it('is listed as running work while it follows, and not after Stop', () => {
     const items = () => TestBed.inject(RunningWork).items();
     expect(items()).toEqual([]);
