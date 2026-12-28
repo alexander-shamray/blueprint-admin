@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Admin.Host.Config;
 using Admin.Host.Fakes;
 using Admin.Host.Mail;
@@ -32,6 +33,28 @@ public sealed class FakeMailTests
         time.Advance(FakeOrders.Step * 3);
 
         orders.Mail().Count.ShouldBe(5, "a delivered order raises nothing more");
+    }
+
+    [Fact]
+    public async Task The_list_holds_the_newest_the_query_asks_for_and_counts_them_all()
+    {
+        FakeOrders orders = new(time);
+
+        for (int i = 0; i < 12; i++)
+        {
+            orders.Place(correlationId: Run);
+        }
+
+        time.Advance(FakeOrders.Step * 3);
+        using HttpRequestMessage read = new(HttpMethod.Get, "http://localhost:8025/api/v1/messages?limit=50");
+        using HttpResponseMessage response = FakeMailSink.Send(read, orders);
+        JsonNode list = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
+
+        JsonArray messages = list["messages"]!.AsArray();
+        messages.Count.ShouldBe(50);
+        DateTimeOffset[] created = [.. messages.Select(m => m!["Created"]!.GetValue<DateTimeOffset>())];
+        created.ShouldBe(created.OrderDescending());
+        list["total"]!.GetValue<int>().ShouldBeGreaterThanOrEqualTo(60);
     }
 
     [Fact]

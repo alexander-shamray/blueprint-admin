@@ -106,6 +106,16 @@ public sealed class FakeAssistantWidgetScriptTests
         failed.ShouldBe("The widget could not be shown: not on screen");
     }
 
+    [Fact]
+    public async Task A_stack_read_cut_at_the_result_limit_is_answered_as_unread_rather_than_thrown()
+    {
+        ToolCall status = new("c1", "stack_status", []);
+
+        string reply = Reply(await Played(Following(status, null, new ToolResult("c1", true, "{\"backend\":{\"serv"), null)));
+
+        reply.ShouldNotBeNullOrWhiteSpace();
+    }
+
     private static TurnRequest Following(ToolCall first, ToolCall? second, ToolResult one, ToolResult? two) =>
         Asking("where is the Queues widget?") with
         {

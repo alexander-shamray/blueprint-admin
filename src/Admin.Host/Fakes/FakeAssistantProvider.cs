@@ -189,13 +189,20 @@ public sealed class FakeAssistantProvider : IAssistantProvider
     // Read from the result as the model would read it: the stack view's backend services, by state.
     private static string StackReply(ToolResult result, bool russian)
     {
-        if (!result.Ok || JsonNode.Parse(result.Content)?["backend"]?["services"] is not JsonArray services)
+        try
         {
-            return FakeAssistantScripts.NotRead(result.Content, russian);
+            if (result.Ok && JsonNode.Parse(result.Content)?["backend"]?["services"] is JsonArray services)
+            {
+                int running = services.Count(s => s?["state"]?.GetValue<string>() == "running");
+
+                return FakeAssistantScripts.StackRead(services.Count, running, russian);
+            }
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+            // The core cut the result to its limit, so it is JSON no longer.
         }
 
-        int running = services.Count(s => s?["state"]?.GetValue<string>() == "running");
-
-        return FakeAssistantScripts.StackRead(services.Count, running, russian);
+        return FakeAssistantScripts.NotRead(result.Content, russian);
     }
 }

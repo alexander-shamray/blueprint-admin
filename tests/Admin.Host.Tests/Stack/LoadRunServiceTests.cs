@@ -47,6 +47,21 @@ public sealed class LoadRunServiceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_fakes_answer_a_run_whose_blocks_hold_another_sql_password()
+    {
+        const string password = "Another-Pa55";
+        FakePlatformScripts.Script(runner, Paths, sqlPassword: password);
+        IOptions<AdminOptions> options = Options.Create(new AdminOptions { SqlPassword = password });
+
+        Job run = new LoadRunService(runner, registry, Paths, options).Start();
+        int exitCode = await run.Completion.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        runner.Started.ShouldContain(s => s.Environment != null && s.Environment.Values.Contains(password));
+        exitCode.ShouldNotBe(127);
+        Texts(run)[^1].ShouldStartWith("k6 exited");
+    }
+
+    [Fact]
     public async Task Each_steps_lines_are_carried_under_a_line_naming_it_and_its_own_job()
     {
         Script(run: 0);

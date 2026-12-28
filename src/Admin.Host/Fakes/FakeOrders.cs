@@ -158,7 +158,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             string id = products.Count == 0
                 ? FakeGateway.PublishedProductId
                 : "0199a1b2-0000-7000-8000-" + (nextProduct++).ToString("x12", CultureInfo.InvariantCulture);
-            products[id] = new Product(amount, null, name, thumbnailUrl);
+            products[id] = new Product(amount, null, name, thumbnailUrl, time.GetUtcNow());
             return id;
         }
     }
@@ -176,7 +176,7 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
                     thumbnailUrl = product.ThumbnailUrl,
                     amount = product.Amount,
                     currency = "EUR",
-                    publishedAt = time.GetUtcNow(),
+                    publishedAt = product.PublishedAt,
                 })
                 : null;
         }
@@ -667,6 +667,58 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         }
     }
 
+    /// <summary>Whether the fake placed an order under this id, which then answers in place of any recording that carries it.</summary>
+    public bool HasPlaced(string orderId)
+    {
+        lock (gate)
+        {
+            return placed.ContainsKey(orderId);
+        }
+    }
+
+    /// <summary>
+    /// What Payments holds for an order the fake placed, in the recorded payment's shape, or null for any other id. The order
+    /// row is there from the place and the intent from the verdict on: <c>Authorised</c> once the order is confirmed, which
+    /// is where the recording stands, <c>Declined</c> once it ended declined, and none for an order that ended first. An order
+    /// the simulator answers too late for (<see cref="PaymentWaitMinorUnits"/>) has it <c>Pending</c> until the order ends.
+    /// </summary>
+    public string? Payment(string orderId)
+    {
+        Placed? order;
+
+        lock (gate)
+        {
+            placed.TryGetValue(orderId, out order);
+        }
+
+        if (order is null)
+        {
+            return null;
+        }
+
+        (DateTimeOffset? confirmed, _, _, DateTimeOffset? cancelled, string status) = Moments(order);
+        bool unanswered = order.Waiting == "declined" && Math.Abs(order.Amount) % 1m * 100m == PaymentWaitMinorUnits;
+        (string intent, DateTimeOffset? since) = unanswered ? (cancelled is null ? "Pending" : "Cancelled", order.At)
+            : status == "declined" ? ("Declined", cancelled)
+            : ("Authorised", confirmed);
+
+        return JsonSerializer.Serialize(new
+        {
+            orderId,
+            order = new { placedAt = order.At, cancelledAt = cancelled },
+            intent = since is not { } at ? null : new
+            {
+                status = intent,
+                reference = $"psp_start:{orderId}",
+                amount = order.Amount,
+                currency = "EUR",
+                declineReason = intent == "Declined" ? "card_declined" : null,
+                createdAt = at,
+            },
+            refund = (object?)null,
+        });
+    }
+
     /// <summary>
     /// The product an order's stock is reserved for, or null where there is no reservation: an order the fake never placed, or
     /// one whose reservation failed. A reservation is read as <c>Reserved</c> whatever became of the order, because the release a
@@ -798,5 +850,5 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
         public string? CorrelationId { get; init; }
     }
 
-    private sealed record Product(decimal Amount, decimal? OnHand, string Name, string? ThumbnailUrl);
+    private sealed record Product(decimal Amount, decimal? OnHand, string Name, string? ThumbnailUrl, DateTimeOffset PublishedAt);
 }
