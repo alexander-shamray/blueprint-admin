@@ -19,7 +19,7 @@ import { StackFeed } from '../stack-feed';
           <table class="signals">
             <thead>
               <tr>
-                <th i18n>Service</th><th i18n>Requests (req/s)</th><th i18n>5xx share</th><th i18n>Latency p99</th>
+                <th i18n>Service</th><th i18n>Requests (req/s)</th><th i18n>Error share</th><th i18n>Latency p99</th>
                 <th i18n>422 (req/s)</th><th i18n>401 (req/s)</th><th i18n>Command p95</th><th i18n>Query p95</th>
               </tr>
             </thead>

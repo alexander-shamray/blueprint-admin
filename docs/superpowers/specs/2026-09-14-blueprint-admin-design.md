@@ -906,7 +906,7 @@ alternative at all. The three calls are:
   and the drift gate checks them both ways. The query text stays the
   dashboard's, so the join (`TelemetryHealthService`) decides what an
   absence means: a status code with no series is a zero rate for a service
-  the request rate names; a 5xx share with no series is zero for a service
+  the request rate names; an error share with no series is zero for a service
   with traffic, because the division has no numerator to match; a share over
   no requests, a quantile with no series and any value that is not finite
   stay absent. The 422 panel's per-route series are summed, because rates

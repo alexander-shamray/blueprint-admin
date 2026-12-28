@@ -615,7 +615,7 @@ describe('StackWidgets', () => {
       expect(headers.map((h) => text(h))).toEqual([
         'Service',
         'Requests (req/s)',
-        '5xx share',
+        'Error share',
         'Latency p99',
         '422 (req/s)',
         '401 (req/s)',

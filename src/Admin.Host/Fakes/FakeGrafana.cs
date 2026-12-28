@@ -146,6 +146,7 @@ internal static class FakeGrafana
         }
 
         int users = stack.StressUsers;
+        // Both recordings predate the queries that leave the health probes out, so their rates still count probes.
         using JsonDocument recording = JsonDocument.Parse(users > 0 || stack.Loaded ? LoadRunRecordings.GoldenSignals : Fixture("grafana-prometheus-golden-signals.json"));
 
         if (GoldenSignalOf(request.RequestUri!) is not { } field)
