@@ -19,7 +19,7 @@ here.
 `npm run format` and checked by `npm run format:check`, which `npm run lint`
 runs, so the local checks and the CI `web` job fail on a file Prettier would
 change. Width, quotes, trailing commas and every wrapping decision in those
-files are `src/Admin.Web/.prettierrc`'s, and neither ESLint nor
+files but the shape of a list are `src/Admin.Web/.prettierrc`'s, and neither ESLint nor
 `.editorconfig` restates the width or a wrapping decision: two tools deciding
 one thing disagree sooner or later, and the disagreement surfaces as a lint
 failure on a file Prettier just wrote. (`.editorconfig` names single quotes
@@ -49,6 +49,11 @@ keeps the few keys an editor applies first (indent, charset, final newline).
 
 No setting expresses the control-flow rule just above, so it stays a review
 matter.
+
+**The shape of a list**, in C#, TypeScript and Python, is
+[`docs/harness/list-shape.md`](harness/list-shape.md)'s rule, which
+`.github/list-shape-gate/` holds a pull request to. In TypeScript the width
+and the shapes that rule excepts stay Prettier's.
 
 **Prose** wraps at 120 columns, as code does (tables, links and fences may exceed it), British spelling, identifiers
 keep their real spelling. A paragraph already wrapped narrower is wrapped anew only where a change touches it.
