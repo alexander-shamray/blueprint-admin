@@ -4,7 +4,7 @@ namespace Admin.Host.Jobs;
 
 /// <summary>
 /// Every listed job the host has started (<see cref="ProcessSpec.Listed"/>), in memory for the host's lifetime,
-/// exited ones trimmed past the last fifty. The trim runs whenever a job is created or exits, so a host that stops
+/// exited ones trimmed past the fifty that exited last. The trim runs whenever a job is created or exits, so a host that stops
 /// creating jobs still lets go of old ones.
 /// </summary>
 public sealed class JobRegistry(TimeProvider time)
@@ -42,8 +42,11 @@ public sealed class JobRegistry(TimeProvider time)
     {
         lock (trimGate)
         {
-            List<Job> exited =
-                jobs.Values.Where(j => j.Status.State == JobState.Exited).OrderBy(j => j.StartedAt).ToList();
+            // By exit, not start: a long run would otherwise go the moment it ended, with the output that says how.
+            List<Job> exited = [.. jobs.Values
+                .Where(j => j.ExitedAt is not null)
+                .OrderBy(j => j.ExitedAt)
+                .ThenBy(j => j.StartedAt)];
 
             foreach (Job stale in exited.Take(Math.Max(0, exited.Count - KeepExited)))
             {

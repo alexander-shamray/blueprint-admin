@@ -55,6 +55,31 @@ public sealed class JobRegistryTests
     }
 
     [Fact]
+    public void A_long_run_that_exits_last_outlives_the_short_ones_started_after_it()
+    {
+        FakeTimeProvider time = new();
+        JobRegistry registry = new(time);
+        Job longRun = registry.Create(Spec);
+        List<Job> shortRuns = [];
+
+        for (int i = 0; i < JobRegistry.KeepExited; i++)
+        {
+            time.Advance(TimeSpan.FromSeconds(1));
+            Job job = registry.Create(Spec);
+            job.MarkExited(0);
+            shortRuns.Add(job);
+        }
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        longRun.MarkExited(1);
+        registry.Create(Spec);
+
+        registry.Find(longRun.Id).ShouldBeSameAs(longRun);
+        registry.Find(shortRuns[0].Id).ShouldBeNull();
+        registry.Find(shortRuns[1].Id).ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Exited_jobs_are_trimmed_when_they_exit_without_another_create()
     {
         FakeTimeProvider time = new();
