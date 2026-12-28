@@ -176,9 +176,14 @@ export class AssistantPanel {
     if (!text || this.state().running || this.assistant.needsNotice()) return;
     this.draft.set('');
     await this.assistant.send(text);
+    const code = this.state().problem?.code;
+    // Not sent, so it goes back in the box, unless another message is being typed there by now.
+    if ((code === 'failed' || code === 'turn-running') && this.draft() === '') this.draft.set(text);
   }
 
   onKey(event: KeyboardEvent): void {
+    // The Enter that commits an input method's composition belongs to the composition.
+    if (event.isComposing) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       void this.send();
