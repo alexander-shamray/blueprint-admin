@@ -87,6 +87,56 @@ for (const width of [360, 430]) {
   });
 }
 
+test('it can be installed as an app: a manifest the browser accepts, its icons, and the theme on the title bar', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('blueprint-admin');
+
+  const devtools = await page.context().newCDPSession(page);
+  const { data, errors } = await devtools.send('Page.getAppManifest');
+  expect(errors).toEqual([]);
+  const manifest = JSON.parse(data ?? '') as {
+    display: string;
+    start_url: string;
+    scope: string;
+    icons: { src: string; sizes: string; purpose: string }[];
+  };
+  expect(manifest).toMatchObject({ display: 'standalone', start_url: '/', scope: '/' });
+  expect(manifest.icons.map((i) => `${i.sizes} ${i.purpose}`)).toEqual([
+    '192x192 any',
+    '512x512 any',
+    '512x512 maskable',
+  ]);
+
+  const apple = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
+  const sizes = await page.evaluate(
+    (sources) =>
+      Promise.all(
+        sources.map(async (src) => {
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          return `${image.naturalWidth}x${image.naturalHeight}`;
+        }),
+      ),
+    [...manifest.icons.map((i) => i.src), apple!],
+  );
+  expect(sizes).toEqual([...manifest.icons.map((i) => i.sizes), '180x180']);
+
+  // The colours are copies of the page's own surface, which a change of theme.scss would leave behind.
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+    const { bar, surface } = await page.evaluate((scheme) => {
+      const probe = document.createElement('i');
+      probe.style.color = document.querySelector<HTMLMetaElement>(`meta[name=theme-color][media*=${scheme}]`)!.content;
+      document.body.append(probe);
+      return { bar: getComputedStyle(probe).color, surface: getComputedStyle(document.body).backgroundColor };
+    }, colorScheme);
+    expect(bar).toBe(surface);
+  }
+});
+
 test('a foldable opened gets two columns', async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 800 });
   await openPhone(page);
