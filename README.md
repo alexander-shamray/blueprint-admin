@@ -89,8 +89,9 @@ bar:
 
 With the workstation asleep, the host stopped or the tailnet down, the open
 page says that there is no connection and since when what it shows stands, and
-reads again by itself. It keeps nothing on the phone, so an app opened without
-a connection shows the browser's own error page instead.
+reads again by itself. An app opened with no connection shows the browser's own
+error page, or that notice over an empty page where the browser still has the
+page in its cache.
 
 To take the access away, uninstall the app, run
 `tailscale serve --https=443 off`, then remove the variable and restart the
