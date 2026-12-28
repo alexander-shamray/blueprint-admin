@@ -25,6 +25,11 @@ interface Step {
  */
 const STOPS = /\bstops here\.?$|\bexited (?:with )?-?\d+\b/;
 
+/** The load run's and the stress run's verdict on k6. The stress run writes it after its summary has started. */
+const K6_EXITED = /^k6 exited (-?\d+):/;
+/** Owner: `StressRunService.Verdicts` in the host: the knee was found and the run stopped there, which is its aim. */
+const KNEE_STOP = 108;
+
 /**
  * The steps of a job that runs several under one (`ProcessSpec.Steps`): the load run, the stress run, Reset and the
  * projection rebuild. The host names the steps before the first line; each starts at the marker line the job writes,
@@ -36,6 +41,8 @@ export class StepTracker {
   private readonly steps: Step[];
   private current = -1;
   private lastAt = NaN;
+  /** The job's exit code is the stress run's knee stop, which is no step's failure. */
+  private stoppedAtKnee = false;
 
   constructor(names: readonly string[]) {
     this.steps = names.map((name) => ({ name, state: 'pending', startedAt: NaN, endedAt: NaN, detail: null }));
@@ -56,10 +63,26 @@ export class StepTracker {
       this.current = next;
       this.steps[next].state = 'running';
       this.steps[next].startedAt = at;
+    } else if (this.k6Ended(line)) {
+      return;
     } else if (this.current >= 0 && line.stream === 'Stderr' && STOPS.test(line.text)) {
       this.steps[this.current].detail = line.text;
       this.end('failed', at);
     }
+  }
+
+  /** Reads k6's verdict on a `run` step already past, which is that step's and not the current one's. */
+  private k6Ended(line: OutputLine): boolean {
+    const verdict = line.stream === 'Stderr' ? K6_EXITED.exec(line.text) : null;
+    const run = this.steps.findIndex((s) => s.name === 'run');
+    if (!verdict || run < 0 || run >= this.current) return false;
+    if (Number(verdict[1]) === KNEE_STOP) {
+      this.stoppedAtKnee = true;
+    } else {
+      this.steps[run].state = 'failed';
+      this.steps[run].detail = line.text;
+    }
+    return true;
   }
 
   /**
@@ -69,7 +92,7 @@ export class StepTracker {
   finish(exitCode: number): void {
     const earlier = this.steps.slice(0, Math.max(this.current, 0));
     const explained = earlier.some((s) => s.state === 'failed' || s.state === 'pending');
-    this.end(exitCode === 0 || explained ? 'done' : 'failed', this.lastAt);
+    this.end(exitCode === 0 || explained || this.stoppedAtKnee ? 'done' : 'failed', this.lastAt);
     for (const step of this.steps) if (step.state === 'pending') step.state = 'skipped';
   }
 

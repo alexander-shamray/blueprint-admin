@@ -40,6 +40,42 @@ describe('StepTracker', () => {
     ]);
   });
 
+  it('fails no step of a stress run that its knee stop ended, since finding the knee is what it is for', () => {
+    const tracker = new StepTracker(['run', 'summary']);
+    tracker.add(line(0, '== run (job j-2)'));
+    tracker.add(line(300, '== summary (artifacts/stress/x.json)'));
+    tracker.add(line(301, 'k6 exited 108: the knee stop ended the run. The knee is at 40 rps.', 'Stderr'));
+    tracker.finish(108);
+
+    expect(tracker.snapshot().map((s) => [s.name, s.state, s.detail])).toEqual([
+      ['run', 'done', null],
+      ['summary', 'done', null],
+    ]);
+  });
+
+  it('gives k6’s failure to the run step, though the stress run writes it under its summary', () => {
+    const tracker = new StepTracker(['run', 'summary']);
+    const verdict = "k6 exited 99: a step's requests failed. No knee was named.";
+    tracker.add(line(0, '== run (job j-2)'));
+    tracker.add(line(30, '== summary (artifacts/stress/x.json)'));
+    tracker.add(line(31, verdict, 'Stderr'));
+    tracker.finish(99);
+
+    expect(tracker.snapshot()).toEqual([
+      { name: 'run', state: 'failed', seconds: 30, detail: verdict },
+      { name: 'summary', state: 'done', seconds: 1, detail: null },
+    ]);
+  });
+
+  it('fails the load run’s run step on k6’s verdict, which it writes while that step is the current one', () => {
+    const tracker = new StepTracker(['k6', 'run']);
+    tracker.add(line(0, '== run (job j-2)'));
+    tracker.add(line(9, 'k6 exited 99: a fail', 'Stderr'));
+    tracker.finish(99);
+
+    expect(tracker.snapshot()[1]).toEqual({ name: 'run', state: 'failed', seconds: 9, detail: 'k6 exited 99: a fail' });
+  });
+
   it('starts a step at a $ line that contains its name, as Reset and the projection rebuild write', () => {
     const tracker = new StepTracker(['down -v', 'up -d --wait', 'readiness']);
     tracker.add(line(0, '$ docker compose -f deploy/compose/docker-compose.yml down -v'));
