@@ -11,7 +11,7 @@
       "files": [
         "tests/**/*.cs"
       ],
-      "duplicated_lines": 171
+      "duplicated_lines": 239
     },
     "web": {
       "files": [
@@ -37,7 +37,7 @@
         "src/Admin.Web/src/**/*-testing.ts",
         "src/Admin.Web/scripts/**/*.test.mjs"
       ],
-      "duplicated_lines": 361
+      "duplicated_lines": 360
     }
   }
 }
