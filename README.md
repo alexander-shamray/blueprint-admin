@@ -61,8 +61,8 @@ map, the telemetry strips and a trace. Every other call is refused there, and
 the host still binds loopback only. The design's §8 says why, and
 `PhoneAccess.Reads` in `src/Admin.Host/Security/PhoneAccess.cs` is the list.
 The page served there is its own: one column in a set order, two on a foldable
-opened, with no controls and nothing of your workspace. It reads nothing while
-it is hidden.
+opened, with no control that changes the platform and nothing of your
+workspace. Its polls and its job stream stop while it is hidden.
 
 The phone and the workstation must be in one tailnet, with MagicDNS and HTTPS
 certificates on; a certificate puts the machine's name in a public log. Both

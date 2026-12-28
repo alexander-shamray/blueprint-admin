@@ -39,7 +39,8 @@ restates no port, count or version.
 - A closed list of reads answered to the operator's phone over Tailscale, and
   every other call refused there
   ([`PhoneAccess`](../src/Admin.Host/Security/PhoneAccess.cs)), on a page of its
-  own: one column, two on a foldable opened, and no controls
+  own: one column, two on a foldable opened, and no control
+  that changes the platform
   ([`phone-app.ts`](../src/Admin.Web/src/app/phone/phone-app.ts)).
 
 ## Running the stack
