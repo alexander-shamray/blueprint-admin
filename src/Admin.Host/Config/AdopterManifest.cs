@@ -229,9 +229,10 @@ public static partial class AdopterManifest
             AdditiveSpans(spans, errors);
             AdditiveProcesses(processes, errors);
             Consistent(
-                [.. services.Where(s => s.GatewayPrefix is null || !failedRoutes.Contains(s.GatewayPrefix))],
+                services,
                 [.. queues.Where(q => q.Service is null || !failedServices.Contains(q.Service))],
                 routes,
+                failedRoutes,
                 errors);
             ConsistentSpans(
                 services,
@@ -799,6 +800,7 @@ public static partial class AdopterManifest
         List<PlatformService> services,
         List<PlatformQueue> queues,
         List<(string? Method, string Prefix, string Policy)> routes,
+        HashSet<string> failedRoutes,
         List<string> errors)
     {
         foreach (PlatformQueue queue in queues.Where(q => services.All(s => s.Name != q.Service)))
@@ -808,7 +810,9 @@ public static partial class AdopterManifest
         }
 
         foreach (PlatformService service in services.Where(
-            s => s.GatewayPrefix is not null && routes.All(r => r.Prefix != s.GatewayPrefix)))
+            s => s.GatewayPrefix is { } prefix
+                && !failedRoutes.Contains(prefix)
+                && routes.All(r => r.Prefix != prefix)))
         {
             errors.Add($"'{service.Name}' gatewayPrefix '{service.GatewayPrefix}' is no route of this manifest.");
         }

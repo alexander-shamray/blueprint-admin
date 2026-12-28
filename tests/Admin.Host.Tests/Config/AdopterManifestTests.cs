@@ -274,6 +274,19 @@ public sealed class AdopterManifestTests : IDisposable
     }
 
     [Fact]
+    public void A_service_whose_route_row_failed_is_still_one_a_queue_may_name()
+    {
+        JsonObject manifest = AdopterManifestQueuesRoutesTests.Loyalty();
+        manifest["queues"]![0]!["service"] = "loyalty";
+        manifest["routes"]![0]!["policy"] = null;
+
+        ManifestLoad load = Read(manifest);
+
+        load.State.ShouldBe(ManifestState.Refused);
+        load.Errors.ShouldHaveSingleItem().ShouldContain("policy");
+    }
+
+    [Fact]
     public void A_gateway_prefix_names_a_route_this_manifest_does_not_carry()
     {
         JsonObject manifest = Loyalty();
