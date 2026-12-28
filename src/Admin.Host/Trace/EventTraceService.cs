@@ -123,7 +123,9 @@ public sealed class EventTraceService(
         string[] crossed = Crossed(
             traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans), stack.Queues);
         bool consumed = traces.Where(trace => trace.Reachable).SelectMany(trace => trace.Spans).Any(SpanRecogniser.IsConsumeSide);
-        ordered.Add(new TraceEvent(snapshotAt, "broker", BrokerService.Service, TraceEventKind.Queued, QueuedSummary(queues, crossed, handedToTheBroker, consumed), null, null));
+        bool unread = linesTruncated || truncated || traces.Any(trace => !trace.Reachable);
+        string summary = QueuedSummary(queues, crossed, handedToTheBroker, consumed, unread);
+        ordered.Add(new TraceEvent(snapshotAt, "broker", BrokerService.Service, TraceEventKind.Queued, summary, null, null));
 
         return new TraceView(correlationId, windowText, true, null, traceIds, truncated, Warnings(traceIds, traces, linesTruncated, windowText), ordered);
     }
@@ -148,7 +150,7 @@ public sealed class EventTraceService(
     /// </summary>
     private static string? LineWarning(bool linesTruncated, string windowText) =>
         linesTruncated
-            ? $"More than {MaxLines} log lines carry this correlation id in the last {windowText}; only the first {MaxLines} are shown, and traces mentioned only in the rest are missing."
+            ? $"More than {MaxLines} log lines carry this correlation id in the last {windowText}; only the newest {MaxLines} are shown, and traces mentioned only in the rest are missing."
             : null;
 
     private static string? TempoWarning(string[] traceIds, TempoResult[] traces)
@@ -187,9 +189,11 @@ public sealed class EventTraceService(
     /// <summary>
     /// The terminal marker's words. It states the projection queue and every other queue the timeline's spans
     /// crossed, each with its depth and anything parked in its <c>_error</c> or <c>_skipped</c> twin, then a sentence
-    /// where the timeline alone would mislead: no handover at all, or a handover no consume has followed yet.
+    /// where the timeline alone would mislead: no handover at all, one that cannot be judged because some spans or
+    /// lines were never read (<paramref name="unread"/>), or a handover no consume has followed yet.
     /// </summary>
-    private static string QueuedSummary(QueuesView queues, string[] crossed, bool handedToTheBroker, bool consumed)
+    private static string QueuedSummary(
+        QueuesView queues, string[] crossed, bool handedToTheBroker, bool consumed, bool unread)
     {
         ProjectionDrain projection = queues.Projection;
 
@@ -209,7 +213,9 @@ public sealed class EventTraceService(
         // about "the publish" would invent an event this console has no evidence for. A handover with no consume yet
         // is a delivery the dispatcher has not made or a consumer that is not running; the depths say which.
         // Once a consume is on the timeline the rows speak for themselves: the trace carried on across the broker.
-        string? why = !handedToTheBroker
+        string? why = !handedToTheBroker && unread
+            ? " Part of this timeline was not read, so whether anything here was handed to the broker cannot be said."
+            : !handedToTheBroker
             ? " No outbox write appears in this timeline, so nothing here was handed to the broker."
             : !consumed
                 ? " No consume of the handover appears yet; the depths before this say whether a message is still waiting."
