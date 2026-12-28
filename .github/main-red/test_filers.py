@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The red-main filers of ci.yml and main-red.yml, run against a stubbed `gh`, and `close.sh`, which they close with.
 
-    py -3.12 -m unittest discover -s .github/main-red
+    py -3.14 -m unittest discover -s .github/main-red
 """
 
 from __future__ import annotations

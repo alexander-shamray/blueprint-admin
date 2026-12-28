@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the gate would catch, and the ci.yml wiring that makes `smoke` mean every shard passed.
 
-    py -3.12 -m unittest discover -s .github/playwright-image-gate
+    py -3.14 -m unittest discover -s .github/playwright-image-gate
 """
 from __future__ import annotations
 

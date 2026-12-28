@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Negative cases: a defect the gate must find, an input it must refuse, or one it must pass.
 The last blocks read what ships here: the map, the policy, the ignore rules, and gates.yml for a concurrency group no rerun shares.
-    py -3.12 -m unittest discover -s .github/locality-gate
+    py -3.14 -m unittest discover -s .github/locality-gate
 """
 
 from __future__ import annotations

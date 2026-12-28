@@ -338,7 +338,7 @@ jobs:
             echo "::endgroup::"
           done
 
-  # The harness's own suite. Python 3.12 matches the PreToolUse hooks; the
+  # The harness's own suite. Python 3.14 matches the PreToolUse hooks; the
   # matrix is the module's claim, as links, case and primitives differ by
   # platform. Windows runs it in `--slice` legs of one count, as the harness's
   # `payload-suites` does; test_harness_helpers_admin.py holds them to slices 1
@@ -377,7 +377,7 @@ jobs:
           fetch-depth: 2
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       # harness-legs.py owns the rule and what reaches these legs
       # (docs/harness-boundaries.md, *The harness legs decision*). A pull
       # request that reaches none of it still reports each leg, with the
@@ -468,7 +468,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: Test the gates
         run: |
           set -uo pipefail

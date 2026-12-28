@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the merge-time guard decides on real merge refs, and its workflow held to the ci.yml it answers for.
 
-    py -3.12 -m unittest discover -s .github/main-red-guard
+    py -3.14 -m unittest discover -s .github/main-red-guard
 """
 
 from __future__ import annotations

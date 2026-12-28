@@ -14,16 +14,16 @@ means. It is stdlib only and reads Claude Code's local transcripts, so a
 baseline is measured on the machine that ran the sessions.
 
 ```bash
-py -3.12 tools/token-usage/token_usage.py                       # all history
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01    # a window
-py -3.12 tools/token-usage/token_usage.py --session <id>        # one session
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --spawns 40
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --tools 30
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --shell 30
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-15 --until 2026-10-16T16:56:17 --shell 30
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --docs
-py -3.12 tools/token-usage/token_usage.py --since 2026-10-01 --models
-cd tools/token-usage && py -3.12 -m unittest                    # its suite
+py -3.14 tools/token-usage/token_usage.py                       # all history
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01    # a window
+py -3.14 tools/token-usage/token_usage.py --session <id>        # one session
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --spawns 40
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --tools 30
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --shell 30
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-15 --until 2026-10-16T16:56:17 --shell 30
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --docs
+py -3.14 tools/token-usage/token_usage.py --since 2026-10-01 --models
+cd tools/token-usage && py -3.14 -m unittest                    # its suite
 ```
 
 ## 2026-10-15 — the baseline, the owner's machine

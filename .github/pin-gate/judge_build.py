@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Every build a binary log records imported nothing from outside the repository, the .NET install and the packages it restored, and restored by the pin file and the root nuget.config alone.
-The rules are .github/pin-gate/README.md's, *What the build's judge refuses*; run it as
-py -3.12 .github/pin-gate/judge_build.py BINLOG... from the root of the tree that was built, each log
-before the next build restores over the assets files it is read with.
+The rules are .github/pin-gate/README.md's, *What the build's judge refuses*; run it as py -3.14
+.github/pin-gate/judge_build.py BINLOG... from the root of the built tree, each log before the next build restores.
 """
 
 from __future__ import annotations

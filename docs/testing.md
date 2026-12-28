@@ -123,7 +123,7 @@ pinned the old answer moves with it.
 
 ## Harness
 
-`bash .claude/scripts/harness-checks.sh` — Python 3.12, plus Bash, `grep`, Git
+`bash .claude/scripts/harness-checks.sh` — Python 3.14, plus Bash, `grep`, Git
 and `jq` on PATH. Python plus `jq` alone fails before a case runs. It runs what
 the change reaches of the payload's `.claude/scripts` suite, through
 `shard-harness-suite.py --selective`, as parallel workers
@@ -138,7 +138,7 @@ module a change touches while working.
 one line of their wall time, mode and exit with `harness_timings.py record`,
 outside every checkout (`docs/harness-boundaries.md`, *The suite's shard
 runner*, owns where), and exit as their checks did whatever the record does.
-`py -3.12 .claude/scripts/harness_timings.py report` prints p50, p90 and the
+`py -3.14 .claude/scripts/harness_timings.py report` prints p50, p90 and the
 maximum per script and mode.
 
 The `harness` job in `ci.yml` is the matrix, in the shape of the harness's own
@@ -175,7 +175,7 @@ None of them reaches the network.
 suite beside the comment gate's: it holds every tracked C# line to the gate's
 width, against the record `width_baseline_admin.txt` keeps of the lines already
 over it. Its docstring says why the record is keyed by text.
-`py -3.12 .github/comment-gate/test_comment_gate_admin.py --record` drops what
+`py -3.14 .github/comment-gate/test_comment_gate_admin.py --record` drops what
 the tree no longer holds, in a change that may reach `.github/**`, and adds
 nothing. Nothing but review stops a change that reaches `.github/**` adding a
 digest by hand, so review refuses one: a line over the width is wrapped, never
@@ -187,7 +187,7 @@ change is committed. What it judges is
 
 ```bash
 git fetch origin main
-py -3.12 .github/comment-gate/comment_gate.py --base origin/main --head HEAD
+py -3.14 .github/comment-gate/comment_gate.py --base origin/main --head HEAD
 ```
 
 The `workflow-lint` job in `ci.yml` runs `actionlint` over the workflows, after
@@ -208,7 +208,7 @@ than `gh`, so a branch can run it once its pull request exists:
 
 ```bash
 git fetch origin main
-py -3.12 .github/commit-gate/commit_gate.py --pr <n> origin/main HEAD
+py -3.14 .github/commit-gate/commit_gate.py --pr <n> origin/main HEAD
 ```
 
 The `commits` job in `ci.yml` is its other half: it builds every commit
@@ -237,7 +237,7 @@ build and before each commit the `commits` job builds (the README's *How it
 runs* says which copy judges where):
 
 ```bash
-py -3.12 .github/pin-gate/pin_gate.py
+py -3.14 .github/pin-gate/pin_gate.py
 ```
 
 Its judge of the build runs beside it in all three, after the build
@@ -249,7 +249,7 @@ since, and where no .NET SDK is on `PATH`:
 
 ```bash
 dotnet build -bl:artifacts/build.binlog
-py -3.12 .github/pin-gate/judge_build.py artifacts/build.binlog
+py -3.14 .github/pin-gate/judge_build.py artifacts/build.binlog
 ```
 
 Its suite's live cases, which build a repository made for each case, skip
@@ -264,7 +264,7 @@ run on its own it needs a restore and a build in front of it:
 
 ```bash
 dotnet build BlueprintAdmin.slnx
-py -3.12 .github/output-gate/output_gate.py
+py -3.14 .github/output-gate/output_gate.py
 ```
 
 What it reads and claims is [its README](../.github/output-gate/README.md)'s.
@@ -277,7 +277,7 @@ which a `gh` session reads and pipes in; `ci.yml` does the same on the
 `harness` job's Linux leg:
 
 ```bash
-gh label list --limit 1000 --json name | py -3.12 .github/issue-form-gate/issue_form_gate.py
+gh label list --limit 1000 --json name | py -3.14 .github/issue-form-gate/issue_form_gate.py
 ```
 
 What it reads and claims is [its README](../.github/issue-form-gate/README.md)'s.

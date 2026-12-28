@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What `report.sh` files, edits and closes for a pin and a verdict, run against a `gh` that keeps its issues.
 
-    py -3.12 -m unittest discover -s .github/drift
+    py -3.14 -m unittest discover -s .github/drift
 """
 
 from __future__ import annotations

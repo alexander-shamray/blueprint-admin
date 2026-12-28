@@ -1,5 +1,5 @@
 """Cause, for real, a failure the console claims to report, and check the console reports it.
-Usage: py -3.12 tools/game-day/game_day.py service-stopped (or all, or --list); add --cause to cause and leave, and
+Usage: py -3.14 tools/game-day/game_day.py service-stopped (or all, or --list); add --cause to cause and leave, and
 --restore to put it back. The host must be running against the real platform; README.md owns the rest.
 """
 

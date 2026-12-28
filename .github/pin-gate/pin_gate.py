@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No tracked MSBuild file chooses a package version, a feed or a pin file of its own.
 The rules are .github/pin-gate/README.md's; run it as
-py -3.12 .github/pin-gate/pin_gate.py from the repository root.
+py -3.14 .github/pin-gate/pin_gate.py from the repository root.
 """
 
 from __future__ import annotations

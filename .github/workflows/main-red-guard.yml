@@ -76,7 +76,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       # A merge ref GitHub has not rebuilt since the last push merges an older
       # head, whose green says nothing of this one. The jobs below take the
@@ -137,7 +137,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - if: runner.os == 'Windows'
         run: choco install jq --no-progress -y
       - if: runner.os == 'macOS'
@@ -170,7 +170,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
       - name: The cause's own check
         shell: bash
         env:
