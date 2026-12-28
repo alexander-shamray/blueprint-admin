@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { Gridster, GridsterItem } from 'angular-gridster2';
 import { firstRender } from '../first-render-testing';
 import { WIDGET_CONTEXT } from './widget-context';
-import { JOB_OUTPUT, NOTE } from './widgets';
+import { JOB_OUTPUT, NOTE, widgetType } from './widgets';
 import { WorkspaceGrid } from './workspace-grid';
 import { GRID_COLUMNS, MAX_ROWS, WidgetInstance } from './workspace-types';
 
@@ -29,8 +29,10 @@ const unknown: WidgetInstance = {
   config: { a: 1 },
 };
 
-// The note's lazy code, loaded before any test's clock starts.
-await NOTE.component();
+// The lazy code of every widget rendered here, loaded before any test's clock starts and so before the file ends.
+await Promise.all(
+  ['note', 'alerts', 'compose-services', 'stack-controls', 'job-output'].map((type) => widgetType(type)?.component()),
+);
 
 describe('WorkspaceGrid', async () => {
   function configure(): void {
