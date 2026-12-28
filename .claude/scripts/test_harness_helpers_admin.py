@@ -1,10 +1,6 @@
 """This repository's own cases from the old helpers suite: its stack, its tree and its local scripts.
-
-The payload's suites hold everything shared. What stays here reads this repository's tracked tree, its .NET and
-npm toolchain, the settings its config renders, or a script `.harness/config.json` keeps local.
-
-Run: py -3.12 -m unittest test_harness_helpers_admin, from .claude/scripts.
-Needs bash and git on PATH; needs no network, no Docker, no gh and no SDK.
+The payload's suites hold everything shared. Run: py -3.14 -m unittest test_harness_helpers_admin, from
+.claude/scripts, with bash and git on PATH.
 """
 
 import json
