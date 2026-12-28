@@ -14,9 +14,7 @@ import { BrokerFeed, filterOf } from '../broker-feed';
   imports: [DrainedIndicator],
   template: `
     <section class="actions">
-      <button class="refresh" [disabled]="feed.queues.refreshing()" (click)="feed.queues.refresh()" i18n
-        >Refresh</button
-      >
+      <button class="refresh" [disabled]="feed.queues.refreshing()" (click)="refresh()" i18n>Refresh</button>
       @if (autoRefresh()) {
         <span class="auto" i18n>Refreshes every 5 s</span>
       }
@@ -116,6 +114,13 @@ export class QueuesWidget {
   });
 
   constructor() {
+    this.feed.readMissingPlans();
     pollWhenOn(this.feed.queues, this.autoRefresh);
+  }
+
+  /** The queues again, and the dead-letter tool's plan if the host did not give it: Open is offered only with one. */
+  refresh(): void {
+    this.feed.queues.refresh();
+    this.feed.readMissingPlans();
   }
 }

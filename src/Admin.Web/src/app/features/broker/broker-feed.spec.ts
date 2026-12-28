@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { Subject, throwError } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
-import { QueuesView } from '../../core/host/host-types';
+import { DeadLetterPlan, QueuesView } from '../../core/host/host-types';
+import { PHONE_VIEW } from '../../core/phone/phone-view';
 import { AUTO_REFRESH_MS, BrokerFeed, exchangeName, filterOf } from './broker-feed';
-import { brokerHost, plan, queues } from './broker-testing';
+import { brokerHost, deadLetterPlan, plan, queues } from './broker-testing';
 
 describe('BrokerFeed', () => {
   let host: ReturnType<typeof brokerHost>;
@@ -38,6 +39,37 @@ describe('BrokerFeed', () => {
     expect(feed.projectionPlan()).toBeUndefined();
     expect(feed.deadLetterPlan()).toBeNull();
     pending.complete();
+  });
+
+  it('asks again for a plan the host did not give, one read at a time, and never for one it gave', () => {
+    host.deadLetterPlan.mockReturnValueOnce(throwError(() => new Error('down')));
+    const feed = TestBed.inject(BrokerFeed);
+    expect(feed.deadLetterPlan()).toBeNull();
+    const again = new Subject<DeadLetterPlan>();
+    host.deadLetterPlan.mockReturnValue(again);
+
+    feed.readMissingPlans();
+    feed.readMissingPlans();
+    expect(host.deadLetterPlan).toHaveBeenCalledTimes(2);
+    expect(feed.deadLetterPlan()).toBeNull();
+
+    again.next(deadLetterPlan);
+    again.complete();
+    feed.readMissingPlans();
+    expect(feed.deadLetterPlan()).toEqual(deadLetterPlan);
+    expect(host.deadLetterPlan).toHaveBeenCalledTimes(2);
+    expect(host.projectionPlan).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for no plan on the phone, whose host refuses it both tools' plans", () => {
+    TestBed.overrideProvider(PHONE_VIEW, { useValue: true });
+    const feed = TestBed.inject(BrokerFeed);
+
+    feed.readMissingPlans();
+
+    expect(feed.deadLetterPlan()).toBeNull();
+    expect(host.deadLetterPlan).not.toHaveBeenCalled();
+    expect(host.projectionPlan).not.toHaveBeenCalled();
   });
 
   it('holds the plan the host gave', () => {

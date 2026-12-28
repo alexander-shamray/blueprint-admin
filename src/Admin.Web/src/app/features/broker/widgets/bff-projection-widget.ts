@@ -126,6 +126,7 @@ export class BffProjectionWidget {
   private readonly running = signal(this.jobId() !== null);
 
   constructor() {
+    this.feed.readMissingPlans();
     this.feed.queues.refresh();
     const destroyRef = inject(DestroyRef);
     effect((onCleanup) => {
