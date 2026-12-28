@@ -159,6 +159,14 @@ public sealed class OperatorTranscriptTests
     }
 
     [Fact]
+    public void A_url_with_a_bracket_or_a_brace_turns_curls_globbing_off()
+    {
+        using HttpRequestMessage message = new(HttpMethod.Get, "http://localhost:5000/api/v1/catalog/products?ids[]=1");
+
+        ShellLine.Curl(message, null).ShouldStartWith("curl -i --globoff ");
+    }
+
+    [Fact]
     public void A_get_names_no_method_and_a_head_asks_for_headers_only()
     {
         using HttpRequestMessage get = new(HttpMethod.Get, "http://localhost:5000/api/v1/catalog/products");

@@ -216,6 +216,21 @@ public sealed class WorkspaceEndpointsTests : IClassFixture<AdminHostFactory>
         JsonNode.DeepEquals(JsonNode.Parse(await get.Content.ReadAsStringAsync(Ct)), doc).ShouldBeTrue();
     }
 
+    [Theory]
+    [InlineData("""{"schemaVersion":1,"schemaVersion":1}""")]
+    [InlineData("""{"schemaVersion":1,"workspaces":[{"id":"\ud800"}]}""")]
+    public async Task A_document_that_cannot_be_read_whole_is_a_400_and_changes_nothing(string document)
+    {
+        string etag = await CurrentEtag();
+
+        using HttpResponseMessage put = await client.SendAsync(Request(HttpMethod.Put, "/api/workspace", document, etag), Ct);
+        using HttpResponseMessage import = await client.SendAsync(Request(HttpMethod.Post, "/api/workspace/import", document), Ct);
+
+        put.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        import.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CurrentEtag()).ShouldBe(etag);
+    }
+
     [Fact]
     public async Task Import_is_validated_as_put_is()
     {

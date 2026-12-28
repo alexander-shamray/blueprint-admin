@@ -62,7 +62,7 @@ public sealed partial class WorkspaceStore(
     {
         lock (gate)
         {
-            return SaveUnlocked(document, ifMatch);
+            return SaveUnlocked(document, ifMatch, migrate: false);
         }
     }
 
@@ -74,13 +74,26 @@ public sealed partial class WorkspaceStore(
     {
         lock (gate)
         {
-            return SaveUnlocked(Migrate(document), ifMatch: null);
+            return SaveUnlocked(document, ifMatch: null, migrate: true);
         }
     }
 
-    private SaveResult SaveUnlocked(JsonNode? document, string? ifMatch)
+    private SaveResult SaveUnlocked(JsonNode? document, string? ifMatch, bool migrate)
     {
-        string? problem = WorkspaceSchema.Validate(document, version);
+        string json = "";
+        string? problem;
+
+        try
+        {
+            JsonNode? node = migrate ? Migrate(document) : document;
+            problem = WorkspaceSchema.Validate(node, version);
+            json = problem is null ? node!.ToJsonString() : "";
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            // JsonNode reads lazily: a key given twice or half a surrogate pair is found here, not where it was parsed.
+            problem = $"The document cannot be read: {e.Message}";
+        }
 
         if (problem is not null)
         {
@@ -100,7 +113,6 @@ public sealed partial class WorkspaceStore(
             return new SaveResult(SaveOutcome.Stale, current, null);
         }
 
-        string json = document!.ToJsonString();
         Write(json);
 
         return new SaveResult(SaveOutcome.Saved, Snapshot(json), null);

@@ -35,12 +35,18 @@ public static partial class ShellLine
     /// request-builder.ts), which the scrubber's patterns cannot recognise in an opaque value. Each word is scrubbed
     /// before it is quoted, as <see cref="Command"/> does, so no placeholder breaks the quoting. A GET or HEAD
     /// carrying a body names its method, since curl would otherwise send the body as a POST. Content-Length is
-    /// curl's to set.
+    /// curl's to set. A URL with a bracket or a brace turns curl's globbing off, which would refuse it or send several.
     /// </summary>
     public static string Curl(HttpRequestMessage message, string? body)
     {
         bool hasBody = body is { Length: > 0 };
+        string url = message.RequestUri!.AbsoluteUri;
         List<string> words = ["curl", "-i"];
+
+        if (url.IndexOfAny(['[', ']', '{', '}']) >= 0)
+        {
+            words.Add("--globoff");
+        }
 
         words.AddRange(message.Method.Method switch
         {
@@ -48,7 +54,7 @@ public static partial class ShellLine
             "HEAD" when !hasBody => ["--head"],
             string method => ["-X", method],
         });
-        words.Add(Word(message.RequestUri!.AbsoluteUri));
+        words.Add(Word(url));
 
         // NonValidated, because enumerating the headers themselves parses each raw value, hands back the parts, and
         // stores the parse into the message before it is sent: Accept's "a/b;q=0.5" goes out as "a/b; q=0.5".
