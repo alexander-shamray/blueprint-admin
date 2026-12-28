@@ -1,0 +1,54 @@
+<div class="phone">
+  <header>
+    <h1 i18n>Platform console</h1>
+    <p class="view-only" i18n
+      >This is a view: it reads the platform and changes nothing. Operate it on the workstation.</p
+    >
+  </header>
+  <main>
+    <section class="tile" aria-labelledby="phone-stack">
+      <h2 id="phone-stack" i18n>Stack</h2>
+      @if (stack.value() && stack.error(); as e) {
+        <p class="error" role="alert" i18n>The stack was not read again, so this may be out of date: {{ e }}</p>
+      }
+      <app-reachability-widget />
+      <details>
+        <summary i18n>Compose services</summary>
+        <div class="wide"><app-compose-services-widget /></div>
+      </details>
+    </section>
+    <section class="tile" aria-labelledby="phone-alerts">
+      <h2 id="phone-alerts" i18n>Alerts</h2>
+      <div class="wide"><app-alerts-widget /></div>
+    </section>
+    <section class="tile" aria-labelledby="phone-jobs">
+      <h2 id="phone-jobs" i18n>Running jobs</h2>
+      <app-phone-jobs />
+    </section>
+    <section class="tile" aria-labelledby="phone-health">
+      <h2 id="phone-health" i18n>Golden signals</h2>
+      <div class="wide"><app-golden-signals-widget /></div>
+    </section>
+    <section class="tile" aria-labelledby="phone-outbox">
+      <h2 id="phone-outbox" i18n>Outbox</h2>
+      <div class="wide"><app-outbox-widget /></div>
+    </section>
+    <section class="tile" aria-labelledby="phone-queues">
+      <h2 id="phone-queues" i18n>Queues and dead letters</h2>
+      <div class="wide"><app-queues-widget [config]="watched" /></div>
+    </section>
+    <section class="tile" aria-labelledby="phone-trace">
+      <h2 id="phone-trace" i18n>Trace</h2>
+      <div class="wide"><app-trace-widget /></div>
+    </section>
+    <section class="tile" aria-labelledby="phone-map">
+      <h2 id="phone-map" i18n>Platform map</h2>
+      <details #map (toggle)="mapOpen.set(map.open)">
+        <summary i18n>Services, routes and queues</summary>
+        @if (mapOpen()) {
+          <div class="wide"><app-map-widget /></div>
+        }
+      </details>
+    </section>
+  </main>
+</div>

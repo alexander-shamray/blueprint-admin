@@ -1,0 +1,102 @@
+.phone {
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  font: var(--mat-sys-body-medium);
+}
+.phone h1 {
+  margin: 0;
+  font: var(--mat-sys-title-large);
+}
+.phone h2 {
+  margin: 0 0 0.5rem;
+  font: var(--mat-sys-title-medium);
+}
+.phone .view-only,
+.phone .muted {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--app-muted);
+}
+.phone .error {
+  color: var(--app-error);
+}
+/* minmax(0, …): a wide table must scroll in its own box, not widen the column. */
+.phone main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: start;
+}
+/* A foldable opened. */
+@media (min-width: 600px) {
+  .phone main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.phone .tile {
+  padding: 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.phone .wide {
+  overflow-x: auto;
+}
+.phone .wide td,
+.phone .wide th {
+  overflow-wrap: normal;
+}
+
+/* 44px is the least a finger hits; 16px text keeps iOS from zooming into a focused field. */
+.phone .tile button,
+.phone .tile input,
+.phone .tile select {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.phone .tile summary {
+  display: list-item;
+  min-height: 44px;
+  line-height: 44px;
+}
+.phone .tile a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.phone .tile input {
+  width: 100%;
+}
+
+.phone .jobs {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.phone .jobs button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  margin-bottom: 0.25rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+.phone .jobs button[aria-pressed='true'] {
+  border-color: var(--mat-sys-primary);
+  background: var(--mat-sys-surface-container);
+}
+/* A long line wraps: only tables scroll sideways here. A cut-off image name would show in full on hover alone. */
+.phone .tile .pane {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.phone .tile .pull-table .image.image {
+  max-width: none;
+  white-space: normal;
+}

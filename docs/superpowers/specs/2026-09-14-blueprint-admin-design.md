@@ -1541,6 +1541,14 @@ which add no header the host could tell the request by.
   event by event, because a job's output and a trace's log lines are other
   programs' text and may hold a secret.
 
+The page served there is not the workspace but a root of its own, `PhoneApp`,
+which `main.ts` picks by the address it was opened at. It shows the desktop's
+read-only widgets in one set order, in one column or, on a foldable opened,
+two. It says once that it is a view, shows no control the host would refuse,
+and neither reads nor writes the workspace. Its polls and its one job stream
+stop while it is hidden. The choice of root protects nothing: the refusals
+above are the host's.
+
 Whoever holds an unlocked phone of the tailnet reads all of that, for the
 console still has no login; that is why it is a view and holds no control.
 

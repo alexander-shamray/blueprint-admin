@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { PHONE_VIEW } from '../../../core/phone/phone-view';
 import { TraceEvent, TraceEventKind } from '../../../core/host/host-types';
 import { eventKey } from '../trace-history';
 import { TraceForm } from './trace-form';
@@ -40,6 +41,9 @@ export class TraceWidget extends TraceLoad {
   private readonly route = inject(ActivatedRoute, { optional: true });
 
   protected override readonly addressed = !!this.route?.snapshot.paramMap.get('correlationId');
+
+  /** A phone has no API screen to arrive from, and cannot open Explore, which is Grafana at the workstation's loopback. */
+  readonly phone = inject(PHONE_VIEW);
 
   private readonly arrivedKeys = computed(() => new Set((this.diff()?.arrived ?? []).map(eventKey)));
 

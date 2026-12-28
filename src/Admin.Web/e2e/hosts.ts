@@ -12,3 +12,11 @@ export const OFF_URL = `http://127.0.0.1:${OFF_PORT}`;
  */
 export const MANIFEST_PORT = 5320;
 export const MANIFEST_URL = `http://127.0.0.1:${MANIFEST_PORT}`;
+
+/**
+ * The fourth fake host, told an invented phone's name (spec §8), for phone.spec.ts. The name is under `example`, which
+ * no tailnet has, and the spec's browser is told it is this machine.
+ */
+export const PHONE_PORT = 5330;
+export const PHONE_NAME = 'console.example.ts.net';
+export const PHONE_URL = `http://${PHONE_NAME}:${PHONE_PORT}`;

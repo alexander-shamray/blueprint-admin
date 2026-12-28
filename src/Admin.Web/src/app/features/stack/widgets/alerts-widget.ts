@@ -1,4 +1,5 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { PHONE_VIEW } from '../../../core/phone/phone-view';
 import { StackFeed } from '../stack-feed';
 
 /**
@@ -29,7 +30,12 @@ import { StackFeed } from '../stack-feed';
             <tbody>
               @for (rule of rules(); track rule.group + '/' + rule.name) {
                 <tr [class]="'state-' + rule.state" [title]="rule.summary ?? ''">
-                  <td>{{ rule.name }}</td>
+                  <td
+                    >{{ rule.name }}
+                    @if (phone && rule.summary && rule.state !== 'inactive') {
+                      <div class="rule-summary">{{ rule.summary }}</div>
+                    }
+                  </td>
                   <td>
                     @switch (rule.state) {
                       @case ('firing') {
@@ -85,6 +91,8 @@ import { StackFeed } from '../stack-feed';
 })
 export class AlertsWidget {
   readonly feed = inject(StackFeed);
+  /** A phone has no hover, where the row's title says what the rule means. */
+  readonly phone = inject(PHONE_VIEW);
   readonly config = input<Record<string, unknown>>({});
 
   readonly rules = computed(() => {

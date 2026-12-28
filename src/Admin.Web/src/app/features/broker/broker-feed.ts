@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angu
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { HostClient } from '../../core/host/host-client';
+import { PHONE_VIEW } from '../../core/phone/phone-view';
 import { PolledFeed, TabVisibility } from '../../workspace/polled-feed';
 
 /**
@@ -22,6 +23,8 @@ export const AUTO_REFRESH_MS = 5000;
 @Injectable({ providedIn: 'root' })
 export class BrokerFeed {
   private readonly host = inject(HostClient);
+  /** The phone's view offers neither tool, and the host refuses it their plans. */
+  private readonly phone = inject(PHONE_VIEW);
   private readonly visible = inject(TabVisibility).visible$;
   private readonly destroyRef = inject(DestroyRef);
 
@@ -44,10 +47,14 @@ export class BrokerFeed {
    * The projection tool's plan: undefined while the host has not answered, null when it did not (the widget then has
    * no actions, and the queues say why).
    */
-  readonly projectionPlan = toSignal(this.host.projectionPlan().pipe(catchError(() => of(null))));
+  readonly projectionPlan = toSignal(
+    this.phone ? of(null) : this.host.projectionPlan().pipe(catchError(() => of(null))),
+  );
 
   /** The dead-letter tool's plan: undefined while pending, null when the host did not answer (no queue offers to open). */
-  readonly deadLetterPlan = toSignal(this.host.deadLetterPlan().pipe(catchError(() => of(null))));
+  readonly deadLetterPlan = toSignal(
+    this.phone ? of(null) : this.host.deadLetterPlan().pipe(catchError(() => of(null))),
+  );
 
   /** A queue read owed because something happened while a read was out: that read may predate it. */
   private readonly queuesOwed = signal(false);
