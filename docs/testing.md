@@ -220,6 +220,11 @@ build and passes. The SPA is built only for a commit that touches it, after
 one `npm ci` per lockfile. Each commit passes the pin gate first, as that
 gate's README says under *How it runs*.
 
+One push builds no commit before the head: a forced one whose old tip is in no
+branch any more, as after a rewrite of `main`'s history. Nothing then says
+which commits it brought, so the job warns and reads the head against its
+parent. Any other base git cannot read stops the job.
+
 ## Pin gate
 
 `python -m unittest` in `.github/pin-gate/` is the gate's own suite, and the

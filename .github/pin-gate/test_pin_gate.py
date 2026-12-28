@@ -614,6 +614,60 @@ class TheCiWiring(unittest.TestCase):
         self.assertNotIn("git rev-list", mapped)
         self.assertLess(block.index(read), block.index(mapped))
 
+    def read_range(self, *, before: str, forced: str) -> tuple[subprocess.CompletedProcess[str], list[str]]:
+        """The commits step up to its judges, in a repository of three commits, and those commits."""
+        bash = find_bash()
+        self.assertIsNotNone(bash, "bash is required: the step under test is bash")
+        whole = step(job("commits"), "name: Every commit before the head builds")
+        self.assertIn("          FORCED: ${{ github.event.forced }}\n", whole)
+        body = textwrap.dedent(whole.split("        run: |\n", 1)[1])
+        body = body[:body.index('installed=""')] + 'echo "base=$BASE_SHA"\n'
+        with tempfile.TemporaryDirectory() as scratch:
+            repo = Path(scratch) / "repo"
+            repo.mkdir()
+            (Path(scratch) / "gitconfig").write_bytes(b"")
+            env = os.environ | {"GIT_CONFIG_GLOBAL": str(Path(scratch) / "gitconfig"), "GIT_CONFIG_NOSYSTEM": "1",
+                                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+                                "GIT_COMMITTER_EMAIL": "t@t"}
+
+            def git(*args: str) -> str:
+                return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, encoding="utf-8",
+                                      check=True).stdout.strip()
+
+            git("init", "--quiet", "--initial-branch=main")
+            for name in ("one", "two", "three"):
+                git("commit", "--quiet", "--allow-empty", "-m", name)
+            shas = git("rev-list", "--reverse", "HEAD").splitlines()
+            (Path(scratch) / "step.sh").write_bytes(body.encode())
+            done = subprocess.run([bash, str(Path(scratch) / "step.sh")], cwd=repo, capture_output=True,
+                                  encoding="utf-8", check=False,
+                                  env=env | {"BASE_SHA": before or shas[0], "HEAD_SHA": shas[-1], "FORCED": forced})
+        return done, shas
+
+    def test_a_forced_push_whose_before_is_gone_reads_from_the_heads_parent(self) -> None:
+        # A rewrite of main's history leaves the push's `before` in no branch, so no rerun finds it.
+        done, shas = self.read_range(before="1" * 40, forced="true")
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("::warning::", done.stdout)
+        self.assertIn("0 commit(s) besides the head\n", done.stdout)
+        self.assertIn(f"base={shas[1]}\n", done.stdout)
+
+    def test_a_base_that_is_gone_stops_any_other_event(self) -> None:
+        # A pull request's payload has no `forced`, which reads as an empty string.
+        for forced in ("false", ""):
+            with self.subTest(forced=forced):
+                done, _ = self.read_range(before="1" * 40, forced=forced)
+                self.assertNotEqual(0, done.returncode, done.stdout)
+
+    def test_a_base_the_checkout_holds_is_kept_whatever_the_push(self) -> None:
+        for forced in ("true", "false", ""):
+            with self.subTest(forced=forced):
+                done, shas = self.read_range(before="", forced=forced)
+                self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+                self.assertNotIn("::warning::", done.stdout)
+                self.assertIn("1 commit(s) besides the head\n", done.stdout)
+                self.assertIn(f"base={shas[0]}\n", done.stdout)
+
     def test_main_red_needs_every_other_job(self) -> None:
         # main-red reruns only as a dependent of the jobs a rerun replays, and
         # reads only the results it needs, so a job it does not need is one
