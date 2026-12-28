@@ -119,7 +119,8 @@ export type PollVerdict =
 /**
  * Whether the sink holds exactly one message for each event the script expects. A second for one event is the defect
  * the step exists to show, so it fails at once, as an unexpected event and an unreadable sink do. A missing one is
- * waited out, since the send worker is asynchronous.
+ * waited out, since the send worker is asynchronous. A sink holding more than it listed is said, since a message past
+ * the list's end is neither counted nor missed for sure.
  */
 export function mailVerdict(view: MailListView, orderId: string, expected: readonly string[]): PollVerdict {
   if (!view.reachable) {
@@ -132,6 +133,12 @@ export function mailVerdict(view: MailListView, orderId: string, expected: reado
   const tallies = tallyMail(view, orderId);
   const counts = tallies.map((t) => `${t.event} (${t.template}) ×${t.messages}`);
   const said = counts.length === 0 ? $localize`no message for this run yet` : counts.join(', ');
+  const listed = view.messages.length;
+  const cut =
+    view.total > listed
+      ? ' ' +
+        $localize`The sink lists its newest ${listed}:listed: messages of ${view.total}:total:, so an older one is not counted.`
+      : '';
 
   const doubled = tallies.filter((t) => t.messages > 1);
   if (doubled.length > 0) {
@@ -156,10 +163,10 @@ export function mailVerdict(view: MailListView, orderId: string, expected: reado
   const missing = expected.filter((template) => !tallies.some((t) => t.template === template));
   if (missing.length > 0) {
     const list = missing.map((t) => `${mailEvent(t)} (${t})`).join(', ');
-    return { kind: 'waiting', detail: $localize`Not sent yet: ${list}:list:. Counted: ${said}:said:.` };
+    return { kind: 'waiting', detail: $localize`Not sent yet: ${list}:list:. Counted: ${said}:said:.` + cut };
   }
 
-  return { kind: 'reached', detail: $localize`One message for each event the order raised: ${said}:said:.` };
+  return { kind: 'reached', detail: $localize`One message for each event the order raised: ${said}:said:.` + cut };
 }
 
 /**

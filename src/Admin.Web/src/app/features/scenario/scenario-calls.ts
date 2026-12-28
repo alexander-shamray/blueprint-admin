@@ -44,6 +44,20 @@ export function initialSteps(script: ScriptKey): StepView[] {
   }));
 }
 
+/** What a run says of itself to a screen reader: the step it is on, or how it ended; empty before a run. */
+export function announce(steps: readonly StepView[], finished: boolean, cancelled: boolean): string {
+  const running = steps.find((s) => s.state === 'running');
+  if (running) return $localize`${running.title}:title:: running`;
+  const failed = steps.find((s) => s.state === 'failed');
+  if (failed) return $localize`Run stopped: ${failed.title}:title: failed. ${failed.detail}:detail:`;
+  if (steps.every((s) => s.state === 'ok')) return $localize`Run complete: every step succeeded.`;
+  // A Cancel while a send is out lets it finish, so a run can end early with no step failed.
+  if (!finished) return '';
+  return cancelled
+    ? $localize`Run cancelled: the steps left were not run.`
+    : $localize`Run ended: some steps were not run.`;
+}
+
 /** The run's steps as the screens show them, the Cancel that ends them, and the calls they make through the proxy. */
 export class ScenarioCalls {
   readonly steps = signal<StepView[]>(initialSteps('deliver'));

@@ -7,7 +7,7 @@ import { RunningWork } from '../../workspace/running-work';
 import { UUID } from '../api/api-client';
 import { buildUrl, withFreshCommandId } from '../api/request-builder';
 import { hasField, hasShippingPostalCode, withField, withProductId, withShippingPostalCode } from './scenario-bodies';
-import { ScenarioCalls, describe } from './scenario-calls';
+import { ScenarioCalls, announce, describe } from './scenario-calls';
 import { TraceRead, buildExport } from './scenario-export';
 import { checkThumbnail, uploadImage } from './scenario-image';
 import { ScenarioLease } from './scenario-lease';
@@ -111,14 +111,7 @@ export class ScenarioRunner {
   readonly canRun = computed(() => !this.running() && this.resolved()?.operations != null && this.runAs() !== '');
 
   /** One line for the polite live region, so a screen reader hears each step start and the run end. */
-  readonly announcement = computed(() => {
-    const steps = this.steps();
-    const running = steps.find((s) => s.state === 'running');
-    if (running) return $localize`${running.title}:title:: running`;
-    const failed = steps.find((s) => s.state === 'failed');
-    if (failed) return $localize`Run stopped: ${failed.title}:title: failed. ${failed.detail}:detail:`;
-    return steps.every((s) => s.state === 'ok') ? $localize`Run complete: every step succeeded.` : '';
-  });
+  readonly announcement = computed(() => announce(this.steps(), this.finished(), this.calls.cancelled));
 
   constructor() {
     // The shell's indicator says a run is going while no page shows it (§4.3): a run nobody can see is one they forget
@@ -144,7 +137,10 @@ export class ScenarioRunner {
   load(): void {
     this.identity.load();
     this.host.operations().subscribe({
-      next: (view) => this.catalog.set(view),
+      next: (view) => {
+        this.error.set(null);
+        this.catalog.set(view);
+      },
       error: (e: unknown) => this.error.set(describe(e)),
     });
     // The note before Run names what a script's lease will change; without the table it is left out, not guessed.
@@ -393,10 +389,12 @@ export class ScenarioRunner {
           const stock = operations.stock!;
           const onHand = script.onHand ?? 0;
           const path = { [stock.pathParameters[0]?.name ?? 'productId']: productId };
-          const body = withField(stock.exampleBody ?? '', 'onHand', onHand);
+          const example = stock.exampleBody ?? '';
+          const settable = hasField(example, 'onHand');
+          const body = settable ? withField(example, 'onHand', onHand) : example;
           if ((await this.calls.send(key, stock, run, identity, body, path)) === null) return;
           this.calls.patch(key, {
-            detail: hasField(body, 'onHand', onHand)
+            detail: settable
               ? $localize`Answered with the stock on hand set to ${onHand}:onHand:.`
               : $localize`Answered, but the example body has no onHand to set, so the stock is unchanged.`,
           });

@@ -946,11 +946,10 @@ describe('secondsBetween', () => {
 
 describe('hasField', () => {
   it('is true only for a JSON object carrying the field at that value', () => {
-    expect(hasField('{"onHand":0}', 'onHand', 0)).toBe(true);
-    expect(hasField('{"onHand":3}', 'onHand', 0)).toBe(false);
-    expect(hasField('{}', 'onHand', 0)).toBe(false);
-    expect(hasField('[0]', 'onHand', 0)).toBe(false);
-    expect(hasField('not json', 'onHand', 0)).toBe(false);
+    expect(hasField('{"onHand":0}', 'onHand')).toBe(true);
+    expect(hasField('{}', 'onHand')).toBe(false);
+    expect(hasField('[0]', 'onHand')).toBe(false);
+    expect(hasField('not json', 'onHand')).toBe(false);
   });
 });
 
@@ -1224,6 +1223,18 @@ describe('the mail count', () => {
       kind: 'waiting',
       detail: expect.stringContaining('no message for this run yet'),
     });
+  });
+
+  it('says the list was cut short, where a message could be missing or doubled unseen', () => {
+    const cut = 'The sink lists its newest 2 messages of 134, so an older one is not counted.';
+
+    expect(mailVerdict(mail([confirmed(), placed()], { total: 134 }), ORDER, EXPECTED)).toMatchObject({
+      kind: 'reached',
+      detail: expect.stringContaining(cut),
+    });
+    expect(
+      mailVerdict(mail([placed(), ['x.order-placed@commerce.test', OTHER_ORDER]], { total: 134 }), ORDER, EXPECTED),
+    ).toMatchObject({ kind: 'waiting', detail: expect.stringContaining(cut) });
   });
 
   it('fails a second message for one event as two, which cannot be read as success', () => {
