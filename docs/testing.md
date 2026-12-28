@@ -123,7 +123,7 @@ pinned the old answer moves with it.
 
 ## Harness
 
-`bash .claude/scripts/harness-checks.sh` — Python 3.14, plus Bash, `grep`, Git
+`bash .claude/scripts/harness-checks.sh` — Python 3.12 or newer, plus Bash, `grep`, Git
 and `jq` on PATH. Python plus `jq` alone fails before a case runs. It runs what
 the change reaches of the payload's `.claude/scripts` suite, through
 `shard-harness-suite.py --selective`, as parallel workers
