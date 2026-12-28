@@ -79,7 +79,11 @@ builder.WebHost.ConfigureKestrel((context, kestrel) =>
 // Host filtering is the DNS-rebinding half of the loopback defence, so its
 // names are pinned here too: the default builder fills AllowedHosts from
 // configuration only when code leaves it empty, and configuration could say *.
-builder.Services.Configure<HostFilteringOptions>(hosts => hosts.AllowedHosts = [.. LoopbackOriginGuard.LoopbackHosts]);
+builder.Services.AddSingleton(_ => PhoneAccess.FromEnvironment());
+builder.Services.AddOptions<HostFilteringOptions>().Configure<PhoneAccess>((hosts, phone) =>
+    hosts.AllowedHosts = phone.Host is { } name
+        ? [.. LoopbackOriginGuard.LoopbackHosts, name]
+        : [.. LoopbackOriginGuard.LoopbackHosts]);
 
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(json => json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -374,7 +378,8 @@ app.UseStatusCodePages();
 
 // Before static files and endpoints: a cross-site page must not be able to
 // drive /api even though it cannot read the answer (spec §8).
-app.UseLoopbackOriginGuard();
+app.UseLoopbackOriginGuard(
+    app.Services.GetRequiredService<PhoneAccess>(), app.Services.GetRequiredService<AdminRedactor>());
 
 if (spaFiles is not null)
 {

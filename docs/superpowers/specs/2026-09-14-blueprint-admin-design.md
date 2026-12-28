@@ -275,6 +275,10 @@ copy of the platform's for the rest. Adding a service is one record
 plus its fixtures, and `PlatformServiceDriftTests` fails for a record whose
 gateway prefix or queues the other tables do not carry.
 
+One setting is not in the table, because `AdminOptions` must not be able to
+carry it: the phone's host name, which `PhoneAccess` reads from the
+environment alone (§8).
+
 ### 5.2 ProcessRunner and Jobs
 
 `ProcessRunner.Start(command, args, cwd)` launches a child process, reads
@@ -1039,7 +1043,7 @@ what the screen already read; it adds no upstream query.
 
 ### 5.10 Endpoints
 
-All under `/api`, JSON, loopback only.
+All under `/api`, JSON, loopback only, but for the reads §8 admits at the phone's address.
 
 | Method and path | Does |
 |---|---|
@@ -1506,6 +1510,40 @@ adopter's manifest (§2) adds loopback origins to those surfaces and nothing
 else, and none the host already reaches off the proxy, the mail sink among
 them (the manifest note §5.2, §5.3).
 
+**The phone's address.** The operator may read the console on their phone, and
+only read it. The bind does not move: `tailscale serve` on the workstation ends
+TLS and hands the request to the loopback listener, so only devices of the
+operator's tailnet reach it. No listener, CORS header or credential is added.
+Never `tailscale funnel`, which opens the same address to the internet: a
+request that carries its header is refused. Never its `--tcp` forms either,
+which add no header the host could tell the request by.
+
+- The one host name beside loopback comes from the environment variable
+  `PhoneAccess.Variable` names, exact and with its port, and a value that is
+  not one full DNS name stops the start. No configuration source sets it, since
+  the launch directory's `appsettings.json` is one. Unset, no other name is
+  answered.
+- By that name the host answers the `GET` routes in `PhoneAccess.Reads` and
+  refuses every other route under `/api`. The list holds what a view of the
+  stack needs. The stack, the queues and the map each run a read of Compose or
+  the broker, as they do for the console's own page. Left out are the doctor
+  and the device reads, which start programs of the workstation, the assistant,
+  the workspace and its export, the mail, the realm's users and the
+  transcript, which is every command the operator ran. A test walks the mapped
+  routes, so a new one is refused until somebody adds it.
+- A request is the phone's when it names that host **or carries a header a
+  proxy adds**. `tailscale serve` picks its handler by the TLS name and passes
+  the client's `Host` on as sent, so a tailnet device can say `localhost`;
+  judged by its name alone it would have the whole console. This half holds
+  with no name set, so any proxy put before the console is refused.
+- The page's origin is admitted over `https` for those reads and nothing else.
+- What a listed read answers passes the host's redactor first, a job's stream
+  event by event, because a job's output and a trace's log lines are other
+  programs' text and may hold a secret.
+
+Whoever holds an unlocked phone of the tailnet reads all of that, for the
+console still has no login; that is why it is a view and holds no control.
+
 The AI assistant (`2026-10-22-ai-assistant-design.md`) is the console's one
 outbound surface beyond the platform. It is off unless
 `Admin:Assistant:Provider` names a provider, or is left unset under
@@ -1656,7 +1694,8 @@ and the Playwright smoke covering the new screen.
 
 ## 13. Non-goals
 
-- Deployment, containers, multi-user, any listener that is not loopback.
+- Deployment, containers, multi-user, any listener that is not loopback. The
+  phone's address (§8) is none: it reaches the loopback listener.
 - Keycloak realm administration (users, clients, roles). The Keycloak console
   is linked for that. The console's changes to the realm are the two runs'
   (§5.3), each made by the backend's own block or script because that run
@@ -1669,7 +1708,9 @@ and the Playwright smoke covering the new screen.
   anything deeper.
 - Editing the sibling repositories. If a backend fact needed for §5.8 or §5.9
   is not observable, the change is raised there, not worked around here.
-- Mobile, Ionic, Capacitor. This is a desktop tool. The one thing it does for the
+- Operating the platform from a phone. The phone's address (§8) reads a closed
+  list and changes nothing.
+- A native mobile app, Ionic, Capacitor. This is a desktop tool. The one thing it does for the
   mobile client is what it does for the web one, operate it: it runs the client's
   own `emulator:android` npm script and reads what a first device run fails on
   (§5.4), because `run-locally.md` step 4 has both. It starts no emulator,

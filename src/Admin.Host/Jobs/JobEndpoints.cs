@@ -1,5 +1,9 @@
 using System.Globalization;
+using System.Net.ServerSentEvents;
+using System.Text.Json.Nodes;
+using Admin.Host.Assistant;
 using Admin.Host.Compose;
+using Admin.Host.Security;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Admin.Host.Jobs;
@@ -16,13 +20,15 @@ public static class JobEndpoints
                 : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "No such job", detail: id));
 
         app.MapGet(
-            "/api/jobs/{id}/stream",
+            PhoneAccess.JobStreamRoute,
             IResult (
                 string id,
                 long? after,
                 HttpContext context,
                 JobRegistry registry,
                 IHostApplicationLifetime lifetime,
+                PhoneAccess phone,
+                AdminRedactor redactor,
                 CancellationToken cancellationToken) =>
             {
                 if (registry.Find(id) is not Job job)
@@ -38,9 +44,18 @@ public static class JobEndpoints
                 long resumeAfter = ParseLastEventId(context) ?? after ?? -1;
 
                 return TypedResults.ServerSentEvents(StoppingStream.Until(
-                    token => JobStream.Events(job, resumeAfter, token),
+                    token => phone.Covers(context.Request)
+                        ? JobStream.Events(job, resumeAfter, token).Select(Redacted)
+                        : JobStream.Events(job, resumeAfter, token),
                     lifetime.ApplicationStopping,
                     cancellationToken));
+
+                // Written again first, as an event spells a quote \u0022, which no rule of the redactor reads as one.
+                SseItem<string> Redacted(SseItem<string> item) =>
+                    new(redactor.Redact(JsonNode.Parse(item.Data)!.ToJsonString(AdminReadTools.Json)), item.EventType)
+                    {
+                        EventId = item.EventId,
+                    };
             });
 
         return app;
