@@ -54,8 +54,7 @@ BLANKET = {"*", "/*", "**", "/**", "**/*", "/**/*"}
 # reliably present in a clone, so the scan below cannot see them and they are
 # named instead — `.gitignore` owns the rules, and these are the assertions
 # that the rules are still there.
-TOOLING_SCRATCH = (".remember/", ".superpowers/", ".claude/cache/",
-                   ".claude/worktrees/")
+TOOLING_SCRATCH = (".remember/", ".superpowers/", ".claude/cache/", ".claude/worktrees/")
 
 
 def blanket_ignore(path):
@@ -101,13 +100,12 @@ def root_covered(repo, paths):
     if not paths:
         return set()
     rules = (Path(repo) / ROOT_IGNORE).as_posix()
-    with tempfile.TemporaryDirectory(prefix="root-rules-",
-                                     ignore_cleanup_errors=True) as judge:
+    with tempfile.TemporaryDirectory(prefix="root-rules-", ignore_cleanup_errors=True) as judge:
         subprocess.run([GIT, "init", "-q", judge], check=True)
         proc = subprocess.run(
-            [GIT, "-c", f"core.excludesFile={rules}", "check-ignore",
-             "-v", "-z", "--stdin"],
-            cwd=judge, capture_output=True,
+            [GIT, "-c", f"core.excludesFile={rules}", "check-ignore", "-v", "-z", "--stdin"],
+            cwd=judge,
+            capture_output=True,
             input="\0".join(paths).encode("utf-8"))
     # 0 is some path matched, 1 is none did; anything else is git failing, and
     # a failed read must not read as "nothing is covered".
@@ -239,8 +237,7 @@ class TheScan(unittest.TestCase):
         # so this case is what says it does not have to.
         self.write(".gitignore", "scratch*\n!scratch-keep/\n")
         self.write("scratch-keep/deep/.gitignore", "*\n")
-        self.assertEqual(excluded_from_inside_only(self.repo),
-                         ["scratch-keep/deep/"])
+        self.assertEqual(excluded_from_inside_only(self.repo), ["scratch-keep/deep/"])
 
     def test_a_nested_rule_matching_after_the_root_leaves_its_coverage(self):
         # `src/Admin.Web` in miniature: the root covers `web/node_modules/`,
@@ -259,8 +256,7 @@ class TheScan(unittest.TestCase):
         for rel in ("a/one/x", "a/two/y", "b/three/z"):
             (self.repo / rel).mkdir(parents=True)
         module = sys.modules[__name__]
-        with mock.patch.object(module, "root_covered",
-                               wraps=root_covered) as asked:
+        with mock.patch.object(module, "root_covered", wraps=root_covered) as asked:
             excluded_from_inside_only(self.repo)
         self.assertEqual(asked.call_count, 4)
 

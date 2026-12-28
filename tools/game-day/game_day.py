@@ -18,8 +18,14 @@ import harness  # noqa: E402
 
 # The order a full run takes: the scenarios that touch no service first, then the stack, the broker last, since
 # every backend service reconnects to it after its restore.
-SCENARIOS = ("sibling_dirs", "frontend_killed", "service_stopped", "service_paused", "keycloak_down", "grafana_down",
-             "broker_down")
+SCENARIOS = (
+    "sibling_dirs",
+    "frontend_killed",
+    "service_stopped",
+    "service_paused",
+    "keycloak_down",
+    "grafana_down",
+    "broker_down")
 REQUIRED = ("NAME", "CLAIM", "NEEDS_STACK", "SETTLE_SECONDS", "settled", "cause", "check", "restore")
 
 
@@ -71,7 +77,10 @@ def _restore(scenario: ModuleType, world: harness.World) -> list[str]:
     try:
         scenario.restore(world)
         if scenario.SETTLE_SECONDS:
-            world.wait(lambda: scenario.settled(world), scenario.SETTLE_SECONDS, f"{scenario.NAME} settling after the restore")
+            world.wait(
+                lambda: scenario.settled(world),
+                scenario.SETTLE_SECONDS,
+                f"{scenario.NAME} settling after the restore")
     except Exception as error:  # noqa: BLE001 - a restore that fails for any reason is the finding
         return [f"the restore did not settle, so the next scenario starts poisoned: {error}"]
     world.say(f"{scenario.NAME}: restored")
@@ -95,10 +104,14 @@ def parse(argv: list[str]) -> argparse.Namespace:
     halves.add_argument("--restore", action="store_true", help="only put back what --cause left")
     parser.add_argument("--host", default="http://127.0.0.1:5300", help="the console under test (Admin:Port's default)")
     backend = harness.main_checkout(harness.REPO).parent / "blueprint-backend"
-    parser.add_argument("--compose-file", default=str(backend / "deploy" / "compose" / "docker-compose.yml"),
-                        help="the backend's Compose file, as Admin:BackendDir and Admin:ComposeFile resolve it")
-    parser.add_argument("--host-command", default="dotnet run --project src/Admin.Host --no-build --no-launch-profile --",
-                        help="how to start a second host, from the repository root, for sibling-dirs")
+    parser.add_argument(
+        "--compose-file",
+        default=str(backend / "deploy" / "compose" / "docker-compose.yml"),
+        help="the backend's Compose file, as Admin:BackendDir and Admin:ComposeFile resolve it")
+    parser.add_argument(
+        "--host-command",
+        default="dotnet run --project src/Admin.Host --no-build --no-launch-profile --",
+        help="how to start a second host, from the repository root, for sibling-dirs")
     args = parser.parse_args(argv)
     if not args.list and not args.scenario:
         parser.error("name a scenario, all, or --list")

@@ -57,8 +57,10 @@ class AdminStack(unittest.TestCase):
         the same copy that rots one directory over.
         """
         out = subprocess.run(
-            [GIT, "ls-files"], cwd=str(SCRIPTS.parent.parent),
-            capture_output=True, text=True,
+            [GIT, "ls-files"],
+            cwd=str(SCRIPTS.parent.parent),
+            capture_output=True,
+            text=True,
         )
         if out.returncode != 0:
             raise AssertionError(f"git ls-files failed: {out.stderr}")
@@ -99,8 +101,10 @@ class AdminStack(unittest.TestCase):
     def tracked_root_files(cls):
         """Every tracked file at the repository root, read from git."""
         out = subprocess.run(
-            [GIT, "ls-files"], cwd=str(SCRIPTS.parent.parent),
-            capture_output=True, text=True,
+            [GIT, "ls-files"],
+            cwd=str(SCRIPTS.parent.parent),
+            capture_output=True,
+            text=True,
         )
         if out.returncode != 0:
             raise AssertionError(f"git ls-files failed: {out.stderr}")
@@ -186,10 +190,17 @@ class AdminStack(unittest.TestCase):
         self.assertIn("usage", said)
 
     MSBUILD_AUTO_IMPORTED = (
-        "Directory.Build.targets", "Directory.Build.rsp", "MSBuild.rsp", "msbuild.rsp",
-        "Directory.Solution.props", "Directory.Solution.targets",
-        "NuGet.Config", "nuget.config", "NuGet.config",
-        "BlueprintAdmin.slnx.targets", "before.BlueprintAdmin.slnx.targets",
+        "Directory.Build.targets",
+        "Directory.Build.rsp",
+        "MSBuild.rsp",
+        "msbuild.rsp",
+        "Directory.Solution.props",
+        "Directory.Solution.targets",
+        "NuGet.Config",
+        "nuget.config",
+        "NuGet.config",
+        "BlueprintAdmin.slnx.targets",
+        "before.BlueprintAdmin.slnx.targets",
         "after.BlueprintAdmin.slnx.targets",
     )
 
@@ -274,8 +285,16 @@ class AdminStack(unittest.TestCase):
     def test_the_free_parameter_pattern_refuses_each_spelling_it_names(self):
         # The real script holds none of these, so only a case like this one
         # shows that each alternative still refuses what it is there for.
-        for line in ('npm test -- "$1"', "npm test $@", "npm test $*", "npm run $mode", "npm test ${2}",
-                     'npm test "${@}"', 'npm run "${!#}"', 'npm run "${BASH_ARGV[0]}"'):
+        for line in (
+            'npm test -- "$1"',
+            "npm test $@",
+            "npm test $*",
+            "npm run $mode",
+            "npm test ${2}",
+            'npm test "${@}"',
+            'npm run "${!#}"',
+            'npm run "${BASH_ARGV[0]}"'
+        ):
             with self.subTest(line=line):
                 self.assertIsNotNone(self.FORWARDED.search(line))
         for line in ('exit "$code"', "$py -c x", 'echo "usage: $0"', '"$SECONDS"'):
@@ -317,8 +336,10 @@ class AdminStack(unittest.TestCase):
         # goes red when a link is committed, the guard when one is written
         # through.
         out = subprocess.run(
-            [GIT, "ls-files", "-s"], cwd=str(SCRIPTS.parent.parent),
-            capture_output=True, text=True,
+            [GIT, "ls-files", "-s"],
+            cwd=str(SCRIPTS.parent.parent),
+            capture_output=True,
+            text=True,
         )
         if out.returncode != 0:
             raise AssertionError(f"git ls-files failed: {out.stderr}")
@@ -334,8 +355,10 @@ class AdminStack(unittest.TestCase):
         # if `main` carried a link the sweeps could not run at all, so this
         # asserts the refusal is not silently blocking every sweep.
         out = subprocess.run(
-            [GIT, "ls-tree", "-r", "HEAD"], cwd=str(SCRIPTS.parent.parent),
-            capture_output=True, text=True)
+            [GIT, "ls-tree", "-r", "HEAD"],
+            cwd=str(SCRIPTS.parent.parent),
+            capture_output=True,
+            text=True)
         self.assertEqual(0, out.returncode, out.stderr)
         links = [l for l in out.stdout.splitlines() if l.startswith("120000 ")]
         self.assertEqual([], links)
@@ -384,21 +407,22 @@ class HarnessChecksFindsAGenericPyLauncher(unittest.TestCase):
             'if [ "$1" = -c ]; then exit 0; fi\n'
             f'printf "%s\\n" "$*" >> {log.as_posix()!r}\n'
             "exit 0\n",
-            encoding="utf-8", newline="\n")
+            encoding="utf-8",
+            newline="\n")
         py.chmod(0o755)
         tools = {os.path.dirname(shutil.which(t)) for t in
                  ("dirname", "sh", "git")}
         path = os.pathsep.join([str(bin_dir), *sorted(p for p in tools if p)])
         out = subprocess.run(
             [BASH, str(self.HELPER)],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
             env={**os.environ, "PATH": path},
             cwd=str(SCRIPTS.parent.parent))
         self.assertEqual(0, out.returncode, out.stderr)
         ran = log.read_text(encoding="utf-8").splitlines()
         # That a `py` satisfying the floor only as `-3` gets as far as running the suite at all.
-        self.assertTrue(
-            any("shard-harness-suite.py" in line for line in ran), ran)
+        self.assertTrue(any("shard-harness-suite.py" in line for line in ran), ran)
 
 
 class TheLocalRoots(unittest.TestCase):
@@ -429,10 +453,12 @@ class TheLocalRunIsSelective(unittest.TestCase):
         # Inside its named step, and uncommented.
         step = re.search(r"(?ms)^      - name: The payload's suite\n(.*?)(?=^      - |\Z)", ci)
         self.assertIsNotNone(step)
-        self.assertRegex(step.group(1),
-                         r'(?m)^          python \.claude/scripts/shard-harness-suite\.py \$\{SLICE:\+--slice "\$SLICE"\}$')
-        self.assertIn("SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}",
-                      step.group(1))
+        self.assertRegex(
+            step.group(1),
+            r'(?m)^          python \.claude/scripts/shard-harness-suite\.py \$\{SLICE:\+--slice "\$SLICE"\}$')
+        self.assertIn(
+            "SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}",
+            step.group(1))
         self.assertNotIn("--selective", ci)
 
 
@@ -510,21 +536,26 @@ class TheWindowsSlices(unittest.TestCase):
     def test_the_slice_reading_sees_a_slice_dropped_or_a_second_count(self):
         # The case's subject is what the check reads: a matrix cut short or miscounted must fault.
         whole = [{"os": "ubuntu-latest"}, {"os": "macos-latest"}]
-        self.assertIsNotNone(slice_fault(whole + [{"os": "windows-latest", "slice": "1", "slices": "3"},
-                                                  {"os": "windows-latest", "slice": "2", "slices": "3"}]))
-        self.assertIsNotNone(slice_fault(whole + [{"os": "windows-latest", "slice": "1", "slices": "2"},
-                                                  {"os": "windows-latest", "slice": "2", "slices": "3"},
-                                                  {"os": "windows-latest", "slice": "3", "slices": "3"}]))
+        self.assertIsNotNone(slice_fault(whole + [
+            {"os": "windows-latest", "slice": "1", "slices": "3"},
+            {"os": "windows-latest", "slice": "2", "slices": "3"}]))
+        self.assertIsNotNone(slice_fault(whole + [
+            {"os": "windows-latest", "slice": "1", "slices": "2"},
+            {"os": "windows-latest", "slice": "2", "slices": "3"},
+            {"os": "windows-latest", "slice": "3", "slices": "3"}]))
         self.assertIsNotNone(slice_fault(whole + [{"os": "windows-latest"}]))
-        self.assertIsNone(slice_fault(whole + [{"os": "windows-latest", "slice": "2", "slices": "2"},
-                                               {"os": "windows-latest", "slice": "1", "slices": "2"}]))
+        self.assertIsNone(slice_fault(whole + [
+            {"os": "windows-latest", "slice": "2", "slices": "2"},
+            {"os": "windows-latest", "slice": "1", "slices": "2"}]))
 
     def test_a_leg_with_no_slice_reports_the_name_its_required_check_always_had(self):
         # The ruleset matches a check by its name, so a whole leg renamed by its matrix waits forever for the old one.
         job = ci_code().split("\n  harness:\n", 1)[1]
         name = " ".join(re.search(r"^    name: >-\n((?:      .+\n)+)", job, re.MULTILINE).group(1).split())
-        self.assertEqual("harness (${{ matrix.os }}${{ matrix.slice && format(', slice {0} of {1}', "
-                         "matrix.slice, matrix.slices) || '' }})", name)
+        self.assertEqual(
+            "harness (${{ matrix.os }}${{ matrix.slice && format(', slice {0} of {1}', "
+            "matrix.slice, matrix.slices) || '' }})",
+            name)
 
     def test_the_windows_context_is_green_only_on_every_leg_green(self):
         code = ci_code()
@@ -556,8 +587,12 @@ class EachCheckScriptRecordsItsTime(unittest.TestCase):
         env_file = self.dir / "shim.sh"
         env_file.write_text(shim, encoding="utf-8", newline="\n")
         env = {**os.environ, "BASH_ENV": env_file.as_posix(), "HARNESS_TIMINGS": str(self.lines)}
-        return subprocess.run([BASH, str(SCRIPTS / script), *args], capture_output=True, text=True, env=env,
-                              cwd=str(SCRIPTS.parent.parent))
+        return subprocess.run(
+            [BASH, str(SCRIPTS / script), *args],
+            capture_output=True,
+            text=True,
+            env=env,
+            cwd=str(SCRIPTS.parent.parent))
 
     def assert_recorded(self, script, mode, code):
         [line] = [json.loads(text) for text in self.lines.read_text(encoding="utf-8").splitlines()]
@@ -596,8 +631,10 @@ class EachCheckScriptRecordsItsTime(unittest.TestCase):
         self.assertEqual(7, out.returncode, out.stderr)
         ran = log.read_text(encoding="utf-8").splitlines()
         self.assertIn(".claude/scripts/shard-harness-suite.py --selective", ran)
-        self.assertRegex(ran[-1], r"^\.claude/scripts/harness_timings\.py record --script harness-checks\.sh "
-                                  r"--mode selective --wall \d+ --exit 7$")
+        self.assertRegex(
+            ran[-1],
+            r"^\.claude/scripts/harness_timings\.py record --script harness-checks\.sh "
+            r"--mode selective --wall \d+ --exit 7$")
 
 if __name__ == "__main__":
     unittest.main()

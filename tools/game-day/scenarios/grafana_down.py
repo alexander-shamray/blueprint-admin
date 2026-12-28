@@ -35,8 +35,9 @@ def check(world: harness.World) -> list[str]:
     for path in READS:
         def unreachable(path: str = path) -> tuple[bool, str]:
             view = world.console.get(path)
-            return (view.get("reachable") is False and bool(view.get("error")),
-                    f"reachable={view.get('reachable')} error={view.get('error')!r}")
+            return (
+                view.get("reachable") is False and bool(view.get("error")),
+                f"reachable={view.get('reachable')} error={view.get('error')!r}")
         try:
             world.wait(unreachable, SEEN_SECONDS, f"{path} reading Grafana unreachable")
             world.say(f"{path}: reachable=false, with an error")

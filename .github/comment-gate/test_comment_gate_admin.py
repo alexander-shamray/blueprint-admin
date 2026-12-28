@@ -19,8 +19,10 @@ HEADER = "# test_comment_gate_admin.py: one digest per tracked C# line over the 
 
 def tracked():
     def listed(*args):
-        out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", *args, "--", "*.cs"],
-                             capture_output=True, check=True).stdout
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", "-z", *args, "--", "*.cs"],
+            capture_output=True,
+            check=True).stdout
         return {p for p in out.decode("utf-8").split("\0") if p}
     # A tracked file the tree no longer holds is not shipped, as the payload's whole-tree case reads it.
     return sorted(listed() - listed("--deleted"))
@@ -74,8 +76,10 @@ class TheShippedCSharp(unittest.TestCase):
     def test_no_tracked_csharp_line_runs_past_the_width_unrecorded(self):
         paths = tracked()
         self.assertGreater(len(paths), 100)
-        self.assertEqual(excess(measure(paths), recorded()), [],
-                         f"wrap each line to {gate.WIDTH_LIMIT} columns; the record never takes a new one")
+        self.assertEqual(
+            excess(measure(paths), recorded()),
+            [],
+            f"wrap each line to {gate.WIDTH_LIMIT} columns; the record never takes a new one")
 
     def test_a_line_past_the_width_in_a_tracked_file_fails_the_tree(self):
         # The case above passes on an empty list, so it is worth only as much as the measurement that builds it: one

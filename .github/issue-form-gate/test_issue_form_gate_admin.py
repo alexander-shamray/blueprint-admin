@@ -30,8 +30,9 @@ class TheStepSlice(unittest.TestCase):
     def test_a_key_after_a_comment_inside_the_step_is_read(self) -> None:
         job = ("\n      - if: true\n        name: n\n      # inside\n        continue-on-error: true\n"
                "      - run: next\n")
-        self.assertEqual("      - if: true\n        name: n\n        continue-on-error: true\n",
-                         step_of(job, "        name: n\n"))
+        self.assertEqual(
+            "      - if: true\n        name: n\n        continue-on-error: true\n",
+            step_of(job, "        name: n\n"))
 
 
 class TheWiring(unittest.TestCase):
@@ -54,7 +55,9 @@ class TheWiring(unittest.TestCase):
         self.assertTrue(step.startswith("      - if: runner.os == 'Linux'\n" + name), step)
         self.assertNotIn("continue-on-error", step)
         self.assertRegex(step, r"(?m)^          set -o pipefail$")
-        self.assertRegex(step, r"gh label list [^\n]*--json name \|\n\s*python \.github/issue-form-gate/issue_form_gate\.py")
+        self.assertRegex(
+            step,
+            r"gh label list [^\n]*--json name \|\n\s*python \.github/issue-form-gate/issue_form_gate\.py")
 
 if __name__ == "__main__":
     unittest.main()

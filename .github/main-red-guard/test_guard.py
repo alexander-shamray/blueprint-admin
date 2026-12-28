@@ -48,8 +48,13 @@ class MergeRef(unittest.TestCase):
         self.root = Path(tmp.name)
         config = self.root / "gitconfig"
         config.write_bytes(b"")
-        self.env = os.environ | {"GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t",
-                                 "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+        self.env = os.environ | {
+            "GIT_CONFIG_GLOBAL": str(config),
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t"}
         self.git("init", "-q", "-b", "main")
         self.write("README.md", "base\n")
         self.write("src/Admin.Host/Mail/Sink.cs", "base\n")
@@ -60,8 +65,13 @@ class MergeRef(unittest.TestCase):
         self.commit("base")
 
     def git(self, *args: str) -> str:
-        return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, encoding="utf-8",
-                              env=self.env).stdout.strip()
+        return subprocess.run(
+            ["git", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+            encoding="utf-8",
+            env=self.env).stdout.strip()
 
     def write(self, rel: str, text: str) -> None:
         path = self.root / rel
@@ -123,9 +133,12 @@ class MergeRef(unittest.TestCase):
 
     def test_a_rule_or_cause_main_changed_after_the_merge_was_built_asks_for_a_rebase(self) -> None:
         self.merge(self.mail)
-        for n, (path, stale) in enumerate((("other.md", False), (".claude/scripts/harness-legs.py", True),
-                                           (guard.legs.MANIFEST, True), (guard.legs.CONFIG, True),
-                                           (guard.CAUSES, True))):
+        for n, (path, stale) in enumerate((
+            ("other.md", False),
+            (".claude/scripts/harness-legs.py", True),
+            (guard.legs.MANIFEST, True),
+            (guard.legs.CONFIG, True),
+            (guard.CAUSES, True))):
             with self.subTest(path=path):
                 self.git("switch", "-q", "-c", f"newer{n}", "main^1")
                 self.write(path, "later\n")
@@ -148,8 +161,13 @@ class MergeRef(unittest.TestCase):
             text = (scripts / f"{name}.py").read_text(encoding="utf-8")
             queue += re.findall(r"^\s*(?:from|import) (\w+)", text, re.MULTILINE)
         self.assertLessEqual({"harness-legs", "sync_pr", "dispatch_board"}, loaded)
-        for path in [*(f".claude/scripts/{name}.py" for name in loaded), ".claude/scripts/json.py",
-                     ".claude/scripts/json/__init__.py", ".claude/Scripts/json.py", ".github/workflows/ci.yml"]:
+        for path in [
+            *(f".claude/scripts/{name}.py" for name in loaded),
+            ".claude/scripts/json.py",
+            ".claude/scripts/json/__init__.py",
+            ".claude/Scripts/json.py",
+            ".github/workflows/ci.yml"
+        ]:
             with self.subTest(path=path):
                 self.assertTrue(guard.edits_the_rule(path))
         for path in (".claude/scripts/test_sync_pr.py", ".claude/hooks/guard.py", ".claude/scripts/gh-pr-body.sh"):
@@ -182,9 +200,15 @@ class MergeRef(unittest.TestCase):
             guard.decide(self.root)
 
     def test_an_entry_the_matrix_could_not_run_is_refused(self) -> None:
-        for bad in ({**CAUSE, "os": "self-hosted"}, {**CAUSE, "paths": []}, {**CAUSE, "paths": [""]},
-                    {**CAUSE, "issue": "7"}, {**CAUSE, "run": " "}, {**CAUSE, "extra": 1},
-                    {k: v for k, v in CAUSE.items() if k != "run"}):
+        for bad in (
+            {**CAUSE, "os": "self-hosted"},
+            {**CAUSE, "paths": []},
+            {**CAUSE, "paths": [""]},
+            {**CAUSE, "issue": "7"},
+            {**CAUSE, "run": " "},
+            {**CAUSE, "extra": 1},
+            {k: v for k, v in CAUSE.items() if k != "run"}
+        ):
             with self.subTest(bad=bad):
                 self.causes([bad])
                 with self.assertRaises(guard.GuardError):
@@ -267,14 +291,16 @@ class TheDifference(unittest.TestCase):
         # A condition already listed for one step is another skip on a second.
         listed = "runner.os == 'Linux' || steps.reach.outputs.test != 'false'"
         ci["harness"] += f"\n      - name: More\n        if: {listed}\n        run: true\n"
-        self.assertEqual({("drift", "", "github.event_name == 'push'"), ("harness", "More", listed)},
-                         set(conditions(ci)) - set(conditions(jobs("ci.yml"))))
+        self.assertEqual(
+            {("drift", "", "github.event_name == 'push'"), ("harness", "More", listed)},
+            set(conditions(ci)) - set(conditions(jobs("ci.yml"))))
 
     def test_the_legs_are_ci_s_but_linux_s(self) -> None:
         def legs(job: str) -> str:
             return job.split("        include:\n", 1)[1].split("    runs-on:", 1)[0]
-        self.assertEqual(legs(jobs("ci.yml")["harness"]).replace("          - os: ubuntu-latest\n", ""),
-                         legs(jobs("main-red-guard.yml")["legs"]))
+        self.assertEqual(
+            legs(jobs("ci.yml")["harness"]).replace("          - os: ubuntu-latest\n", ""),
+            legs(jobs("main-red-guard.yml")["legs"]))
 
     def test_the_legs_run_the_suite_as_ci_does(self) -> None:
         theirs, ours = steps(jobs("ci.yml")["harness"]), steps(jobs("main-red-guard.yml")["legs"])
@@ -282,8 +308,9 @@ class TheDifference(unittest.TestCase):
             with self.subTest(step=text):
                 [ci_step] = [s for s in theirs if text in s]
                 [our_step] = [s for s in ours if text in s]
-                self.assertEqual(ci_step.replace(
-                    "        if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'\n", ""), our_step)
+                self.assertEqual(
+                    ci_step.replace("        if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'\n", ""),
+                    our_step)
 
 
 class TheWorkflow(unittest.TestCase):

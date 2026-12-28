@@ -170,8 +170,16 @@ def config_sources(data: bytes | str, base: str) -> set[str]:
     return set(sources)
 
 
-def judge_assets(assets: dict, *, where: str, root: str, dotnet: str, config: str,
-                 sources: set[str], pinned: dict[tuple[str, str], str]) -> list[str]:
+def judge_assets(
+    assets: dict,
+    *,
+    where: str,
+    root: str,
+    dotnet: str,
+    config: str,
+    sources: set[str],
+    pinned: dict[tuple[str, str], str]
+) -> list[str]:
     """What is wrong with what one project's restore says it read and
     resolved, as messages naming the project."""
     problems: list[str] = []
@@ -200,8 +208,7 @@ def judge_assets(assets: dict, *, where: str, root: str, dotnet: str, config: st
     # Never the repository: restore takes a package already extracted in a
     # packages or fallback folder as it finds it, so a folder inside the
     # tree would be package content the repository chose.
-    folders = [*assets.get("packageFolders", {}), restore.get("packagesPath", ""),
-               *restore.get("fallbackFolders", [])]
+    folders = [*assets.get("packageFolders", {}), restore.get("packagesPath", ""), *restore.get("fallbackFolders", [])]
     for folder in dict.fromkeys(filter(None, folders)):
         if inside(folder, root):
             problems.append(f"{where}: restore took packages from {folder}, inside the repository")
@@ -244,8 +251,18 @@ def restored(assets: dict) -> list[str]:
             for folder in assets.get("packageFolders", {})]
 
 
-def judge(imported: list[tuple[str, str]], read_assets, *, root: str, dotnet: str, projects: list[str],
-          config: str, sources: set[str], pinned: dict[tuple[str, str], str], tracked: set[str]) -> list[str]:
+def judge(
+    imported: list[tuple[str, str]],
+    read_assets,
+    *,
+    root: str,
+    dotnet: str,
+    projects: list[str],
+    config: str,
+    sources: set[str],
+    pinned: dict[tuple[str, str], str],
+    tracked: set[str]
+) -> list[str]:
     """What is wrong with one build's imports and restores, the messages
     naming no position, so a commit and its fork point name one refusal
     alike. `read_assets` reads an assets file by path, None when absent."""
@@ -280,8 +297,14 @@ def judge(imported: list[tuple[str, str]], read_assets, *, root: str, dotnet: st
         elif full not in restores:
             problems.append(f"{project}: the log holds no restore of it")
         else:
-            problems += judge_assets(restores[full], where=project, root=root, dotnet=dotnet, config=config,
-                                     sources=sources, pinned=pinned)
+            problems += judge_assets(
+                restores[full],
+                where=project,
+                root=root,
+                dotnet=dotnet,
+                config=config,
+                sources=sources,
+                pinned=pinned)
 
     packages = [folder for assets in restores.values() for folder in restored(assets)]
     for path, importer in sorted(set(imported)):
@@ -298,11 +321,20 @@ def replay(binlog: str, scratch: str) -> list[tuple[str, str]]:
     if not os.path.isfile(binlog):
         raise JudgeError(f"{binlog} does not exist; the build writes it with -bl:<path>")
     out = os.path.join(scratch, "replay.log")
-    done = subprocess.run(["dotnet", "msbuild", binlog, "-nologo", "-noconlog",
-                           f"-flp:verbosity=diagnostic;logfile={out};encoding=utf-8"],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-                          env={**os.environ, "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
-                               "DOTNET_CLI_UI_LANGUAGE": "en"})
+    done = subprocess.run(
+        [
+            "dotnet",
+            "msbuild",
+            binlog,
+            "-nologo",
+            "-noconlog",
+            f"-flp:verbosity=diagnostic;logfile={out};encoding=utf-8"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        env={**os.environ, "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1", "DOTNET_CLI_UI_LANGUAGE": "en"})
     if done.returncode != 0:
         raise JudgeError(f"replaying {binlog}: {(done.stdout + done.stderr).strip()[:2000]}")
     with open(out, encoding="utf-8-sig", errors="replace") as handle:
@@ -336,8 +368,10 @@ def _git(*args: str) -> str:
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__.splitlines()[0], file=sys.stderr)
-        print("it takes the binary logs to judge: build with -bl:<path>, and judge each log before the next "
-              "build restores", file=sys.stderr)
+        print(
+            "it takes the binary logs to judge: build with -bl:<path>, and judge each log before the next "
+            "build restores",
+            file=sys.stderr)
         return 2
     try:
         root = _git("rev-parse", "--show-toplevel").strip()
@@ -361,9 +395,15 @@ def main(argv: list[str]) -> int:
             for binlog in argv:
                 written = os.path.getmtime(binlog) if os.path.isfile(binlog) else None
                 problems += [f"{os.path.basename(binlog)}: {problem}" for problem in judge(
-                    replay(binlog, scratch), lambda path: read_assets(path, written), root=root, dotnet=dotnet,
+                    replay(binlog, scratch),
+                    lambda path: read_assets(path, written),
+                    root=root,
+                    dotnet=dotnet,
                     projects=projects,
-                    config=config, sources=sources, pinned=pinned, tracked=tracked)]
+                    config=config,
+                    sources=sources,
+                    pinned=pinned,
+                    tracked=tracked)]
     except (JudgeError, OSError) as error:
         print(f"::error::{error}")
         return 2

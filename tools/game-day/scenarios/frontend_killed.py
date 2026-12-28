@@ -89,7 +89,10 @@ def cause(world: harness.World) -> None:
 def check(world: harness.World) -> list[str]:
     findings = []
     try:
-        world.wait(lambda: _exited(world), GONE_SECONDS, "the frontend job reading Exited after its dev server was killed")
+        world.wait(
+            lambda: _exited(world),
+            GONE_SECONDS,
+            "the frontend job reading Exited after its dev server was killed")
         code = _job(world).get("exitCode")
         if not isinstance(code, int) or code == 0:
             findings.append(f"the killed frontend job reads Exited with exit code {code!r}, not a non-zero code")
@@ -113,8 +116,10 @@ def check(world: harness.World) -> list[str]:
     if status != 200:
         findings.append(f"frontend stop answered {status}: {str(body)[:300]}")
     try:
-        world.wait(lambda: (not world.ports.listeners(port), f"listeners={world.ports.listeners(port)}"),
-                   GONE_SECONDS, "nothing on the client port after the console's stop")
+        world.wait(
+            lambda: (not world.ports.listeners(port), f"listeners={world.ports.listeners(port)}"),
+            GONE_SECONDS,
+            "nothing on the client port after the console's stop")
         world.say("console stop: the tree is gone, nothing holds the client port")
     except harness.Timeout as error:
         findings.append(f"the console's stop left the dev server running, so the tree kill missed it: {error}")

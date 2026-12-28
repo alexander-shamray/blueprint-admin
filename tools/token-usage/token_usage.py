@@ -25,8 +25,24 @@ SUBAGENT = "subagent"
 COMMAND = re.compile(r"<command-name>/?([^<\s]+)</command-name>")
 INJECTED = ("<bash-", "<local-command-", "[Request interrupted")
 # Harness commands that act on the session, typed mid-run, after which the run they interrupted goes on.
-CARRY_ON = {"/compact", "/autocompact", "/reload-plugins", "/context", "/cost", "/status", "/model", "/effort",
-            "/fast", "/config", "/permissions", "/memory", "/mcp", "/hooks", "/agents", "/plugin", "/help"}
+CARRY_ON = {
+    "/compact",
+    "/autocompact",
+    "/reload-plugins",
+    "/context",
+    "/cost",
+    "/status",
+    "/model",
+    "/effort",
+    "/fast",
+    "/config",
+    "/permissions",
+    "/memory",
+    "/mcp",
+    "/hooks",
+    "/agents",
+    "/plugin",
+    "/help"}
 WORKTREE = re.compile(r"[\\/]\.claude[\\/]worktrees[\\/].*$")
 # A shell command whose markdown arguments it prints: the reads that do not go through the Read tool.
 SHELL_READERS = {"cat", "head", "tail", "sed", "less", "more", "type", "gc", "get-content"}
@@ -36,8 +52,18 @@ SHELL_WORD = re.compile(r'"[^"]*"|\'[^\']*\'|\S+')
 SHELLS = {"Bash", "PowerShell"}
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 # A program that is a front for others, named with the subcommand or script it runs: `gh` takes two words.
-SUBCOMMANDS = {"git": 1, "gh": 2, "bash": 1, "sh": 1, "py": 1, "python": 1, "python3": 1, "dotnet": 1, "npm": 1,
-               "npx": 1, "codebase-index": 1}
+SUBCOMMANDS = {
+    "git": 1,
+    "gh": 2,
+    "bash": 1,
+    "sh": 1,
+    "py": 1,
+    "python": 1,
+    "python3": 1,
+    "dotnet": 1,
+    "npm": 1,
+    "npx": 1,
+    "codebase-index": 1}
 # The fronts' options whose value is the next word, as in `git -C <dir> diff`.
 VALUED_OPTIONS = {"git": {"-C", "-c"}, "gh": {"-R", "--repo"}, "npm": {"--prefix"}}
 # Where a run starts: what a command, an agent or a skill names, it is handed.
@@ -95,11 +121,16 @@ class Usage:
 
     def row(self) -> dict:
         return {
-            "contexts": len(self.contexts), "calls": self.calls, "mean_context": self.mean_context,
+            "contexts": len(self.contexts),
+            "calls": self.calls,
+            "mean_context": self.mean_context,
             "input": self.input,
-            "cache_write": self.write_5m + self.write_1h, "cache_read": self.read,
-            "output": self.output, "input_equivalent": round(self.equivalent),
-            "woken_equivalent": round(self.woken), "woken_write": round(self.woken_write),
+            "cache_write": self.write_5m + self.write_1h,
+            "cache_read": self.read,
+            "output": self.output,
+            "input_equivalent": round(self.equivalent),
+            "woken_equivalent": round(self.woken),
+            "woken_write": round(self.woken_write),
         }
 
 
@@ -200,8 +231,12 @@ class Report:
                 if counted := self.add(spawned_in, agent, entry, f"{session}/{agent_id}", after_wake):
                     spawn.add(counted, agent_id, after_wake)
             if spawn.calls:
-                self.spawns.append({"command": spawned_in, "agent": agent, "started": started[:10],
-                                    "description": text_field(meta, "description") or "", **spawn.row()})
+                self.spawns.append({
+                    "command": spawned_in,
+                    "agent": agent,
+                    "started": started[:10],
+                    "description": text_field(meta, "description") or "",
+                    **spawn.row()})
 
     def count_results(self, command: str, entry: dict, tools: dict[str, str]) -> None:
         """Note each tool call's name, and add each tool result's characters to its tool's count."""
@@ -340,15 +375,21 @@ def repo_relative(path: str, root: str) -> str | None:
     """A read's path inside the checkout, or a worktree under .claude/worktrees, else None."""
     root = posixpath.normpath(slashed(root))
     windows = re.match(r"[A-Za-z]:/", root) is not None
-    inside = re.match(re.escape(root.lower() if windows else root) + r"(?:/\.claude/worktrees/[^/]+)?/(.+)$",
-                      path.lower() if windows else path)
+    inside = re.match(
+        re.escape(root.lower() if windows else root) + r"(?:/\.claude/worktrees/[^/]+)?/(.+)$",
+        path.lower() if windows else path)
     return path[len(path) - len(inside.group(1)):] if inside else None
 
 
 def tracked_docs(root: Path) -> dict[str, str]:
     """Every markdown file git tracks in the checkout, with its text."""
-    listed = subprocess.run(["git", "-c", "core.quotePath=off", "ls-files", "-z", "*.md"], cwd=root,
-                            capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    listed = subprocess.run(
+        ["git", "-c", "core.quotePath=off", "ls-files", "-z", "*.md"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True).stdout
     docs = {}
     for doc in filter(None, listed.split("\0")):
         try:
@@ -501,8 +542,20 @@ def default_projects(cwd: Path) -> list[Path]:
     return [main, *sorted(main.parent.glob(main.name + "--claude-worktrees-*"))]
 
 
-MODEL_ROWS = ("command", "agent", "model", "contexts", "calls", "mean_context", "input", "cache_write", "cache_read",
-              "output", "input_equivalent", "woken_equivalent", "woken_write")
+MODEL_ROWS = (
+    "command",
+    "agent",
+    "model",
+    "contexts",
+    "calls",
+    "mean_context",
+    "input",
+    "cache_write",
+    "cache_read",
+    "output",
+    "input_equivalent",
+    "woken_equivalent",
+    "woken_write")
 ROWS = tuple(c for c in MODEL_ROWS if c != "model")
 DOCS = ("doc", "named_by", "reads", "main", "subagents")
 RESULTS = ("command", "tool", "results", "characters", "approx_tokens")
@@ -524,24 +577,45 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("projects", nargs="*", type=Path,
-                        help="transcript directories; defaults to this checkout's under ~/.claude/projects")
-    parser.add_argument("--since", help="only entries on or after this date, YYYY-MM-DD, or UTC time, YYYY-MM-DDTHH:MM[:SS]")
+    parser.add_argument(
+        "projects",
+        nargs="*",
+        type=Path,
+        help="transcript directories; defaults to this checkout's under ~/.claude/projects")
+    parser.add_argument(
+        "--since",
+        help="only entries on or after this date, YYYY-MM-DD, or UTC time, YYYY-MM-DDTHH:MM[:SS]")
     parser.add_argument("--until", help="only entries before this date or UTC time, in --since's form")
     parser.add_argument("--json", action="store_true", help="print the rows as JSON")
     views = parser.add_mutually_exclusive_group()
-    views.add_argument("--spawns", type=int, metavar="N",
-                       help="list the N costliest subagents, each with the task it was given, instead")
-    views.add_argument("--tools", type=int, metavar="N",
-                       help="list the N commands and tools whose results put the most text into main sessions")
-    views.add_argument("--shell", type=int, metavar="N",
-                       help="list the N commands and shell programs whose results put the most text into main sessions")
-    views.add_argument("--models", action="store_true",
-                       help="split each command and agent row by the model that answered")
-    views.add_argument("--docs", action="store_true",
-                       help="list every tracked markdown file with who names it and how often it was opened")
-    parser.add_argument("--session", default="", metavar="ID",
-                        help="only the session whose id starts with ID, with its subagents")
+    views.add_argument(
+        "--spawns",
+        type=int,
+        metavar="N",
+        help="list the N costliest subagents, each with the task it was given, instead")
+    views.add_argument(
+        "--tools",
+        type=int,
+        metavar="N",
+        help="list the N commands and tools whose results put the most text into main sessions")
+    views.add_argument(
+        "--shell",
+        type=int,
+        metavar="N",
+        help="list the N commands and shell programs whose results put the most text into main sessions")
+    views.add_argument(
+        "--models",
+        action="store_true",
+        help="split each command and agent row by the model that answered")
+    views.add_argument(
+        "--docs",
+        action="store_true",
+        help="list every tracked markdown file with who names it and how often it was opened")
+    parser.add_argument(
+        "--session",
+        default="",
+        metavar="ID",
+        help="only the session whose id starts with ID, with its subagents")
     args = parser.parse_args(argv)
     for name in ("since", "until"):
         if (bound := getattr(args, name)) is not None:

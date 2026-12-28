@@ -100,7 +100,9 @@ class TheVerdict(Case):
         result = self.run_helper(body("D", "docs/**"), files=("docs/a.md", "src/Admin.Host/Program.cs"))
 
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(["class D", "inside docs/a.md", "outside-class src/Admin.Host/Program.cs"], result.stdout.splitlines())
+        self.assertEqual(
+            ["class D", "inside docs/a.md", "outside-class src/Admin.Host/Program.cs"],
+            result.stdout.splitlines())
 
     def test_the_declared_set_alone_is_not_enough(self):
         # Class D does not reach src/**; a touch set that names it is still outside.
@@ -115,13 +117,15 @@ class TheVerdict(Case):
         )
 
         self.assertEqual(
-            ["class A+D", "inside src/Admin.Host/Jobs/X.cs", "inside docs/b.md", "outside docs/c.md"], result.stdout.splitlines())
+            ["class A+D", "inside src/Admin.Host/Jobs/X.cs", "inside docs/b.md", "outside docs/c.md"],
+            result.stdout.splitlines())
 
     def test_a_reason_after_the_closing_backtick_is_dropped_unread(self):
         # The form `/pr` prescribes for a widened token, which the gate reads too
         # (`.github/locality-gate/test_locality_gate.py`); the reason's comma and braces are its own.
         result = self.run_helper(
-            body("D", "`docs/a.md` (added: a cite, {and} more), docs/b.md"), files=("docs/a.md", "docs/b.md"))
+            body("D", "`docs/a.md` (added: a cite, {and} more), docs/b.md"),
+            files=("docs/a.md", "docs/b.md"))
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(["class D", "inside docs/a.md", "inside docs/b.md"], result.stdout.splitlines())
@@ -179,7 +183,8 @@ class ThePolicyMirrorsTheGate(Case):
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(
-            ["class D", "inside docs/a.md", "outside-class docs/__pycache__/x.pyc"], result.stdout.splitlines())
+            ["class D", "inside docs/a.md", "outside-class docs/__pycache__/x.pyc"],
+            result.stdout.splitlines())
 
     def test_the_three_member_class_backend_admits_is_refused(self):
         result = self.run_helper(body("A+D+E", "`docs/**`"))
@@ -225,26 +230,44 @@ class TheRefusalsMirrorTheGate(Case):
 
     # Refusals of the whole body rather than of a cell: (case, body, phrase).
     BODY_REFUSALS = (
-        ("a row in a fence after a list item", "- item\n\n```\n| Class | A |\n```\n\n" + body(),
-         "a Class or Touch set row sits in a fenced block after a list, block quote or HTML block"),
-        ("a row after an HTML comment left open", "<!--\n" + body(),
-         "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
-        ("a lone carriage return", body().replace("| Touch set", "\r| Touch set"),
-         "the body carries a carriage return that is not part of a CRLF line ending"),
-        ("a row after a processing instruction left open", "<?x\n" + body(),
-         "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
-        ("a row after an HTML block start", "<details>\n\n" + body(),
-         "a Class or Touch set row sits after an HTML block start, which GitHub may hide"),
-        ("a row after a tag opened mid-line", "text <details>\n\n" + body(),
-         "a Class or Touch set row sits after an HTML block start, which GitHub may hide"),
-        ("a row after a link reference definition", "[x]: /url \"title\n" + body(),
-         "a Class or Touch set row sits after a link reference definition, whose title GitHub may carry past its line"),
-        ("an indented row", body().replace("| Class", " | Class"),
-         "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike letters, "
-         "has no leading pipe or has a tab beside its label, which GitHub may still show as the table"),
-        ("a row without its leading pipe", body().replace("| Touch set", "Touch set"),
-         "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike letters, "
-         "has no leading pipe or has a tab beside its label, which GitHub may still show as the table"),
+        (
+            "a row in a fence after a list item",
+            "- item\n\n```\n| Class | A |\n```\n\n" + body(),
+            "a Class or Touch set row sits in a fenced block after a list, block quote or HTML block"),
+        (
+            "a row after an HTML comment left open",
+            "<!--\n" + body(),
+            "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
+        (
+            "a lone carriage return",
+            body().replace("| Touch set", "\r| Touch set"),
+            "the body carries a carriage return that is not part of a CRLF line ending"),
+        (
+            "a row after a processing instruction left open",
+            "<?x\n" + body(),
+            "a Class or Touch set row, or a fence line, sits after an HTML comment left open, which GitHub may hide"),
+        (
+            "a row after an HTML block start",
+            "<details>\n\n" + body(),
+            "a Class or Touch set row sits after an HTML block start, which GitHub may hide"),
+        (
+            "a row after a tag opened mid-line",
+            "text <details>\n\n" + body(),
+            "a Class or Touch set row sits after an HTML block start, which GitHub may hide"),
+        (
+            "a row after a link reference definition",
+            "[x]: /url \"title\n" + body(),
+            "a Class or Touch set row sits after a link reference definition, whose title GitHub may carry past its line"),
+        (
+            "an indented row",
+            body().replace("| Class", " | Class"),
+            "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike letters, "
+            "has no leading pipe or has a tab beside its label, which GitHub may still show as the table"),
+        (
+            "a row without its leading pipe",
+            body().replace("| Touch set", "Touch set"),
+            "a Class or Touch set row is indented, quoted, listed, marked up, in another case or in look-alike letters, "
+            "has no leading pipe or has a tab beside its label, which GitHub may still show as the table"),
     )
 
     def test_each_body_refusal_is_in_the_shell_copy_and_the_gate(self):
@@ -296,7 +319,9 @@ class TheFencesMirrorTheGate(Case):
         for name, example in (
             ("a backtick fence with an info string", "```markdown\n| Class | A |\n| Touch set | src/** |\n```\n"),
             ("a tilde fence", "~~~\n| Class | A |\n| Touch set | src/** |\n~~~\n"),
-            ("a shorter fence nested inside a longer one", "````\n```\n| Class | A |\n```\n| Touch set | src/** |\n````\n"),
+            (
+                "a shorter fence nested inside a longer one",
+                "````\n```\n| Class | A |\n```\n| Touch set | src/** |\n````\n"),
         ):
             with self.subTest(case=name):
                 result = self.run_helper(example + "\n" + body("D", "docs/**"))
@@ -313,7 +338,8 @@ class TheFencesMirrorTheGate(Case):
         # A run with text after it is fenced content: were it read as a closer, the bare run after the Class row
         # would open a fence hiding the table, and the helper would refuse a Class row without a Touch set row.
         result = self.run_helper(
-            "```\n``` not a closer\n| Class | D |\n```\n\n" + body("A", "src/**"), files=("src/Admin.Host/Program.cs",))
+            "```\n``` not a closer\n| Class | D |\n```\n\n" + body("A", "src/**"),
+            files=("src/Admin.Host/Program.cs",))
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(["class A", "inside src/Admin.Host/Program.cs"], result.stdout.splitlines())

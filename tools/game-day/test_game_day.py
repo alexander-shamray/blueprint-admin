@@ -17,8 +17,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import game_day  # noqa: E402
 import harness  # noqa: E402
-from scenarios import (broker_down, frontend_killed, grafana_down, keycloak_down, service_paused,  # noqa: E402
-                       service_stopped, sibling_dirs)
+from scenarios import (
+    broker_down,
+    frontend_killed,
+    grafana_down,
+    keycloak_down,
+    service_paused,  # noqa: E402
+    service_stopped,
+    sibling_dirs)
 
 
 def done(stdout: str = "", returncode: int = 0, stderr: str = "") -> subprocess.CompletedProcess:
@@ -79,14 +85,21 @@ class FakeHosts:
 
 def world(routes: dict, ports: FakePorts | None = None, hosts: FakeHosts | None = None) -> harness.World:
     clock = iter(range(0, 100_000, 5))
-    return harness.World(console=FakeConsole(routes), compose=FakeCompose(), ports=ports or FakePorts(),
-                         hosts=hosts or FakeHosts({}), say=lambda _: None, clock=lambda: next(clock),
-                         sleep=lambda _: None)
+    return harness.World(
+        console=FakeConsole(routes),
+        compose=FakeCompose(),
+        ports=ports or FakePorts(),
+        hosts=hosts or FakeHosts({}),
+        say=lambda _: None,
+        clock=lambda: next(clock),
+        sleep=lambda _: None)
 
 
 def stack(services=(), reach=(), frontend=None) -> tuple[int, dict]:
-    return 200, {"backend": {"reachable": True, "services": list(services)}, "reachability": list(reach),
-                 "frontend": frontend or {"job": None, "installed": True}}
+    return 200, {
+        "backend": {"reachable": True, "services": list(services)},
+        "reachability": list(reach),
+        "frontend": frontend or {"job": None, "installed": True}}
 
 
 class TheScenarioList(unittest.TestCase):
@@ -252,8 +265,11 @@ class TheComposeRows(unittest.TestCase):
 class TheObservability(unittest.TestCase):
     def routes(self, reachable: bool, grafana_up: bool) -> dict:
         view = (200, {"reachable": reachable, "error": None if reachable else "Connection refused"})
-        return {("GET", "/api/telemetry/health"): view, ("GET", "/api/telemetry/alerts"): view,
-                ("GET", grafana_down.TRACE): view, ("GET", "/api/stack"): stack(reach=[probe("grafana", grafana_up)])}
+        return {
+            ("GET", "/api/telemetry/health"): view,
+            ("GET", "/api/telemetry/alerts"): view,
+            ("GET", grafana_down.TRACE): view,
+            ("GET", "/api/stack"): stack(reach=[probe("grafana", grafana_up)])}
 
     def test_settled_needs_every_read_reachable_and_the_probe_up(self):
         self.assertTrue(grafana_down.settled(world(self.routes(True, True)))[0])
@@ -310,8 +326,9 @@ class TheKeycloak(unittest.TestCase):
 
 class TheBroker(unittest.TestCase):
     def view(self, reachable: bool, found: bool, drained: bool | None = None, error: str | None = "not running"):
-        return {("GET", "/api/broker/queues"): (200, {"reachable": reachable, "error": error, "queues": [],
-                                                       "projection": {"found": found, "drained": drained}})}
+        return {("GET", "/api/broker/queues"): (
+            200,
+            {"reachable": reachable, "error": error, "queues": [], "projection": {"found": found, "drained": drained}})}
 
     def test_unreachable_and_not_found_passes(self):
         self.assertEqual(broker_down.check(world(self.view(False, False))), [])
@@ -328,15 +345,20 @@ class TheSiblingDirs(unittest.TestCase):
         return sibling_dirs.check(world({}, hosts=FakeHosts({"BackendDir": backend, "FrontendDir": frontend})))
 
     def test_a_refusal_naming_the_key_passes(self):
-        self.assertEqual(self.check(harness.HostRun(134, "Admin:BackendDir resolves to 'x', which does not exist."),
-                                    harness.HostRun(134, "Admin:FrontendDir resolves to 'y', which has no package.json.")),
-                         [])
+        self.assertEqual(
+            self.check(
+                harness.HostRun(134, "Admin:BackendDir resolves to 'x', which does not exist."),
+                harness.HostRun(134, "Admin:FrontendDir resolves to 'y', which has no package.json.")),
+            [])
 
     def test_a_host_that_starts_or_exits_clean_or_names_nothing_is_a_finding(self):
         findings = self.check(harness.HostRun(None, "Now listening"), harness.HostRun(0, ""))
         self.assertEqual(len(findings), 2)
-        self.assertEqual(len(self.check(harness.HostRun(1, "Unhandled exception"),
-                                        harness.HostRun(1, "Admin:FrontendDir resolves"))), 1)
+        self.assertEqual(
+            len(self.check(
+                harness.HostRun(1, "Unhandled exception"),
+                harness.HostRun(1, "Admin:FrontendDir resolves"))),
+            1)
 
 
 class TheFrontend(unittest.TestCase):
@@ -345,8 +367,9 @@ class TheFrontend(unittest.TestCase):
         state = {"job": None}
 
         def read_stack():
-            return stack(reach=[probe("client", True, "http://localhost:5173/")],
-                         frontend={"job": state["job"], "installed": True})
+            return stack(
+                reach=[probe("client", True, "http://localhost:5173/")],
+                frontend={"job": state["job"], "installed": True})
 
         def start():
             ports.held = [4343]
@@ -356,8 +379,12 @@ class TheFrontend(unittest.TestCase):
             ports.held = []
             return 200, {}
 
-        w = world({("GET", "/api/stack"): read_stack, ("POST", "/api/stack/frontend/start"): start,
-                   ("POST", "/api/stack/frontend/stop"): stop}, ports=ports)
+        w = world(
+            {
+                ("GET", "/api/stack"): read_stack,
+                ("POST", "/api/stack/frontend/start"): start,
+                ("POST", "/api/stack/frontend/stop"): stop},
+            ports=ports)
         frontend_killed.cause(w)
         self.assertEqual(ports.killed, [4343])
         state["job"] = {"state": "Exited", "exitCode": 137}
@@ -367,19 +394,25 @@ class TheFrontend(unittest.TestCase):
     def test_a_job_still_running_or_exiting_zero_is_a_finding(self):
         for job in ({"state": "Running", "exitCode": None}, {"state": "Exited", "exitCode": 0}):
             ports = FakePorts([])
-            w = world({("GET", "/api/stack"): stack(reach=[probe("client", True, "http://localhost:5173/")],
-                                                    frontend={"job": job, "installed": True}),
-                       ("POST", "/api/stack/frontend/start"): lambda: (ports.held.append(1) or (202, {})),
-                       ("POST", "/api/stack/frontend/stop"): lambda: (ports.held.clear() or (200, {}))}, ports=ports)
+            w = world(
+                {
+                    ("GET", "/api/stack"): stack(
+                        reach=[probe("client", True, "http://localhost:5173/")],
+                        frontend={"job": job, "installed": True}),
+                    ("POST", "/api/stack/frontend/start"): lambda: (ports.held.append(1) or (202, {})),
+                    ("POST", "/api/stack/frontend/stop"): lambda: (ports.held.clear() or (200, {}))},
+                ports=ports)
             w.notes["port"] = 5173
             self.assertTrue(frontend_killed.check(w), job)
 
     def test_a_job_still_running_keeps_its_finding_and_skips_the_second_start(self):
         # The console refuses a second start with a 409 while it holds the first; that refusal must not replace the
         # finding about the job, which is the one a reader needs.
-        w = world({("GET", "/api/stack"): stack(reach=[probe("client", True, "http://localhost:5173/")],
-                                                frontend={"job": {"state": "Running"}, "installed": True}),
-                   ("POST", "/api/stack/frontend/start"): (409, {"title": "Frontend already running"})})
+        w = world({
+            ("GET", "/api/stack"): stack(
+                reach=[probe("client", True, "http://localhost:5173/")],
+                frontend={"job": {"state": "Running"}, "installed": True}),
+            ("POST", "/api/stack/frontend/start"): (409, {"title": "Frontend already running"})})
         w.notes["port"] = 5173
         findings = frontend_killed.check(w)
         self.assertEqual(len(findings), 2)
@@ -389,20 +422,26 @@ class TheFrontend(unittest.TestCase):
 
     def test_a_stop_that_leaves_the_port_held_is_the_tree_kill_finding(self):
         ports = FakePorts([])
-        w = world({("GET", "/api/stack"): stack(reach=[probe("client", True, "http://localhost:5173/")],
-                                                frontend={"job": {"state": "Exited", "exitCode": 1}, "installed": True}),
-                   ("POST", "/api/stack/frontend/start"): lambda: (ports.held.append(7) or (202, {})),
-                   ("POST", "/api/stack/frontend/stop"): (200, {})}, ports=ports)
+        w = world(
+            {
+                ("GET", "/api/stack"): stack(
+                    reach=[probe("client", True, "http://localhost:5173/")],
+                    frontend={"job": {"state": "Exited", "exitCode": 1}, "installed": True}),
+                ("POST", "/api/stack/frontend/start"): lambda: (ports.held.append(7) or (202, {})),
+                ("POST", "/api/stack/frontend/stop"): (200, {})},
+            ports=ports)
         w.notes["port"] = 5173
         findings = frontend_killed.check(w)
         self.assertEqual(len(findings), 1)
         self.assertIn("tree kill", findings[0])
 
     def routes_for_a_server_that_never_listens(self, job: dict) -> dict:
-        return {("GET", "/api/stack"): stack(reach=[probe("client", False, "http://localhost:5173/")],
-                                             frontend={"job": job, "installed": True}),
-                ("POST", "/api/stack/frontend/start"): (202, {"id": "j1"}),
-                ("GET", "/api/jobs/j1"): (200, {"summary": job, "lines": [{"text": "Error: Cannot find module"}]})}
+        return {
+            ("GET", "/api/stack"): stack(
+                reach=[probe("client", False, "http://localhost:5173/")],
+                frontend={"job": job, "installed": True}),
+            ("POST", "/api/stack/frontend/start"): (202, {"id": "j1"}),
+            ("GET", "/api/jobs/j1"): (200, {"summary": job, "lines": [{"text": "Error: Cannot find module"}]})}
 
     def test_npm_gone_before_listening_says_so_with_its_output(self):
         w = world(self.routes_for_a_server_that_never_listens({"id": "j1", "state": "Exited", "exitCode": 1}))
@@ -415,8 +454,9 @@ class TheFrontend(unittest.TestCase):
             frontend_killed.cause(w)
 
     def test_an_uninstalled_clone_is_not_a_settled_start(self):
-        w = world({("GET", "/api/stack"): stack(reach=[probe("client", False, "http://localhost:5173/")],
-                                                frontend={"job": None, "installed": False, "installProblem": "no node_modules"})})
+        w = world({("GET", "/api/stack"): stack(
+            reach=[probe("client", False, "http://localhost:5173/")],
+            frontend={"job": None, "installed": False, "installProblem": "no node_modules"})})
         ok, seen = frontend_killed.settled(w)
         self.assertFalse(ok)
         self.assertIn("no node_modules", seen)
