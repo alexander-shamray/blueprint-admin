@@ -30,16 +30,11 @@ export function withField(body: string, name: string, value: number | string): s
   return JSON.stringify({ ...(parsed as Record<string, unknown>), [name]: value }, null, 2);
 }
 
-/** Whether the body is a JSON object that carries `name` equal to `value`: what `withField` sets, or declined to. */
-export function hasField(body: string, name: string, value: number | string): boolean {
+/** Whether the body is a JSON object that carries `name`: asked of an example, since `withField` adds what it lacks. */
+export function hasField(body: string, name: string): boolean {
   try {
     const parsed: unknown = JSON.parse(body);
-    return (
-      !!parsed &&
-      typeof parsed === 'object' &&
-      !Array.isArray(parsed) &&
-      (parsed as Record<string, unknown>)[name] === value
-    );
+    return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.hasOwn(parsed, name);
   } catch {
     return false;
   }

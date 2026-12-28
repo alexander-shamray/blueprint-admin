@@ -314,6 +314,24 @@ describe('ManifestScenarioRun', () => {
     expect(stateOf(r)).toEqual(['lag:failed', 'unlag:failed']);
   });
 
+  it('takes a second restore of a runbook whose first failed, and skips one after a restore that worked', async () => {
+    const steps: ScenarioStepSpec[] = [
+      { id: 'lag', kind: 'cause', runbook: 'outbox-growth', within: 60 },
+      { id: 'unlag', kind: 'restore', runbook: 'outbox-growth', within: 60 },
+      { id: 'again', kind: 'restore', runbook: 'outbox-growth', within: 60 },
+    ];
+    const failing = stubHost(() => responded(200, {}), { restoreExit: 1 });
+    await start(runner(failing.host), scenario(steps));
+    expect(failing.posted).toEqual(['cause outbox-growth null null', 'restore outbox-growth', 'restore outbox-growth']);
+
+    const working = stubHost(() => responded(200, {}));
+    const r = runner(working.host);
+    await start(r, scenario(steps));
+    expect(working.posted).toEqual(['cause outbox-growth null null', 'restore outbox-growth']);
+    expect(stateOf(r)).toEqual(['lag:ok', 'unlag:ok', 'again:skipped']);
+    expect(r.calls.steps()[2].detail).toBe('outbox-growth was already restored by an earlier step.');
+  });
+
   it("waits for a cancelled cause's job to end before it restores, so the host does not refuse the restore", async () => {
     vi.useFakeTimers();
     const { host, posted } = stubHost(() => responded(200, {}), { causeRuns: 4 });

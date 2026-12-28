@@ -3010,6 +3010,53 @@ describe('ScenarioWidget', async () => {
     expect(live.textContent).toContain('Run complete: every step succeeded.');
   });
 
+  it('announces a run cancelled while a send was out, which leaves no step failed', async () => {
+    const fixture = render();
+    const runner = fixture.componentInstance.runner;
+    const publish = new Subject<ProxyResult>();
+    host.proxy.mockReturnValue(publish);
+
+    const done = runner.run();
+    await vi.waitFor(() => expect(sent()).toHaveLength(1));
+    runner.cancel();
+    publish.next(responded(200, `"${productId}"`, 'scenario-abcdef12-publish'));
+    await done;
+    fixture.detectChanges();
+
+    expect(runner.steps().some((s) => s.state === 'failed')).toBe(false);
+    const live = fixture.nativeElement.querySelector('[aria-live="polite"]');
+    expect(live.textContent).toContain('Run cancelled: the steps left were not run.');
+  });
+
+  it('takes away a failed first catalog read once a later visit has loaded it', () => {
+    host.operations.mockReturnValueOnce(throwError(() => new Error('host busy')));
+    const runner = render().componentInstance.runner;
+    expect(runner.error()).toBe('host busy');
+
+    render();
+
+    expect(runner.error()).toBeNull();
+    expect(runner.canRun()).toBe(true);
+  });
+
+  it('says so, and sends the example as it is, when the stock example has no onHand to set', async () => {
+    host.operations.mockReturnValue(
+      of({
+        ...catalog,
+        operations: catalog.operations.map((o) =>
+          o.exampleBody === '{"onHand":7}' ? { ...o, exampleBody: '{"quantity":7}' } : o,
+        ),
+      }),
+    );
+    const page = render().componentInstance.runner;
+
+    await page.run();
+
+    const step = page.steps().find((s) => s.key === 'stock')!;
+    expect(step.detail).toContain('no onHand to set');
+    expect(sent().map((r) => r.body && JSON.parse(r.body))).toContainEqual({ quantity: 7 });
+  });
+
   it('fails the drain and does not order when the queue never drains within the cap', async () => {
     vi.useFakeTimers();
     host.brokerQueues.mockReturnValue(
