@@ -125,7 +125,8 @@ public sealed class McpServerTests
 
     [Theory]
     [InlineData("not json", -32700)]
-    [InlineData("[1,2]", -32600)]
+    [InlineData("[]", -32600)]
+    [InlineData("7", -32600)]
     [InlineData("""{"jsonrpc":"2.0","id":null,"method":"ping"}""", -32600)]
     [InlineData("""{"jsonrpc":"2.0","id":1,"method":"prompts/list"}""", -32601)]
     public async Task A_message_that_is_not_a_request_this_server_has_is_refused_with_the_JSON_RPC_code(string request, int code)
@@ -155,6 +156,47 @@ public sealed class McpServerTests
         reply!["error"]!["code"]!.GetValue<int>().ShouldBe(code);
         reply["error"]!["message"]!.GetValue<string>().ShouldBe(message);
         (reply["id"]?.GetValue<int>()).ShouldBe(id);
+    }
+
+    [Fact]
+    public void The_console_host_is_never_reached_through_the_environments_proxy()
+    {
+        using SocketsHttpHandler handler = McpProcess.Handler();
+
+        handler.UseProxy.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_batch_is_answered_by_one_array_of_its_requests_replies()
+    {
+        JsonNode? reply = await Ask(
+            new ScriptedHost(),
+            """[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","method":"notifications/initialized"},7]""");
+        JsonNode? silent = await Ask(new ScriptedHost(), """[{"jsonrpc":"2.0","method":"notifications/initialized"}]""");
+
+        JsonArray replies = reply.ShouldBeOfType<JsonArray>();
+        replies.Count.ShouldBe(2);
+        replies[0]!["id"]!.GetValue<int>().ShouldBe(1);
+        replies[1]!["error"]!["code"]!.GetValue<int>().ShouldBe(-32600);
+        silent.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_message_that_parses_and_cannot_be_read_is_refused_and_the_next_is_answered()
+    {
+        using StringReader input = new("""
+            {"jsonrpc":"2.0","id":1,"id":2,"method":"ping"}
+            {"jsonrpc":"2.0","id":"\ud800","method":"\ud800"}
+            {"jsonrpc":"2.0","id":3,"method":"ping"}
+            """);
+        using StringWriter output = new() { NewLine = "\n" };
+
+        await new McpServer(new ScriptedHost()).RunAsync(input, output, Ct);
+
+        string[] lines = output.ToString().TrimEnd().Split('\n');
+        lines.Length.ShouldBe(3);
+        JsonNode.Parse(lines[0])!["error"]!["code"]!.GetValue<int>().ShouldBe(-32600);
+        JsonNode.Parse(lines[2])!["id"]!.GetValue<int>().ShouldBe(3);
     }
 
     [Fact]
