@@ -2671,13 +2671,14 @@ describe('ScenarioWidget', async () => {
     fixture.componentInstance.runner.cancel();
   });
 
-  it('drops a palette request that Run is blocked for once everything has loaded, so unblocking it runs nothing', () => {
+  it('drops a palette request that Run is blocked for once everything has loaded, so unblocking it runs nothing', async () => {
     const quoteless = { ...catalog, operations: catalog.operations.filter((o) => o.id !== 'bff:Quote') };
     host.operations.mockReturnValue(of(quoteless));
     const launcher = TestBed.inject(ScenarioLauncher);
     launcher.request();
 
     const fixture = render();
+    await Promise.resolve();
     expect(launcher.pending()).toBe(false);
     fixture.componentInstance.runner.pick('image');
     fixture.detectChanges();
@@ -2773,17 +2774,32 @@ describe('ScenarioWidget', async () => {
       expect(widget.run().disabled).toBe(true);
     });
 
-    it('drops a palette request rather than running when the box is ticked later', () => {
+    it('drops a palette request rather than running when the box is ticked later', async () => {
       TestBed.inject(ScenarioRunner).pick('acme-shop/lagging');
       const launcher = TestBed.inject(ScenarioLauncher);
       launcher.request();
 
       const widget = open();
+      await Promise.resolve();
       expect(launcher.pending()).toBe(false);
       widget.tick();
 
       expect(widget.run().disabled).toBe(false);
       expect(widget.fixture.componentInstance.runner.running()).toBe(false);
+    });
+
+    it('leaves a palette request to the second widget on the page, where alone the cause is confirmed', () => {
+      const first = open();
+      const second = open();
+      second.tick();
+
+      TestBed.inject(ScenarioLauncher).request();
+      first.fixture.detectChanges();
+      second.fixture.detectChanges();
+
+      const runner = second.fixture.componentInstance.runner;
+      expect(runner.running()).toBe(true);
+      runner.cancel();
     });
   });
 

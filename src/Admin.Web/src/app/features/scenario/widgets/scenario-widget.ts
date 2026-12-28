@@ -95,7 +95,8 @@ export class ScenarioWidget {
     this.runner.load();
     // The palette's "Run" waits only while what Run rests on loads, and no longer than `LAUNCH_WINDOW_MS`: blocked once
     // loaded, it is dropped, so a box ticked or a script picked later starts nothing. One asked for during a run is
-    // dropped rather than queued behind it, so a second keystroke never orders twice.
+    // dropped rather than queued behind it, so a second keystroke never orders twice. The blocked drop waits for every
+    // widget's effect to have run, since another one, with its own confirmations, may be able to take the request.
     effect(() => {
       if (!this.launcher.pending()) return;
       const running = this.runner.running();
@@ -104,7 +105,8 @@ export class ScenarioWidget {
       untracked(() => {
         if (canRun) {
           if (this.launcher.take()) this.run();
-        } else if (running || !loading) this.launcher.take();
+        } else if (running) this.launcher.take();
+        else if (!loading) queueMicrotask(() => this.launcher.take());
       });
     });
   }
