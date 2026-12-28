@@ -17,6 +17,10 @@ export interface GraphView {
   show(topology: Topology, positions: Positions): void;
   /** Lays every node out again, ignoring where the operator put them. */
   relayout(): void;
+  /** Zooms about the middle of the drawing: in for a factor above 1, out for one below. */
+  zoom(factor: number): void;
+  /** Zooms and pans so every node is in view; none is moved. */
+  fit(): void;
   destroy(): void;
 }
 
@@ -120,14 +124,29 @@ function elementOf(node: Topology['nodes'][number]): ElementDefinition {
   };
 }
 
+/**
+ * Leaves a plain wheel over `container` to the page, which scrolls: a listener set on the container after this one, as
+ * Cytoscape's zoom is, does not see it. A wheel with Ctrl, which is also how a touchpad's pinch arrives, goes through.
+ * Returns what ends it.
+ */
+export function leaveWheelToPage(container: HTMLElement): () => void {
+  const listener = (event: WheelEvent): void => {
+    if (!event.ctrlKey) event.stopImmediatePropagation();
+  };
+  container.addEventListener('wheel', listener, { capture: true, passive: true });
+  return () => container.removeEventListener('wheel', listener, { capture: true });
+}
+
 /** The drawing on Cytoscape: a canvas, so a refresh changes data on elements already there and moves nothing. */
 async function cytoscapeGraph(container: HTMLElement, events: GraphEvents): Promise<GraphView> {
   const create = await cytoscape();
+  // Before Cytoscape's own listeners: the first one set on an element is the first one called.
+  const releaseWheel = leaveWheelToPage(container);
   const cy: Core = create({
     container,
     style: STYLE,
     boxSelectionEnabled: false,
-    // A graph of this size is read at one zoom; the wheel scrolls the page, the buttons and a pinch zoom it.
+    // A graph of this size is read at one zoom; the wheel scrolls the page (above), the buttons and a pinch zoom it.
     userZoomingEnabled: true,
     wheelSensitivity: 0.3,
   });
@@ -194,7 +213,14 @@ async function cytoscapeGraph(container: HTMLElement, events: GraphEvents): Prom
     relayout() {
       layout(true);
     },
+    zoom(factor) {
+      cy.zoom({ level: cy.zoom() * factor, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+    },
+    fit() {
+      cy.fit(undefined, LAYOUT.padding);
+    },
     destroy() {
+      releaseWheel();
       resize.disconnect();
       cy.destroy();
     },

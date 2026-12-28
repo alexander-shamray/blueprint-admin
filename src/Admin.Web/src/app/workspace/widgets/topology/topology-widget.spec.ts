@@ -30,6 +30,8 @@ describe('TopologyWidget', async () => {
   let drawing: {
     show: ReturnType<typeof vi.fn>;
     relayout: ReturnType<typeof vi.fn>;
+    zoom: ReturnType<typeof vi.fn>;
+    fit: ReturnType<typeof vi.fn>;
     destroy: ReturnType<typeof vi.fn>;
   };
   let events: GraphEvents;
@@ -47,7 +49,7 @@ describe('TopologyWidget', async () => {
   function configure(): void {
     vi.useFakeTimers();
     host = { platformMap: vi.fn(() => of(map)) };
-    drawing = { show: vi.fn(), relayout: vi.fn(), destroy: vi.fn() };
+    drawing = { show: vi.fn(), relayout: vi.fn(), zoom: vi.fn(), fit: vi.fn(), destroy: vi.fn() };
     create = vi.fn(async (_container: HTMLElement, e: GraphEvents) => {
       events = e;
       return drawing;
@@ -122,6 +124,16 @@ describe('TopologyWidget', async () => {
       'ordering-catalog-events parked: error 1 2 · —',
     ]);
     expect(el.querySelector('.graph')?.getAttribute('aria-label')).toContain('services: 3, queues: 1');
+  });
+
+  it('zooms and fits the drawing from its buttons, moving no node', async () => {
+    const el: HTMLElement = (await render()).nativeElement;
+    for (const name of ['zoom-in', 'zoom-out', 'fit']) el.querySelector<HTMLButtonElement>(`button.${name}`)!.click();
+
+    expect(drawing.zoom.mock.calls).toEqual([[1.25], [0.8]]);
+    expect(drawing.fit).toHaveBeenCalledTimes(1);
+    expect(drawing.relayout).not.toHaveBeenCalled();
+    expect(workspace.configureWidget).not.toHaveBeenCalled();
   });
 
   it('draws the next answer without drawing it again from scratch', async () => {
