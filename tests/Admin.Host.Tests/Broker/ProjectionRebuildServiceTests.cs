@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -73,6 +74,20 @@ public sealed class ProjectionRebuildServiceTests : IAsyncDisposable
             "ConnectionStrings__ReceiptsOutbox",
         ]);
         runner.Started.Any(s => s.Arguments.Contains("stop")).ShouldBeFalse("a repair leaves the BFF running");
+    }
+
+    [Theory]
+    [InlineData("semi;colon")]
+    [InlineData("'quoted\"")]
+    [InlineData(" spaced ")]
+    public void A_password_the_connection_string_has_to_quote_reaches_it_whole_and_is_a_secret_either_way(string password)
+    {
+        AdminOptions options = new() { SqlPassword = password };
+        string connection = BffReplayConnections.For(options)["ConnectionStrings__Bff"];
+
+        new DbConnectionStringBuilder { ConnectionString = connection }["Password"].ShouldBe(password);
+        BffReplayConnections.Secrets(options).ShouldContain(password);
+        BffReplayConnections.Secrets(options).ShouldContain(s => s != password && s.Length > 0 && connection.Contains($"Password={s};"));
     }
 
     [Fact]
