@@ -4,7 +4,7 @@
 `$localize` calls; `messages.<locale>.json` is each language the console ships.
 The build copies only `messages.*.json` from this directory (`angular.json`,
 `assets`), so this file is not served. `npm run lint` checks that every id has
-text and every placeholder survives (`scripts/check-translations.mjs`).
+text and every placeholder and plural form survives (`scripts/check-translations.mjs`).
 
 ## ru-RU
 

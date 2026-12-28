@@ -5,18 +5,17 @@
 //
 // It fails when the committed source file is not what extraction produced (a string was added, changed or removed
 // without `npm run i18n:extract`), and when a shipped translation lacks a message, holds one no source has any more,
-// leaves one empty, or drops or invents a placeholder, which `$localize` would refuse at run time. So a new string
-// cannot ship half-translated.
+// leaves one empty, or gets a placeholder or a plural wrong, which would be refused or shown wrong at run time. It
+// fails too when a language `LOCALES` ships has no file at all. So a new string cannot ship half-translated.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOCALES, SOURCE_LOCALE } from '../src/app/core/i18n/locales.ts';
+import { placeholderProblems, untranslated } from './check-translations.lib.mjs';
 
 const LOCALE_DIR = process.argv[3] ?? 'src/locale';
-const SOURCE_FILE = 'messages.en-US.json';
-const PLACEHOLDER = /\{\$\w+\}|\{[A-Z_][A-Z0-9_]*\}/g;
+const SOURCE_FILE = `messages.${SOURCE_LOCALE}.json`;
 
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
-// The set, not the count: a plural repeats its placeholder in every case, and Russian has more cases than English.
-const placeholders = (text) => [...new Set([...text.matchAll(PLACEHOLDER)].map((m) => m[0]))].sort().join(' ');
 
 const fresh = read(process.argv[2]).translations;
 const committed = read(join(LOCALE_DIR, SOURCE_FILE)).translations;
@@ -31,6 +30,10 @@ for (const id of Object.keys(committed)) {
 if (problems.length > 0) problems.push('Run `npm run i18n:extract` and translate what it adds.');
 
 const translations = readdirSync(LOCALE_DIR).filter((f) => /^messages\..+\.json$/.test(f) && f !== SOURCE_FILE);
+const shipped = LOCALES.map((l) => l.id);
+for (const id of untranslated(shipped, SOURCE_LOCALE, translations)) {
+  problems.push(`messages.${id}.json is missing, and LOCALES ships ${id}`);
+}
 for (const file of translations) {
   const { locale, translations: target } = read(join(LOCALE_DIR, file));
   if (file !== `messages.${locale}.json`) problems.push(`${file} says its locale is ${locale}`);
@@ -38,9 +41,7 @@ for (const file of translations) {
     const translated = target[id];
     if (translated === undefined) problems.push(`${file} lacks ${id} "${text}"`);
     else if (translated.trim() === '') problems.push(`${file} leaves ${id} "${text}" empty`);
-    else if (placeholders(translated) !== placeholders(text)) {
-      problems.push(`${file} ${id} has placeholders [${placeholders(translated)}], the source [${placeholders(text)}]`);
-    }
+    else problems.push(...placeholderProblems(text, translated, locale).map((p) => `${file} ${id} ${p}`));
   }
   for (const id of Object.keys(target)) {
     if (!(id in fresh)) problems.push(`${file} holds ${id}, which no template or $localize has any more`);
