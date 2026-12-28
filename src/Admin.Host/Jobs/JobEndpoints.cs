@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net.ServerSentEvents;
-using System.Text.Json.Nodes;
 using Admin.Host.Assistant;
 using Admin.Host.Compose;
 using Admin.Host.Security;
@@ -50,9 +49,8 @@ public static class JobEndpoints
                     lifetime.ApplicationStopping,
                     cancellationToken));
 
-                // Written again first, as an event spells a quote \u0022, which no rule of the redactor reads as one.
                 SseItem<string> Redacted(SseItem<string> item) =>
-                    new(redactor.Redact(JsonNode.Parse(item.Data)!.ToJsonString(AdminReadTools.Json)), item.EventType)
+                    new(PhoneAccess.RedactJson(item.Data, redactor.Redact), item.EventType)
                     {
                         EventId = item.EventId,
                     };
