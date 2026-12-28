@@ -177,7 +177,8 @@ public static partial class AdopterManifest
             return Read(path, File.ReadAllText(path), options);
         }
         catch (Exception e)
-            when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException
+                or InvalidOperationException) // the last is half a surrogate pair in a string or a key
         {
             return ManifestLoad.Refused(path, [$"The file could not be read: {e.Message}"]);
         }
@@ -211,9 +212,14 @@ public static partial class AdopterManifest
             string? name = Header(top, errors, out string? owner);
             JsonElement? scenarios = ScenarioArray(top, errors);
             List<string> composeFiles = ComposeFilesOf(top, path, errors);
-            List<PlatformService> services = Rows(top, "services", MaxServices, ServiceKeys, ServiceOf, errors);
+            // The rows the checks across tables are not judged against, by name: their own failures are said already.
+            HashSet<string> failedServices = new(StringComparer.Ordinal);
+            HashSet<string> failedRoutes = new(StringComparer.Ordinal);
+            List<PlatformService> services =
+                Rows(top, "services", MaxServices, ServiceKeys, ServiceOf, errors, failedServices);
             List<PlatformQueue> queues = Rows(top, "queues", MaxQueues, QueueKeys, QueueOf, errors);
-            List<(string?, string, string)> routes = Rows(top, "routes", MaxRoutes, RouteKeys, RouteOf, errors);
+            List<(string?, string, string)> routes =
+                Rows(top, "routes", MaxRoutes, RouteKeys, RouteOf, errors, failedRoutes, "prefix");
             List<SpanRow> spans = Rows(top, "spans", MaxSpans, SpanKeys, SpanOf, errors);
             List<ManifestProcess> processes = Rows(top, "processes", MaxProcesses, ProcessKeys, ProcessOf, errors);
             Loopback(services, options, errors);
@@ -222,9 +228,14 @@ public static partial class AdopterManifest
             AdditiveRoutes(routes, errors);
             AdditiveSpans(spans, errors);
             AdditiveProcesses(processes, errors);
-            Consistent(services, queues, routes, errors);
-            ConsistentSpans(services, spans, errors);
-            ConsistentProcesses(services, processes, errors);
+            Consistent(
+                [.. services.Where(s => s.GatewayPrefix is null || !failedRoutes.Contains(s.GatewayPrefix))],
+                [.. queues.Where(q => q.Service is null || !failedServices.Contains(q.Service))],
+                routes,
+                errors);
+            ConsistentSpans(
+                services, [.. spans.Where(s => s.Service is null || !failedServices.Contains(s.Service))], errors);
+            ConsistentProcesses(services, [.. processes.Where(p => !failedServices.Contains(p.Service))], errors);
 
             return errors.Count == 0
                 ? new ManifestLoad(ManifestState.Loaded, path, services, queues, routes, [])
@@ -380,14 +391,17 @@ public static partial class AdopterManifest
         }
     }
 
-    // §5.1: a table is an array within its bound, each row an object of its keys; a row with no failure is built.
+    // §5.1: a table is an array within its bound, each row an object of its keys; a row with no failure is built, and
+    // one with a failure leaves what nameKey holds in failed.
     private static List<T> Rows<T>(
         Dictionary<string, JsonElement> top,
         string table,
         int max,
         string[] keys,
         Func<Dictionary<string, JsonElement>, string, List<string>, T> build,
-        List<string> errors)
+        List<string> errors,
+        HashSet<string>? failed = null,
+        string nameKey = "name")
     {
         List<T> rows = [];
 
@@ -427,6 +441,10 @@ public static partial class AdopterManifest
             if (errors.Count == before)
             {
                 rows.Add(built);
+            }
+            else if (row.TryGetProperty(nameKey, out JsonElement name) && name.ValueKind == JsonValueKind.String)
+            {
+                failed?.Add(name.GetString()!);
             }
         }
 
@@ -623,20 +641,25 @@ public static partial class AdopterManifest
 
         void Clash(string field, Func<PlatformService, string?> of)
         {
-            HashSet<string> seen = [.. PlatformServices.All.Select(of).OfType<string>()];
+            HashSet<string> host = [.. PlatformServices.All.Select(of).OfType<string>()];
+            HashSet<string> seen = [];
 
             // A name is also a probe row's and an operation group's, so the host's own rows and groups are taken.
             if (field == "name")
             {
-                seen.UnionWith(PlatformProbe.Surfaces.Select(s => s.Name));
-                seen.UnionWith(CuratedOperations.All(new AdminOptions()).Select(o => o.Source));
+                host.UnionWith(PlatformProbe.Surfaces.Select(s => s.Name));
+                host.UnionWith(CuratedOperations.All(new AdminOptions()).Select(o => o.Source));
             }
 
             foreach (string value in services.Select(of).OfType<string>())
             {
-                if (!seen.Add(value))
+                if (host.Contains(value))
                 {
                     errors.Add($"{field} '{value}' is already the host's; a manifest adds services and changes none.");
+                }
+                else if (!seen.Add(value))
+                {
+                    errors.Add($"{field} '{value}' is named twice; a manifest gives each service its own.");
                 }
             }
         }
@@ -649,9 +672,13 @@ public static partial class AdopterManifest
 
         foreach (PlatformQueue queue in queues)
         {
-            if (StackServices.Platform.QueueOf(queue.Name) is not null || !seen.Add(queue.Name))
+            if (StackServices.Platform.QueueOf(queue.Name) is not null)
             {
                 errors.Add($"Queue '{queue.Name}' is already the host's; a manifest adds queues and changes none.");
+            }
+            else if (!seen.Add(queue.Name))
+            {
+                errors.Add($"Queue '{queue.Name}' is named twice; a manifest names each queue once.");
             }
         }
     }
@@ -661,6 +688,7 @@ public static partial class AdopterManifest
     private static void AdditiveRoutes(List<(string? Method, string Prefix, string Policy)> routes, List<string> errors)
     {
         List<(string? Method, string Prefix, string Policy)> placed = [.. GatewayRoutes.Routes];
+        int platform = placed.Count;
 
         foreach ((string? Method, string Prefix, string Policy) route in routes)
         {
@@ -669,7 +697,9 @@ public static partial class AdopterManifest
             if (at >= 0)
             {
                 errors.Add($"Route {route.Method ?? "ANY"} {route.Prefix} overlaps {placed[at].Method ?? "ANY"} "
-                    + $"{placed[at].Prefix}, already the host's; a manifest adds routes and changes none.");
+                    + (at < platform
+                        ? $"{placed[at].Prefix}, already the host's; a manifest adds routes and changes none."
+                        : $"{placed[at].Prefix}, another row of this manifest; one path takes one route."));
             }
 
             placed.Add(route);
@@ -688,11 +718,14 @@ public static partial class AdopterManifest
 
         foreach (SpanRow span in spans)
         {
-            if (SpanRecogniser.PlatformLabels(span.Urn)
-                || placed.Any(p => p.Urn == span.Urn
-                    && (p.Service is null || span.Service is null || p.Service == span.Service)))
+            if (SpanRecogniser.PlatformLabels(span.Urn))
             {
                 errors.Add($"Span '{span.Urn}' is already the host's; a manifest adds span labels and changes none.");
+            }
+            else if (placed.Any(p => p.Urn == span.Urn
+                && (p.Service is null || span.Service is null || p.Service == span.Service)))
+            {
+                errors.Add($"Span '{span.Urn}' is labelled twice; a manifest labels a contract once for each service.");
             }
 
             placed.Add(span);

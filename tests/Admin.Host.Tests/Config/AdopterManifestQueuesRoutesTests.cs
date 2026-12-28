@@ -204,7 +204,7 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
         JsonObject manifest = Loyalty();
         manifest["queues"]!.AsArray().Add(Queue(manifest).DeepClone());
 
-        ShouldRefuse(manifest, "Queue 'loyalty-order-events' is already the host's");
+        ShouldRefuse(manifest, "Queue 'loyalty-order-events' is named twice");
     }
 
     [Theory]
@@ -334,6 +334,26 @@ public sealed class AdopterManifestQueuesRoutesTests : IAsyncDisposable
         view.Services.Single(s => s.Name == "loyalty").Routes
             .ShouldBe([new MapRoute("DELETE", "/api/v1/catalog/loyalty/", "loyalty:member")]);
         view.Services.Single(s => s.Name == "catalog").Routes.ShouldNotContain(r => r.Prefix.Contains("loyalty"));
+    }
+
+    [Fact]
+    public async Task The_map_does_not_give_a_route_that_only_begins_like_an_exact_one_to_that_ones_service()
+    {
+        runner.On("docker", Exec + "list_queues", 0, "[", "]");
+        runner.On("docker", Exec + "list_bindings", 0, "[", "]");
+        JsonObject manifest = Loyalty();
+        JsonNode beside = Route(manifest).DeepClone();
+        beside["prefix"] = "/api/v1/shared-carts/"; // the platform's exact row is /api/v1/shared-cart
+        manifest["routes"]!.AsArray().Add(beside);
+        IOptions<AdminOptions> options = Options.Create(new AdminOptions());
+        StackServices stack = new(Read(manifest));
+        BrokerService broker = new(new ComposeService(runner, Paths, time), options, stack);
+
+        PlatformMapView view = await new PlatformMapService(broker, options, stack)
+            .ReadAsync(TestContext.Current.CancellationToken);
+
+        view.Services.Single(s => s.Name == "ordering").Routes.ShouldNotContain(r => r.Prefix == "/api/v1/shared-carts/");
+        view.Disagreements.ShouldContain(d => d.Contains("/api/v1/shared-carts/", StringComparison.Ordinal));
     }
 
     [Fact]

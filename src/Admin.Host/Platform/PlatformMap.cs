@@ -85,7 +85,7 @@ public sealed class PlatformMapService(BrokerService broker, IOptions<AdminOptio
         // prefix for a method the platform row does not take.
         string? ReachedBy(string prefix) => stack.All
             .SelectMany(s => s.GatewayPrefixes, (service, reached) => (service.Name, Prefix: reached))
-            .Where(x => prefix.StartsWith(x.Prefix, StringComparison.Ordinal))
+            .Where(x => x.Prefix == prefix || GatewayRoutes.Matches(x.Prefix, prefix))
             .OrderByDescending(x => x.Prefix.Length)
             .Select(x => x.Name)
             .FirstOrDefault();

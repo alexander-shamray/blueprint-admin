@@ -248,7 +248,28 @@ public sealed class AdopterManifestTests : IDisposable
         JsonObject manifest = Loyalty();
         Service(manifest, 1)["composeService"] = "loyalty-api";
 
-        ShouldRefuse(manifest, "composeService 'loyalty-api' is already the host's");
+        ShouldRefuse(manifest, "composeService 'loyalty-api' is named twice");
+    }
+
+    [Fact]
+    public void Half_a_surrogate_pair_in_a_manifest_is_refused_rather_than_thrown()
+    {
+        string text = Loyalty().ToJsonString().Replace("\"loyalty\"", "\"\\ud800\"", StringComparison.Ordinal);
+        File.WriteAllText(System.IO.Path.Combine(root, "half.json"), text);
+
+        AdopterManifest.Load(new AdminOptions { ServiceManifest = "half.json" }, root).State.ShouldBe(ManifestState.Refused);
+    }
+
+    [Fact]
+    public void A_reference_to_a_service_row_that_failed_is_not_called_unknown_beside_the_rows_own_error()
+    {
+        JsonObject manifest = AdopterManifestQueuesRoutesTests.Loyalty();
+        Service(manifest, 1)["composeService"] = "not a name";
+
+        ManifestLoad load = Read(manifest);
+
+        load.State.ShouldBe(ManifestState.Refused);
+        load.Errors.ShouldHaveSingleItem().ShouldContain("composeService");
     }
 
     [Fact]
