@@ -945,7 +945,7 @@ describe('secondsBetween', () => {
 });
 
 describe('hasField', () => {
-  it('is true only for a JSON object carrying the field at that value', () => {
+  it('is true only for a JSON object carrying the field, whatever its value', () => {
     expect(hasField('{"onHand":0}', 'onHand')).toBe(true);
     expect(hasField('{}', 'onHand')).toBe(false);
     expect(hasField('[0]', 'onHand')).toBe(false);
