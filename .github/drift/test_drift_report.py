@@ -203,6 +203,14 @@ class TheWiring(unittest.TestCase):
         names = set(re.findall(r"^          ([A-Z_]+):", job, re.MULTILINE))
         self.assertLessEqual({"GH_TOKEN", "GH_REPO", "PIN", "TIP", "DRIFT", "RUN_URL"}, names)
 
+    def test_only_the_tests_may_fail_without_failing_the_run(self) -> None:
+        check, _ = WORKFLOW.read_text(encoding="utf-8").split("\n  report:\n")
+        steps = re.split(r"^      - ", check, flags=re.MULTILINE)
+        [tests] = [step for step in steps if "continue-on-error" in step]
+        self.assertIn("run: dotnet test tests/Admin.Host.Tests --no-build ", tests)
+        [build] = [step for step in steps if "run: dotnet build tests/Admin.Host.Tests\n" in step]
+        self.assertLess(steps.index(build), steps.index(tests))
+
 
 if __name__ == "__main__":
     unittest.main()

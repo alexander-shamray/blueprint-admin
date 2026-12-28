@@ -58,16 +58,21 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json
+      # Apart from the tests, so a restore or a build that fails fails the run
+      # and is never reported as drift.
+      - if: steps.read.outputs.pin != steps.read.outputs.tip
+        run: dotnet build tests/Admin.Host.Tests
+        env:
+          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # A red result is the answer this job exists to give, so it is an output
       # for the report rather than a failed run.
       - id: drift
         if: steps.read.outputs.pin != steps.read.outputs.tip
         continue-on-error: true
-        run: dotnet test tests/Admin.Host.Tests --filter-namespace "Admin.Host.Tests.Drift"
+        run: dotnet test tests/Admin.Host.Tests --no-build --filter-namespace "Admin.Host.Tests.Drift"
         env:
           BLUEPRINT_Admin__BackendDir: ${{ github.workspace }}/.drift/blueprint-backend
           ADMIN_DRIFT_REQUIRED: 'true'
-          GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   report:
     needs: check
