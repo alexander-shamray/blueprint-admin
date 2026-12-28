@@ -195,7 +195,8 @@ public sealed class StackEndpointTests : IClassFixture<AdminHostFactory>
     [InlineData("gateway;ls")]
     [InlineData("")]
     [InlineData("gateway\n")]
-    public async Task Follow_logs_refuses_a_name_that_is_not_a_compose_service_name_and_starts_no_job(string name)
+    [InlineData(null)]
+    public async Task Follow_logs_refuses_a_name_that_is_not_a_compose_service_name_and_starts_no_job(string? name)
     {
         int followsBefore = Runner.Started.Count(s => s.Arguments.Contains("logs"));
 

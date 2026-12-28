@@ -478,12 +478,14 @@ public sealed partial class WorkstationDoctor(
             return new(name, DoctorState.Unknown, "No container runs an image Compose built, so there is nothing to compare yet.");
         }
 
+        // Images, not containers: two replicas of a service run one image.
+        int distinct = built.Select(b => b.Repository).Distinct().Count();
         string[] stale = [.. built.Where(b => b.Tagged < checkedOut).Select(b => b.Repository).Distinct().Order(StringComparer.Ordinal)];
 
         return stale.Length == 0
-            ? new(name, DoctorState.Ok, $"All {built.Count} built images were tagged after the backend's checkout last moved ({at}).")
+            ? new(name, DoctorState.Ok, $"All {distinct} built images were tagged after the backend's checkout last moved ({at}).")
             : new(name, DoctorState.Problem,
-                $"{stale.Length} of {built.Count} built images were tagged before the backend's checkout last moved ({at}), and Up does not rebuild them: {string.Join(", ", stale)}.");
+                $"{stale.Length} of {distinct} built images were tagged before the backend's checkout last moved ({at}), and Up does not rebuild them: {string.Join(", ", stale)}.");
     }
 
     /// <summary>
