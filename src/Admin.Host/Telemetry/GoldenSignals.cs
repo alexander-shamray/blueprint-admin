@@ -8,17 +8,28 @@ namespace Admin.Host.Telemetry;
 /// </summary>
 public static class GoldenSignals
 {
-    /// <summary>The "Request rate" panel, in requests per second.</summary>
+    /// <summary>The matcher that leaves the health probes out of the first three panels.</summary>
+    private const string NoProbes = "http_route!~\"/health/live|/health/ready|/health/startup\"";
+
+    /// <summary>The "Request rate" panel, in requests per second, the health probes left out.</summary>
     public const string RequestRate =
-        """sum by (service_name) (rate(http_server_request_duration_seconds_count{service_name=~".+"}[5m]))""";
+        """sum by (service_name) (rate(http_server_request_duration_seconds_count{service_name=~".+", """ + NoProbes +
+        """}[5m]))""";
 
-    /// <summary>The "Error ratio (5xx)" panel, a fraction of the request rate.</summary>
+    /// <summary>The "Error ratio" panel: 5xx and server-fault gRPC answers, a fraction of the request rate.</summary>
     public const string ErrorRatio =
-        """sum by (service_name) (rate(http_server_request_duration_seconds_count{service_name=~".+", http_response_status_code=~"5.."}[5m])) / sum by (service_name) (rate(http_server_request_duration_seconds_count{service_name=~".+"}[5m]))""";
+        """sum by (service_name) (rate(http_server_request_duration_seconds_count{service_name=~".+", """ + NoProbes +
+        """, http_response_status_code=~"5.."}[5m]) or """ +
+        """rate(http_server_request_duration_seconds_count{service_name=~".+", """ + NoProbes +
+        """, rpc_grpc_status_code=~"2|4|12|13|14|15"}[5m])) / """ +
+        """sum by (service_name) (rate(http_server_request_duration_seconds_count{service_name=~".+", """ + NoProbes +
+        """}[5m]))""";
 
-    /// <summary>The "Latency p99" panel, in seconds.</summary>
+    /// <summary>The "Latency p99" panel, in seconds, the health probes and streamed responses left out.</summary>
     public const string LatencyP99 =
-        """histogram_quantile(0.99, sum by (service_name, le) (rate(http_server_request_duration_seconds_bucket{service_name=~".+"}[10m])))""";
+        """histogram_quantile(0.99, sum by (service_name, le) (""" +
+        """rate(http_server_request_duration_seconds_bucket{service_name=~".+", """ + NoProbes +
+        """, http_response_streamed!="true"}[10m])))""";
 
     /// <summary>The "422 — refused by the domain" panel, in requests per second, split by route.</summary>
     public const string DomainRefusalRate =

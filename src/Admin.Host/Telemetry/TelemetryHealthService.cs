@@ -19,12 +19,9 @@ public sealed record ServiceSignals(
 public sealed record TelemetryHealthView(bool Reachable, string? Error, IReadOnlyList<ServiceSignals> Services);
 
 /// <summary>
-/// Runs the <see cref="GoldenSignals"/> queries and joins them on <c>service_name</c>. The query text is
-/// the dashboard's, so the join owns what the dashboard leaves to the eye: a status code with no series is
-/// a zero rate for a service the request rate names, the 5xx share is zero for a service with traffic
-/// (the division has no numerator to match, so it has no series at all), and the 422 panel's routes are
-/// summed, because rates add. One failed query makes the whole strip unreachable, never a partial one
-/// whose empty cells would look like "no series".
+/// Runs the <see cref="GoldenSignals"/> queries and joins them on <c>service_name</c>. The query text is the
+/// dashboard's, so the join decides which absent series are zeros, as spec §5.8 lists. One failed query makes the
+/// whole strip unreachable, never a partial one whose empty cells would look like "no series".
 /// </summary>
 public sealed class TelemetryHealthService(GrafanaClient grafana)
 {
@@ -86,7 +83,7 @@ public sealed class TelemetryHealthService(GrafanaClient grafana)
     }
 
     /// <summary>
-    /// The 5xx share, or zero where the service served requests and the ratio has no series for it. Over
+    /// The error share, or zero where the service served requests and the ratio has no series for it. Over
     /// no requests the share is undefined, and stays absent.
     /// </summary>
     private static double? ErrorRatioFor(PrometheusResult errors, string service, double? requestRate)
