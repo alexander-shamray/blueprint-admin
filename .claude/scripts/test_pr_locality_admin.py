@@ -177,6 +177,16 @@ class ThePolicyMirrorsTheGate(Case):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual(["class D", *(f"outside-class {path}" for path in files)], result.stdout.splitlines())
 
+    def test_an_owner_only_path_below_a_directory_is_outside_too(self):
+        # Class A and the row both reach src/Admin.Web/**, as the neighbour shows, so the policy alone refuses these.
+        held = ("src/Admin.Web/.mcp.json", "src/Admin.Web/.claude/settings.local.json")
+        result = self.run_helper(body("A", "`src/Admin.Web/**`"), files=("src/Admin.Web/x.json", *held))
+
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(
+            ["class A", "inside src/Admin.Web/x.json", *(f"outside-class {path}" for path in held)],
+            result.stdout.splitlines())
+
     def test_an_ignored_path_is_outside_whatever_the_rows_admit(self):
         # Under docs/, which class D reaches, so the root .gitignore's bytecode rule alone refuses it.
         result = self.run_helper(body("D", "`docs/**`"), files=("docs/a.md", "docs/__pycache__/x.pyc"))
