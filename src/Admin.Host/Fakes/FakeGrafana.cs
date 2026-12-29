@@ -134,8 +134,9 @@ internal static class FakeGrafana
     }
 
     /// <summary>
-    /// Each <see cref="Telemetry.GoldenSignals"/> query's answer, recorded through the live Grafana's
-    /// Prometheus proxy on 2026-10-03 under steady traffic and keyed by the field that holds the query.
+    /// Each <see cref="Telemetry.GoldenSignals"/> query's answer, keyed by the field that holds the query: the per-service
+    /// ones recorded through the live Grafana's Prometheus proxy on 2026-10-03 under steady traffic, and the held-price
+    /// ones, which no recording has, written by hand (<see cref="HeldPriceAnswers"/>).
     /// A query is matched by its exact text, because the 401 and 422 queries differ from the request-rate
     /// one only inside the selector; any other query answers the empty vector Prometheus gives for no series.
     /// While a fake load run's traffic is inside the strip's reads (<see cref="FakeStack.Loaded"/>) the answers are
