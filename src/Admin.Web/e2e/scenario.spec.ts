@@ -176,6 +176,7 @@ test('the saga strip shows a saga still awaiting stock beside a delivered order 
     orderId: saga[1],
     currentState: 'AwaitingStock',
     startedAt: '2026-10-05T12:00:00Z',
+    stateEnteredAt: '2026-10-05T12:00:02Z',
     cancelReason: null,
   }));
   await page.goto('/scenario');
@@ -184,6 +185,7 @@ test('the saga strip shows a saga still awaiting stock beside a delivered order 
   const strip = page.locator('aside.saga');
   await expect(strip.locator('.saga-status')).toHaveText('delivered', WATCH);
   await expect(strip.locator('.saga-columns .saga-state')).toHaveText('AwaitingStock');
+  await expect(strip.locator('.saga-columns')).toContainText("2026-10-05T12:00:02Z (the platform's clock)");
   const differs = strip.locator('.saga-pair-differs');
   await expect(differs).toContainText('[disagree]');
   await expect(differs).toContainText("a pair the backend's table does not allow");

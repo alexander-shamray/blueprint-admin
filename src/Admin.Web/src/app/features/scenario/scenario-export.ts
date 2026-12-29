@@ -106,6 +106,13 @@ function stepsSection(steps: readonly StepView[]): string[] {
   return lines;
 }
 
+/** The saga's own "last changed": its stamp where the read gave one, else when the console first saw the state. */
+function sagaChanged(strip: SagaStrip): string {
+  if (strip.sagaEnteredAt !== null) return `${strip.sagaEnteredAt} (the platform's clock)`;
+  if (strip.sagaSeenAt === null) return '';
+  return `first seen so at ${clock(strip.sagaSeenAt)} (the console's clock; this read gave no time of entering the state)`;
+}
+
 function sagaSection(strip: SagaStrip | null, savesOrder = true): string[] {
   const lines = ['## The order, as the platform reported it', ''];
   if (strip === null && !savesOrder)
@@ -120,7 +127,7 @@ function sagaSection(strip: SagaStrip | null, savesOrder = true): string[] {
       '| | Saga (Ordering) | Buyer (BFF) |',
       '|---|---|---|',
       `| State | ${sagaText(strip.saga)} | \`${strip.status}\` |`,
-      `| Last changed | ${strip.sagaSeenAt === null ? '' : `first seen so at ${clock(strip.sagaSeenAt)} (the console's clock; the saga stores no time of entering a state)`} | ${strip.statusChangedAt ?? 'no stamp on the order read'} (the platform's clock) |`,
+      `| Last changed | ${sagaChanged(strip)} | ${strip.statusChangedAt ?? 'no stamp on the order read'} (the platform's clock) |`,
       '',
       `${strip.pairing === 'differs' ? '**[disagree]** ' : strip.pairing === 'ahead' ? '[ahead] ' : ''}${pairingText(strip.pairing)}`,
     );

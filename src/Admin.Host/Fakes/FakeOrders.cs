@@ -644,6 +644,8 @@ public sealed class FakeOrders(TimeProvider time, FakeStack stack)
             orderId,
             currentState = state,
             startedAt = order.At,
+            // Placing enters the fake's first state, and confirmation is its one move.
+            stateEnteredAt = state == "Confirmed" ? Moments(order).Confirmed : order.At,
             cancelReason = (string?)null
         });
     }

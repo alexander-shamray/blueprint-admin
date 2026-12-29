@@ -610,7 +610,7 @@
     "2017902976906369623": "Saga (Ordering)",
     "2695917855251178669": "Buyer (BFF)",
     "90870512579357900": "Last changed",
-    "7351910624746743787": "first seen so at {$INTERPOLATION} (the console's clock; the saga stores no time of entering a\n                  state)",
+    "6448043153981466777": "first seen so at {$INTERPOLATION} (the console's clock; this read gave no time of entering the\n                  state)",
     "5607465953270426881": "Held prices",
     "1857733372344838120": "Held prices, last hour",
     "7102663736295963060": "No held prices recorded.",

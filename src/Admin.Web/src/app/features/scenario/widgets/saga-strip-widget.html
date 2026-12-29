@@ -31,9 +31,11 @@
           <tr>
             <th scope="row" i18n>Last changed</th>
             <td>
-              @if (s.sagaSeenAt !== null) {
+              @if (s.sagaEnteredAt !== null) {
+                <ng-container i18n>{{ s.sagaEnteredAt }} (the platform's clock)</ng-container>
+              } @else if (s.sagaSeenAt !== null) {
                 <ng-container i18n
-                  >first seen so at {{ at(s.sagaSeenAt) }} (the console's clock; the saga stores no time of entering a
+                  >first seen so at {{ at(s.sagaSeenAt) }} (the console's clock; this read gave no time of entering the
                   state)</ng-container
                 >
               }
