@@ -233,9 +233,9 @@ export const SCENARIO_WIDGETS = {
     type: 'saga-strip',
     title: $localize`Saga strip`,
     help:
-      "The order saga of the Scenario's run as it moves, with the state it reads now and when the console first saw it " +
-      "so. It reads the run's order and starts nothing. When it stops reading it shows the last state read, not the " +
-      "order's state at this moment.",
+      "The order saga of the Scenario's run as it moves, with the state it reads now and when the saga entered it, or, " +
+      "where the read gives no such time, when the console first saw it so. It reads the run's order and starts " +
+      "nothing. When it stops reading it shows the last state read, not the order's state at this moment.",
     component: () => import('../features/scenario/widgets/saga-strip-widget').then((m) => m.SagaStripWidget),
     defaultSize: { cols: 8, rows: 14 },
     minSize: { cols: 5, rows: 5 },
