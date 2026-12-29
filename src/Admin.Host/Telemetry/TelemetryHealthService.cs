@@ -15,10 +15,10 @@ public sealed record ServiceSignals(
     double? CommandP95Seconds,
     double? QueryP95Seconds);
 
-/// <summary>How many price holds ended, or went on, one way in the last hour; null where the value is not finite.</summary>
+/// <summary>Price holds that ended, or went on, one way in the last hour; null where the value is not finite.</summary>
 public sealed record PriceHoldCount(string Outcome, double? Count);
 
-/// <summary>The dashboard's held-price panels, which have no series per service. No series is no outcome and no time.</summary>
+/// <summary>The held-price panels, which have no series per service. No series is no outcome and no time.</summary>
 public sealed record HeldPriceSignals(IReadOnlyList<PriceHoldCount> Outcomes, double? AnswerP95Seconds);
 
 /// <summary>The Stack screen's health strip (spec §5.8). Unreachable is a state, not an exception (spec §9).</summary>
@@ -28,7 +28,8 @@ public sealed record TelemetryHealthView(
     IReadOnlyList<ServiceSignals> Services,
     HeldPriceSignals HeldPrices)
 {
-    public static TelemetryHealthView Unreachable(string? error) => new(false, error, [], new HeldPriceSignals([], null));
+    public static TelemetryHealthView Unreachable(string? error) =>
+        new(false, error, [], new HeldPriceSignals([], null));
 }
 
 /// <summary>

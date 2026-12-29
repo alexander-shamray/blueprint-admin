@@ -134,16 +134,9 @@ internal static class FakeGrafana
     }
 
     /// <summary>
-    /// Each <see cref="Telemetry.GoldenSignals"/> query's answer, keyed by the field that holds the query: the per-service
-    /// ones recorded through the live Grafana's Prometheus proxy on 2026-10-03 under steady traffic, and the held-price
-    /// ones, which no recording has, written by hand (<see cref="HeldPriceAnswers"/>).
-    /// A query is matched by its exact text, because the 401 and 422 queries differ from the request-rate
-    /// one only inside the selector; any other query answers the empty vector Prometheus gives for no series.
-    /// While a fake load run's traffic is inside the strip's reads (<see cref="FakeStack.Loaded"/>) the answers are
-    /// the ones recorded under a live load run instead (<see cref="LoadRunRecordings.GoldenSignals"/>), whose
-    /// absent 5xx, 401 and 422 series answer the empty vector Prometheus gave. While a fake stress run's k6 runs users
-    /// (<see cref="FakeStack.StressUsers"/>) the load run's answers are scaled by those users over the load run's, so the
-    /// series rise with the steps; that scaling is the fake's own, since no stress run has been recorded (<see cref="StressRunRecordings"/>).
+    /// Each <see cref="Telemetry.GoldenSignals"/> query's answer, matched by its exact text: the per-service ones
+    /// recorded live, the held-price ones written by hand (<see cref="HeldPriceAnswers"/>). Any other query answers
+    /// the empty vector.
     /// </summary>
     public static HttpResponseMessage Prometheus(HttpRequestMessage request, FakeStack stack)
     {
@@ -155,6 +148,8 @@ internal static class FakeGrafana
             return FakeHttp.Json(HttpStatusCode.OK, outboxAnswers.RootElement.GetProperty(outbox).GetRawText());
         }
 
+        // While a fake load run is in the strip's reads, the answers are a live load run's (LoadRunRecordings), which a
+        // fake stress run scales by its users: the fake's own scaling, no stress run being recorded.
         int users = stack.StressUsers;
         // Both recordings predate the queries that leave the health probes out, so their rates still count probes.
         using JsonDocument recording = JsonDocument.Parse(users > 0 || stack.Loaded ? LoadRunRecordings.GoldenSignals : Fixture("grafana-prometheus-golden-signals.json"));
