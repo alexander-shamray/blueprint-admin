@@ -643,7 +643,7 @@ export interface TraceView {
 }
 
 /**
- * One service's golden signals, a value per query panel of the backend's dashboard: rates per second,
+ * One service's golden signals, a value per per-service query panel of the backend's dashboard: rates per second,
  * the error fraction and durations in seconds. Null where unknown; `TelemetryHealthService` decides which absences are zeros.
  */
 export interface ServiceSignals {

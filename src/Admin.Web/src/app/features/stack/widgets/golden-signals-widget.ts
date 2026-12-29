@@ -2,7 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { shows, stringList } from '../../../workspace/widget-config';
 import { StackFeed } from '../stack-feed';
 
-/** The golden-signal strip (spec §5.8): each dashboard panel per service, on its own 15-second poll. */
+/** The golden-signal strip (spec §5.8): each per-service dashboard panel, on its own 15-second poll. */
 @Component({
   selector: 'app-golden-signals-widget',
   template: `
