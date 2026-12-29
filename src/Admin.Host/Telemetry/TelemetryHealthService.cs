@@ -15,8 +15,21 @@ public sealed record ServiceSignals(
     double? CommandP95Seconds,
     double? QueryP95Seconds);
 
+/// <summary>How many price holds ended, or went on, one way in the last hour; null where the value is not finite.</summary>
+public sealed record PriceHoldCount(string Outcome, double? Count);
+
+/// <summary>The dashboard's held-price panels, which have no series per service. No series is no outcome and no time.</summary>
+public sealed record HeldPriceSignals(IReadOnlyList<PriceHoldCount> Outcomes, double? AnswerP95Seconds);
+
 /// <summary>The Stack screen's health strip (spec §5.8). Unreachable is a state, not an exception (spec §9).</summary>
-public sealed record TelemetryHealthView(bool Reachable, string? Error, IReadOnlyList<ServiceSignals> Services);
+public sealed record TelemetryHealthView(
+    bool Reachable,
+    string? Error,
+    IReadOnlyList<ServiceSignals> Services,
+    HeldPriceSignals HeldPrices)
+{
+    public static TelemetryHealthView Unreachable(string? error) => new(false, error, [], new HeldPriceSignals([], null));
+}
 
 /// <summary>
 /// Runs the <see cref="GoldenSignals"/> queries and joins them on <c>service_name</c>. The query text is the
@@ -28,13 +41,13 @@ public sealed class TelemetryHealthService(GrafanaClient grafana)
     public async Task<TelemetryHealthView> ReadAsync(CancellationToken cancellationToken)
     {
         // The first query runs alone: it resolves Prometheus's uid, which GrafanaClient caches once
-        // resolved but does not gate while resolving, so the six fanned out after it read the cache
+        // resolved but does not gate while resolving, so the rest, fanned out after it, read the cache
         // rather than each asking /api/datasources. A Grafana with no Prometheus stops here, asked once.
         PrometheusResult first = await grafana.InstantQueryAsync(GoldenSignals.RequestRate, cancellationToken);
 
         if (!first.Reachable)
         {
-            return new TelemetryHealthView(false, first.Error, []);
+            return TelemetryHealthView.Unreachable(first.Error);
         }
 
         PrometheusResult[] rest = await Task.WhenAll(
@@ -43,13 +56,15 @@ public sealed class TelemetryHealthService(GrafanaClient grafana)
             grafana.InstantQueryAsync(GoldenSignals.DomainRefusalRate, cancellationToken),
             grafana.InstantQueryAsync(GoldenSignals.UnauthorisedRate, cancellationToken),
             grafana.InstantQueryAsync(GoldenSignals.CommandP95, cancellationToken),
-            grafana.InstantQueryAsync(GoldenSignals.QueryP95, cancellationToken));
+            grafana.InstantQueryAsync(GoldenSignals.QueryP95, cancellationToken),
+            grafana.InstantQueryAsync(GoldenSignals.PriceHoldOutcomes, cancellationToken),
+            grafana.InstantQueryAsync(GoldenSignals.PriceAnswerP95, cancellationToken));
 
         PrometheusResult[] results = [first, .. rest];
 
         if (results.FirstOrDefault(r => !r.Reachable) is { } failed)
         {
-            return new TelemetryHealthView(false, failed.Error, []);
+            return TelemetryHealthView.Unreachable(failed.Error);
         }
 
         ServiceSignals[] services =
@@ -63,8 +78,18 @@ public sealed class TelemetryHealthService(GrafanaClient grafana)
                 .Select(service => Join(results, service)),
         ];
 
-        return new TelemetryHealthView(true, null, services);
+        return new TelemetryHealthView(true, null, services, HeldPrices(results[7], results[8]));
     }
+
+    private static HeldPriceSignals HeldPrices(PrometheusResult outcomes, PrometheusResult answerP95) =>
+        new(
+            [
+                .. outcomes.Samples
+                    .Where(s => s.Outcome is not null)
+                    .OrderBy(s => s.Outcome, StringComparer.Ordinal)
+                    .Select(s => new PriceHoldCount(s.Outcome!, s.Value)),
+            ],
+            answerP95.Samples is [PrometheusSample p95, ..] ? p95.Value : null);
 
     private static ServiceSignals Join(PrometheusResult[] results, string service)
     {

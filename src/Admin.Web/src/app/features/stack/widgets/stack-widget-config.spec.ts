@@ -74,7 +74,12 @@ describe('a Stack widget with a config', async () => {
           useValue: {
             stack: () => of(stack),
             telemetryHealth: () =>
-              of({ reachable: true, error: null, services: [signal('Catalog.Api'), signal('Gateway.Api')] }),
+              of({
+                reachable: true,
+                error: null,
+                services: [signal('Catalog.Api'), signal('Gateway.Api')],
+                heldPrices: { outcomes: [], answerP95Seconds: null },
+              }),
             telemetryAlerts: () => of(alerts),
           },
         },

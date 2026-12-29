@@ -182,7 +182,7 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
     /// <summary>
     /// A Prometheus instant query through the datasource proxy, evaluated now. The answer is
     /// Prometheus's own <c>/api/v1/query</c> envelope; each series is read for its
-    /// <c>service_name</c> label, which every query groups by, and its <c>lane</c> label, which the outbox's add.
+    /// <c>service_name</c>, <c>lane</c> and <c>outcome</c> labels, each empty where the query does not group by it.
     /// </summary>
     public async Task<PrometheusResult> InstantQueryAsync(string promQl, CancellationToken cancellationToken)
     {
@@ -208,7 +208,7 @@ public sealed class GrafanaClient(HttpClient http, IOptions<AdminOptions> option
             bool isNumber = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed);
             double? value = isNumber && double.IsFinite(parsed) ? parsed : null;
 
-            samples.Add(new PrometheusSample(service, value, StringIn(metric, "lane")));
+            samples.Add(new PrometheusSample(service, value, StringIn(metric, "lane"), StringIn(metric, "outcome")));
         }
 
         return samples;

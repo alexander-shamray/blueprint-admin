@@ -25,6 +25,8 @@
 }
 table.signals td:not(:first-child),
 table.signals th:not(:first-child),
+table.price-holds td:not(:first-child),
+table.price-holds th:not(:first-child),
 table.outbox td.number,
 table.outbox th.number {
   text-align: right;

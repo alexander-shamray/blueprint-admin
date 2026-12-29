@@ -907,11 +907,11 @@ alternative at all. The three calls are:
 - Prometheus: `GET …/proxy/uid/{prometheus}/api/v1/query`, an instant query,
   with the golden-signal queries the backend's
   `deploy/observability/dashboards/golden-signals.json` uses, for the Stack
-  screen's health strip. The strip is every query panel of that dashboard
-  that has a series per `service_name`, one table row for each; a panel with
-  none, such as those on held prices, is not shown. `GoldenSignals` owns the
-  copied queries, and the drift gate checks them both ways and names each
-  panel left out. The query text stays the
+  screen's health strip. The strip is every query panel of that dashboard: one
+  table row per `service_name` for the panels that have a series per service,
+  and a view of their own for the held-price panels, which have none.
+  `GoldenSignals` owns the copied queries, and the drift gate checks them both
+  ways. The query text stays the
   dashboard's, so the join (`TelemetryHealthService`) decides what an
   absence means: a status code with no series is a zero rate for a service
   the request rate names; an error share with no series is zero for a service

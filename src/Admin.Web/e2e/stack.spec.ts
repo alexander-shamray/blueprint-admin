@@ -51,6 +51,10 @@ test('the stack screen shows every recorded golden signal per service', async ({
   const rows = page.getByRole('region', { name: 'Golden signals' }).locator('table.signals tbody tr');
 
   await expect(rows).toHaveCount(8);
+  // The held prices have no series per service, so they are a view of their own.
+  const held = page.getByRole('region', { name: 'Held prices' });
+  await expect(held.locator('table.price-holds tbody tr')).toHaveCount(3);
+  await expect(held.locator('.price-answer')).toContainText('42 s');
   // The gateway answered 401s and 422s and no 5xx, which is a zero share, not a dash; it runs no commands.
   await expect(rows.filter({ hasText: 'Gateway.Api' }).locator('td')).toHaveText([
     'Gateway.Api',

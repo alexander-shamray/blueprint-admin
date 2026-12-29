@@ -2,7 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { shows, stringList } from '../../../workspace/widget-config';
 import { StackFeed } from '../stack-feed';
 
-/** The golden-signal strip (spec §5.8): each per-service dashboard panel, on its own 15-second poll. */
+/** The golden-signal strip (spec §5.8): every dashboard panel, the held prices in a view of their own, polled each 15 seconds. */
 @Component({
   selector: 'app-golden-signals-widget',
   template: `
@@ -43,6 +43,36 @@ import { StackFeed } from '../stack-feed';
         <p class="loading" i18n>Loading…</p>
       }
     </section>
+    @if (feed.health.value(); as h) {
+      @if (h.reachable) {
+        <section class="held-prices" i18n-aria-label aria-label="Held prices">
+          <h3 i18n>Held prices, last hour</h3>
+          @if (h.heldPrices.outcomes.length === 0 && h.heldPrices.answerP95Seconds === null) {
+            <p class="signals-empty" i18n>No held prices recorded.</p>
+          } @else {
+            <table class="price-holds">
+              <thead>
+                <tr>
+                  <th i18n>Hold ended or went on</th>
+                  <th i18n>Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (hold of h.heldPrices.outcomes; track hold.outcome) {
+                  <tr>
+                    <td>{{ hold.outcome }}</td>
+                    <td>{{ count(hold.count) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <p class="price-answer" i18n
+              >Time to answer a new price, p95: {{ seconds(h.heldPrices.answerP95Seconds) }}</p
+            >
+          }
+        </section>
+      }
+    }
   `,
   styleUrl: './stack-widgets.css',
   preserveWhitespaces: true,
@@ -72,6 +102,16 @@ export class GoldenSignalsWidget {
 
   ratio(value: number | null): string {
     return value === null ? '—' : `${(value * 100).toFixed(1)} %`;
+  }
+
+  /** A count over a window, which Prometheus extrapolates to a fraction. */
+  count(value: number | null): string {
+    return value === null ? '—' : String(Math.round(value));
+  }
+
+  /** In seconds, as the dashboard's panel is: a customer takes far longer than a request. */
+  seconds(value: number | null): string {
+    return value === null ? '—' : `${Number(value.toPrecision(3))} s`;
   }
 
   duration(seconds: number | null): string {
