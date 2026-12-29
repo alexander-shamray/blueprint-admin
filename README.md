@@ -422,10 +422,10 @@ what it speaks.
 - Shipping has no API. What it did is read from the carrier simulator's request
   log, and an order's despatch and delivery from the BFF's buyer order read.
   That read is the buyer's view: the Scenario watches the steps the BFF
-  projected. The saga's own state is read beside it for the strip, but the
-  backend stores no time of entering a state (blueprint-backend#1093), so
-  the strip's "last changed" for the saga is when the console first saw it
-  so. Every read a watch makes is a request the Transcript keeps.
+  projected. The saga's own state is read beside it for the strip; where that
+  read gives no time of entering the state, the strip's "last changed" for the
+  saga is when the console first saw it so. Every read a watch makes is a
+  request the Transcript keeps.
 - The identity picker offers demo/demo and browser/browser; configuring any user
   replaces both: `--Admin:Users:0:Username=ops --Admin:Users:0:Password=…`.
 - The transcript lives in the host's memory and ends with it, keeping the

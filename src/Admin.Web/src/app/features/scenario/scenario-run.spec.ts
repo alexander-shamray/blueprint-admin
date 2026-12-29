@@ -976,6 +976,7 @@ describe('sagaStrip', () => {
     kind: 'row',
     state,
     startedAt: '2026-10-05T12:00:00Z',
+    stateEnteredAt: null,
     cancelReason: null,
   });
   const noRow: SagaWord = { kind: 'none' };
@@ -1066,6 +1067,14 @@ describe('sagaStrip', () => {
     expect(strip.sagaSeenAt).toBe(2_000);
   });
 
+  it("carries the saga's own stamp for the state of the last read", () => {
+    const stamped = { ...row('Confirmed'), stateEnteredAt: '2026-10-05T12:00:02Z' };
+
+    expect(sagaStrip([read('confirmed', 0, {}, stamped)])!.sagaEnteredAt).toBe('2026-10-05T12:00:02Z');
+    expect(sagaStrip([read('confirmed', 0, {}, row('Confirmed'))])!.sagaEnteredAt).toBeNull();
+    expect(sagaStrip([read('confirmed', 0, {}, noRow)])!.sagaEnteredAt).toBeNull();
+  });
+
   it('claims no first sighting for a saga read that gave no state', () => {
     const strip = sagaStrip([read('confirmed', 0, {}, { kind: 'unreadable', status: 403 })])!;
 
@@ -1086,6 +1095,7 @@ describe('sagaWord', () => {
     orderId: '0199b0c4-8b21-7c53-8e7f-4a6b8c9d0e1f',
     currentState: 'Confirmed',
     startedAt: '2026-10-05T12:00:00Z',
+    stateEnteredAt: '2026-10-05T12:00:02Z',
     cancelReason: null,
   });
 
@@ -1094,11 +1104,19 @@ describe('sagaWord', () => {
       kind: 'row',
       state: 'Confirmed',
       startedAt: '2026-10-05T12:00:00Z',
+      stateEnteredAt: '2026-10-05T12:00:02Z',
       cancelReason: null,
     });
     expect(sagaWord(200, body.replace('null', '"payment_declined"'))).toMatchObject({
       cancelReason: 'payment_declined',
     });
+  });
+
+  it('takes a null or missing stamp as unknown, never as startedAt, and one that is no text as unreadable', () => {
+    for (const read of [body.replace('"2026-10-05T12:00:02Z"', 'null'), body.replace('"stateEnteredAt"', '"other"')]) {
+      expect(sagaWord(200, read)).toMatchObject({ kind: 'row', stateEnteredAt: null });
+    }
+    expect(sagaWord(200, body.replace('"2026-10-05T12:00:02Z"', '5'))).toEqual({ kind: 'unreadable', status: 200 });
   });
 
   it('takes a 404 for no row, and anything else that is not a readable state for unreadable', () => {
@@ -1115,7 +1133,13 @@ describe('sagaWord', () => {
 });
 
 describe('pairing', () => {
-  const row = (state: string): SagaWord => ({ kind: 'row', state, startedAt: 'x', cancelReason: null });
+  const row = (state: string): SagaWord => ({
+    kind: 'row',
+    state,
+    startedAt: 'x',
+    stateEnteredAt: null,
+    cancelReason: null,
+  });
 
   it('claims nothing for a read that gave no state, or a state the backend does not name', () => {
     expect(pairing(null, 'placed')).toBe('unknown');
@@ -1138,7 +1162,9 @@ describe('pairing', () => {
 
   it('puts words to each pairing', () => {
     for (const p of ['agree', 'ahead', 'differs', 'unknown'] as const) expect(pairingText(p)).not.toBe('');
-    expect(sagaText({ kind: 'row', state: 'Confirmed', startedAt: 'x', cancelReason: null })).toBe('Confirmed');
+    expect(
+      sagaText({ kind: 'row', state: 'Confirmed', startedAt: 'x', stateEnteredAt: null, cancelReason: null }),
+    ).toBe('Confirmed');
     expect(sagaText({ kind: 'none' })).toContain('no row');
     expect(sagaText({ kind: 'unreadable', status: 403 })).toContain('403');
     expect(sagaText({ kind: 'unreadable', status: null })).toContain('no answer');

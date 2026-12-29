@@ -76,11 +76,19 @@ public sealed class FakeOrdersTests
                 "orderId",
                 "currentState",
                 "startedAt",
+                "stateEnteredAt",
                 "cancelReason"
             ]);
         saga.RootElement.GetProperty("orderId").GetString().ShouldBe(id);
         saga.RootElement.GetProperty("startedAt").GetDateTimeOffset().ShouldBe(placed);
         saga.RootElement.GetProperty("cancelReason").ValueKind.ShouldBe(JsonValueKind.Null);
+        saga.RootElement.GetProperty("stateEnteredAt").GetDateTimeOffset().ShouldBe(placed);
+
+        time.Advance(FakeOrders.Step);
+        using JsonDocument confirmed = JsonDocument.Parse(orders.Saga(id)!);
+
+        confirmed.RootElement.GetProperty("currentState").GetString().ShouldBe("Confirmed");
+        confirmed.RootElement.GetProperty("stateEnteredAt").GetDateTimeOffset().ShouldBe(placed + FakeOrders.Step);
     }
 
     [Fact]

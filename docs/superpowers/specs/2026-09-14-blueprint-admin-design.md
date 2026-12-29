@@ -1194,10 +1194,12 @@ consumer of the BFF read it leans on (the issue's decision of 2026-09-20): it re
 what is served, and a break is a drift-gate failure here, not a constraint there.
 
 A 404 is *no row*, which the backend's §9.6 reads as a finalised saga or an order it
-never saw alike, so the strip words it so. `startedAt` is when the instance began,
-not when it entered its state (backend#1093 asks for that column), so "last changed"
-is the platform's stamp for the buyer's side and, for the saga's, when the console
-first saw it in that state, labelled as the console's clock. Which pairs agree is
+never saw alike, so the strip words it so. "Last changed" is the platform's stamp on
+both sides: the buyer's from the order read, the saga's from the read's
+`stateEnteredAt`. `startedAt` is when the instance began, not when it entered its
+state, and stands in for nothing. A read with no `stateEnteredAt` (an instance an
+older release wrote, or an older backend) is shown as when the console first saw
+that state, labelled as the console's clock. Which pairs agree is
 §9.6's table in blueprint-backend `09-messaging.md`, *Reading the saga's state*,
 copied as `SAGA_PAIRS` in `scenario-saga.ts` and read against the document by a
 drift test: a pair in a row's own column *agrees*; one in its *ahead* column is the

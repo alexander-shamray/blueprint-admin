@@ -21,7 +21,7 @@ export interface SagaRead {
  * is shown as what it was, never as a state.
  */
 export type SagaWord =
-  | { kind: 'row'; state: string; startedAt: string; cancelReason: string | null }
+  | { kind: 'row'; state: string; startedAt: string; stateEnteredAt: string | null; cancelReason: string | null }
   | { kind: 'none' }
   | { kind: 'unreadable'; status: number | null };
 
@@ -37,7 +37,16 @@ export function sagaWord(status: number, body: string): SagaWord {
     if (typeof o['currentState'] !== 'string' || typeof o['startedAt'] !== 'string')
       return { kind: 'unreadable', status };
     if (reason !== null && reason !== undefined && typeof reason !== 'string') return { kind: 'unreadable', status };
-    return { kind: 'row', state: o['currentState'], startedAt: o['startedAt'], cancelReason: reason ?? null };
+    // Null for an instance an older release wrote, and §9.6 has a reader take that as unknown, never as `startedAt`.
+    const entered = o['stateEnteredAt'] ?? null;
+    if (entered !== null && typeof entered !== 'string') return { kind: 'unreadable', status };
+    return {
+      kind: 'row',
+      state: o['currentState'],
+      startedAt: o['startedAt'],
+      stateEnteredAt: entered,
+      cancelReason: reason ?? null,
+    };
   } catch {
     return { kind: 'unreadable', status };
   }
@@ -131,7 +140,9 @@ export interface SagaStrip {
   statusChangedAt: string | null;
   /** The saga's word at the last read; null where the catalog has no saga read. */
   saga: SagaWord | null;
-  /** When the console first saw the saga in this state (or no row), in the trailing reads: the backend stores no time of entering a state. */
+  /** The saga's own stamp for entering the state of the last read, by the platform's clock; null where it gave none. */
+  sagaEnteredAt: string | null;
+  /** When the console first saw the saga in this state (or no row), in the trailing reads: all there is with no stamp. */
   sagaSeenAt: number | null;
   pairing: Pairing | null;
   /** The manifest's processes as the last read answered them; none is ever marked late (adopter manifest design §6.1). */
@@ -178,6 +189,7 @@ export function sagaStrip(reads: readonly SagaRead[]): SagaStrip | null {
   return {
     statusChangedAt: step === null ? null : last.timeline[step],
     saga: last.saga,
+    sagaEnteredAt: last.saga?.kind === 'row' ? last.saga.stateEnteredAt : null,
     // An unreadable answer saw no state, so it has no "seen so" to claim.
     sagaSeenAt: last.saga === null || last.saga.kind === 'unreadable' ? null : sagaFirst.readAt,
     pairing: last.saga === null ? null : pairing(last.saga, last.status),

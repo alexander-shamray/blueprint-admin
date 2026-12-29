@@ -221,6 +221,7 @@ describe('buildExport', () => {
       stalled: true,
       statusChangedAt: '2026-10-05T12:00:01Z',
       saga: null,
+      sagaEnteredAt: null,
       sagaSeenAt: null,
       pairing: null,
       processes: [],
@@ -248,8 +249,10 @@ describe('buildExport', () => {
         kind: 'row' as const,
         state: 'AwaitingStock',
         startedAt: '2026-10-05T12:00:00Z',
+        stateEnteredAt: null,
         cancelReason: null,
       },
+      sagaEnteredAt: null,
       sagaSeenAt: Date.parse('2026-10-05T12:00:05Z'),
       pairing: 'differs' as const,
       processes: [],
@@ -260,6 +263,10 @@ describe('buildExport', () => {
     expect(md).toContain('| State | AwaitingStock | `delivered` |');
     expect(md).toContain('2026-10-05T12:00:04Z (the platform');
     expect(md).toContain('**[disagree]**');
+    expect(md).toContain('first seen so at 2026-10-05T12:00:05.000Z');
+    expect(buildExport(input({ strip: { ...strip, sagaEnteredAt: '2026-10-05T12:00:02Z' } }))).toContain(
+      "| Last changed | 2026-10-05T12:00:02Z (the platform's clock) |",
+    );
     expect(md).not.toContain('| Process | Service |');
   });
 
@@ -275,6 +282,7 @@ describe('buildExport', () => {
       stalled: false,
       statusChangedAt: null,
       saga: null,
+      sagaEnteredAt: null,
       sagaSeenAt: null,
       pairing: null,
       processes: [
