@@ -132,7 +132,16 @@ const health = {
       queryP95Seconds: null,
     },
   ],
+  heldPrices: {
+    outcomes: [
+      { outcome: 'declined', count: null },
+      { outcome: 'paid', count: 13.6 },
+    ],
+    answerP95Seconds: 42.04,
+  },
 };
+
+const noHeldPrices = { outcomes: [], answerP95Seconds: null };
 
 const alerts = {
   reachable: true,
@@ -629,22 +638,34 @@ describe('StackWidgets', () => {
       ]);
     });
 
+    it('shows the held prices apart from the services, a count rounded and an unknown one as a dash', async () => {
+      const fixture = await render();
+
+      const rows = Array.from(fixture.nativeElement.querySelectorAll('table.price-holds tbody tr')) as HTMLElement[];
+      expect(rows.map((r) => text(r))).toEqual(['declined —', 'paid 14']);
+      expect(text(fixture.nativeElement.querySelector('.price-answer'))).toBe('Time to answer a new price, p95: 42 s');
+    });
+
     it('says the signals are unavailable, with the reason, when the host reports them unreachable', async () => {
       host.telemetryHealth.mockReturnValue(
-        of({ reachable: false, error: 'Prometheus answered 400: parse error', services: [] }),
+        of({ reachable: false, error: 'Prometheus answered 400: parse error', services: [], heldPrices: noHeldPrices }),
       );
       const fixture = await render();
 
       expect(text(fixture.nativeElement.querySelector('.signals'))).toBe(
         'Golden signals unavailable: Prometheus answered 400: parse error',
       );
+      expect(fixture.nativeElement.querySelector('.held-prices')).toBeNull();
     });
 
     it('says no requests are recorded rather than showing an empty strip', async () => {
-      host.telemetryHealth.mockReturnValue(of({ reachable: true, error: null, services: [] }));
+      host.telemetryHealth.mockReturnValue(
+        of({ reachable: true, error: null, services: [], heldPrices: noHeldPrices }),
+      );
       const fixture = await render();
 
       expect(text(fixture.nativeElement.querySelector('.signals'))).toBe('No requests recorded yet.');
+      expect(text(fixture.nativeElement.querySelector('.held-prices'))).toContain('No held prices recorded.');
     });
 
     it('polls on its own slower timer and recovers after a failed read', async () => {

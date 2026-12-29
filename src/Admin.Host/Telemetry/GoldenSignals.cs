@@ -1,9 +1,9 @@
 namespace Admin.Host.Telemetry;
 
 /// <summary>
-/// The PromQL of every per-service query panel in blueprint-backend's
-/// <c>deploy/observability/dashboards/golden-signals.json</c> (spec §5.8), with <c>$service</c> at "All". A changed
-/// panel there is a change here; the range window and the targets in its titles are the dashboard's own.
+/// The PromQL of every query panel in blueprint-backend's <c>deploy/observability/dashboards/golden-signals.json</c>
+/// (spec §5.8), with <c>$service</c> at "All". A changed panel there is a change here; the range window and the targets
+/// in its titles are the dashboard's own.
 /// </summary>
 public static class GoldenSignals
 {
@@ -45,4 +45,12 @@ public static class GoldenSignals
     /// <summary>The §13.7 "Query p95" panel, in seconds, over the backend's <c>request.duration</c>.</summary>
     public const string QueryP95 =
         """histogram_quantile(0.95, sum by (service_name, le) (rate(request_duration_seconds_bucket{service_name=~".+", request=~".+Query"}[5m])))""";
+
+    /// <summary>The "Price holds by how they ended" panel, a count over an hour per outcome, with no series per service.</summary>
+    public const string PriceHoldOutcomes =
+        """sum by (outcome) (increase(orders_price_holds_total{service_name=~".+"}[1h]))""";
+
+    /// <summary>The "Time to answer a new price, p95" panel, in seconds, over an hour and with no series per service.</summary>
+    public const string PriceAnswerP95 =
+        """histogram_quantile(0.95, sum by (le) (rate(orders_price_answer_duration_seconds_bucket{service_name=~".+"}[1h])))""";
 }

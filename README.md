@@ -148,7 +148,8 @@ the reference
 client's `npm start` with start, stop and its output; a table of each
 service's golden signals from Prometheus, one column per per-service panel of the
 backend golden-signals dashboard: request rate, error share, p99 latency, the
-422 and 401 refusals, and §13.7's command and query p95; under the reference
+422 and 401 refusals, and §13.7's command and query p95, with the dashboard's
+held-price panels in a view of their own; under the reference
 client, each service's outbox from the backend outbox dashboard, a row per
 lane with its oldest unprocessed row's age and its pending and abandoned rows,
 and the service's delivery-lag p95 beside them, for every `service_name` the

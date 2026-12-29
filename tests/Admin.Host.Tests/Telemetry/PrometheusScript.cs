@@ -28,6 +28,10 @@ internal static class PrometheusScript
     public static string Series(string service, string route, string value) =>
         Labelled(service, "http_route", route, value);
 
+    /// <summary>A series the price-holds panel splits by outcome, which names no service.</summary>
+    public static string Outcome(string outcome, string value) =>
+        $$$"""{"metric":{"outcome":"{{{outcome}}}"},"value":[1,"{{{value}}}"]}""";
+
     /// <summary>A series an outbox panel splits by lane.</summary>
     public static string Laned(string service, string lane, string value) => Labelled(service, "lane", lane, value);
 

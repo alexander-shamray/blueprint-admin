@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Admin.Host.Telemetry;
 using Shouldly;
 
@@ -21,13 +20,9 @@ public sealed class GoldenSignalsDriftTests
         [7] = GoldenSignals.UnauthorisedRate,
         [9] = GoldenSignals.CommandP95,
         [10] = GoldenSignals.QueryP95,
+        [12] = GoldenSignals.PriceHoldOutcomes,
+        [13] = GoldenSignals.PriceAnswerP95,
     };
-
-    /// <summary>
-    /// The panels with no series per service, which a strip of one row per service cannot show: the held-price
-    /// outcomes and the time to answer a new price.
-    /// </summary>
-    private static readonly int[] NotPerService = [12, 13];
 
     public static TheoryData<int> PanelIds => [.. Copied.Keys];
 
@@ -47,25 +42,9 @@ public sealed class GoldenSignalsDriftTests
     {
         string[] uncopied = [.. QueryPanels()
             .Where(p => !Copied.ContainsKey(p.GetProperty("id").GetInt32()))
-            .Where(p => !NotPerService.Contains(p.GetProperty("id").GetInt32()))
             .Select(p => $"{p.GetProperty("id").GetInt32()}: {p.GetProperty("title").GetString()}")];
 
         uncopied.ShouldBeEmpty("a panel the strip does not show");
-    }
-
-    [Fact]
-    public void Every_panel_left_out_is_on_the_dashboard_with_no_series_per_service()
-    {
-        JsonElement[] left = [.. QueryPanels().Where(p => NotPerService.Contains(p.GetProperty("id").GetInt32()))];
-
-        left.Length.ShouldBe(NotPerService.Length, "a panel left out is gone from the dashboard");
-
-        foreach (JsonElement panel in left)
-        {
-            Dashboards.Expressions(panel).ShouldAllBe(
-                e => !Regex.IsMatch(e, @"by\s*\([^)]*\bservice_name\b"),
-                panel.GetProperty("title").GetString());
-        }
     }
 
     [Fact]

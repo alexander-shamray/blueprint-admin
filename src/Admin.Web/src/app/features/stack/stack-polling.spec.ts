@@ -21,7 +21,9 @@ const stack = {
 function fakeHost() {
   return {
     stack: vi.fn(() => of(stack)),
-    telemetryHealth: vi.fn(() => of({ reachable: true, error: null, services: [] })),
+    telemetryHealth: vi.fn(() =>
+      of({ reachable: true, error: null, services: [], heldPrices: { outcomes: [], answerP95Seconds: null } }),
+    ),
     telemetryAlerts: vi.fn(() => of({ reachable: true, error: null, loaded: [], waiting: [] })),
     telemetryOutbox: vi.fn(() => of({ reachable: true, error: null, services: [] })),
     config: vi.fn(() => of(undefined)),

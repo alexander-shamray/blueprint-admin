@@ -19,7 +19,7 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
         new(Grafana(prometheus));
 
     [Fact]
-    public async Task All_seven_dashboard_queries_are_joined_per_service()
+    public async Task The_per_service_dashboard_queries_are_joined_per_service()
     {
         TelemetryHealthService health = Service(Answering(new()
         {
@@ -71,7 +71,7 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
     [Fact]
     public async Task Query_results_that_disagree_on_traffic_show_no_share_and_no_refusal_rate()
     {
-        // Seven instant queries are seven reads, not one snapshot: the ratio and the 401 panel can name a
+        // Separate instant queries are separate reads, not one snapshot: the ratio and the 401 panel can name a
         // service the request-rate read reported idle, or did not report at all.
         TelemetryHealthService health = Service(Answering(new()
         {
@@ -146,9 +146,26 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
         catalog.QueryP95Seconds.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task The_held_price_panels_are_read_apart_from_the_services()
+    {
+        TelemetryHealthService health = Service(Answering(new()
+        {
+            [GoldenSignals.PriceHoldOutcomes] = Vector(Outcome("paid", "12"), Outcome("declined", "NaN")),
+            [GoldenSignals.PriceAnswerP95] = Vector("""{"metric":{},"value":[1,"45.5"]}"""),
+        }));
+
+        TelemetryHealthView view = await health.ReadAsync(Token);
+
+        view.Services.ShouldBeEmpty();
+        view.HeldPrices.Outcomes.ShouldBe([new PriceHoldCount("declined", null), new PriceHoldCount("paid", 12)]);
+        view.HeldPrices.AnswerP95Seconds.ShouldBe(45.5);
+    }
+
     [Theory]
     [InlineData(GoldenSignals.RequestRate)]
     [InlineData(GoldenSignals.QueryP95)]
+    [InlineData(GoldenSignals.PriceAnswerP95)]
     public async Task One_query_that_fails_makes_the_strip_unreachable_rather_than_partial(string failing)
     {
         TelemetryHealthService health = Service(promQl => promQl == failing
@@ -160,14 +177,15 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
         view.Reachable.ShouldBeFalse();
         view.Error.ShouldNotBeNull().ShouldContain("502");
         view.Services.ShouldBeEmpty();
+        view.HeldPrices.Outcomes.ShouldBeEmpty();
     }
 
     [Fact]
     public async Task The_datasource_list_is_asked_once_per_read_not_once_per_query()
     {
-        // GrafanaClient caches a uid only once resolved and does not gate a resolve in flight, so seven
-        // cold queries fanned out together would each ask for the list; a Grafana with no Prometheus, which
-        // never resolves, would be asked seven times on every poll.
+        // GrafanaClient caches a uid only once resolved and does not gate a resolve in flight, so cold
+        // queries fanned out together would each ask for the list; a Grafana with no Prometheus, which
+        // never resolves, would be asked once per query on every poll.
         ScriptedHandler handler = new(request => request.RequestUri!.AbsolutePath == "/api/datasources"
             ? FakeJson("""[{"uid":"loki","type":"loki"}]""")
             : FakeJson(Vector()));
@@ -185,9 +203,9 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task A_cold_read_that_succeeds_asks_the_datasource_list_once_for_all_seven_queries()
+    public async Task A_cold_read_that_succeeds_asks_the_datasource_list_once_for_every_query()
     {
-        // The case above never reaches the fan-out. This one does, and the six fanned-out queries must
+        // The case above never reaches the fan-out. This one does, and the fanned-out queries must
         // read the uid the first one cached. The list answers late, so that queries started together would
         // all be waiting on it and each ask; a synchronous answer would cache before a second one began.
         int listRequests = 0;
@@ -250,6 +268,9 @@ public sealed class TelemetryHealthTests(AdminHostFactory factory) : IClassFixtu
         services["Payments.Api"].GetProperty("requestRate").GetDouble().ShouldBe(0);
         services["Payments.Api"].GetProperty("errorRatio").ValueKind.ShouldBe(JsonValueKind.Null);
         services["Payments.Api"].GetProperty("domainRefusalRate").GetDouble().ShouldBe(0);
+        // The recording predates the held-price queries, so the fake answers its hand-written set.
+        view.GetProperty("heldPrices").GetProperty("outcomes").GetArrayLength().ShouldBeGreaterThan(0);
+        view.GetProperty("heldPrices").GetProperty("answerP95Seconds").GetDouble().ShouldBeGreaterThan(0);
         // Shipping.Worker serves no HTTP the request rate names, so its refusal cells are not vouched for.
         services["Shipping.Worker"].GetProperty("unauthorisedRate").ValueKind.ShouldBe(JsonValueKind.Null);
         services["Shipping.Worker"].GetProperty("commandP95Seconds").GetDouble().ShouldBeGreaterThan(0);

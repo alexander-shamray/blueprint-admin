@@ -657,11 +657,24 @@ export interface ServiceSignals {
   queryP95Seconds: number | null;
 }
 
+/** How many price holds ended, or went on, one way in the last hour; null where the value is not finite. */
+export interface PriceHoldCount {
+  outcome: string;
+  count: number | null;
+}
+
+/** The dashboard's held-price panels, which have no series per service. No series is no outcome and no time. */
+export interface HeldPriceSignals {
+  outcomes: PriceHoldCount[];
+  answerP95Seconds: number | null;
+}
+
 /** The Stack screen's golden-signal strip. A Grafana that does not answer is a state, as `TraceView` does it. */
 export interface TelemetryHealthView {
   reachable: boolean;
   error: string | null;
   services: ServiceSignals[];
+  heldPrices: HeldPriceSignals;
 }
 
 /**

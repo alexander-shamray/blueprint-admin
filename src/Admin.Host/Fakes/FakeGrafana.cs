@@ -165,7 +165,10 @@ internal static class FakeGrafana
                 """{"status":"success","data":{"resultType":"vector","result":[]}}""");
         }
 
-        string answer = recording.RootElement.GetProperty(field).GetRawText();
+        // A field a recording predates is answered by hand.
+        string answer = recording.RootElement.TryGetProperty(field, out JsonElement recorded)
+            ? recorded.GetRawText()
+            : HeldPriceAnswers.For(field);
 
         return FakeHttp.Json(
             HttpStatusCode.OK,
