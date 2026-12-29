@@ -135,8 +135,8 @@ internal static class FakeGrafana
 
     /// <summary>
     /// Each <see cref="Telemetry.GoldenSignals"/> query's answer, matched by its exact text: the per-service ones
-    /// recorded live, the held-price ones written by hand (<see cref="HeldPriceAnswers"/>). Any other query answers
-    /// the empty vector.
+    /// recorded live, the held-price ones written by hand (<see cref="HeldPriceAnswers"/>). An outbox query answers
+    /// from <see cref="OutboxAnswers"/>, and any other the empty vector.
     /// </summary>
     public static HttpResponseMessage Prometheus(HttpRequestMessage request, FakeStack stack)
     {
