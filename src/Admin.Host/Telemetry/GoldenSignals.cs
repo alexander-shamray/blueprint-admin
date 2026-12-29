@@ -1,10 +1,9 @@
 namespace Admin.Host.Telemetry;
 
 /// <summary>
-/// The PromQL expressions of every per-service query panel in blueprint-backend's
-/// <c>deploy/observability/dashboards/golden-signals.json</c> (spec §5.8), copied with the dashboard's
-/// <c>$service</c> variable at "All". A changed panel there is a change here; the window each query
-/// ranges over is the dashboard's, not this console's, and so are the targets its titles name.
+/// The PromQL of every per-service query panel in blueprint-backend's
+/// <c>deploy/observability/dashboards/golden-signals.json</c> (spec §5.8), with <c>$service</c> at "All". A changed
+/// panel there is a change here; the range window and the targets in its titles are the dashboard's own.
 /// </summary>
 public static class GoldenSignals
 {
