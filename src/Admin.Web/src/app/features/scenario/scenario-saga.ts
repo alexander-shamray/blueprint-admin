@@ -49,8 +49,10 @@ export function sagaWord(status: number, body: string): SagaWord {
  * until it consumes the same event. Any other pair is a difference of fact. A drift test holds it to that table.
  */
 export const SAGA_PAIRS: readonly (readonly [string | null, readonly string[], readonly string[]])[] = [
-  ['AwaitingStock', ['placed'], ['cancelled']],
-  ['AwaitingPayment', ['placed'], ['cancelled']],
+  ['AwaitingStock', ['placed'], ['cancelled', 'declined']],
+  ['AwaitingPayment', ['placed'], ['cancelled', 'declined']],
+  ['EndingPayment', ['placed'], ['cancelled', 'declined']],
+  ['AwaitingPrice', ['placed'], ['cancelled', 'declined']],
   ['AwaitingConfirmation', ['placed'], ['confirmed', 'dispatched', 'cancelled', 'out_of_stock']],
   ['Confirmed', ['confirmed'], ['dispatched', 'cancelled', 'out_of_stock']],
   ['Compensating', ['placed', 'confirmed'], ['cancelled', 'out_of_stock', 'declined']],

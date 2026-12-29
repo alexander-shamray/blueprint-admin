@@ -146,7 +146,7 @@ confirmation, which runs `down -v`, up and the readiness wait as one job, live
 output, the wait a checklist of the surfaces with a countdown to the host's cap;
 the reference
 client's `npm start` with start, stop and its output; a table of each
-service's golden signals from Prometheus, one column per panel of the
+service's golden signals from Prometheus, one column per per-service panel of the
 backend golden-signals dashboard: request rate, error share, p99 latency, the
 422 and 401 refusals, and §13.7's command and query p95; under the reference
 client, each service's outbox from the backend outbox dashboard, a row per
