@@ -63,8 +63,8 @@ verdict as `locality-gate`, which fails a PR on a path outside the class map or 
 E's set names under a class that does not include E (a harness sync's npm pin aside, `HARNESS_PIN` in the gate), on a
 path it leaves in the tree that its own `.gitignore` matches, force-added or not, and in any class on a path
 `owner_only` in `.github/locality-gate/policy.yml` names, at the root or below any directory, with its reason.
-`/review-branch` and `/ship` also run `bash .claude/scripts/pr-locality.sh`, which holds an `owner_only` path at the
-root alone, so its pass on a nested one is not the gate's.
+`/review-branch` and `/ship` also run `bash .claude/scripts/pr-locality.sh`, which holds an `owner_only` path where the
+gate does.
 
 | Class | Examples | May touch | Never touches |
 |---|---|---|---|
