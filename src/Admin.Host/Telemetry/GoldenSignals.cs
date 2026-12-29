@@ -46,11 +46,12 @@ public static class GoldenSignals
     public const string QueryP95 =
         """histogram_quantile(0.95, sum by (service_name, le) (rate(request_duration_seconds_bucket{service_name=~".+", request=~".+Query"}[5m])))""";
 
-    /// <summary>The "Price holds by how they ended" panel, a count over an hour per outcome, with no series per service.</summary>
+    /// <summary>The "Price holds by how they ended" panel, a count over an hour per outcome.</summary>
     public const string PriceHoldOutcomes =
         """sum by (outcome) (increase(orders_price_holds_total{service_name=~".+"}[1h]))""";
 
-    /// <summary>The "Time to answer a new price, p95" panel, in seconds, over an hour and with no series per service.</summary>
+    /// <summary>The "Time to answer a new price, p95" panel, in seconds, over an hour.</summary>
     public const string PriceAnswerP95 =
-        """histogram_quantile(0.95, sum by (le) (rate(orders_price_answer_duration_seconds_bucket{service_name=~".+"}[1h])))""";
+        """histogram_quantile(0.95, sum by (le) (""" +
+        """rate(orders_price_answer_duration_seconds_bucket{service_name=~".+"}[1h])))""";
 }
