@@ -57,7 +57,7 @@ internal static partial class FakeGateway
     /// </summary>
     private const string PaymentChannels = """[{"name":"default","isDefault":true,"onDelivery":false}]""";
 
-    internal const string StockedProductId ="0199a1b2-0000-7000-8000-00000000000a";
+    internal const string StockedProductId = "0199a1b2-0000-7000-8000-00000000000a";
 
     /// <summary>
     /// The BFF's answer to an order it holds no row for, as blueprint-backend <c>OrderReadErrors.NotFound</c> words it
