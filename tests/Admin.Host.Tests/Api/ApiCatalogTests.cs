@@ -102,6 +102,7 @@ public sealed class ApiCatalogTests : IDisposable
             "payments:GetPayment",
             "payments:RefundPayment",
             "payments:GetPaymentAction",
+            "payments:GetPaymentChannels",
             "privacy:RaiseErasureRequest",
             "privacy:ReissueErasureRequest",
             "privacy:GetErasureRequest",

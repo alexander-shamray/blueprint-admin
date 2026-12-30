@@ -88,6 +88,7 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
             "payments:GetPayment",
             "payments:RefundPayment",
             "payments:GetPaymentAction",
+            "payments:GetPaymentChannels",
             "privacy:RaiseErasureRequest",
             "privacy:ReissueErasureRequest",
             "privacy:GetErasureRequest",
@@ -131,7 +132,7 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         JsonElement view = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
-        view.GetProperty("operations").GetArrayLength().ShouldBe(49);
+        view.GetProperty("operations").GetArrayLength().ShouldBe(50);
     }
 
     [Fact]

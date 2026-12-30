@@ -51,7 +51,13 @@ internal static partial class FakeGateway
         "declineReason":null,"createdAt":"2026-10-03T18:07:48.8202263+00:00"},"refund":null}
         """;
 
-    internal const string StockedProductId = "0199a1b2-0000-7000-8000-00000000000a";
+    /// <summary>
+    /// The one channel blueprint-backend's <c>deploy/compose/services/payments.yml</c> configures, as its
+    /// <c>PaymentChannelView</c> tells it.
+    /// </summary>
+    private const string PaymentChannels = """[{"name":"default","isDefault":true,"onDelivery":false}]""";
+
+    internal const string StockedProductId ="0199a1b2-0000-7000-8000-00000000000a";
 
     /// <summary>
     /// The BFF's answer to an order it holds no row for, as blueprint-backend <c>OrderReadErrors.NotFound</c> words it
@@ -190,6 +196,10 @@ internal static partial class FakeGateway
                 permissions,
                 "inventory:admin",
                 () => Inventory(orders, request, p)),
+            ("GET", "/api/v1/payments/channels") => Authorize(
+                permissions,
+                null,
+                () => FakeHttp.Json(HttpStatusCode.OK, PaymentChannels)),
             ("GET", var p) when PaymentActionPath().Match(p) is { Success: true } action =>
                 Authorize(permissions, null, () => PaymentAction(action.Groups["id"].Value)),
             ("POST", var p) when PaymentRefundPath().Match(p) is { Success: true } refund
