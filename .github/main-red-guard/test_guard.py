@@ -38,9 +38,11 @@ CONDITIONS = [
     ("harness", "The payload's suite", "runner.os == 'Linux' || steps.leg.outputs.test != 'false'"),
     ("harness", "This repository's own suites", "matrix.os != 'windows-latest' || matrix.slice == 1"),
     ("harness", "Every issue-form choice is its owner's word and a label here", "runner.os == 'Linux'"),
-    ("harness", "Record that main passed this leg",
-     "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.reach.outputs.key != '' && "
-     "steps.leg.outputs.test != 'false'"),
+    (
+        "harness",
+        "Record that main passed this leg",
+        "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.reach.outputs.key != '' && "
+        "steps.leg.outputs.test != 'false'"),
     ("harness", "Keep the record", "steps.record.outcome == 'success'"),
     ("harness-windows", "", "always()"),
     ("workflow-lint", "", "${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}"),
