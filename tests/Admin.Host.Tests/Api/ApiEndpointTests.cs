@@ -66,7 +66,8 @@ public sealed class ApiEndpointTests(AdminHostFactory factory) : IClassFixture<A
         JsonElement view = await client.GetFromJsonAsync<JsonElement>("/api/catalog/operations", Token);
 
         view.GetProperty("sources").EnumerateArray().ShouldAllBe(s => s.GetProperty("available").GetBoolean());
-        view.GetProperty("operations").EnumerateArray().Select(o => o.GetProperty("id").GetString()).ShouldBe(ApiCatalogTests.OperationIds);
+        view.GetProperty("operations").EnumerateArray().Select(o => o.GetProperty("id").GetString())
+            .ShouldBe(ApiCatalogTests.OperationIds);
         JsonElement publish = view.GetProperty("operations")[0];
         publish.GetProperty("url").GetString().ShouldBe("http://localhost:5000/api/v1/catalog/products");
         publish.GetProperty("edgePolicy").GetString().ShouldBe("authenticated");
