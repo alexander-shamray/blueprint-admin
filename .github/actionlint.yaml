@@ -1,0 +1,6 @@
+# The pinned actionlint does not know GitHub's `cache-mode` key, so that one
+# message is left out, in the two workflows that set it.
+paths:
+  .github/workflows/{main-red-guard,pin-gate}.yml:
+    ignore:
+      - '^unexpected key "cache-mode" for "workflow" section\.'

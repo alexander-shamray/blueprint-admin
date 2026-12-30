@@ -1142,17 +1142,23 @@ sleep() { echo "$1" >> slept; }
                 with self.subTest(step=text, key=key):
                     self.assertNotIn(key, whole)
         self.assertNotIn("continue-on-error", self.TEXT)
-        # A cache this run wrote would be read by the base branch's runs.
         self.assertNotIn("actions/cache", self.TEXT)
-        self.assertIsNone(re.search(r"^\s+cache(-[a-z-]+)?:", self.TEXT, re.MULTILINE))
 
-    def test_no_workflow_keeps_a_cache_this_run_could_poison(self) -> None:
-        # This job builds the head in the base branch's cache scope, so any
-        # cache a workflow restores there is one the head's code could write.
+    def test_a_run_of_a_head_in_main_s_cache_scope_can_save_nothing_there(self) -> None:
+        # `ci.yml` restores the harness legs' proofs from that scope, and a job's own key overrides the workflow's.
+        for name in ("pin-gate.yml", "main-red-guard.yml"):
+            text = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                self.assertEqual(["cache-mode: read"], re.findall(r"^[ \t]*cache-mode:.*$", text, re.MULTILINE))
+
+    def test_no_workflow_keeps_a_cache_but_the_harness_legs_proofs(self) -> None:
+        kept = {
+            "ci.yml": ["actions/cache/restore", "actions/cache/save"],
+            "main-red-guard.yml": ["actions/cache/restore"]}
         for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
             text = path.read_text(encoding="utf-8")
             with self.subTest(workflow=path.name):
-                self.assertNotIn("actions/cache", text)
+                self.assertEqual(kept.get(path.name, []), re.findall(r"actions/cache[\w/-]*", text))
                 self.assertIsNone(re.search(r"^\s+cache(-dependency-path)?:", text, re.MULTILINE))
                 # setup-node caches unasked once a package.json names npm.
                 self.assertEqual(text.count("actions/setup-node@"), text.count("package-manager-cache: false"))
