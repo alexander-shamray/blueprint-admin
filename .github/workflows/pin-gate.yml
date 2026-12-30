@@ -18,6 +18,10 @@ on:
 # post a verdict, which check out and run nothing of the head, write statuses.
 permissions: {}
 
+# The judging legs build the head in the default branch's cache scope, where
+# `ci.yml` keeps its proofs, so no job here may save a cache.
+cache-mode: read
+
 # A newer push cancels the head it superseded; a rerun has a group of its own,
 # so rerunning a stale head cannot cancel the newest head's verdict.
 concurrency:
@@ -134,7 +138,7 @@ jobs:
         shell: bash
         run: python -I "$RUNNER_TEMP/pin-gate/pin_gate.py"
 
-      # No cache: a cache this run wrote would be read by the base branch's.
+      # No cache: a head's build restores nothing a run on `main` kept.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           global-json-file: global.json

@@ -31,11 +31,17 @@ CONDITIONS = [
     ("smoke-shard", "actions/upload-artifact", "failure()"),
     ("smoke", "", "always()"),
     ("harness", "Decide whether this leg tests", "runner.os != 'Linux'"),
+    ("harness", "Look for main's proof of this leg", "steps.reach.outputs.key != ''"),
+    ("harness", "Skip a leg main has proved", "runner.os != 'Linux'"),
     ("harness", "choco install jq --no-progress -y", "runner.os == 'Windows'"),
     ("harness", "brew install jq", "runner.os == 'macOS'"),
-    ("harness", "The payload's suite", "runner.os == 'Linux' || steps.reach.outputs.test != 'false'"),
+    ("harness", "The payload's suite", "runner.os == 'Linux' || steps.leg.outputs.test != 'false'"),
     ("harness", "This repository's own suites", "matrix.os != 'windows-latest' || matrix.slice == 1"),
     ("harness", "Every issue-form choice is its owner's word and a label here", "runner.os == 'Linux'"),
+    ("harness", "Record that main passed this leg",
+     "github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.reach.outputs.key != '' && "
+     "steps.leg.outputs.test != 'false'"),
+    ("harness", "Keep the record", "steps.record.outcome == 'success'"),
     ("harness-windows", "", "always()"),
     ("workflow-lint", "", "${{ !cancelled() && needs.workflow-lint-reach.outputs.lint != 'false' }}"),
 ]
@@ -289,7 +295,7 @@ class TheDifference(unittest.TestCase):
         ci = jobs("ci.yml")
         ci["drift"] = "    if: github.event_name == 'push'\n" + ci["drift"]
         # A condition already listed for one step is another skip on a second.
-        listed = "runner.os == 'Linux' || steps.reach.outputs.test != 'false'"
+        listed = "runner.os == 'Linux' || steps.leg.outputs.test != 'false'"
         ci["harness"] += f"\n      - name: More\n        if: {listed}\n        run: true\n"
         self.assertEqual(
             {("drift", "", "github.event_name == 'push'"), ("harness", "More", listed)},
@@ -303,14 +309,32 @@ class TheDifference(unittest.TestCase):
             legs(jobs("main-red-guard.yml")["legs"]))
 
     def test_the_legs_run_the_suite_as_ci_does(self) -> None:
+        # A proved leg runs nothing here, where ci.yml's still runs this repository's own suites, which need jq.
         theirs, ours = steps(jobs("ci.yml")["harness"]), steps(jobs("main-red-guard.yml")["legs"])
-        for text in ("actions/setup-python@", "choco install jq", "brew install jq", "shard-harness-suite.py"):
+        proved = "steps.leg.outputs.test != 'false'"
+        for text, ci_if, our_if in (
+            ("actions/setup-python@", "", ""),
+            ("harness-legs.py", "", ""),
+            ("actions/cache/restore@", "", ""),
+            ("Skip a leg main has proved", "", ""),
+            ("choco install jq", "runner.os == 'Windows'", f"runner.os == 'Windows' && {proved}"),
+            ("brew install jq", "runner.os == 'macOS'", f"runner.os == 'macOS' && {proved}"),
+            ("shard-harness-suite.py", f"runner.os == 'Linux' || {proved}", proved)
+        ):
             with self.subTest(step=text):
                 [ci_step] = [s for s in theirs if text in s]
                 [our_step] = [s for s in ours if text in s]
                 self.assertEqual(
-                    ci_step.replace("        if: runner.os == 'Linux' || steps.reach.outputs.test != 'false'\n", ""),
+                    ci_step.replace(f"if: {ci_if}\n", f"if: {our_if}\n") if ci_if else ci_step,
                     our_step)
+
+    def test_a_leg_is_recorded_last_and_by_ci_alone(self) -> None:
+        theirs, ours = steps(jobs("ci.yml")["harness"]), steps(jobs("main-red-guard.yml")["legs"])
+        self.assertEqual(
+            ["Record that main passed this leg", "Keep the record"],
+            [re.match(r"name: (.+)", s).group(1) for s in theirs[-2:]])
+        self.assertIn("actions/cache/save@", theirs[-1])
+        self.assertEqual([], [s for s in ours if "Record that" in s or "actions/cache/save@" in s])
 
 
 class TheWorkflow(unittest.TestCase):

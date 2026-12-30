@@ -142,8 +142,8 @@ trigger, never starting. Its judging legs hold read grants alone and refuse a
 fork's head before any checkout; the two jobs that write commit statuses run
 nothing of the head; and it files no issue, so the red-main filers' reading of
 `workflow_run` under *Headless dispatched sessions* does not reach it. The
-cache this event would expose is closed by keeping none, as the pin gate's
-README says.
+cache this event would expose is closed by `cache-mode: read`, as the pin
+gate's README says.
 
 **The files MSBuild and NuGet load without being asked are editable, and the
 pin gate and the review hold them** (#311). The solution's

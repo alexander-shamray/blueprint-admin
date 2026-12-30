@@ -12,8 +12,9 @@ runs on no review round.
 `main`'s `guard.py` reads it from the merge ref:
 
 - **The macOS and Windows legs of `ci.yml`'s `harness` job.** On a pull request
-  `harness-legs.py` lets them skip the payload's suite; a push to `main` always
-  runs it. Where that rule skipped them, the guard's `legs` job runs them. It
+  `harness-legs.py` lets them skip the payload's suite; a push to `main` runs
+  each leg it has not already passed over the same files, runner image and
+  Python. Where that rule skipped them, the guard's `legs` job does the same. It
   is a job here rather than a call of `ci.yml`, which would run every other job
   a second time. A change to `ci.yml`, or to a script that rule can
   load, runs them whatever `main`'s copy says, whether the pull request makes it
@@ -68,6 +69,8 @@ that setup to the `cause` job with it.
   ref's, so a pull request that cuts a cause is the review's to read.
 - The `legs` and `cause` jobs run the pull request's code in `main`'s cache
   scope. They hold read grants alone and no secret, a fork's pull request is
-  refused before a checkout, and no workflow here restores a cache that code
-  could have written, which `.github/pin-gate/test_pin_gate.py` holds.
+  refused before a checkout, and `cache-mode: read` lets them save no cache
+  there, which `.github/pin-gate/test_pin_gate.py` holds.
+- The merge ref's own `harness-legs.py` names the record a leg looks for, so a
+  pull request that edits what the key hashes is the review's to read.
 - A flake the guard meets is red, and stops the landing as any red check does.

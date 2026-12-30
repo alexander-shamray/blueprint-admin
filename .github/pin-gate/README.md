@@ -212,10 +212,13 @@ checked out, so the build that runs beside that token is a branch of this
 repository, whose author holds more than it grants; no status is posted for a
 fork's head, which may be a commit a branch here also holds, so its verdict
 stays missing. That build runs in the default branch's cache scope, where its
-code could write an entry `main`'s runs then restore, so no workflow here
-keeps a cache: `ci.yml`'s `web` and `smoke-shard` jobs install from the
-registry, every `setup-node` turns its automatic cache off, and the suite
-holds every workflow to both.
+code could write an entry `main`'s runs then restore, and so does the main red
+guard's run of a merge ref. Both workflows set `cache-mode: read`, which gives
+their jobs a token that saves no cache. The one cache kept here is the record
+that `main` passed a harness leg (`docs/harness-boundaries.md`, *The harness
+legs decision*), which `ci.yml` saves on a push to `main`: its `web` and
+`smoke-shard` jobs install from the registry, and every `setup-node` turns its
+automatic cache off. The suite holds every workflow to all of it.
 
 What it does not hold, against intent. The static read runs before the
 head's code, but the build's judge reads what the head's build wrote, so a

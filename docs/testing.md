@@ -147,8 +147,9 @@ and one `--slice` part of it on each Windows leg; then the same five roots on
 Linux, macOS and Windows's first slice. Its `harness-windows` job reports the
 required `harness (windows-latest)`, green only when every leg passed. On a pull
 request `harness-legs.py` decides whether the Windows and macOS legs run the
-payload's suite at all (`docs/harness-boundaries.md`, *The harness legs
-decision*); the five roots run either way. The local files under
+payload's suite at all, and on a push to `main` a leg that `main` has already
+passed over the same files skips it (`docs/harness-boundaries.md`, *The harness
+legs decision*); the five roots run either way. The local files under
 `.claude/` are `.harness/config.json`'s `local` list; everything else there is
 the payload's, changed in `blueprint-harness`.
 

@@ -30,6 +30,10 @@ run-name: main-red-guard for pull request ${{ inputs.pr }} at ${{ inputs.head }}
 
 permissions: {}
 
+# Dispatched on `main`, this run could save a cache in `main`'s scope, and it
+# runs a pull request's code, so its jobs may restore a cache and save none.
+cache-mode: read
+
 jobs:
   decide:
     runs-on: ubuntu-latest
@@ -105,8 +109,9 @@ jobs:
           python .github/main-red-guard/guard.py --merge "$MERGE" --since "$SINCE" | tee -a "$GITHUB_OUTPUT"
 
   # ci.yml's macOS and Windows `harness` legs, the ones harness-legs.py lets a
-  # pull request skip; test_guard.py holds the matrix and the suite's step to
-  # ci.yml's.
+  # pull request skip, each skipped here too where `main` has passed it over the
+  # same files; test_guard.py holds the matrix, the proof and the suite's step
+  # to ci.yml's.
   legs:
     needs: decide
     if: needs.decide.outputs.legs == 'true'
@@ -138,11 +143,42 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.14'
-      - if: runner.os == 'Windows'
+      - name: Decide whether this leg tests
+        id: reach
+        if: runner.os != 'Linux'
+        shell: bash
+        env:
+          LEG: ${{ matrix.os }}${{ matrix.slice && format('-slice-{0}-of-{1}', matrix.slice, matrix.slices) || '' }}
+        run: python .claude/scripts/harness-legs.py "$LEG" >> "$GITHUB_OUTPUT"
+      - name: Look for main's proof of this leg
+        if: steps.reach.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ runner.temp }}/harness-proof
+          key: ${{ steps.reach.outputs.key }}
+      - name: Skip a leg main has proved
+        id: leg
+        if: runner.os != 'Linux'
+        continue-on-error: true
+        shell: bash
+        env:
+          KEY: ${{ steps.reach.outputs.key }}
+          REACHED: ${{ steps.reach.outputs.test }}
+        run: |
+          if [ -n "$KEY" ] && run=$(cat "$RUNNER_TEMP/harness-proof/$KEY") &&
+            [[ "$run" =~ ^https://[^[:space:]]+/actions/runs/[0-9]+$ ]]; then
+            echo "Not run on this leg: $run passed it on main over the same files, runner image and Python." \
+              >> "$GITHUB_STEP_SUMMARY"
+            REACHED=false
+          fi
+          echo "test=$REACHED" >> "$GITHUB_OUTPUT"
+      - if: runner.os == 'Windows' && steps.leg.outputs.test != 'false'
         run: choco install jq --no-progress -y
-      - if: runner.os == 'macOS'
+      - if: runner.os == 'macOS' && steps.leg.outputs.test != 'false'
         run: brew install jq
       - name: The payload's suite
+        if: steps.leg.outputs.test != 'false'
         shell: bash
         env:
           SLICE: ${{ matrix.slice && format('{0}/{1}', matrix.slice, matrix.slices) || '' }}
