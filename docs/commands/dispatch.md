@@ -1490,8 +1490,10 @@ closed would otherwise wait for the next exit beside a free pair
 issue in *Depends on*, or may be freed by an answer or an approval (*The
 conducted token*), each step reads the issue list once. Nothing else is read
 from GitHub but the text of a row that waits on an answer, and that only once
-the list says its issue changed, and another repository's issue, once a step,
-for a row nothing else holds. Left to the wake, a close there freed a row a
+the list says its issue changed; the owner's issue list, through
+`gh-issue-owned.sh`, only once an answer would free a row, and never on account
+of an issue already found not the owner's; and another repository's issue, once
+a step, for a row nothing else holds. Left to the wake, a close there freed a row a
 night already holding the executor did not see until an exit
 (blueprint-harness#1305). A failed read of the list is a step unread; another
 repository's issue that could not be read counts as open. The watch exits on
@@ -2315,6 +2317,38 @@ place` reads `place-<n>.json`. The task is written before `tasks move`, so a
 resumed night finds it wherever the dispatcher stopped. `--refused` carries
 the helper's own line, in single quotes.
 
+## The copies of the targets' configs
+
+The harness keeps a copy of each public target's config, and its sync workflow
+opens one pull request, from `chore/target-config-copies`, when a target's
+moves. It closes no issue and is no sync, so no night took it, and it waited for
+the owner by hand (blueprint-harness#1805). On 2026-12-30 the owner chose that a
+night there merges it by itself, with no reviewer and no question. `list` prints
+it under `copies` in the harness alone; in a target there is no such key and
+`land-copies` does nothing.
+
+A review of it would read text a script can compare, so the proof stands in for
+one. `land-copies` merges only where all of this holds, read again after the
+checks, which can take an hour:
+
+- the pull request is this repository's own, from that branch into `main`, its
+  description ends as the workflow's does, and it is one commit on `main`, with
+  the workflow's author and message, since a rebase lands every commit there is;
+- it changes copies of targets `main` names, and nothing else;
+- each copy is, byte for byte, what that target's `main` gives at that moment,
+  less `own_words`;
+- every check on that very head passed, each one `main` requires among them, no
+  `main is red` issue is open, and the merge-time guard passed on it.
+
+A commit's author is text anyone who can push may write, so the third test is
+what carries the proof: a forged commit that passes it holds what the workflow
+would have written. The check runs from the main checkout's own code, on a clean
+`main`, never the pull request's. Its line opens `landed`, `none`, `waits` or
+`owner`; the last, exit 1, is a head no night lands, and says which test failed.
+Rejected: launching an executor for it, which spends a session and a review
+round on a comparison, and a pull request the workflow merges itself, which
+would put a merge in reach of the token the workflow holds.
+
 ## Sync pull requests
 
 A sync changes `.claude/` for every group after it, so one found at step 0 goes
@@ -2842,7 +2876,8 @@ every command's but the sweeps'.
 
 The git grants that write are the fork, sync worktree, removal and
 branch-drop helpers and `git pull --ff-only`. `sync_pr.py` is granted for
-`list` and `verify`, and nothing in it writes to GitHub. `git log:*` reaches
+`list`, `verify` and `land-copies`, which merges the one pull request *The copies
+of the targets' configs* names and no other. `git log:*` reaches
 `--output=`, a file write, which the guard hook refuses into a denied
 tree, in every spelling but one the shell computes at run time, and admits
 elsewhere, as `docs/harness-boundaries.md`'s *Git argv guard hook* states;
