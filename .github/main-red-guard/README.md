@@ -17,10 +17,11 @@ runs on no review round.
   Python. Where that rule skipped them, the guard's `legs` job does the same. It
   is a job here rather than a call of `ci.yml`, which would run every other job
   a second time. A change to `ci.yml`, or to a script that rule can
-  load, runs them whatever `main`'s copy says, whether the pull request makes it
-  or `main` has since the branch forked, and so does one `main` made to the
-  manifest or config the rule reads. The pull request's own run may have
-  skipped them by the other version; where it did not, they run a second time.
+  load, starts that job whatever `main`'s copy says, whether the pull request
+  makes it or `main` has since the branch forked, and so does one `main` made to
+  the manifest or config the rule reads. The pull request's own run may have
+  skipped them by the other version; where it did not, a leg `main` has not
+  passed runs a second time.
 - **Each cause in `causes.json` whose paths the pull request touches.**
 
 GitHub does not rebuild a merge ref when `main` moves. Where `main` changed that
