@@ -378,13 +378,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.14'
-      # harness-legs.py owns the rule and what reaches these legs
-      # (docs/harness-boundaries.md, *The harness legs decision*). A pull
-      # request that reaches none of it still reports each leg, with the
-      # payload's suite skipped, and so does a leg `main` has already passed
-      # over the same files, runner image and Python, whose record the two steps
-      # after it look for; a pull request's run is given no key. Linux and this
-      # repository's own suites always run.
+      # docs/harness-boundaries.md, *The harness legs decision*, owns the rule. A
+      # leg skips the payload's suite where a pull request reaches none of it, or
+      # `main` has passed it over the same files, runner image and Python; a pull
+      # request's run is given no key to look for that. Each leg still reports,
+      # and Linux and this repository's own suites always run.
       - name: Decide whether this leg tests
         id: reach
         if: runner.os != 'Linux'
@@ -460,8 +458,8 @@ jobs:
           gh label list --repo "$GITHUB_REPOSITORY" --limit 1000 --json name |
             python .github/issue-form-gate/issue_form_gate.py
       # Last, so a leg is recorded only with every step of it green, and only by
-      # a push to `main`, whose cache scope nothing else can save in
-      # (.github/pin-gate/README.md, *How it runs*).
+      # a push to `main`, whose cache scope no run of a pull request's code can
+      # save in (.github/pin-gate/README.md, *How it runs*).
       - name: Record that main passed this leg
         id: record
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.reach.outputs.key != '' && steps.leg.outputs.test != 'false'
