@@ -148,15 +148,10 @@ public sealed class FakeGatewayPolicyTests
     }
 
     [Fact]
-    public async Task The_payment_channels_are_told_to_any_signed_in_caller()
+    public void The_payment_channels_are_told_to_any_signed_in_caller()
     {
-        using HttpRequestMessage read = new(HttpMethod.Get, $"{Origin}/api/v1/payments/channels");
-        read.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Jwt("[]"));
-        using HttpResponseMessage response = FakeGateway.Send(read, orders);
-
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))
-            .ShouldBe("""[{"name":"default","isDefault":true,"onDelivery":false}]""");
+        Send("GET", "/api/v1/payments/channels", Jwt("[]")).ShouldBe(HttpStatusCode.OK);
+        Read("/api/v1/payments/channels").ShouldBe("""[{"name":"default","isDefault":true,"onDelivery":false}]""");
     }
 
     [Fact]
