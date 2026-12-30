@@ -21,6 +21,7 @@ public static class GatewayRoutes
         ("GET", "/api/v1/catalog/products/mine/", "authenticated"),
         ("GET", "/api/v1/payments/{orderId}/action", "authenticated"),
         ("POST", "/api/v1/payments/{orderId:guid}/refunds", "payments:admin"),
+        ("GET", "/api/v1/payments/channels", "authenticated"),
         ("GET", "/api/v1/catalog/", "anonymous"),
         ("POST", "/api/v1/catalog/", "authenticated"),
         ("PUT", "/api/v1/catalog/", "authenticated"),

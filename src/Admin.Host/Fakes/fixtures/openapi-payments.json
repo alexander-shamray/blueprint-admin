@@ -137,6 +137,29 @@
           }
         }
       }
+    },
+    "/v1/payments/channels": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "operationId": "GetPaymentChannels",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentChannelView"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -262,6 +285,25 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "PaymentChannelView": {
+        "required": [
+          "name",
+          "isDefault",
+          "onDelivery"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "onDelivery": {
+            "type": "boolean"
           }
         }
       },
