@@ -1155,6 +1155,7 @@ describe('pairing', () => {
     expect(pairing(row('AwaitingConfirmation'), 'out_of_stock')).toBe('ahead');
     expect(pairing(row('Confirmed'), 'out_of_stock')).toBe('ahead');
     expect(pairing(row('Compensating'), 'declined')).toBe('ahead');
+    expect(pairing(row('Compensating'), 'dispatched')).toBe('ahead');
     expect(pairing(row('Compensating'), 'delivered')).toBe('differs');
     expect(pairing({ kind: 'none' }, 'delivered')).toBe('agree');
     expect(pairing({ kind: 'none' }, 'out_of_stock')).toBe('agree');
