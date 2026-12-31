@@ -64,7 +64,7 @@ export const SAGA_PAIRS: readonly (readonly [string | null, readonly string[], r
   ['AwaitingPrice', ['placed'], ['cancelled', 'declined']],
   ['AwaitingConfirmation', ['placed'], ['confirmed', 'dispatched', 'cancelled', 'out_of_stock']],
   ['Confirmed', ['confirmed'], ['dispatched', 'cancelled', 'out_of_stock']],
-  ['Compensating', ['placed', 'confirmed'], ['cancelled', 'out_of_stock', 'declined']],
+  ['Compensating', ['placed', 'confirmed'], ['cancelled', 'out_of_stock', 'declined', 'dispatched']],
   [null, ['dispatched', 'delivered', 'cancelled', 'out_of_stock', 'declined', 'placed'], ['confirmed']],
 ];
 
