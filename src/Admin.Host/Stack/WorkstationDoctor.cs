@@ -404,8 +404,8 @@ public sealed partial class WorkstationDoctor(
 
     /// <summary>
     /// The stack runs without Python; the Broker screen's dead-letter workbench does not, because the tool runs under
-    /// <see cref="DeadLetterService.Python"/>. Ok only for a 3.14 answer: another version answering through the launcher
-    /// is still a runtime the workbench will not use.
+    /// <see cref="DeadLetterService.Python"/>. Ok only for a 3.14 answer: another version answering through the
+    /// launcher is still a runtime the workbench will not use.
     /// </summary>
     internal static DoctorCheck Python(CommandOutput version)
     {
