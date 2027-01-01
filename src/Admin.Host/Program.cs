@@ -354,7 +354,8 @@ builder.Services.AddSingleton(sp => new AssistantRuntime(
     () => new FakeAssistantProvider(),
     () => AnthropicProviderFactory.Create(
         sp.GetRequiredService<IOptions<AdminOptions>>().Value.Assistant,
-        sp.GetRequiredService<TimeProvider>()),
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<AssistantRuntime>>()),
     sp.GetRequiredService<AdminRedactor>,
     () => [sp.GetRequiredService<AdminReadTools>(), sp.GetRequiredService<PlatformReadTools>()],
     sp.GetRequiredService<TimeProvider>(),
