@@ -144,7 +144,7 @@ public sealed class FakeAssistantWidgetScriptTests
             History =
             [
                 new UserMessage("where is the Queues widget?"),
-                new AssistantMessage("", second is null ? [first] : [first, second], []),
+                new AssistantMessage(second is null ? [first] : [first, second]),
                 new ToolResultsMessage(two is null ? [one] : [one, two]),
             ],
         };
