@@ -174,13 +174,14 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
     }
 
     [Theory]
-    [InlineData("Python 3.12.7", DoctorState.Ok)]
-    [InlineData("Python 3.12.0", DoctorState.Ok)]
+    [InlineData("Python 3.14.2", DoctorState.Ok)]
+    [InlineData("Python 3.14.0", DoctorState.Ok)]
     [InlineData("Python 3.13.1", DoctorState.Problem)]
-    [InlineData("Python 3.120.1", DoctorState.Problem)]
+    [InlineData("Python 3.12.7", DoctorState.Problem)]
+    [InlineData("Python 3.140.1", DoctorState.Problem)]
     [InlineData("Python 2.7.18", DoctorState.Problem)]
     [InlineData("", DoctorState.Problem)]
-    public void Python_is_ok_only_for_a_3_12_answer(string answer, DoctorState expected) =>
+    public void Python_is_ok_only_for_a_3_14_answer(string answer, DoctorState expected) =>
         WorkstationDoctor.Python(Said(answer)).State.ShouldBe(expected);
 
     [Fact]
@@ -474,7 +475,7 @@ public sealed class WorkstationDoctorTests(AdminHostFactory factory) : IClassFix
             "Held by another program, so Up cannot publish them: 5672, 15672 by erl (pid 7376)."));
         rows["Gateway CORS"].State.ShouldBe("Ok");
         rows["Node"].ShouldBe(("Ok", "Node 22.23.2, as the frontend clone's .nvmrc pins."));
-        rows["Python"].ShouldBe(("Ok", "Python 3.12.7, which the dead-letter workbench runs under."));
+        rows["Python"].ShouldBe(("Ok", "Python 3.14.2, which the dead-letter workbench runs under."));
         rows["Backend clone"].State.ShouldBe("Ok");
         rows["Images"].State.ShouldBe("Problem");
         rows["Object store"].State.ShouldBe("Ok");

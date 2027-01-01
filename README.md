@@ -137,7 +137,7 @@ changed.
 
 Phases 0 to 6 of the spec: the Stack page (a workstation doctor read before
 Up: Docker, the published ports and what holds them, the gateway's CORS
-origins, Node against the client's `.nvmrc`, `py -3.12` for the dead-letter
+origins, Node against the client's `.nvmrc`, `py -3.14` for the dead-letter
 workbench, k6 for the load run, both clones against their last
 fetch, image age, and whether the image store was provisioned (`object-store`
 and `image-edge` healthy, `object-store-init` exited 0); then Compose services, reachability,
@@ -205,7 +205,7 @@ each queue's depth, its change per second between two reads (Refresh, or every 5
 is built from the host's own tables and the broker's `rabbitmqctl` reads at view time; where they differ it lists the
 disagreement and resolves nothing.
 The Runbooks page lists the backend's `docs/runbooks/` as its `tools/game-day`
-lists them (`py -3.12 tools/game-day/game_day.py --list --json`, read on every
+lists them (`py -3.14 tools/game-day/game_day.py --list --json`, read on every
 request, so a new runbook appears without a console change). For one with a
 script it shows each alert's state beside the runbook's text, read from the
 clone and never copied, with what a cause costs and the tool's deadlines for the

@@ -88,8 +88,8 @@ asks of a platform fact.
 | Repair the BFF projection | `dotnet run --project tools/bff-replay`, backend, with the connections `run-locally.md` sets as `$env:` lines |
 | Rebuild the BFF projection | `dotnet run --project tools/bff-replay -- --reset`, backend, between the stop and the start above. Deletes the projection |
 | Give the dead-letter operator a password, and take it away | `<password> \| ... exec -T rabbitmq rabbitmqctl change_password dead-letter-operator`, the password on stdin, and `... clear_password dead-letter-operator`, backend; around every dead-letter run, with a password minted for that run, and the clear once more at each host start |
-| Read a parked queue | `py -3.12 tools/dead-letters/dead_letters.py inspect <queue> --limit 20 --json`, backend, with the password in `DEAD_LETTERS_PASSWORD` |
-| Replay or discard a dead letter | `py -3.12 tools/dead-letters/dead_letters.py replay\|discard <queue> --message-id <id>`, backend; a dry run, and with `--execute --record <file> --audit-log <file>` the real run, which takes each message off the queue |
+| Read a parked queue | `py -3.14 tools/dead-letters/dead_letters.py inspect <queue> --limit 20 --json`, backend, with the password in `DEAD_LETTERS_PASSWORD` |
+| Replay or discard a dead letter | `py -3.14 tools/dead-letters/dead_letters.py replay\|discard <queue> --message-id <id>`, backend; a dry run, and with `--execute --record <file> --audit-log <file>` the real run, which takes each message off the queue |
 | Start frontend | `npm start` (`ng serve`, port 5173), frontend |
 | Stop frontend | kill the `npm start` process tree |
 | Build the client for the emulator | `npm run emulator:android` (`ng build --configuration android && cap sync android`), frontend; `run-locally.md` step 4 |
@@ -412,9 +412,9 @@ itself what Up (or the dead-letter workbench, for Python) will meet:
 - Gateway CORS: the gateway's resolved `Cors__Origins__*` admit the client
   origin `ClientUrl` names. Read and reported, never fixed from here.
 - Node: `node --version` against the frontend clone's `.nvmrc`.
-- Python: `py -3.12 --version` answers `Python 3.12.x`. The stack runs without
+- Python: `py -3.14 --version` answers `Python 3.14.x`. The stack runs without
   it; the Broker screen's dead-letter workbench (§5.5) runs its tool under
-  that same `py -3.12`, so a `py` that does not start, or answers another
+  that same `py -3.14`, so a `py` that does not start, or answers another
   version, is a problem before the first Open on a parked queue meets it.
 - k6: the step's k6 read answers with a version. The stack runs without it;
   the load run (below) does not. The read installs nothing and, when k6 is

@@ -10,7 +10,7 @@ namespace Admin.Host.Fakes;
 public static class RunbookRecordings
 {
     /// <summary>The arguments before the runbook, as <see cref="Runbooks.GameDayService.Spec"/> spells them.</summary>
-    public const string Prefix = "-3.12 tools/game-day/game_day.py ";
+    public const string Prefix = "-3.14 tools/game-day/game_day.py ";
 
     public static readonly string Catalogue = """""
 [

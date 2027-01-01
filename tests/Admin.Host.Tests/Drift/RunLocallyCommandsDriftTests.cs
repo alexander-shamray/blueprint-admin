@@ -35,7 +35,7 @@ public sealed partial class RunLocallyCommandsDriftTests : IAsyncDisposable
     private static readonly Dictionary<string, string> NotRun = new(StringComparer.Ordinal)
     {
         ["npm ci"] = "a prerequisite the console reports rather than runs (FrontendSupervisor, spec §2.1)",
-        ["py -3.12 tools/dead-letters/dead_letters.py list"] =
+        ["py -3.14 tools/dead-letters/dead_letters.py list"] =
             "the Broker screen's queue listing already gives each parked queue and its depth (BrokerService, ParkedQueues)",
         ["docker compose -f deploy/compose/docker-compose.yml exec sql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Local_Dev_Pa55w0rd!' -d Shipping -W -Q \"select Status, UnfulfillableReason, Attempts, CancellationRefusedAt from shipping.Shipments where OrderId = '$orderId'\""] =
             "a by-hand read of a table the console does not query; the cause scripts that need it wait on #67",

@@ -226,7 +226,7 @@ public sealed class OperatorTranscriptTests
         HashSet<string> secrets = ["0f3c9a2be41d"];
         TranscribingProcessRunner runner = new(new StubRunner(), transcript);
 
-        runner.Start(new ProcessSpec("py", ["-3.12", "dead_letters.py", "list"], "/work/backend")
+        runner.Start(new ProcessSpec("py", ["-3.14", "dead_letters.py", "list"], "/work/backend")
         {
             Environment = environment,
             Secrets = secrets
@@ -241,7 +241,7 @@ public sealed class OperatorTranscriptTests
         runner.Start(set);
 
         TranscriptEntry[] entries = [.. transcript.Read().Entries];
-        entries[0].Command.ShouldBe("DEAD_LETTERS_PASSWORD='<scrubbed>' DEAD_LETTERS_USER=dead-letter-operator py -3.12 dead_letters.py list");
+        entries[0].Command.ShouldBe("DEAD_LETTERS_PASSWORD='<scrubbed>' DEAD_LETTERS_USER=dead-letter-operator py -3.14 dead_letters.py list");
         entries[1].Command.ShouldBe("docker exec rabbitmq rabbitmqctl change_password dead-letter-operator '<scrubbed>'");
         set.CommandLine.ShouldBe("docker exec rabbitmq rabbitmqctl change_password dead-letter-operator <scrubbed>");
         entries.ShouldAllBe(e => !e.Command.Contains("0f3c9a2be41d"));

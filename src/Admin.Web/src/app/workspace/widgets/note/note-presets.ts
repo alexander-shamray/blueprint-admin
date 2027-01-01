@@ -23,7 +23,7 @@ export const ARCHITECTURE_NOTE = [
   '    subgraph procs["Дочерние процессы host"]',
   '      compose["docker compose<br/>up / down / ps / logs / exec"]',
   '      npm["npm start<br/>npm run emulator:android"]',
-  '      tools["py -3.12 tools/…<br/>dead-letters, game-day"]',
+  '      tools["py -3.14 tools/…<br/>dead-letters, game-day"]',
   '      replay["dotnet run tools/bff-replay"]',
   '      k6["k6 run slo.js"]',
   '    end',

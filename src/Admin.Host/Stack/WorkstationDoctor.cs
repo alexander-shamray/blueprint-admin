@@ -404,17 +404,17 @@ public sealed partial class WorkstationDoctor(
 
     /// <summary>
     /// The stack runs without Python; the Broker screen's dead-letter workbench does not, because the tool runs under
-    /// <see cref="DeadLetterService.Python"/>. Ok only for a 3.12 answer: another version answering through the launcher
+    /// <see cref="DeadLetterService.Python"/>. Ok only for a 3.14 answer: another version answering through the launcher
     /// is still a runtime the workbench will not use.
     /// </summary>
     internal static DoctorCheck Python(CommandOutput version)
     {
         const string name = "Python";
-        const string needs = "the dead-letter workbench runs under py -3.12";
+        const string needs = "the dead-letter workbench runs under py -3.14";
 
         if (version.Error is { } error)
         {
-            return new(name, DoctorState.Problem, $"py -3.12 did not answer: {error}; {needs}.");
+            return new(name, DoctorState.Problem, $"py -3.14 did not answer: {error}; {needs}.");
         }
 
         string said = Joined(version);
@@ -424,7 +424,7 @@ public sealed partial class WorkstationDoctor(
             : new(
                 name,
                 DoctorState.Problem,
-                $"py -3.12 answered {(said.Length > 0 ? $"\"{said}\"" : "nothing")}, not Python 3.12; {needs}.");
+                $"py -3.14 answered {(said.Length > 0 ? $"\"{said}\"" : "nothing")}, not Python 3.14; {needs}.");
     }
 
     /// <summary>
@@ -690,8 +690,8 @@ public sealed partial class WorkstationDoctor(
     [GeneratedRegex(@"^## (?<branch>\S+?)(?:\.\.\.(?<upstream>\S+))?(?: \[(?<tracking>[^\]]+)\])?(?: .*)?$")]
     private static partial Regex StatusLine();
 
-    /// <summary><c>py -3.12 --version</c> prints <c>Python 3.12.7</c>.</summary>
-    [GeneratedRegex(@"^Python (3\.12\.\d+)$")]
+    /// <summary><c>py -3.14 --version</c> prints <c>Python 3.14.2</c>.</summary>
+    [GeneratedRegex(@"^Python (3\.14\.\d+)$")]
     private static partial Regex PythonVersion();
 
     [GeneratedRegex(@"behind (\d+)")]

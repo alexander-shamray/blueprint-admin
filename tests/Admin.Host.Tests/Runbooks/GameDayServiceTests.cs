@@ -14,7 +14,7 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         "/repo/backend",
         "/repo/frontend",
         "/repo/backend/deploy/compose/docker-compose.yml");
-    private const string Prefix = "-3.12 tools/game-day/game_day.py ";
+    private const string Prefix = "-3.14 tools/game-day/game_day.py ";
 
     private readonly FakeTimeProvider time = new();
     private readonly FakeProcessRunner runner;
@@ -118,8 +118,8 @@ public sealed class GameDayServiceTests : IAsyncDisposable
 
         runner.Started.Select(s => string.Join(' ', s.Arguments)).ShouldBe(
         [
-            "-3.12 tools/game-day/game_day.py error-rate --cause",
-            "-3.12 tools/game-day/game_day.py error-rate --cause --phase ErrorRateService",
+            "-3.14 tools/game-day/game_day.py error-rate --cause",
+            "-3.14 tools/game-day/game_day.py error-rate --cause --phase ErrorRateService",
         ]);
     }
 
@@ -141,7 +141,7 @@ public sealed class GameDayServiceTests : IAsyncDisposable
         Job restore = service.Start("latency", GameDayMode.Restore, "ignored").Job;
         await restore.Completion.WaitAsync(TimeSpan.FromSeconds(10), Token);
 
-        runner.Started[^1].Arguments.ShouldBe(["-3.12", "tools/game-day/game_day.py", "latency", "--restore"]);
+        runner.Started[^1].Arguments.ShouldBe(["-3.14", "tools/game-day/game_day.py", "latency", "--restore"]);
     }
 
     [Fact]
