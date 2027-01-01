@@ -78,7 +78,7 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         password.Length.ShouldBe(32);
         started[0].Arguments.ShouldNotContain(password);
         started[2].StandardInput.ShouldBeNull();
-        started[1].Arguments.ShouldBe(["-3.12", DeadLetterService.Tool, "inspect", Queue, "--limit", "20", "--json"]);
+        started[1].Arguments.ShouldBe(["-3.14", DeadLetterService.Tool, "inspect", Queue, "--limit", "20", "--json"]);
         started[1].WorkingDirectory.ShouldBe(Paths.BackendDir);
         started[1].Environment!["DEAD_LETTERS_PASSWORD"].ShouldBe(password);
         started[1].Secrets.ShouldContain(password);
@@ -182,7 +182,7 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         ProcessSpec tool = runner.Started.Single(s => s.FileName == "py");
         tool.Arguments.ShouldBe(
             [
-                "-3.12",
+                "-3.14",
                 DeadLetterService.Tool,
                 "replay",
                 Queue,
@@ -216,7 +216,7 @@ public sealed class DeadLetterServiceTests : IAsyncDisposable
         ProcessSpec tool = runner.Started.Single(s => s.FileName == "py");
         tool.Arguments.ShouldBe(
         [
-            "-3.12",
+            "-3.14",
             DeadLetterService.Tool,
             "discard",
             Queue,

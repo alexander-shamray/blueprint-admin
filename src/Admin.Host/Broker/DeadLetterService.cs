@@ -55,7 +55,7 @@ public sealed partial class DeadLetterService(
     public const string UnrecordedPrefix = "unrecorded ";
 
     /// <summary>The Python run-locally.md runs the tool with.</summary>
-    public static readonly string[] Python = ["py", "-3.12"];
+    public static readonly string[] Python = ["py", "-3.14"];
 
     public static readonly string[] ClearPasswordArguments = ["rabbitmqctl", "clear_password", Operator];
 

@@ -44,7 +44,7 @@ describe('MoveResultReader', () => {
     for (const text of [
       'requeued       m-1',
       'truncated      3 more message(s) stay on q_error, past --limit; raise --limit',
-      '$ py -3.12 tools/dead-letters/dead_letters.py replay q_error --message-id m-1',
+      '$ py -3.14 tools/dead-letters/dead_letters.py replay q_error --message-id m-1',
       'unrecorded {"queue": "q"}',
       '',
     ]) {
